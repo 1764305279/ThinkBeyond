@@ -236,6 +236,7 @@ function openStore(file, channels, demo) {
     run('DELETE FROM sessions WHERE expires<=?', Date.now())
     transaction(() => {
       const now = Date.now()
+      run('DELETE FROM risk_decisions WHERE created<?', now - 30 * day)
       run("UPDATE jobs SET status='failed',reason='interrupted',duration=?-created WHERE status='pending' AND created<?",
         now, now - 120000)
       run(`UPDATE calls SET status='failed',reason='interrupted',duration=?-started

@@ -4,6 +4,7 @@ const {Problem, check, integer, string} = require('./common.cjs')
 const {digest, requestId, today} = require('./store.cjs')
 const {currentPrice} = require('./pricing.cjs')
 const {reserveBudget,settle} = require('./budget.cjs')
+const risk = require('./risk.cjs')
 
 const changed = (cfg, base) => Object.keys(base).some(key =>
   (cfg.mode !== 'avoid' || !['item','target'].includes(key)) && cfg[key] !== base[key])
@@ -68,31 +69,40 @@ function jobService(store, channels, engine, generate) {
     }
     // Resolve old request IDs first, including pre-policy paid jobs. Free
     // decisions end here, before quotas, price lookup, holds or call records.
-    const decision = probe ? null : classify(engine, input)
-    if (decision && decision.status !== 'cloud') return {decision}
-    const row = model(integer(body.model, 1))
-    const settings = config()
     const user = account(owner)
     check(user?.enabled, '账号已停用。', 403)
     check(!probe || user.role === 'admin', '无管理权限。', 403)
+    const now = Date.now()
+    const policy = risk.current(store)
+    const member = risk.member(store,owner)
+    const rule = policy.groups[member.risk_group]
+    const decision = probe ? null : classify(engine, input)
+    if (decision && decision.status !== 'cloud') {
+      return {decision:risk.observe(store,owner,request,decision,policy,member,now)}
+    }
+    const row = model(integer(body.model, 1))
+    const settings = config()
     check(probe || settings.online, '云端生成已暂停，可切换本地规则。', 503, 'paused')
     check(row && (row.enabled || probe) && channels[row.channel]?.ready && store.channelState(row.channel).ready, '此模型暂不可用，请重新选择。', 409, 'unavailable')
     check(row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
+    if (!probe) risk.authorize(member,rule,input,row,now)
     const price = probe ? 0 : row.price
     check(user.balance - user.held >= price, '可用积分不足，请联系管理员或切换本地规则。', 409, 'balance')
-    const now = Date.now()
     const count = (where, ...args) => one('SELECT count(*) n FROM jobs WHERE ' + where, ...args).n
     check(!count("owner=? AND status='pending'", owner), '上一次生成尚未完成。', 409, 'busy')
     check(count("status='pending'") < 12, '生成任务繁忙，请稍后重试。', 429, 'busy')
-    check(count('owner=? AND created>=?', owner, now - 60000) < 10, '请求频繁，请稍候再试。', 429, 'limited')
-    check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today(now)) < settings.daily,
+    check(count('owner=? AND created>?', owner, now - 60000) < 10, '请求频繁，请稍候再试。', 429, 'limited')
+    check(probe || count("owner=? AND kind<>'probe' AND created>?", owner, now-60000) < rule.minute,
+      '已达账号每分钟生成上限，请稍后再试。', 429, 'limited')
+    check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today(now)) < Math.min(settings.daily,rule.daily),
       '已达今日调用上限，明天可继续使用。', 429, 'daily')
     if (input.kind === 'create') input.base = engine.defaults()
     const purchase = currentPrice(store,row)
     const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,now)
-    const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision)
-      VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)`, owner, request, fingerprint, input.kind, row.id, row.name,
-      row.channel, row.upstream, price, now, row.revision).lastInsertRowid
+    const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,
+      quote_revision,policy_revision,policy_group) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)`,
+      owner, request, fingerprint, input.kind, row.id, row.name,row.channel,row.upstream,price,now,row.revision,
+      probe?null:policy.revision,probe?null:member.risk_group).lastInsertRowid
     run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision)
       VALUES(?,1,?,'pending',?,?,?,?)`,id,now,purchase?.id ?? null,purchase?.terms.currency ?? null,cap,revision)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)

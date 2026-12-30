@@ -486,6 +486,56 @@ test('local rules are not proof of online ownership, version or permission to re
   assert.equal(store.account(user.id).balance,20)
 })
 
+test('risk policy is admin-only, versioned, audited and enforced independently of the catalog',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(target)}})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:30,note:'虚构试用',request:randomUUID()})
+  const {id,revision}=models[0]
+  const rule={minute:2,daily:5,chars:120,tasks:['create'],models:[{id,revision}]}
+  const policy={revision:1,group:'free',note:'试运行额度',rule}
+  const assignment={revision:2,owner:user.id,version:0,action:'assign',group:'free',note:'模拟分组'}
+  await u('admin/risk',null,403)
+  await u('admin/risk',policy,403)
+  await u('admin/risk-account',assignment,403)
+  for(const extra of [{minute:11},{daily:0},{chars:241},{tasks:['chat']},{models:[{id:9999,revision}]}]){
+    await a('admin/risk',{...policy,rule:{...rule,...extra}},400)
+  }
+  await a('admin/risk',{...policy,note:''},400)
+  await a('admin/risk',{...policy,group:'__proto__'},400)
+  await a('admin/risk',policy)
+  await a('admin/risk',policy,409)
+  await a('admin/risk-account',assignment)
+  await a('admin/risk-account',assignment,409)
+  const catalog=await u('catalog')
+  assert.deepEqual(catalog.models.map(m=>m.id),[id])
+  assert.equal(catalog.daily,5)
+  assert.doesNotMatch(JSON.stringify(catalog),/模拟分组|试运行额度|threshold|risk_version/)
+  await u('generate',task(user.id,models[1]),403)
+  await u('generate',task(user.id,models[0],{kind:'remix'}),403)
+  assert.equal(calls,0)
+  const order=task(user.id,models[0])
+  const first=await u('generate',order)
+  const view=await a('admin/risk?q='+encodeURIComponent(user.name))
+  assert.deepEqual([view.revision,view.total,view.rows[0].risk_group],[2,1,'free'])
+  assert.equal(view.today.find(r=>r.kind==='create').success,1)
+  const job=(await a('admin/jobs')).rows[0],cost=(await a('admin/costs')).rows[0]
+  for(const r of [job,cost])assert.deepEqual([r.policy_revision,r.policy_group],[2,'free'])
+  assert.doesNotMatch(JSON.stringify(await u('history')),/policy_revision|policy_group/)
+  const logs=(await a('admin/audit')).rows
+  for(const note of [policy.note,assignment.note]){
+    assert.ok(logs.some(r=>r.actor===admin.name&&r.detail.includes(note)&&r.detail.includes('#2')))
+  }
+  const m=store.model(id)
+  await a('admin/models',{...m,price:4,enabled:true})
+  assert.deepEqual((await u('catalog')).models,[])
+  await u('generate',task(user.id,store.model(id)),403)
+  assert.equal((await u('generate',order)).id,first.id)
+  assert.equal(calls,1)
+})
+
 test('missing or malformed classification cannot reserve points or invoke the provider',async t=>{
   const {jobService}=require('../jobs.cjs')
   const {client,store}=await start(t)

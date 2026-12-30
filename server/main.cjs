@@ -7,7 +7,8 @@ const {check, Problem, integer} = require('./common.cjs')
 const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter, directory} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
-const {overview, list, costs, costCsv} = require('./reports.cjs')
+const {overview, list, costs, costCsv, riskReport} = require('./reports.cjs')
+const risk = require('./risk.cjs')
 const {Readable} = require('node:stream')
 const {pipeline} = require('node:stream/promises')
 const {configure,budgets,reconcile} = require('./budget.cjs')
@@ -75,8 +76,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     finally { hashing-- }
   }
   function catalog(user) {
-    const {registration,online,daily,gift} = store.config()
-    return {user, models: store.catalog(), demo, setup: store.needsAdmin(), registration, online, daily, gift}
+    const settings = store.config()
+    const {registration,online,gift} = settings
+    return {user, ...risk.catalog(store,user,settings), demo, setup: store.needsAdmin(), registration, online, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port
@@ -147,6 +149,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         return
       }
       if (page === 'budgets') return {policies:budgets(store),channels:Object.keys(channels)}
+      if (page === 'risk') return riskReport(store,url.searchParams)
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
@@ -162,6 +165,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     return store.transaction(() => {
       switch (page) {
+        case 'risk': return risk.configure(store,body,actor)
+        case 'risk-account': return risk.review(store,body,actor)
         case 'budgets': return configure(store,body,actor,channels)
         case 'reconcile': return reconcile(store,body,actor)
         case 'preview-price': return pricing(store,body)
