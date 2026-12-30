@@ -77,7 +77,9 @@ function submitRelease(f){
  r.ui=gameDesign(p.versions[0].ui)
  p.title=title;db.releases.unshift(r);save()
  modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
- <p class="disclaimer">作品已保存为独立快照。导出单文件后，他人可离线游玩${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+'导出游玩页','btn wide',r.id)}`)
+ <p class="disclaimer">作品已保存为独立快照。导出单文件后，他人可离线游玩${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>
+ ${cloud?btn('review',icon('cloud')+'提交在线审核','btn wide primary',r.id)+'<small class="footnote">审核通过后可获得在线分享链接</small>':''}
+ ${btn('play',icon('play',16)+'查看游戏',cloud?'btn wide':'btn wide primary',r.id)}${btn('export',icon('download',16)+'导出游玩页','btn wide',r.id)}`)
 }
 function exportGame(r){
  const documentCopy=shell.cloneNode(true)

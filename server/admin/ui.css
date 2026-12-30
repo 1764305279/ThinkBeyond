@@ -133,6 +133,14 @@ dialog::backdrop{background:#10193365;backdrop-filter:blur(3px)}
 dialog h2{font-size:19px}
 dialog>.head{margin-bottom:22px}
 dialog p{margin-bottom:16px;overflow-wrap:anywhere}
+dialog .trial{margin:16px 0}
+.snapshot,.complaint{margin-bottom:16px;padding:12px;background:#f6f7fc;border-radius:10px;overflow-wrap:anywhere}
+.snapshot summary{cursor:pointer;font-size:13px;color:var(--brand)}
+.snapshot pre{max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px}
+.complaint p{margin:8px 0;white-space:pre-wrap}
+#reviewReason[hidden]{display:none}
+#reviewReason textarea{font:inherit;color:inherit;resize:vertical;width:100%;padding:10px;border:1px solid var(--rule);border-radius:9px}
+dialog .btn{max-width:100%}
 .foot{gap:12px;justify-content:flex-end;margin-top:20px}
 dl{margin:0}
 dl div{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid #f1f3f7}

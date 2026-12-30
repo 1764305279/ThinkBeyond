@@ -26,7 +26,7 @@ function useAccount(next) {
  loadDrafts()
 }
 async function startEditor() {
- if(!gift && document.documentElement.dataset.service==='yes'){
+ if(document.documentElement.dataset.service==='yes'){
   try{useAccount(await service('catalog'))}
   catch{toast('暂时无法连接，仍可使用本地规则。')}
  }
@@ -106,9 +106,18 @@ async function authenticate(f) {
    const p=copy(ctx.draft)
    p.id=uid()
    db.projects.unshift(p)
+   if(ctx.release)db.releases.unshift({...copy(ctx.release),pid:p.id})
    save()
    go('studio',p.id)
+   if(ctx.release)return review(ctx.release.id)
    if(ctx.say)$('#say').value=ctx.say
+  }else if(ctx?.report){
+   go('player',ctx.report)
+   game.exit()
+   return report(ctx.report)
+  }else if(ctx?.reviews){
+   go('mine')
+   return reviews()
   }else{
    go('home')
    $('#idea').value=ctx?.idea||''
@@ -149,7 +158,94 @@ async function accountPage(type='history',page=1) {
     <div class="push"></div>${cloud.user.role==='admin'?'<a href="/admin">管理后台</a>':''}${btn('logout','退出登录','textLink')}</div>`)
  }catch(e){toast(e.message)}
 }
+const reviewNames={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
+function reviewForm(title,content,label,send){
+ modal(title,`<form id="reviewForm">${content}<div class="error" id="err" role="alert"></div>
+  <button type="submit" class="btn primary wide">${label}</button></form>`,'reviewSheet')
+ const form=$('#reviewForm')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(form.inert)return
+  form.inert=true
+  try{
+   const message=await send(Object.fromEntries(new FormData(form)))
+   if(!form.isConnected||!$('#dialog').open)return
+   if(message){$('#dialog').close();toast(message)}
+   else await reviews()
+  }catch(e){if(form.isConnected)error(e.message)}
+  finally{form.inert=false}
+ }
+}
+function review(id){
+ const r=db.releases.find(item=>item.id===id)
+ if(!r)return toast('找不到本机发布版本。')
+ if(!cloud.user){
+  loginContext={draft:db.projects.find(p=>p.id===r.pid),release:r}
+  return login()
+ }
+ if(!cloud.demo&&cloud.user.role==='admin')return modal('请使用创作者账号', '<p>管理员负责审核。请用独立的创作者账号创作和送审。</p>')
+ const {v,title,intro,allow,cfg,ui}=r
+ const owner=cloud.user.id
+ reviewForm('提交在线审核',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div>
+  <div><b>${esc(title)} · v${v}</b><p>${esc(desc(cfg))} · ${allow?'允许二创':'仅游玩'}</p></div></div>
+  <p>${esc(intro)}</p>${lineage(r)}
+  <label>公开署名<input name="author" maxlength="24" required value="${esc(r.author)}"></label>
+  <p class="disclaimer">只上传这一版的名称、简介、署名、规则、界面、二创许可和来源。审核通过后，任何拿到链接的人都能打开。草稿和对话保留在本机。</p>
+  ${btn('reviews','查看审核记录','textLink')}`,'确认送审',async({author})=>{
+   await service('reviews',{owner,release:{id,v,title,intro,author,allow,cfg,ui,source:r.line.at(-1)?.id}})
+  })
+}
+let reviewRequest=0
+async function reviews(page=1){
+ if(!cloud.user){loginContext={reviews:true};return login()}
+ const request=++reviewRequest, owner=cloud.user.id
+ modal('审核记录','<p role="status">正在读取审核结果…</p>','reviewSheet')
+ const loading=$('#dialog [role=status]')
+ try{
+  const data=await service('reviews?size=6&page='+(Number(page)||1))
+  if(request!==reviewRequest||!loading.isConnected||!$('#dialog').open||cloud.user?.id!==owner)return
+  const rows=data.rows.map(r=>{
+   const local=db.releases.find(item=>item.id===r.release)
+   const edit=local&&['rejected','removed','withdrawn'].includes(r.status)
+   return `<section class="reviewRow"><div class="row"><b>${esc(r.title)} · v${r.v}</b><span class="reviewState ${r.status}">${reviewNames[r.status]}</span></div>
+    <small>#${r.id} · ${recordDate(r.created)} 送审</small>
+    ${r.reason?'<p class="reason">'+esc(r.reason)+'</p>':''}
+    ${edit?'<p>修改草稿后请重新试玩、发布并送审新版本。</p>':''}
+    <div class="accountLinks">
+    ${r.url?`<a class="btn" target="_blank" rel="noopener" href="${esc(r.url)}">打开分享页</a>${btn('copyLink','复制链接','btn',r.url)}`:''}
+    ${edit?btn('open','编辑草稿','btn',local.pid):''}
+    ${['pending','approved'].includes(r.status)?btn('withdraw','撤回','textLink',r.id+'-'+r.status):''}
+    </div></section>`
+  }).join('')
+  modal('审核记录',`<p class="disclaimer">在线分享仅限通过审核的版本。本机发布记录和导出文件不受影响。</p>
+   ${rows||'<p>还没有送审作品。在「发布记录」打开版本，选择「提交在线审核」。</p>'}
+   <div class="accountLinks">${btn('reviews','刷新','textLink',data.page)}<div class="push"></div>
+    ${data.page>1?btn('reviews','上一页','textLink',data.page-1):''}
+    ${data.total>data.page*data.size?btn('reviews','下一页','textLink',data.page+1):''}</div>`,'reviewSheet')
+ }catch(e){if(loading.isConnected)loading.textContent=e.message}
+}
+async function copyLink(path){
+ const url=new URL(path,location.origin).href
+ try{await navigator.clipboard.writeText(url);toast('已复制分享链接。')}
+ catch{modal('复制分享链接',`<label>请手动复制<input readonly value="${esc(url)}"></label>`);$('#dialog input').select()}
+}
+function withdraw(key){
+ const [id,status]=key.split('-'),owner=cloud.user.id
+ reviewForm('撤回版本 #'+id,'<p>撤回后将停止审核或关闭在线链接。本机版本仍保留，再次送审需要发布新版本。</p>','确认撤回',
+  async()=>{await service('reviews/withdraw',{owner,id:+id,status})})
+}
+function report(id){
+ if(!cloud.user){loginContext={report:id};return login()}
+ const owner=cloud.user.id
+ reviewForm('举报这个版本',`<p>${esc(gift.title)} · v${gift.v}</p>
+  <label>问题说明<textarea name="reason" rows="4" required minlength="2" maxlength="240" placeholder="请说明问题出现的位置和具体内容"></textarea></label>
+  <p class="disclaimer">仅管理员可查看说明。请勿填写个人联系方式。</p>`,'提交举报',async({reason})=>{
+   const result=await service('reviews/report',{owner,id,reason})
+   return result.duplicate?'你已举报过此版本。':'已提交举报，感谢反馈。'
+  })
+}
 const serviceActions={
+ review,reviews,report,withdraw,copyLink,
  modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
  historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
  async logout(){

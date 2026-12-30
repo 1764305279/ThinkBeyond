@@ -25,6 +25,19 @@
 .wallet{overflow-wrap:anywhere;color:#cfdbff}
 .wallet p{font-size:13px;margin:4px 0 16px}
 .wallet+.filters{margin-bottom:15px}
+.reviewRow{padding:15px 0;border-bottom:1px solid #9da7ce33;overflow-wrap:anywhere}
+.reviewRow .row,.reviewRow .accountLinks{flex-wrap:wrap;gap:9px;margin-top:6px}
+.reviewRow .row b{flex:1;min-width:100px}
+.reviewRow p,.reviewRow small{margin:4px 0;font-size:13px}
+.reviewRow .reason{color:#ffc6a9;white-space:pre-wrap}
+.reviewState{color:#ffda97;background:#ffb76115;padding:4px 9px;border-radius:8px;font-size:12px}
+.reviewState.approved{color:#92f4ce;background:#48dcab15}
+.reviewState.rejected,.reviewState.removed{color:#ffb9bc;background:#ff656b1a}
+.reviewState.withdrawn{color:#c3cce1;background:#9da7ce15}
+.reviewSheet .reviewRow a{color:inherit}
+.reviewSheet p{overflow-wrap:anywhere}
+.reportLink{margin-top:18px;color:#afbad1;font-size:13px}
+.reviewSheet .accountLinks .btn{min-height:36px;font-size:13px;padding:7px 12px}
 .receipt{display:block;margin:0 0 8px 30px;font-size:12px;overflow-wrap:anywhere}
 dialog a.btn{text-decoration:none}
 #accountForm .btn+.btn{margin-top:10px}

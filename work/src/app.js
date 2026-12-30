@@ -1,5 +1,5 @@
 const gift=JSON.parse($('#gift').textContent)
-const guestKey='weftarc.ui.2'+(gift?'.guest.'+gift.id:'')
+const guestKey='weftarc.ui.2'+(gift&&document.documentElement.dataset.service!=='yes'?'.guest.'+gift.id:'')
 let dbkey=guestKey,me=gift?'访客小梭':'星野'
 const empty=()=>({projects:[],releases:[],stats:{}})
 let db=empty(),volatile=false
@@ -68,7 +68,7 @@ function discover(){
 function mine(){
  const arr=library==='releases'?db.releases:db.projects.filter(p=>library==='all'||p.line.length)
  return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>我的作品</h1>${btn('home',icon('plus')+'新建游戏','btn primary')}</div>
- <div class="filters">${Object.entries({all:'全部草稿',forks:'我的二创',releases:'发布记录'}).map(([k,t])=>btn('library',t,k===library?'on':'',k)).join('')}</div>
+ <div class="filters">${Object.entries({all:'全部草稿',forks:'我的二创',releases:'发布记录'}).map(([k,t])=>btn('library',t,k===library?'on':'',k)).join('')}${cloud?btn('reviews','审核记录'):''}</div>
  ${arr.length?library==='releases'?`<div class="listing">${arr.map(r=>`<div class="ver"><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(desc(r.cfg))} · ${r.allow?'可二创':'仅游玩'}</p></div>${btn('play','查看版本','btn',r.id)}</div>`).join('')}</div>`:cards(arr,true):blank('这里还没有作品',library==='forks'?'去发现页，选择一款允许二创的游戏。':'从一句话开始，做一款可以分享的小游戏。',library==='forks'?'discover':'home',library==='forks'?'发现游戏':'开始创作')}</main>${minor()}`
 }
 const identity=r=>`<span class="by">${avatar(r.avatar)}${esc(r.author)}</span>`
@@ -90,6 +90,8 @@ function player(){
  ${r.allow?btn('remix',icon('branch')+'二创这个版本','btn primary wide',r.id):`<div class="locked">${icon('lock',16)}作者设置为仅游玩</div>`}
  ${r.allow?'<small class="footnote">保留原作署名，在独立副本中修改</small>':''}
  ${db.releases.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+'导出游玩页','btn',r.id)}${btn('open','编辑草稿','btn',r.pid)}</div>`:''}
+ ${cloud&&db.releases.includes(r)?btn('review','提交在线审核','btn wide',r.id):''}
+ ${cloud&&r===gift?btn('report','举报这个版本','textLink reportLink',r.id):''}
  ${lineage(r)}</aside></div>
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }
