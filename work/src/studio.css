@@ -10,6 +10,16 @@
 .workbench{display:grid;grid-template-columns:clamp(344px,28%,472px) minmax(0,1fr);min-height:0;flex:1}
 .assistant,.preview{display:flex;min-height:0;min-width:0;flex-direction:column}
 .assistant{background:#10131d;border-right:1px solid var(--bd)}
+#chatPanel{display:flex;flex-direction:column;min-height:0;flex:1}
+.studio [hidden]{display:none!important}
+.paramReview{border:1px solid #3e4b70;border-radius:12px;padding:12px 14px;background:#191f31;color:#dae2ff;font-size:14px}
+.paramReview p{line-height:1.6;margin:6px 0 0;white-space:pre-line}
+.discard{color:#bdcaff;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.tabs .pending:before{content:'';width:7px;height:7px;border-radius:50%;background:#ffce85}
+.stopTest{display:none;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 8px;color:#ffd1cd;font-size:14px}
+.stopTest:before{content:'';height:10px;width:10px;background:currentColor;border-radius:2px}
+.preview:has(.board.active) .stopTest{display:inline-flex}
+@media(max-width:375px){.preview .boardBar b svg{display:none}.preview .boardBar.bar{gap:4px;padding:0 8px}}
 .tabs{height:56px;min-height:56px;justify-content:space-around;gap:12px;border-bottom:1px solid var(--bd);padding:0 20px}
 .tabs button{height:100%;font-size:14px;gap:7px;flex:1}
 .tabs .sel{color:#c5cfff}

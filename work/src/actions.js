@@ -18,7 +18,67 @@ function modal(title,body,cls=''){
 function help(){
  modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>时长 10 至 120 秒，生命 1 至 9 条，目标 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>发布与二创</h3><p>可提交至本机发现页，导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">这是离线演示。仅匹配部分中文关键词，未识别内容可能被忽略，请核对预览。没有接入大模型、线上账号、审核或服务器。草稿仅保存在当前浏览器，清除数据可能导致丢失。</p></div>`)
 }
-function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
+function error(msg){
+ const b=$('dialog[open] #err')||$(screen==='studio'&&tab==='params'?'#paramError':'#err')
+ if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
+}
+
+// Keep unsent form values out of the project, release snapshots and local storage.
+const pendingInputs=new WeakMap()
+function showPanel(next){
+ game.blur()
+ tab=next
+ $('#chatPanel').hidden=next!=='chat'
+ $('#params').hidden=next!=='params'
+ for(const b of document.querySelectorAll('.assistant .tabs button')){
+  const selected=b.dataset.a===next
+  b.classList.toggle('sel',selected)
+  b.setAttribute('aria-pressed',String(selected))
+ }
+ const log=$('.chatlog')
+ if(next==='chat'&&!log.dataset.opened){log.scrollTop=log.scrollHeight;log.dataset.opened='true'}
+}
+function paramCandidate(){
+ const c={...newest(project())}
+ for(const [k,v] of new FormData($('#params')))c[k]=typeof defaults[k]==='number'?+v:v
+ return c
+}
+function rememberInputs(){
+ const form=$('#params'),old=newest(project()),fields=form.elements
+ for(const k of ['item','target'])fields.namedItem(k).disabled=fields.mode.value==='avoid'
+ const values=Object.fromEntries(Object.keys(labels).map(k=>[k,fields.namedItem(k).value]))
+ const dirty=Object.keys(values).some(k=>values[k]!==String(old[k]))
+ const text=$('#say').value
+ if(text||dirty)pendingInputs.set(old,{text,values})
+ else pendingInputs.delete(old)
+ $('.paramReview').hidden=!dirty
+ $('.tabs [data-a="params"]').classList.toggle('pending',dirty)
+ if(dirty){
+  const c=paramCandidate()
+  const changes=diff(old,c).map(k=>labels[k]+' '+pick(old,k)+' → '+(values[k]?pick(c,k):'待填写'))
+  $('#paramDiff').textContent=changes.join('\n')||'躲避玩法不使用收集目标。'
+ }
+}
+function restoreInputs(){
+ const pending=pendingInputs.get(newest(project()))
+ if(pending){
+  $('#say').value=pending.text
+  for(const [key,value] of Object.entries(pending.values||{}))$('#params').elements.namedItem(key).value=value
+ }
+ rememberInputs()
+}
+function canChange(from){
+ if(game.active){
+  game.blur()
+  error('请先停止试玩，再应用修改。当前进度已暂停。')
+  return false
+ }
+ if(from!=='params'&&!$('.paramReview').hidden){
+  error('参数还未应用。请先到「参数调节」应用或放弃修改。')
+  return false
+ }
+ return true
+}
 function makeProject(q,c,r=null){
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
  const title=r?(r.title.slice(0,16)+' · 新篇'):names[c.theme]
@@ -27,10 +87,14 @@ function makeProject(q,c,r=null){
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note){
+function change(q,c,note,from='chat'){
+ if(!canChange(from))return
  const p=project(),old=newest(p)
  if(!diff(old,c).length)return error('当前版本已经是这组参数。可以更换场景、玩法或目标。')
+ const text=$('#say').value
+ pendingInputs.delete(old)
  p.versions.unshift({q,cfg:copy(c),note:note||explain(c,old)})
+ if(from!=='chat'&&text)pendingInputs.set(newest(p),{text})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
@@ -95,11 +159,16 @@ const actions={
  play(id){go('player',id)},open(id){go('studio',id)},remix(id){remix(lookup(id))},
  forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#err').textContent=''},
  run(){game.start()},pause(){game.pause()},restart(){game.restart()},
+ stop(){game.stop();$('#paramError').textContent='';$('#err').textContent=''},
  async full(){try{if(document.fullscreenElement)return await document.exitFullscreen();await $('#board').requestFullscreen()}catch{toast('当前窗口不支持全屏，请使用浏览器放大。')}},
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
- chat(){if(tab!=='chat'){tab='chat';render(false)}},params(){if(tab!=='params'){tab='params';render(false)}},
- suggest(id){$('#say').value=examples[id];$('#say').focus();$('#err').textContent=''},
- history:versions,restore(i){const p=project(),c=p.versions[i].cfg;$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),c,'已恢复设置。'+explain(c))},
+ chat(){showPanel('chat')},params(){showPanel('params')},
+ discardParams(){
+  $('#params').reset();$('#paramError').textContent='';$('#err').textContent=''
+  rememberInputs();$('#params').elements.theme.focus()
+ },
+ suggest(id){$('#say').value=examples[id];$('#say').focus();$('#err').textContent='';rememberInputs()},
+ history:versions,restore(i){const p=project(),c=p.versions[i].cfg;$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),c,'已恢复设置。'+explain(c),'restore')},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
  cancel(){$('#dialog').close()}
@@ -109,11 +178,16 @@ document.addEventListener('click',e=>{
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
+document.addEventListener('focusin',e=>{if(e.target.closest('.assistant'))game?.blur()})
 document.addEventListener('input',e=>{
  if(e.target.id==='search'){search=e.target.value;$('#results').innerHTML=results()}
- if(e.target.id==='say')game?.blur()
+ if(e.target.closest('.assistant')){
+  game?.blur()
+  $('#paramError').textContent='';$('#err').textContent=''
+  rememberInputs()
+  return
+ }
  const n=e.target.closest('form,#app')?.querySelector('#err');if(n)n.textContent=''
- if(e.target.name==='mode'&&e.target.form){for(let k of ['item','target'])e.target.form.elements[k].disabled=e.target.value==='avoid'}
 })
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.key!=='Enter'||e.shiftKey)return
@@ -125,7 +199,7 @@ document.addEventListener('submit',e=>{
  if(f.id==='publishForm')submitRelease(f)
  if(f.id==='rename'){
    const s=o.get('title').trim();if(!s)return error('名称不能为空。')
-   project().title=s;save();render(false)
+   project().title=s;save();$('.projectName strong').textContent=s;$('#dialog').close()
  }
  if(f.id==='fork'){
    const r=lookup(f.dataset.id);if(!r?.allow)return
@@ -135,11 +209,10 @@ document.addEventListener('submit',e=>{
    makeProject(q||`基于《${r.title}》创建副本`,cfg,r)
  }
  if(f.id==='params'){
-   const c={...newest(project())}
-   for(const [k,v] of o)c[k]=typeof defaults[k]==='number'?+v:v
+   const c=paramCandidate()
    const problem=validate(c)
    if(problem)return error(problem)
-   change('手动调整游戏参数',c)
+   change('手动调整游戏参数',c,null,'params')
  }
 })
 render()

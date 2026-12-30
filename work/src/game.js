@@ -44,7 +44,8 @@ function mountGame(c,onStart){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set()
- let session=null,status='new',raf,prev,touch=null
+ let session=null,status='new',raf,prev,touch=null,pointerId=null
+ const setStatus=text=>{const label=$('#testStatus');if(label)label.textContent=text}
  let particles=[],shake=0
  // The cover is decorative. Starting a game replaces it with a Rust snapshot.
  const cover=tap
@@ -56,12 +57,18 @@ function mountGame(c,onStart){
  }
  function clearInput(){
   keys.clear();touch=null
+  if(pointerId!==null&&canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId)
+  pointerId=null
  }
  function release(){
   cancelAnimationFrame(raf)
   clearInput()
   session?.free()
   session=null
+  window.removeEventListener('keydown',down)
+  window.removeEventListener('keyup',up)
+  window.removeEventListener('blur',blur)
+  document.removeEventListener('visibilitychange',blur)
  }
  function drawSprite(k,a,b,s=3,r=0){
    const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
@@ -111,7 +118,7 @@ function mountGame(c,onStart){
  }
  function finish(){
    const {time:t,hp,count}=state,won=state.outcome==='won'
-   status='over';release()
+   status='over';release();setStatus('本局结束')
    $('#curtain').className='curtain dark';$('#curtain').innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${tap?'点亮':'收集'} ${count} / ${c.target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div><button class="btn white" data-a="run">${icon('reset')}再玩一次</button>`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
@@ -134,9 +141,13 @@ function mountGame(c,onStart){
    session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
    present(session.snapshot())
    if(!session)return
+   window.addEventListener('keydown',down)
+   window.addEventListener('keyup',up)
+   window.addEventListener('blur',blur)
+   document.addEventListener('visibilitychange',blur)
    onStart?.()
   }
-  status='run';prev=performance.now()
+  status='run';prev=performance.now();setStatus('游玩中')
   $('#curtain').className='curtain hidden'
   $('#board').classList.add('active')
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
@@ -144,7 +155,7 @@ function mountGame(c,onStart){
  function pause(){
    if(status==='pause'){start();return}
    if(status!=='run')return
-   status='pause';cancelAnimationFrame(raf);clearInput()
+   status='pause';cancelAnimationFrame(raf);clearInput();setStatus('已暂停')
    $('#curtain').className='curtain dark'
    $('#curtain').innerHTML=`<div class="result"><h2>已暂停</h2></div><button class="btn white" data-a="run">${icon('play')}继续游戏</button>`
  }
@@ -158,10 +169,12 @@ function mountGame(c,onStart){
     const {x,y}=point(e)
     present(session.tap(x,y))
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e)}
+   else if(pointerId===null){pointerId=e.pointerId;canvas.setPointerCapture(pointerId);touch=point(e)}
  }
- canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
- canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
+ canvas.onpointermove=e=>{if(touch&&e.pointerId===pointerId)touch=point(e)}
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+   if(e.pointerId===pointerId){touch=null;pointerId=null}
+ }
  const down=e=>{
    if(e.target.matches('input,textarea,select,button')||$('#dialog').open)return
    if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){e.preventDefault();if(!e.repeat)pause();return}
@@ -169,21 +182,24 @@ function mountGame(c,onStart){
  }
  const up=e=>keys.delete(e.key)
  const blur=()=>{if(status==='run')pause()}
- window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
- document.addEventListener('visibilitychange',blur)
  paint()
  game={start,pause,blur,
+  get active(){return session!==null},
+  stop(){
+   if(status==='destroyed'||status==='new')return
+   game.destroy()
+   $('#board').outerHTML=board(c,true)
+   mountGame(c)
+   setStatus('预览就绪')
+   $('[data-a="run"]').focus({preventScroll:true})
+  },
   restart(){
    if(status==='destroyed')return
    status='over';start()
   },
   destroy(){
    status='destroyed';release()
-   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
-   window.removeEventListener('keydown',down)
-   window.removeEventListener('keyup',up)
-   window.removeEventListener('blur',blur)
-   document.removeEventListener('visibilitychange',blur)
+   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
   }
  }
 }
