@@ -2,6 +2,7 @@
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
 pub mod heist;
+pub mod hotpot;
 pub mod model;
 pub mod render;
 pub mod sausage;

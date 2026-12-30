@@ -108,7 +108,7 @@ impl Actor {
         }
     }
 
-    fn advance(&mut self, dt: f64, dx: i32, jump: bool, floors: &[Platform]) {
+    pub(crate) fn advance(&mut self, dt: f64, dx: i32, jump: bool, floors: &[Platform]) {
         self.inv = (self.inv - dt).max(0.);
         if jump && !self.jump_held {
             self.buffer = 0.12;
@@ -172,7 +172,7 @@ impl Actor {
         self.grounded && (self.x - x).abs() <= radius && (self.y - y).abs() < EPS
     }
 
-    fn respawn(&mut self) {
+    pub(crate) fn respawn(&mut self) {
         let held = self.jump_held;
         *self = Self::new(self.start.x, self.start.y);
         self.jump_held = held;

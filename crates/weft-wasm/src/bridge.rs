@@ -3,6 +3,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
 use weft_engine::heist::{Command, Heist};
+use weft_engine::hotpot::Kitchen;
 use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
 use weft_engine::sausage::{Defense, Order};
@@ -137,6 +138,14 @@ enum Request {
         id: u32,
         action: Action,
     },
+    NewKitchen {
+        level: u8,
+    },
+    KitchenStep {
+        id: u32,
+        dt: f64,
+        input: [(i32, bool); 2],
+    },
     NewFlight {
         players: u8,
         seed: u32,
@@ -258,6 +267,7 @@ pub struct Bridge {
     snack_defenses: BTreeMap<u32, SnackDefense>,
     heists: BTreeMap<u32, Heist>,
     villages: BTreeMap<u32, Village>,
+    kitchens: BTreeMap<u32, Kitchen>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -542,6 +552,17 @@ impl Bridge {
                 village.apply(action)?;
                 encode(village)
             }
+            Request::NewKitchen { level } => {
+                let game = Kitchen::new(level).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.kitchens.insert(self.serial, game);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::KitchenStep { id, dt, input } => {
+                let game = self.kitchens.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -600,6 +621,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.kitchens.remove(&id);
                 self.villages.remove(&id);
                 self.heists.remove(&id);
                 self.snack_defenses.remove(&id);

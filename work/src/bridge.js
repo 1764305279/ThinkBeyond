@@ -96,6 +96,14 @@ function createWeft(base64) {
         free: () => checked({op: 'free', id})
       }
     },
+    newKitchen(level) {
+      const {id} = checked({op: "newKitchen", level})
+      return {
+        step: (dt = 0, dx = 0, jump = false, dx2 = 0, jump2 = false) =>
+          checked({op: "kitchenStep", id, dt, input: [[dx, jump], [dx2, jump2]]}),
+        free: () => checked({op: "free", id})
+      }
+    },
     newCloud(level, ordeal, seed) {
       const {id} = checked({op: 'newCloud', level, ordeal, seed: seed >>> 0})
       return {
