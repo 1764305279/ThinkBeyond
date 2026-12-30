@@ -260,6 +260,9 @@ test('creator chooses model through login, updates and remixes with server price
   await p.waitForSelector('.receipt:has-text("3 积分")')
   assert.equal(store.account(1).balance,117)
   await p.selectOption('.modelSelector','2')
+  await p.fill('#say','做一个双人对战游戏')
+  await press(p,'send')
+  await p.waitForSelector('#err:has-text("双人对战使用本地规则")')
   const submitted=[]
   p.on('request',req=>{if(req.url().endsWith('/generate'))submitted.push(req.method())})
   for(const text of ['横版跳跃，收集星星','霓虹城市躲机关','森林双人闯关，60 秒过两关，5 条命']){

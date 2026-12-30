@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use weft_engine::Game;
 use weft_engine::bubble::Input as BubbleInput;
 use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
+use weft_engine::duel::{Duel, Input as DuelInput};
 use weft_engine::heist::{Command, Heist};
 use weft_engine::hotpot::Kitchen;
 use weft_engine::model::{self, Model};
@@ -24,7 +25,7 @@ use weft_engine::{
     overtime::{Input, Overtime},
 };
 use weft_spec::Scene3dSpec;
-use weft_spec::{GameSpec, Mode, SceneSpec};
+use weft_spec::{DuelSpec, GameSpec, Mode, SceneSpec};
 use weft_spec::{ModelRef, ModelView};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -80,6 +81,21 @@ enum Request {
     },
     NewScene {
         cfg: SceneSpec,
+    },
+    ValidateDuel {
+        cfg: DuelSpec,
+    },
+    DecodeDuel {
+        text: String,
+        #[serde(default)]
+        old: DuelSpec,
+    },
+    NewDuel {
+        cfg: DuelSpec,
+    },
+    Duel {
+        id: u32,
+        inputs: [DuelInput; 2],
     },
     Decode {
         text: String,
@@ -307,6 +323,7 @@ enum Session {
     Turtle(Box<Race>),
     Classic(Box<Game>),
     Scene(SceneGame),
+    Duel(Duel),
 }
 
 impl Session {
@@ -317,6 +334,7 @@ impl Session {
             Self::Turtle(game) => encode(game.snapshot()),
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
+            Self::Duel(game) => encode(game.snapshot()),
         }
     }
 }
@@ -469,6 +487,25 @@ impl Bridge {
                 encode(json!({ "error": "" }))
             }
             Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
+            Request::ValidateDuel { cfg } => {
+                weft_rules::validate_duel(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::DecodeDuel { text, old } => {
+                let cfg = weft_rules::decode_duel(&text, &old)?;
+                encode(json!({ "cfg": cfg, "error": "" }))
+            }
+            Request::NewDuel { cfg } => {
+                weft_rules::validate_duel(&cfg)?;
+                self.insert(Session::Duel(Duel::new(cfg)))
+            }
+            Request::Duel { id, inputs } => {
+                let Session::Duel(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.step(inputs);
+                encode(game.snapshot())
+            }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))

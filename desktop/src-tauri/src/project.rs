@@ -4,13 +4,14 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{GameSpec, Scene3dSpec, SceneSpec};
+use weft_spec::{DuelSpec, GameSpec, Scene3dSpec, SceneSpec};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
 pub(crate) enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
+    Duel(DuelSpec),
     Spatial(Scene3dSpec),
 }
 
@@ -19,6 +20,7 @@ impl Revision {
         let valid = match self {
             Self::Legacy(spec) => weft_rules::validate(spec).is_ok(),
             Self::Scene(spec) => weft_engine::scene::validate(spec).is_ok(),
+            Self::Duel(spec) => weft_rules::validate_duel(spec).is_ok(),
             Self::Spatial(spec) => weft_engine::spatial::validate(spec).is_ok(),
         };
         valid.then_some(()).ok_or("游戏规则、场景或资源版本无效。")
@@ -185,6 +187,15 @@ mod tests {
 
     fn decode(doc: &Value) -> Result<Project> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn duel_round_trips_with_legacy_revisions_and_rejects_invalid_health() {
+        let mut doc = sample();
+        doc["versions"][1] = json!({"mode":"duel", "time":60, "hp":150});
+        assert_eq!(json!(decode(&doc).unwrap()), doc);
+        doc["versions"][1]["hp"] = json!(0);
+        assert!(decode(&doc).is_err());
     }
 
     #[test]

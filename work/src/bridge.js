@@ -55,7 +55,8 @@ function createWeft(base64) {
     },
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
-    validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
+    validate: cfg => call({op: cfg?.mode==='duel'?'validateDuel':cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
     newStarfall(level) {
       const {id} = checked({op: 'newStarfall', level})
       return {
@@ -175,11 +176,12 @@ function createWeft(base64) {
       }
     },
     newGame(cfg, seed) {
-      const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
+      const {id} = checked(cfg?.mode==='duel' ? {op:'newDuel',cfg} : cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
         bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
+        duel: inputs => checked({op: 'duel', id, inputs}),
         platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
           checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),

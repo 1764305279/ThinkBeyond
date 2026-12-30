@@ -3,6 +3,7 @@
 
 pub mod bubble;
 pub mod dive;
+pub mod duel;
 pub mod heist;
 pub mod hotpot;
 pub mod model;

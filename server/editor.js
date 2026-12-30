@@ -279,6 +279,7 @@ async function submitIdea(prompt,kind,source=null) {
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
  const forced=kind==='create'?$('#mode').value:''
  const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
+ if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
   return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')

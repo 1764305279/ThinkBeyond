@@ -114,24 +114,29 @@ fn normalize_quantities(mut q: &str) -> String {
     out
 }
 
-fn chinese_integer(s: &str) -> usize {
+pub(super) fn chinese_digit(s: &str) -> Option<i32> {
+    match s {
+        "零" => Some(0),
+        "一" => Some(1),
+        "二" | "两" => Some(2),
+        "三" => Some(3),
+        "四" => Some(4),
+        "五" => Some(5),
+        "六" => Some(6),
+        "七" => Some(7),
+        "八" => Some(8),
+        "九" => Some(9),
+        _ => None,
+    }
+}
+
+fn chinese_integer(s: &str) -> i32 {
     // The original templates accept Chinese values below 100. An out-of-range
     // sentinel goes through the ordinary field-specific validation feedback.
     if s.contains('百') || s.chars().count() > 3 {
         return 999;
     }
-    let digit = |v: &str| match v {
-        "一" => 1,
-        "二" | "两" => 2,
-        "三" => 3,
-        "四" => 4,
-        "五" => 5,
-        "六" => 6,
-        "七" => 7,
-        "八" => 8,
-        "九" => 9,
-        _ => 0,
-    };
+    let digit = |v: &str| chinese_digit(v).unwrap_or(0);
     match s.split_once('十') {
         Some((left, right)) => (if left.is_empty() { 1 } else { digit(left) }) * 10 + digit(right),
         None => digit(s),
