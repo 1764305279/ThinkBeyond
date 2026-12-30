@@ -16,15 +16,23 @@ function createWeft(base64) {
     if (reply?.error) throw new Error(reply.error)
     return reply
   }
+  function specRequest(op, cfg, seed) {
+    if (cfg?.mode === 'scene') return {op: op + 'Scene', cfg}
+    if (cfg?.mode === 'duel') return {op: op + 'Duel', cfg}
+    if (op === 'new') return {op: 'newGame', cfg, seed: seed >>> 0}
+    return {op, cfg}
+  }
   return Object.freeze({
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
-    validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
+    validate: cfg => call(specRequest('validate', cfg)).error,
     newGame(cfg, seed) {
-      const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
+      const {id} = checked(specRequest('new', cfg, seed))
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
+        duel: inputs => checked({op: 'duel', id, inputs}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         free: () => checked({op: 'free', id})
       }

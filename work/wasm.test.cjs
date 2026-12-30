@@ -84,6 +84,42 @@ test('scene requests validate references, preserve edits and execute the same ta
   for(const text of ['集齐12把钥匙开门','集齐2.5把钥匙开门','集齐三把钥匙开门并联机'])assert.ok(parseScene(text,base).error)
 })
 
+test('two local fighters replay the same inputs through the embedded engine', () => {
+  const base = weft.decodeDuel('做一个双人对战游戏，限时 60 秒，每人 100 点生命值')
+  assert.deepEqual(base, {cfg: {mode: 'duel', time: 60, hp: 100}, error: ''})
+  const {cfg} = weft.decodeDuel('血量改为 18 点', base.cfg)
+  assert.equal(weft.validate(cfg), '')
+  assert.equal(base.cfg.hp, 100)
+  for (const invalid of [{...cfg, hp: 0}, {...cfg, time: 1}, {...cfg, target: 1}]) {
+    assert.ok(weft.validate(invalid))
+    assert.throws(() => weft.newGame(invalid))
+  }
+
+  const game = weft.newGame(cfg), replay = weft.newGame(cfg)
+  try {
+    const start = game.snapshot()
+    assert.deepEqual(start.fighters.map(f => f.hp), [18, 18])
+    assert.throws(() => game.duel([{}]))
+    assert.throws(() => game.step(1 / 60, 0, 0, null))
+    assert.throws(() => game.tap(0, 0))
+    assert.deepEqual(game.snapshot(), start)
+    let state = start
+    for (let i = 0; i < 60 && state.outcome === 'running'; i++) {
+      const inputs = [{skill: i === 0}, {dx: -1}]
+      state = game.duel(inputs)
+      assert.deepEqual(replay.duel(inputs), state)
+    }
+    assert.equal(state.outcome, 'p1')
+    assert.equal(state.fighters[1].pose, 'ko')
+    assert.equal(state.events[0].blocked, false)
+    assert.deepEqual(game.snapshot(), state)
+  } finally {
+    game.free()
+    replay.free()
+  }
+  assert.throws(() => game.duel([{}, {}]), /重新开始/)
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

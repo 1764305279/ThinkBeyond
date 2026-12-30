@@ -40,6 +40,26 @@ wire_enum!(EntityKind {
 wire_enum!(TapAction { Take, Light, Win });
 wire_enum!(CountAction { Activate });
 
+wire_enum!(DuelMode { Duel });
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DuelSpec {
+    pub mode: DuelMode,
+    pub time: i32,
+    pub hp: i32,
+}
+
+impl Default for DuelSpec {
+    fn default() -> Self {
+        Self {
+            mode: DuelMode::Duel,
+            time: 60,
+            hp: 100,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SceneSpec {

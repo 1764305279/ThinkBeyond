@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::duel::{Duel, Input};
 use weft_engine::scene::{self, SceneGame};
-use weft_spec::{GameSpec, Mode, SceneSpec};
+use weft_spec::{DuelSpec, GameSpec, Mode, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -27,6 +28,21 @@ enum Request {
     },
     NewScene {
         cfg: SceneSpec,
+    },
+    ValidateDuel {
+        cfg: DuelSpec,
+    },
+    DecodeDuel {
+        text: String,
+        #[serde(default)]
+        old: DuelSpec,
+    },
+    NewDuel {
+        cfg: DuelSpec,
+    },
+    Duel {
+        id: u32,
+        inputs: [Input; 2],
     },
     Decode {
         text: String,
@@ -60,6 +76,7 @@ enum Request {
 enum Session {
     Classic(Game),
     Scene(SceneGame),
+    Duel(Duel),
 }
 
 impl Session {
@@ -67,6 +84,7 @@ impl Session {
         match self {
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
+            Self::Duel(game) => encode(game.snapshot()),
         }
     }
 }
@@ -119,6 +137,25 @@ impl Bridge {
                 encode(json!({ "error": "" }))
             }
             Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
+            Request::ValidateDuel { cfg } => {
+                weft_rules::validate_duel(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::DecodeDuel { text, old } => {
+                let cfg = weft_rules::decode_duel(&text, &old)?;
+                encode(json!({ "cfg": cfg, "error": "" }))
+            }
+            Request::NewDuel { cfg } => {
+                weft_rules::validate_duel(&cfg)?;
+                self.insert(Session::Duel(Duel::new(cfg)))
+            }
+            Request::Duel { id, inputs } => {
+                let Session::Duel(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.step(inputs);
+                encode(game.snapshot())
+            }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
@@ -139,6 +176,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
                     Session::Scene(g) => g.step(dt),
+                    Session::Duel(_) => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }
@@ -147,6 +185,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.tap(x, y),
                     Session::Scene(g) => g.tap(x, y),
+                    Session::Duel(_) => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }
