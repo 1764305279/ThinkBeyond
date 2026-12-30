@@ -122,9 +122,21 @@ test('rotating during a drag pauses and resuming does not reuse the old target',
   const {p,send,input}=await drag(t)
   await p.setViewportSize(landscape)
   await state(p,'pause')
-  await send('touchEnd')
-  await control(p,'run').tap()
+  // Resume while the first finger is still down. Ending it before resuming
+  // could clear a stale target, and a second tap would be a multi-touch gesture.
+  const canvas=p.locator('#surface')
+  assert.equal(await canvas.evaluate(el=>el.hasPointerCapture(window.dragId)),false)
+  await control(p,'run').evaluate(button=>button.click())
   await state(p,'run')
+  assert.equal(await input(),null)
+  await send('touchEnd')
+
+  // A fresh drag must use the playfield's new landscape coordinates.
+  const box=await canvas.boundingBox()
+  await send('touchStart',{id:2,x:box.x+box.width*.75,y:box.y+box.height/2})
+  const next=await input()
+  assert.ok(Math.abs(next.x-720)<1&&Math.abs(next.y-270)<1)
+  await send('touchEnd')
   assert.equal(await input(),null)
 })
 

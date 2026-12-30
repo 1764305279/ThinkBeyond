@@ -27,8 +27,16 @@ async function player(t, options={}, file=url, browser=null) {
   t.after(()=>assert.deepEqual(faults,[]))
   await p.context().setOffline(true)
   p.setDefaultTimeout(4000)
-  await p.goto(file)
+  await p.goto(file,{timeout:30000})
   return p
+}
+
+// These tests drive clicks, not elapsed time. Keep slow host frames from
+// triggering the engine's background-pause guard between pointer events.
+async function freezePlayClock(p){
+  const time=new Date('2026-01-01T00:00:00Z')
+  await p.clock.install({time})
+  await p.clock.pauseAt(new Date(time.getTime()+60000))
 }
 
 test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
@@ -141,6 +149,7 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
 
 test('editing the room into a rescue game preserves IDs, playability and the original revision',async t=>{
   const p=await player(t,{reducedMotion:'reduce'})
+  await freezePlayClock(p)
   await p.fill('#idea','集齐三把钥匙开门')
   await p.click('[data-a=create]')
   const room=await p.evaluate(()=>newest(project()))
@@ -189,9 +198,7 @@ test('editing the room into a rescue game preserves IDs, playability and the ori
 
 test('scene timeout, pause and restart restore the original objects and leave the draft untouched',async t=>{
   const p=await player(t,{reducedMotion:'reduce'})
-  // Keep browser startup and input latency out of the simulated frame intervals.
-  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
-  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await freezePlayClock(p)
   await p.fill('#idea','点亮两座灯塔后出现救援船，限时10秒')
   await p.click('[data-a=create]')
   const before=await p.evaluate(()=>project())
@@ -501,7 +508,9 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
   const browser=author.context().browser()
   const touch={hasTouch:true,viewport:{width:844,height:390},reducedMotion:'reduce'}
   const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
+  const frozen=new WeakSet()
   const tryGame=async (p,target)=>{
+    if(!frozen.has(p)){await freezePlayClock(p);frozen.add(p)}
     await click(p,'run')
     await p.waitForSelector('#board[data-state=run]')
     assert.equal(await p.innerText('#score'),'0 / '+target)
