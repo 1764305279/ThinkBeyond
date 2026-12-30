@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{DuelSpec, GameSpec, Scene3dSpec, SceneSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Scene3dSpec, SceneSpec};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
@@ -12,6 +12,7 @@ pub(crate) enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
     Duel(DuelSpec),
+    Badminton(BadmintonSpec),
     Spatial(Scene3dSpec),
 }
 
@@ -21,6 +22,7 @@ impl Revision {
             Self::Legacy(spec) => weft_rules::validate(spec).is_ok(),
             Self::Scene(spec) => weft_engine::scene::validate(spec).is_ok(),
             Self::Duel(spec) => weft_rules::validate_duel(spec).is_ok(),
+            Self::Badminton(spec) => weft_rules::validate_badminton(spec).is_ok(),
             Self::Spatial(spec) => weft_engine::spatial::validate(spec).is_ok(),
         };
         valid.then_some(()).ok_or("游戏规则、场景或资源版本无效。")
@@ -226,6 +228,18 @@ mod tests {
         assert!(decode(&doc).is_err());
         doc["versions"][1] = json!(weft_rules::spatial::preset(true));
         assert!(decode(&doc).is_ok());
+    }
+
+    #[test]
+    fn badminton_round_trips_and_validates_older_revisions() {
+        let mut doc = sample();
+        doc["versions"][1] = json!({"mode":"badminton", "players":2, "target":21});
+        assert_eq!(json!(decode(&doc).unwrap()), doc);
+        for (key, value) in [("target", 0), ("players", 3), ("time", 60)] {
+            let mut invalid = doc.clone();
+            invalid["versions"][1][key] = json!(value);
+            assert!(decode(&invalid).is_err());
+        }
     }
 
     #[test]

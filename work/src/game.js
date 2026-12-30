@@ -42,6 +42,7 @@ function fishBadge(c){
 }
 let bubblePoster
 function badgeArt(c){
+ if(isBadminton(c))return badmintonBadge()
  if(isDuel(c))return duelPoster()
  if(arcadeInfo[c.mode])return ''
  if(c.mode==='bubble'){
@@ -62,9 +63,9 @@ function board(c,studio=false){
  if(c.mode==='bubble')return bubbleBoard(c)
  if(c.mode==='chop')return fishBoard(c)
  const platform=isPlatform(c.mode)
- return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isDuel(c)?' duelBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
+ return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isBadminton(c)?' badminton':isDuel(c)?' duelBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
- ${isDuel(c)?duelOverlay():`<div class="hud">
+ ${isBadminton(c)?courtPad(c)+`<div class="hud">${courtScore(c)}</div>`:isDuel(c)?duelOverlay():`<div class="hud">
   <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
@@ -116,6 +117,7 @@ function mountGame(c,title,ui,onStart,onInput){
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const platform=isPlatform(c.mode)
  const scene=isScene(c),tap=scene||['tap','memory','mole','snake'].includes(c.mode),avoid=c.mode==='avoid'
+ const court=isBadminton(c)?mountCourt(board,c):null
  const target=scene?sceneGoal(c).value:c.target
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -143,7 +145,7 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
    <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
-   ${duel?duelLegend():`<p class="playGuide">${guide(c)}</p>`}`
+   ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
  }
  function cancelLoading(){
@@ -159,11 +161,11 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.innerHTML=`<div role="status">${mark}<b>${esc(title)}</b>
    <div class="loadingTrack" aria-hidden="true"><i></i><i></i><i></i></div><small>正在加载游戏…</small></div>`
   // The engine is embedded synchronously. Wait for the scene texture before starting the clock.
-  const scene=new Image()
-  scene.src=art[duel?'neon':c.theme]
+  const scene=court?badmintonCourt():new Image()
+  if(!court)scene.src=art[duel?'neon':c.theme]
   const wait=reduce||design.loader==='off'?0:850
   const animation=wait?new Promise(resolve=>{loadingTimer=setTimeout(resolve,wait)}):Promise.resolve()
-  const decoded=new Promise(resolve=>{
+  const decoded=court?true:new Promise(resolve=>{
    decodeTimer=setTimeout(()=>resolve(false),6000)
    if(scene.decode)scene.decode().then(()=>resolve(true),()=>resolve(false))
    else{
@@ -259,6 +261,7 @@ function mountGame(c,title,ui,onStart,onInput){
   controls?.clear()
   duel?.clear()
   spatial?.reset()
+  court?.clear()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -280,6 +283,7 @@ function mountGame(c,title,ui,onStart,onInput){
    x.restore()
  }
  function paint(){
+  if(court)return paintBadminton(x,state===coverState?null:state,reduce)
   if(spatial){
    if(session)spatial.draw(session,state)
    else if(status!=='over')x.clearRect(0,0,960,540)
@@ -305,6 +309,7 @@ function mountGame(c,title,ui,onStart,onInput){
   x.restore()
  }
  function refresh(){
+  if(court)return court.refresh(state)
   const {time:t,count,hp}=state
   if(duel){time.textContent=Math.max(0,Math.ceil(c.time-t));return duel.refresh(state.fighters,c.hp)}
   if(platform)updateStage(state.stage)
@@ -314,6 +319,13 @@ function mountGame(c,title,ui,onStart,onInput){
   time.textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'
  }
  function present(snapshot,dt=0,draw=true){
+  if(court){
+   if(snapshot.rally>state.rally){
+    sound.play('racket')
+    if(state.phase==='serve'&&state.server===0)onInput?.()
+   }
+   if(snapshot.phase==='point'&&state.phase!=='point')sound.play('pickup')
+  }
   if(platform&&dt>0){
    if(snapshot.stage.number!==state.stage.number){particles=[];sound.play('stage')}
    else if(snapshot.stage.actors.some((a,i)=>a.vy<0&&state.stage.actors[i].vy>=0))sound.play('jump')
@@ -332,11 +344,11 @@ function mountGame(c,title,ui,onStart,onInput){
   if(state.outcome!=='running')finish()
  }
  function finish(){
-  const {time:t,hp,count}=state,won=duel?state.outcome!=='draw':state.outcome==='won'
+  const {time:t,hp,count}=state,won=court?c.players===2||state.outcome==='p1':duel?state.outcome!=='draw':state.outcome==='won'
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status">${duel?duelResult(state):`<h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -363,7 +375,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(next.count>state.count){onInput?.();sound.play('pickup')}
    present(next,elapsed,false)
   }else if(!advance(elapsed,dt=>{
-   present(duel?session.duel(duel.sample()):controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null),dt,false)
+   present(court?session.badminton(court.read()):duel?session.duel(duel.sample()):controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null),dt,false)
    pressed.clear()
    return status==='run'
   }))return pause()
@@ -418,7 +430,7 @@ function mountGame(c,title,ui,onStart,onInput){
    return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
  }
  canvas.onpointerdown=e=>{
-   if(status!=='run'||duel)return
+   if(status!=='run'||duel||court)return
    if(platform){focus();return}
    if(spatial){spatial.act();return}
    if(tap){
@@ -463,6 +475,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(!e.repeat)status==='run'?pause():start()
    return
   }
+  if(status==='run'&&court)return court.down(e)
   if(status==='run'&&duel)return duel.down(e)
   if(controls)return controls.keydown(e)
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
@@ -471,7 +484,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(!tap||c.mode==='snake')onInput?.()
   }
  }
- const up=e=>{duel?.up(e);keys.delete(e.key);controls?.keyup(e)}
+ const up=e=>{court?.up(e);duel?.up(e);keys.delete(e.key);controls?.keyup(e)}
  const blur=()=>{
   startWhenReady=false
   if(status==='run')pause()

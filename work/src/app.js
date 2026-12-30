@@ -1,4 +1,4 @@
-const seeds=[duelSeed,...arcadeSeeds,...featuredSeeds]
+const seeds=[duelSeed,badmintonSeed,...arcadeSeeds,...featuredSeeds]
 const gift=JSON.parse($('#gift').textContent)
 const guestKey='weftarc.ui.2'+(gift&&document.documentElement.dataset.service!=='yes'?'.guest.'+gift.id:'')
 let dbkey=guestKey,me=gift?'访客小梭':'星野'
@@ -72,12 +72,12 @@ function home(){
  ${modelBar('home')}
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
- <div class="samples">${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
+ <div class="samples">${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${arcadeShelf()}
     ${offlineShelf()}
  <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
- <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,...featuredSeeds])}</section>${minor()}`
+ <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,badmintonSeed,...featuredSeeds])}</section>${minor()}`
 }
 // Both adapters use the same picker. The offline adapter supplies no catalog.
 function homeModelPicker(infoAction,current,balance){
@@ -142,7 +142,7 @@ function lineage(r){
  if(!r.line.length)return ''
  return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
 }
-const configTable=c=>`<div class="summary">${[['game',modeName(c)],['clock',c.time+' 秒'],isDuel(c)?['heart','每人 '+c.hp+' 点生命']:c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]].map(([i,s])=>tag(s,i)).join('')}</div>`
+const configTable=c=>`<div class="summary">${(isBadminton(c)?[['game',modeName(c)],['monitor',badmintonPlayers[c.players]],['star','抢 '+c.target+' 分']]:[['game',modeName(c)],['clock',c.time+' 秒'],isDuel(c)?['heart','每人 '+c.hp+' 点生命']:c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]]).map(([i,s])=>tag(s,i)).join('')}</div>`
 function player(){
  const r=lookup(chosen),c=r.cfg
  const own=db.releases.includes(r)
@@ -166,8 +166,9 @@ function player(){
 function params(c){
  const stages=isPlatform(c.mode)
  const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${key==='item'&&!usesItem(c.mode)?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
- if(isDuel(c))return `<form id="params"><div class="formGrid">${num('time',10,120)}${num('hp',10,300)}</div><button class="btn primary wide" type="submit">应用设置</button></form>`
+ const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${isBadminton(c)?'目标分':stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
+ if(isBadminton(c))return `<form id="params"><div class="formGrid">${select('players',badmintonPlayers)}${num('target',1,21)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
+ if(isDuel(c))return `<form id="params"><div class="formGrid">${num('time',10,120)}${num('hp',10,300)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
  return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',classicModes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,stages?3:50)}${select('item',items)}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
  <p id="bubbleNote" class="footnote" ${c.mode==='bubble'?'':'hidden'}>场景决定地图。生命按每人计算，可在游戏首页选择电脑对手或双人同屏。</p>
@@ -177,7 +178,7 @@ function params(c){
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
- const arr=isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
+ const arr=isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
  <div class="chatBox"><div class="suggest">${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
@@ -185,6 +186,7 @@ function chat(p){
 }
 function studio(){
  const p=project(),c=newest(p),n=p.versions.length
+ const detail=isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
@@ -193,8 +195,8 @@ function studio(){
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
  <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)}${c.mode==='bubble'?'':' · 空格暂停'}</p></div></div></div>
- <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${isDuel(c)?'每人 '+c.hp+' 点生命':isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>16 ∶ 9</div></main></div></div>`
+ <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
+ <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){
  game?.destroy();game=null

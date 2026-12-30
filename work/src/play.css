@@ -144,6 +144,74 @@
  .gameLoading .mark{display:none}
 }
 
+/* The shuttle and the players occupy the middle of the 960 × 540 court. */
+.badminton[data-state=run] canvas{cursor:default}
+.badminton .playGuide{line-height:1.7;text-wrap:balance}
+.badminton .matchScore{gap:clamp(5px,1.4cqw,16px);background:#102451ef}
+.matchScore span:first-child{color:#ffaf72}
+.matchScore span:last-child{color:#87eaff}
+.matchScore b{font-size:1.22em;letter-spacing:.04em}
+.badminton #rallyHint,.badminton .matchTarget{font-size:.9em}
+.badminton[data-phase=point] #rallyHint{color:#ffed9a}
+.badminton:not([data-state=run]) .courtPad{display:none}
+.courtPad,.badminton[data-state=run] .arena{
+ --keys:clamp(42px,6.8cqw,62px);
+ --pad-bottom:max(env(safe-area-inset-bottom),clamp(5px,1.3cqw,20px));
+ --top:calc(max(env(safe-area-inset-top),var(--edge)) + 44px);
+ --pad-height:var(--keys)
+}
+.badminton[data-dock^=b] :is(.courtPad,.arena){--pad-bottom:calc(max(env(safe-area-inset-bottom),var(--edge)) + 50px)}
+.badminton[data-state=run] .arena{
+ --bottom:calc(var(--pad-bottom) + var(--pad-height));
+ --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--top) - var(--bottom)) / 366);
+ width:calc(960 * var(--unit));
+ top:clamp(var(--top) - 82 * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bottom) - 448 * var(--unit));
+ bottom:auto
+}
+.courtPad{
+ position:absolute;bottom:var(--pad-bottom);left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right));
+ display:flex;justify-content:space-between;gap:3cqw;touch-action:none
+}
+.courtKeys{display:flex;gap:clamp(4px,1cqw,12px);--team:#ffaf72;--edge-color:#d35c32}
+.courtKeys[data-side="1"]{--team:#87eaff;--edge-color:#2878c6}
+.courtKeys:only-child{width:100%}
+.courtKeys:only-child [data-shot=hit]{margin-left:auto}
+.courtKeys button{
+ height:var(--keys);min-width:var(--keys);padding:0 1.3cqw;display:flex;align-items:center;justify-content:center;gap:.65cqw;
+ color:white;background:#122a50ee;border:1px solid #d6f4ff69;border-radius:var(--round);box-shadow:0 3px 0 #091932;
+ touch-action:none;-webkit-touch-callout:none;font-size:clamp(14px,2.2cqw,22px);font-weight:700
+}
+.courtKeys [data-shot=hit]{background:var(--team);border-color:#fff8;color:#0f2141;box-shadow:0 3px 0 var(--edge-color)}
+.courtKeys [data-shot=smash]{color:var(--team);border-color:var(--team)}
+.courtKeys.ready :is([data-shot=hit],[data-shot=smash]){outline:3px solid #fbff73;outline-offset:1px}
+.courtKeys :is([data-shot=left],[data-shot=right]){font-size:clamp(21px,3cqw,30px)}
+.courtKeys kbd{font:600 14px system-ui;border:1px solid currentColor;border-radius:5px;padding:1px 5px;opacity:.78}
+.courtKeys button.pressed,.courtKeys button:active{box-shadow:none;transform:translateY(3px);filter:brightness(1.25)}
+@media (pointer:coarse){.courtKeys kbd{display:none}}
+@container (max-width:780px){
+ .courtKeys kbd{display:none}
+ .badminton .exitGame span{display:none}
+ .badminton .exitGame{width:44px;padding:0}
+}
+@container (max-width:560px){
+ .badminton .matchTarget{display:none}
+ .badminton #fps{position:absolute;top:calc(100% + 4px);height:22px}
+ .courtKeys button{min-width:clamp(37px,9cqw,46px)}
+}
+@container (max-width:450px){
+ .badminton #rallyHint{position:absolute;top:calc(100% + 4px);height:26px;white-space:nowrap;font-size:12px}
+ .badminton #fps{top:calc(100% + 34px)}
+ .courtKeys:not(:only-child){display:grid;grid-template-columns:repeat(2,1fr);width:45%}
+ .badminton[data-state=run]:has(.courtKeys + .courtKeys) .arena{--pad-height:calc(2 * var(--keys) + 5px)}
+ .courtKeys:only-child button{min-width:16cqw}
+}
+@container (max-height:300px){
+ .badminton .courtKeys button{height:32px;min-width:30px;font-size:12px}
+ .badminton .courtKeys:not(:only-child){display:flex;gap:2px;width:auto}
+ .badminton[data-state=run] .arena{--pad-height:32px!important;--top:40px}
+ .badminton .hud #rallyHint{display:none}
+}
+
 /* The settings sheet follows the creator's controls on roomy screens. */
 .playSettings{
   inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

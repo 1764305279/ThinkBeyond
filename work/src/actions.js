@@ -19,16 +19,16 @@ function modal(title,body,cls=''){
  if(!d.open)d.showModal()
 }
 function help(){
- modal('原型体验指南',`<div class="details"><h3>泡泡对战</h3><p>用“泡泡对战，60 秒，每人两条命”创作，或在首页点《泡泡岛大作战》。1P 用 WASD 和空格，2P 用方向键和回车，P 暂停。手机可用方向盘和彩色泡泡键。</p><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避、点选寻宝、贪吃蛇、打砖块、翻牌配对、打地鼠、大鱼吃小鱼和剁鱼挑战。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p> <h3>横版闯关</h3><p>输入“横版跳跃”“躲机关”或“双人闯关”，也可以在首页直接打开模板。每局可挑战 1 至 3 关，时限与生命整局共用。试试“森林双人闯关，60 秒过两关，5 条命”。</p>
+ modal('原型体验指南',`<div class="details"><h3>海滨羽毛球</h3><p>用“羽毛球，抢 7 分”创作。用 A、D 移动，F 发球或回球，G 扣杀。双人时右方用方向键和 K、L。</p><h3>泡泡对战</h3><p>用“泡泡对战，60 秒，每人两条命”创作，或在首页点《泡泡岛大作战》。1P 用 WASD 和空格，2P 用方向键和回车，P 暂停。手机可用方向盘和彩色泡泡键。</p><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避、点选寻宝、贪吃蛇、打砖块、翻牌配对、打地鼠、大鱼吃小鱼和剁鱼挑战。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p> <h3>横版闯关</h3><p>输入“横版跳跃”“躲机关”或“双人闯关”，也可以在首页直接打开模板。每局可挑战 1 至 3 关，时限与生命整局共用。试试“森林双人闯关，60 秒过两关，5 条命”。</p>
  <p>单人用方向键或 A、D、W 移动和跳跃。双人共用一台设备，青色用 A、D、W，橙色用方向键。触屏可同时按住方向和跳跃键。空格暂停。</p>
-<h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
+<h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null,receipt=''){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
- const title=r?(r.title.slice(0,16)+' · 新篇'):isDuel(c)?duelSeed.title:isScene(c)?(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||names[c.theme])
+ const title=r?(r.title.slice(0,16)+' · 新篇'):isBadminton(c)?badmintonSeed.title:isDuel(c)?duelSeed.title:isScene(c)?(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||names[c.theme])
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
@@ -56,16 +56,16 @@ function applyPrompt(create){
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  const platform=isPlatform(r.cfg.mode)
- const edits=isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
+ const edits=isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
- <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
+ <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
-  return modal('先试玩当前版本',`<p>发布前请先${isDuel(c)?'用键盘或触屏按键操作任一角色':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
+  return modal('先试玩当前版本',`<p>发布前请先${isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(c)})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
@@ -120,6 +120,7 @@ const actions={
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  duelHint(){$('#idea').value=duelExample;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
+ badmintonHint(){$('#idea').value=badmintonExample;$('#mode').value='badminton';$('#err').textContent='';$('#idea').focus()},
  template(mode){
   if(mode==='bubble')return makeProject('泡泡对战，90 秒，每人三条命',bubbleEdition.cfg)
   if(mode==='chop')return makeProject('剁鱼，30 秒命中 12 刀',fishEdition.cfg)

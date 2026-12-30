@@ -48,7 +48,7 @@ const arcadeSeeds=Object.entries(arcadeInfo).map(([mode,entry],index)=>{
   return {id,pid:id,title:entry.title,author:'思无界',avatar:[1,4,2,3,1][index],
     plays:0,forks:0,intro:entry.intro,allow:true,cfg:{mode,...entry.cfg},v:1,line:[]}
 })
-const posterFor=c=>art[isDuel(c)?'neon':arcadeInfo[c.mode]?'classic-'+c.mode:c.theme]
+const posterFor=c=>art[isBadminton(c)?'sky':isDuel(c)?'neon':arcadeInfo[c.mode]?'classic-'+c.mode:c.theme]
 const targetUnit=c=>arcadeInfo[c.mode]?.unit||(c.item==='light'?'只':c.item==='mail'?'封':'颗')+items[c.item]
 const actionVerb=mode=>arcadeInfo[mode]?.progress||(mode==='tap'?'点亮':'收集')
 const targetLabel=mode=>({fish:'吃鱼数量',bricks:'砖块数',memory:'配对数',mole:'鼹鼠数'})[mode]||'数量'

@@ -146,6 +146,65 @@ test('arcade snapshots, inputs and replay work in the embedded module', () => {
   }
 })
 
+test('badminton edits, two-player replays and freed sessions use the embedded Rust engine', () => {
+  const base = weft.decodeBadminton('帮我加入打羽毛球小游戏')
+  assert.deepEqual(base, {cfg: {mode: 'badminton', players: 1, target: 5}, error: ''})
+  const {cfg} = weft.decodeBadminton('改为双人同屏，先得一分获胜', base.cfg)
+  assert.deepEqual(cfg, {mode: 'badminton', players: 2, target: 1})
+  assert.equal(weft.validate(cfg), '')
+  assert.ok(weft.decodeBadminton('改成单人，增加一分钟', cfg).error)
+  for (const invalid of [{...cfg, players: 3}, {...cfg, target: 22}, {...cfg, target: 1.5}, {...cfg, time: 10}]) {
+    assert.ok(weft.validate(invalid))
+    assert.throws(() => weft.newGame(invalid))
+  }
+
+  const game = weft.newGame(cfg), replay = weft.newGame(cfg)
+  try {
+    const start = game.snapshot()
+    assert.equal(start.phase, 'serve')
+    assert.deepEqual(start.canHit, [true, false])
+    assert.throws(() => game.badminton([{}]))
+    assert.throws(() => game.badminton([{jump: true}, {}]))
+    assert.throws(() => game.duel([{}, {}]))
+    assert.throws(() => game.step(1 / 60, 0, 0, null))
+    assert.throws(() => game.tap(0, 0))
+    assert.deepEqual(game.snapshot(), start)
+    let state = start
+    for (let tick = 0; tick < 180 && state.outcome === 'running'; tick++) {
+      const inputs = [{hit: tick === 0}, {hit: true}]
+      state = game.badminton(inputs)
+      assert.deepEqual(replay.badminton(inputs), state)
+    }
+    assert.equal(state.outcome, 'p2')
+    assert.equal(state.reason, 'landed')
+    assert.equal(state.best, 2)
+    assert.deepEqual(state.score, [0, 1])
+    assert.deepEqual(game.snapshot(), state)
+  } finally {
+    game.free()
+    replay.free()
+  }
+  assert.throws(() => game.badminton([{}, {}]), /重新开始/)
+})
+
+test('solo badminton ignores second-player input, returns the serve and serves again after scoring', () => {
+  const {cfg} = weft.decodeBadminton('单人羽毛球，抢两分')
+  const game = weft.newGame(cfg)
+  try {
+    let state = game.badminton([{hit: true}, {}])
+    assert.equal(state.phase, 'rally')
+    for (let tick = 0; tick < 360 && state.outcome === 'running'; tick++) {
+      state = game.badminton([{}, {dx: 1}])
+    }
+    assert.equal(state.outcome, 'p2')
+    assert.deepEqual(state.score, [0, 2])
+    assert.equal(state.best, 2)
+    assert.equal(state.rally, 1)
+  } finally {
+    game.free()
+  }
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

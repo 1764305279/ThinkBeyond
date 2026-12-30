@@ -35,10 +35,14 @@ const mark=`<img alt="" class="mark" src="${$('#appIcon').href}">`
 const avatar=(color=0)=>`<svg viewBox="0 0 16 16" aria-hidden="true" class="avatar" style="background:${['#939ef7','#f2b781','#cfa3dc','#69c4c1','#9cba79'][color]}"><path fill="#28233f" d="M3 8V4h2v1h2V4h3v1h2V4h2v8h-2v2H5v-2H3Z"/><path fill="#fff1db" d="M4 8h3V7h3v1h3v4h-2v1H6v-1H4z"/><path fill="#252540" d="M6 9h1v2H6zm4 0h1v2h-1z"/><path fill="#ee8868" d="M7 11h3v1H7z"/></svg>`
 const opt=(value,label,current)=>`<option value="${value}" ${String(value)===String(current)?'selected':''}>${label}</option>`
 const themes={sky:'云海',neon:'霓虹',wood:'森林',sea:'深海'}
+const isBadminton=c=>c?.mode==='badminton'
+const badmintonPlayers={1:'单人对电脑',2:'双人同屏'}
+const badmintonExample='打羽毛球，单人对电脑，先得 5 分获胜'
+const badmintonEdits=c=>[c.players===1?'改为双人同屏':'改为单人对电脑',c.target===7?'目标改为 5 分':'目标改为 7 分']
 const classicModes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝',jump:'横版跳跃',traps:'躲机关',duo:'双人闯关',chop:'剁鱼挑战',bubble:'泡泡对战',...arcadeModes}
-const modes={...classicModes,duel:'双人对战'}
+const modes={...classicModes,badminton:'羽毛球',duel:'双人对战'}
 const isDuel=c=>c?.mode==='duel'
-const themeName=c=>isDuel(c)?'霓虹擂台':themes[c.theme]
+const themeName=c=>isBadminton(c)?'海滨':isDuel(c)?'霓虹擂台':themes[c.theme]
 const adventures={
  jump:{title:'风铃云阶',prompt:'在云海做横版跳跃，收集星星，60 秒闯 3 关，5 条命。',intro:'沿浮岛一路向上，收齐三颗星星，穿过亮起的门。落空后可以再试，已经拾到的星星会保留。'},
  traps:{title:'霓虹险轨',prompt:'在霓虹城市躲机关，避开尖刺和锯轮，60 秒闯 3 关，5 条命。',intro:'尖刺挡住了去路，锯轮来回巡游。看准空当起跳，安全抵达每一关的出口。'},
@@ -58,8 +62,9 @@ const speeds=['','舒缓','标准','快速']
 const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
-const desc=c=>isDuel(c)?`${c.time} 秒内击倒对手，超时血量高者胜`:c.mode==='bubble'?`${c.time} 秒对战，每人 ${c.lives} 条命，剩余生命多者胜`:c.mode==='chop'?`${c.time} 秒内命中 ${c.target} 刀`:isScene(c)?sceneDescription(c):isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:arcadeInfo[c.mode]?`${c.time} 秒内${actionVerb(c.mode)} ${c.target} ${targetUnit(c)}`:c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
+const desc=c=>isBadminton(c)?`${badmintonPlayers[c.players]}，先得 ${c.target} 分获胜`:isDuel(c)?`${c.time} 秒内击倒对手，超时血量高者胜`:c.mode==='bubble'?`${c.time} 秒对战，每人 ${c.lives} 条命，剩余生命多者胜`:c.mode==='chop'?`${c.time} 秒内命中 ${c.target} 刀`:isScene(c)?sceneDescription(c):isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:arcadeInfo[c.mode]?`${c.time} 秒内${actionVerb(c.mode)} ${c.target} ${targetUnit(c)}`:c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
 function guide(c){
+ if(isBadminton(c))return c.players===2?'左方 A/D 移动、F 击球、G 扣杀，右方 ←/→ 移动、K 击球、L 扣杀':'A/D 或 ←/→ 移动，F 或 K 发球和击球，G 或 L 扣杀'
  if(isDuel(c))return '1P  A/D 移动 W 跳 S 防 J 攻 K 技 · 2P  ←/→ 移动 ↑ 跳 ↓ 防 1 攻 2 技 · 触屏用双人按键'
  if(c.mode==='bubble')return '1P 用 WASD 和空格，2P 用方向键和回车，P 暂停'
  if(c.mode==='chop')return '瞄准后点击落刀，命中游动的鱼'
@@ -73,15 +78,17 @@ function guide(c){
 const hints=['在云海中驾驶纸飞机，45 秒内收集 10 颗星星，有 3 条命。','把场景换成霓虹城市，做一个躲避游戏，坚持 30 秒。','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。','在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。']
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
 const pick=(c,t)=>({hp:c.hp+' 点',theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
-const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度',hp:'每人生命值'}
+const labels={players:'对战方式',theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度',hp:'每人生命值'}
 function diff(a,b){
+  if(isBadminton(a)||isBadminton(b))return ['mode','players','target'].filter(k=>a[k]!==b[k])
   if(isScene(a)||isScene(b))return JSON.stringify(a)===JSON.stringify(b)?[]:['mode']
   return Object.keys(labels).filter(k=>a[k]!==b[k]&&(k!=='item'||usesItem(b.mode))&&(k!=='target'||!['avoid','bubble'].includes(b.mode))&&(k!=='lives'||b.mode!=='chop'))
 }
 function explain(c,old){
+ if(isBadminton(c))return '海滨羽毛球 · '+desc(c)+'。'
  if(isDuel(c)&&!isDuel(old))return `本局由原创角色赤焰与霜影同屏对战，每人 ${c.hp} 点生命值。${desc(c)}，血量相同则平局。按住攻击可打出三连击，技能冷却 2 秒。`
  if(isScene(c))return themes[c.theme]+' · 互动场景，'+desc(c)+'。点击“编辑场景”移动对象或修改规则。'
- if(isScene(old)||isDuel(old)!==isDuel(c))old=null
+ if(isScene(old)||isBadminton(old)||isDuel(old)!==isDuel(c))old=null
  let d=old?diff(old,c):[]
  if(!old||d.length>3||d.includes('mode'))return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
  return d.map(k=>(k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
@@ -92,10 +99,18 @@ function duelIntent(text,old,forced){
  if(/泡泡|水球|bubble|闯关|双人合作|跳跃|开关|机关|平台|横版|钥匙|灯塔|羽毛球|双打/i.test(q))return false
  return /1v1|格斗|对战|对打|对决|打斗|擂台/i.test(q)
 }
+function badmintonIntent(text,base,forced){
+ return forced==='badminton'||isBadminton(base)||/羽毛?球|badminton/i.test(text.replace(/\s/g,''))
+}
 function decode(text,old=defaults,forced=''){
  if(isSpatial(old)||/3d|三维/i.test(text.normalize('NFKC'))){
   if(forced||(!isSpatial(old)&&old!==defaults))return {error:'请用自动玩法新建 3D 密室或 3D 灯塔救援，原稿未修改。'}
   return weft.decode3d(text.normalize('NFKC'),isSpatial(old)?old:null)
+ }
+ if(badmintonIntent(text,old,forced)){
+  if(forced&&forced!=='badminton')return {error:'请选择“自动玩法”或“羽毛球”，再创建羽毛球游戏。'}
+  if(sceneIntent(text,old))return {error:'羽毛球和互动场景请分别创建。'}
+  return weft.decodeBadminton(text,isBadminton(old)?old:undefined)
  }
  if(duelIntent(text,old,forced)){
   if(forced&&forced!=='duel')return {error:'请切换到“双人对战”或“自动玩法”。'}
@@ -129,4 +144,9 @@ const duelSeed={
  id:'duel',pid:'duel',title:'霓虹对决',author:'思无界',avatar:0,plays:0,forks:0,allow:true,
  intro:'赤焰与霜影同屏格斗。按住攻击打出三连击，也可以跳过对手，转身发射能量波。技能冷却 2 秒。',
  cfg:{mode:'duel',time:60,hp:100},v:1,line:[]
+}
+const badmintonSeed={
+ id:'badminton',pid:'badminton',title:'海滨羽毛球',author:'思无界',avatar:3,
+ intro:'在海边球场迎战电脑。向球网移动打向后场，后退击球吊到网前。',
+ allow:true,cfg:{mode:'badminton',players:1,target:5},v:1,line:[]
 }

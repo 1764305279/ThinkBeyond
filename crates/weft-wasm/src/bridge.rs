@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::badminton::{Badminton, Input as BadmintonInput};
 use weft_engine::bubble::Input as BubbleInput;
 use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
 use weft_engine::duel::{Duel, Input as DuelInput};
@@ -25,7 +26,7 @@ use weft_engine::{
     overtime::{Input, Overtime},
 };
 use weft_spec::Scene3dSpec;
-use weft_spec::{DuelSpec, GameSpec, Mode, SceneSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Mode, SceneSpec};
 use weft_spec::{ModelRef, ModelView};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -96,6 +97,21 @@ enum Request {
     Duel {
         id: u32,
         inputs: [DuelInput; 2],
+    },
+    ValidateBadminton {
+        cfg: BadmintonSpec,
+    },
+    DecodeBadminton {
+        text: String,
+        #[serde(default)]
+        old: BadmintonSpec,
+    },
+    NewBadminton {
+        cfg: BadmintonSpec,
+    },
+    Badminton {
+        id: u32,
+        inputs: [BadmintonInput; 2],
     },
     Decode {
         text: String,
@@ -324,6 +340,7 @@ enum Session {
     Classic(Box<Game>),
     Scene(SceneGame),
     Duel(Duel),
+    Badminton(Badminton),
 }
 
 impl Session {
@@ -335,6 +352,7 @@ impl Session {
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
             Self::Duel(game) => encode(game.snapshot()),
+            Self::Badminton(game) => encode(game.snapshot()),
         }
     }
 }
@@ -505,6 +523,24 @@ impl Bridge {
                 };
                 game.step(inputs);
                 encode(game.snapshot())
+            }
+            Request::ValidateBadminton { cfg } => {
+                weft_rules::validate_badminton(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::DecodeBadminton { text, old } => {
+                let cfg = weft_rules::decode_badminton(&text, &old)?;
+                encode(json!({ "cfg": cfg, "error": "" }))
+            }
+            Request::NewBadminton { cfg } => {
+                weft_rules::validate_badminton(&cfg)?;
+                self.insert(Session::Badminton(Badminton::new(cfg)))
+            }
+            Request::Badminton { id, inputs } => {
+                let Session::Badminton(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                encode(game.step(inputs))
             }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;

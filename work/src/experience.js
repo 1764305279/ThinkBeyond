@@ -87,7 +87,7 @@ function gameSound(){
   if(!master||audio.state!=='running'||playerSettings.muted||!playerSettings.volume)return
   const [from,to,duration]={
    jump:[280,660,.13],stage:[540,1300,.25],start:[340,680,.15],pickup:[770,1400,.11],hit:[190,48,.18],
-   won:[480,1650,.34],lost:[320,62,.36]
+   won:[480,1650,.34],lost:[320,62,.36],racket:[490,115,.065]
   }[kind]
   const t=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain()
   osc.type=kind==='hit'?'triangle':'sine'

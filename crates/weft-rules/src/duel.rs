@@ -1,9 +1,8 @@
 //! A duel has one clock and the same starting health for both players.
-use crate::text::{chinese_digit, fold, is_numeral};
+use crate::text::{SEPARATORS, consume, fold, read_amount};
 use weft_spec::DuelSpec;
 
 const HELP: &str = "整条要求未应用。当前支持原创同屏双人对战，可设置限时和双方血量。试试“双人对战，限时 60 秒，每人 100 点生命值”。";
-const SEPARATORS: [char; 8] = ['，', '。', '、', '；', ',', ';', '！', '!'];
 
 pub fn validate_duel(spec: &DuelSpec) -> Result<(), String> {
     if !(10..=120).contains(&spec.time) {
@@ -13,49 +12,6 @@ pub fn validate_duel(spec: &DuelSpec) -> Result<(), String> {
         return Err("每人生命值需要在 10 到 300 点之间。".into());
     }
     Ok(())
-}
-
-fn consume(input: &mut &str, prefixes: &[&str]) -> bool {
-    if let Some(rest) = prefixes.iter().find_map(|word| input.strip_prefix(word)) {
-        *input = rest;
-        return true;
-    }
-    false
-}
-
-fn amount(raw: &str) -> Option<i32> {
-    if raw.starts_with(|c: char| c.is_ascii_digit()) {
-        return raw.parse().ok();
-    }
-    let Some((hundreds, rest)) = raw.split_once('百') else {
-        return below_hundred(raw);
-    };
-    let hundreds = chinese_digit(hundreds)? * 100;
-    if rest.is_empty() {
-        return Some(hundreds);
-    }
-    if let Some(units) = rest.strip_prefix('零') {
-        return Some(hundreds + chinese_digit(units)?);
-    }
-    let remainder = below_hundred(rest)?;
-    (remainder >= 10).then_some(hundreds + remainder)
-}
-
-fn below_hundred(raw: &str) -> Option<i32> {
-    let Some((tens, units)) = raw.split_once('十') else {
-        return chinese_digit(raw);
-    };
-    let tens = if tens.is_empty() {
-        1
-    } else {
-        chinese_digit(tens)?
-    };
-    let units = if units.is_empty() {
-        0
-    } else {
-        chinese_digit(units)?
-    };
-    Some(tens * 10 + units)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -98,9 +54,7 @@ fn read_edit(input: &mut &str, spec: &mut DuelSpec) -> Option<Field> {
         0
     };
 
-    let rest = input.trim_start_matches(is_numeral);
-    let mut value = amount(&input[..input.len() - rest.len()])?;
-    *input = rest;
+    let mut value = read_amount(input)?;
     let field = if consume(input, &["分钟"]) {
         value = value.checked_mul(60)?;
         Field::Time

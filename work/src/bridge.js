@@ -33,6 +33,14 @@ function createWeft(base64) {
       free: () => checked({op:'free', id})
     }
   }
+  function specRequest(op, cfg, seed) {
+    if (cfg?.mode === 'scene3d' && op === 'validate') return {op: 'validate3d', cfg}
+    if (cfg?.mode === 'scene') return {op: op + 'Scene', cfg}
+    if (cfg?.mode === 'duel') return {op: op + 'Duel', cfg}
+    if (cfg?.mode === 'badminton') return {op: op + 'Badminton', cfg}
+    if (op === 'new') return {op: 'newGame', cfg, seed: seed >>> 0}
+    return {op, cfg}
+  }
   return Object.freeze({
     view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
     decode3d: (text,old) => call({op:'decode3d',text,old}),
@@ -56,7 +64,8 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
-    validate: cfg => call({op: cfg?.mode==='duel'?'validateDuel':cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    decodeBadminton: (text, old) => call({op: 'decodeBadminton', text, old}),
+    validate: cfg => call(specRequest('validate', cfg)).error,
     newStarfall(level) {
       const {id} = checked({op: 'newStarfall', level})
       return {
@@ -176,7 +185,7 @@ function createWeft(base64) {
       }
     },
     newGame(cfg, seed) {
-      const {id} = checked(cfg?.mode==='duel' ? {op:'newDuel',cfg} : cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
+      const {id} = checked(specRequest('new',cfg,seed))
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
@@ -184,6 +193,7 @@ function createWeft(base64) {
         duel: inputs => checked({op: 'duel', id, inputs}),
         platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
           checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
+        badminton: inputs => checked({op: 'badminton', id, inputs}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         free: () => checked({op: 'free', id})
       }
