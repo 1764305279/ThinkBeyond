@@ -59,6 +59,8 @@ impl Design {
 #[serde(deny_unknown_fields)]
 pub struct Project {
     format: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    category: Option<Category>,
     version: u32,
     title: String,
     line: Vec<Credit>,
@@ -67,6 +69,12 @@ pub struct Project {
     // Early v1 files have only rule snapshots. The editor fills in default visuals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     designs: Option<Vec<Design>>,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Category {
+    Portrait,
 }
 
 fn label(value: &str, max: usize) -> bool {
@@ -109,7 +117,9 @@ impl Project {
         }
         if doc.versions.iter().any(|cfg| match cfg {
             Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
-            Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
+            Revision::Scene(spec) => {
+                doc.category.is_some() || weft_engine::scene::validate(spec).is_err()
+            }
         }) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
@@ -171,6 +181,16 @@ mod tests {
 
     fn decode(doc: &Value) -> Result<Project> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn portrait_category_roundtrips_without_changing_old_files() {
+        let mut doc = sample();
+        assert_eq!(serde_json::to_value(decode(&doc).unwrap()).unwrap(), doc);
+        doc["category"] = json!("portrait");
+        assert_eq!(serde_json::to_value(decode(&doc).unwrap()).unwrap(), doc);
+        doc["category"] = json!("unsupported");
+        assert!(decode(&doc).is_err());
     }
 
     #[test]

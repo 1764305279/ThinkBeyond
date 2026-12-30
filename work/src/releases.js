@@ -2,6 +2,7 @@
 const openReleaseButton=()=>btn('openRelease',icon('folder',17)+'<span>打开作品</span>','history openRelease','','打开作品')
 const scriptJSON=value=>JSON.stringify(value).replace(/</g,'\\u003c')
 function publicRelease(r){
+ if(!standardRelease(r))throw new Error('竖屏游戏仅在手机 App 中发布。')
  const {id,pid,title,author,avatar,intro,cfg,v,allow,ui,plays,forks}=r
  const line=r.line.map(({id,title,author,v})=>({id,title,author,v}))
  return {id,pid,title,author,avatar,intro,cfg,v,allow,ui,plays,forks,line,kind:modeName(cfg),goal:desc(cfg)}
@@ -21,7 +22,7 @@ function decodeRelease(text){
  const id=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(s)&&!Object.hasOwn(Object.prototype,s)&&s!=='prototype'
  const label=s=>typeof s==='string'&&s.trim()&&s.length<=256
  const credit=a=>a&&id(a.id)&&label(a.title)&&label(a.author)&&Number.isSafeInteger(a.v)&&a.v>0
- if(!credit(r)||!id(r.pid)||!label(r.intro)||typeof r.allow!=='boolean'||
+ if(!standardRelease(r)||!credit(r)||!id(r.pid)||!label(r.intro)||typeof r.allow!=='boolean'||
     !Array.isArray(r.line)||r.line.length>256||!r.line.every(credit)||!r.cfg||validate(r.cfg))fail()
  // Drop unknown fields even from valid legacy data, including any private editor state.
  const fields=(object,keys)=>Object.fromEntries(keys.map(k=>[k,object[k]]).filter(([,v])=>v!==undefined))

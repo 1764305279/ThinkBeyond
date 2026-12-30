@@ -1,0 +1,45 @@
+.phoneLaunch{margin:24px 0 12px;border:1px solid #93aafe55;border-radius:22px;background:radial-gradient(ellipse at 15% 40%,#3b527b,#192342 65%,#191e32);overflow:hidden}
+.feedEntry,.importPortrait{width:100%;display:flex;align-items:center}
+.feedEntry{padding:18px 14px;gap:16px;text-align:left}
+.feedEntry .ico:last-child{margin-left:auto}
+.feedEntry b,.feedEntry small{display:block}
+.feedEntry b{font-size:21px}
+.feedEntry small{font-size:13px;color:#bdd1f4;margin-top:6px}
+.phonePosters{display:grid;place-items:center;width:94px;height:86px;isolation:isolate}
+.phonePosters i,.phonePosters svg{grid-area:1/1}
+.phonePosters i{width:50px;height:86px;border:2px solid #ffffffab;border-radius:10px;background-size:cover;background-position:center;box-shadow:0 6px 16px #07091c80}
+.phonePosters i:first-child{transform:translateX(-22px) rotate(-13deg) scale(.84)}
+.phonePosters i:nth-child(2){transform:translateX(22px) rotate(13deg) scale(.84)}
+.phonePosters i:nth-child(3){z-index:1}
+.phonePosters svg{z-index:2;color:white;filter:drop-shadow(0 2px 5px #000)}
+.importPortrait{border-top:1px solid #ffffff17;justify-content:center;gap:5px;font-size:14px;color:#95f3dc;min-height:46px}
+.phoneFeed{position:fixed;inset:0;display:flex;flex-direction:column;background:#080e19;isolation:isolate;touch-action:none;overflow:hidden;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.phoneFeed:before{content:"";position:absolute;inset:-48px;background:var(--cover) center/cover;filter:blur(36px) brightness(.35);z-index:-1}
+.feedTop{display:flex;align-items:center;gap:8px;padding:4px 10px}
+.feedTop .iconBtn,.feedNav .iconBtn{width:44px;height:44px;border-radius:50%;background:#0d152783;border:1px solid #ffffff2e}
+.feedCounter{font-size:12px;padding:4px 9px;background:#ffffff17;border-radius:30px;font-variant-numeric:tabular-nums}
+.feedSheet{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:none}
+.phoneFeed .phoneSlot{width:100%;min-height:0;flex:1;aspect-ratio:auto}
+.phoneFeed .phoneBoard{border-radius:0;background:none}
+.phoneFeed .phoneBoard .arena{border-radius:16px;overflow:hidden}
+.phoneFeed .phoneBoard .gameControls button,.phoneFeed .phoneBoard .gameControls .iconBtn{width:44px;height:44px}
+.phoneFeed .phoneBoard .arena{width:min(100cqw,calc((100cqh - 102px)*.5625))}
+.phoneFeed .phoneBoard[data-state=new] .arena,.phoneFeed .phoneBoard[data-state=loading] .arena{width:min(100cqw,56.25cqh)}
+.phoneFeed .phoneBoard .curtain{border-radius:16px;margin:auto;max-width:540px}
+.swipeZone{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 18px 12px;column-gap:10px;cursor:ns-resize}
+.feedCredit b,.feedCredit small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.feedCredit b{font-size:18px}
+.feedCredit small{color:#cbd6eb;font-size:13px;margin-top:4px}
+.feedNav{display:flex;gap:9px}
+.swipeHint{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:4px;padding:8px 0 3px;font-size:12px;color:#cbd6eb}
+.phoneConfirm{display:flex;align-items:center;gap:16px;overflow-wrap:anywhere}
+.portraitCover{width:72px;flex:none;aspect-ratio:9/16;background-size:cover;background-position:center;border-radius:12px}
+.phoneConfirm p,dialog:has(.phoneConfirm)>p{font-size:14px;color:#cbd6eb;line-height:1.6;margin:8px 0 14px}
+@media(orientation:landscape) and (max-height:550px){
+ .phoneFeed{flex-direction:row}
+ .feedTop{flex-direction:column}
+ .feedSheet{flex-direction:row}
+ .phoneFeed .phoneSlot{height:100%}
+ .swipeZone{max-width:32%;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:12px}
+ .swipeHint{padding:0}
+}

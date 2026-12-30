@@ -36,9 +36,9 @@ function build(wasm) {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const scripts = files => files.map(file => read(file + '.js')).join('\n')
   const styles = files => files.map(file => read(file + '.css')).join('\n')
-  const shared = scripts(['core','catalog','scenes','experience','game','controls','releases'])
+  const shared = scripts(['core','catalog','scenes','experience','game','controls','portrait','releases'])
   const catalog = new Function('weft','document','localStorage',
-    scripts(['core','catalog','scenes','releases']) + '\nreturn seeds.map(publicRelease)')(
+    scripts(['core','catalog','scenes','portrait','releases']) + '\nreturn seeds.map(publicRelease)')(
     engine, {querySelector:()=>({href:''})}, null)
   for (const r of catalog) if (engine.validate(r.cfg)) throw new Error('Invalid catalog record')
   const template = read('web.html')
@@ -51,12 +51,12 @@ function build(wasm) {
   function client(android, online=false) {
     const adapter = online ? fs.readFileSync(path.join(root,'server/editor.js'),'utf8') : read('service.js')
     const pc = [scripts(['authoring','scene-editor','app']), adapter,
-      'const detailTemplate='+scriptJSON(template), scripts(['desktop','actions'])].join('\n')
-    const source = [bridge, shared, android ? read('android.js') : pc].join('\n')
+      'const detailTemplate='+scriptJSON(template), scripts(['desktop','portrait-editor','actions'])].join('\n')
+    const source = [bridge, shared, android ? scripts(['portrait-feed','android']) : pc].join('\n')
     new Function('art', source)
     const platform = android ? "location.origin==='https://appassets.androidplatform.net'" :
       online ? "window.inThinkBeyondClient===true" : "typeof window.__TAURI__?.core?.invoke==='function'"
-    const css = styles(android ? ['style','play','android'] : ['style','studio','play','service','scene-editor'])
+    const css = styles(android ? ['style','play','android','portrait-feed'] : ['style','studio','play','service','scene-editor'])
     return read('index.html')
       .replace('__LOGO__', logo)
       .replace('游戏创作台', android?'安卓玩家':'游戏创作台')

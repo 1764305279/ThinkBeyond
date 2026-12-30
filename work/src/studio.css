@@ -111,3 +111,16 @@ nav{gap:10px}nav button{font-size:12px}.composer .btn{padding:0 10px;font-size:1
  .studio header .bar .projectName strong{font-size:12px}
  .wrap.bar .tools .user{display:none}
 }
+
+.categoryPick{display:inline-flex;padding:4px;background:#0d142aba;border:1px solid #aab6e33b;border-radius:14px;margin:0 0 12px;gap:2px}
+.categoryPick label{position:relative;margin:0;cursor:pointer}
+.categoryPick input{position:absolute;margin:0;opacity:0;width:100%;height:100%;cursor:pointer;inset:0}
+.categoryPick span{display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:14px;color:#c2cde3;font-weight:600}
+.categoryPick small{font-size:11px;color:#92efd8}
+.categoryPick i{width:10px;height:16px;border:1.5px solid currentColor;border-radius:3px}
+.categoryPick :checked+span{color:#fff;background:#344267}
+.categoryPick :focus-visible+span{outline:2px solid #80f5d4}
+.phoneNote{display:none;color:#abebdf;font-size:13px;margin:12px 0 0}
+.composeArea:has([value=portrait]:checked) .phoneNote{display:block}
+.composeArea:has([value=portrait]:checked) [data-a=sceneHint]{display:none}
+@media(max-width:380px){.categoryPick span{font-size:13px;padding:9px}}

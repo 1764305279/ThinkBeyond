@@ -33,7 +33,7 @@ async function buildArchive() {
     'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
     'android/AndroidManifest.xml','android/MainActivity.java','work/android.cjs',
-    'work/test-clients.cjs','work/client-roles.test.cjs','docs/CLIENTS.md',
+    'work/test-clients.cjs','work/client-roles.test.cjs','work/portrait.test.cjs','docs/CLIENTS.md',
     'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
