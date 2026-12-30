@@ -17,7 +17,8 @@ async function offline(t, file = html, mobile = false) {
     viewport: mobile ? {width: 375, height: 812} : {width: 1280, height: 800}
   })
   const errors = []
-  page.setDefaultTimeout(5000)
+  // Touch dispatch on a loaded Windows runner can outlast a 5 s action timeout.
+  page.setDefaultTimeout(15000)
   page.on('pageerror', e => errors.push(e.message.slice(0, 140)))
   page.on('request', req => { if (/^https?:/.test(req.url())) errors.push('external request') })
   t.after(async () => {
@@ -223,13 +224,17 @@ test('four real touch points can move and jump independently, open the bridge an
 
 test('mobile fullscreen keeps all six controls and exit within reach in landscape and portrait', async t => {
   const p = await offline(t, html, true)
+  // Resizing must test the running controls, even when a host frame stalls.
+  await freezeClock(p)
   await action(p, 'play', 'duo').tap()
   await action(p, 'run').tap()
+  await p.locator('#board[data-state=run]').waitFor()
   for (const dock of ['tr','bl']) {
     await p.evaluate(dock => game.setDesign({...platformDesign,dock}), dock)
     await p.tap('.boardBar [data-a=full]')
     await p.locator('#playWindow[open] .exitGame').waitFor()
     if (dock === 'bl') await action(p, 'run').tap()
+    await p.locator('#playWindow [data-state=run]').waitFor()
     for (const [width, height] of [[568, 320], [812, 375], [320, 568], [390, 844]]) {
       await p.setViewportSize({width, height})
       const fit = await p.evaluate(() => {
