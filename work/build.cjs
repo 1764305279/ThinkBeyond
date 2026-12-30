@@ -20,14 +20,14 @@ function compile() {
 
 function build(wasm) {
   const art = {}
-  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole']) {
+  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole', 'classic-fish']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
     art[k] = 'data:image/webp;base64,' + image.toString('base64')
   }
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...['arcade.js', 'core.js', 'arcade-art.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['arcade.js', 'core.js', 'arcade-art.js', 'fish-art.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css'))

@@ -180,10 +180,15 @@ function arcadeArt(x,board,cfg,sprite){
   return {snake,grid,bricks,memory,mole,local,sparkle,oval,path,box,gradient}
 }
 
-function drawArcade(x,board,cfg,sprite){
+function drawArcade(x,board,cfg,sprite,reef,state){
   const art=arcadeArt(x,board,cfg,sprite)
   x.save()
   x.lineCap='round';x.lineJoin='round'
+  if(board.kind==='fish'){
+    reef(board,state)
+    x.restore()
+    return
+  }
   x.fillStyle=board.kind==='mole'?'#361e423d':'#030e3261'
   x.fillRect(0,0,960,540)
   if(board.kind==='snake')art.grid()

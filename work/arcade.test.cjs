@@ -7,8 +7,8 @@ const launch=require('./browser.cjs')
 const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
-const modes=['snake','bricks','memory','mole']
-const names=['贪吃蛇','打砖块','翻牌配对','打地鼠']
+const modes=['snake','bricks','memory','mole','fish']
+const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼']
 const errors=[]
 const pageFor=async(browser,mobile=false,file=release)=>{
   const p=await browser.newPage({locale:'zh-CN',viewport:mobile?{width:390,height:844}:{width:1440,height:920},hasTouch:mobile,isMobile:mobile})
@@ -28,7 +28,11 @@ async function observe(p){
   // Observe the same public snapshot passed to the real renderer, without altering the engine.
   await p.evaluate(()=>{
     const paint=drawArcade
-    drawArcade=(ctx,state,...args)=>{window.lastDrawn=state;paint(ctx,state,...args)}
+    drawArcade=(ctx,state,...args)=>{
+      window.lastDrawn=state
+      if(state.kind==='fish')window.fishState=args.at(-1)
+      paint(ctx,state,...args)
+    }
   })
 }
 async function point(p,x,y){
@@ -38,9 +42,9 @@ async function point(p,x,y){
 async function mobileGames(browser){
   const p=await pageFor(browser,true)
   await observe(p)
-  assert.equal(await p.locator('.card').count(),8)
+  assert.equal(await p.locator('.card').count(),9)
   await button(p,'classics').tap()
-  assert.equal(await p.locator('.card').count(),4)
+  assert.equal(await p.locator('.card').count(),modes.length)
   for(const [i,mode] of modes.entries()){
     await p.locator('#search').fill(names[i])
     assert.equal(await p.locator('.card').count(),1)
@@ -50,7 +54,17 @@ async function mobileGames(browser){
     assert.equal(first.kind,mode)
     await p.locator('#board').screenshot({path:shot(mode+'-mobile')})
     const tap=async tile=>p.touchscreen.tap(...await point(p,tile.x,tile.y))
-    if(mode==='snake'){
+    if(mode==='fish'){
+      assert.equal(await score(p),'0 / 12')
+      assert.equal(await p.locator('#life').textContent(),'3')
+      await tap(first.school.find(f=>!f.danger))
+      await p.clock.runFor(520)
+      assert.equal(await score(p),'1 / 12')
+      assert.ok((await board(p)).size>first.size)
+      const hud=await p.evaluate(()=>document.querySelector('.leftHud').getBoundingClientRect().right
+        <document.querySelector('.time').getBoundingClientRect().left)
+      assert.ok(hud,'phone score and timer do not overlap')
+    }else if(mode==='snake'){
       await p.clock.runFor(830)
       assert.equal(await score(p),'1 / 8')
       await tap({x:502,y:148})
@@ -87,7 +101,7 @@ async function mobileGames(browser){
     assert.equal(await p.locator('#search').inputValue(),names[i])
   }
   await p.context().close()
-  console.log('PASS mobile catalog search, touch controls, pause, restart and scoring in all four games')
+  console.log('PASS mobile catalog search, touch controls, pause, restart and scoring in all five games')
 }
 async function saveClassic(p,browser,mode){
   const pending=p.waitForEvent('download')
@@ -96,7 +110,7 @@ async function saveClassic(p,browser,mode){
   const file=path.resolve('outputs','classics',download.suggestedFilename())
   await download.saveAs(file)
   const guest=await pageFor(browser,true,url(file))
-  assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow,showList().length]),[mode,'思无界',true,8])
+  assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow,showList().length]),[mode,'思无界',true,9])
   await button(guest,'run').tap()
   await guest.waitForSelector('.board.active')
   assert.ok(await button(guest,'remix').isVisible())
@@ -113,6 +127,26 @@ async function desktopGames(browser){
     await button(p,'run').click()
     await p.clock.runFor(350)
     await p.locator('#board').screenshot({path:shot(mode)})
+    if(mode==='fish'){
+      const player=()=>p.evaluate(()=>window.fishState.player)
+      const before=await player()
+      await p.keyboard.down('a');await p.clock.runFor(130);await p.keyboard.up('a')
+      assert.ok((await player()).x<before.x)
+      assert.equal((await board(p)).right,false)
+      await p.mouse.move(...await point(p,170,265));await p.mouse.down()
+      await p.mouse.move(...await point(p,440,260))
+      await p.clock.runFor(400);await p.mouse.up()
+      assert.ok((await player()).x>before.x)
+      assert.equal((await board(p)).right,true)
+      assert.equal(await score(p),'1 / 12')
+      await p.keyboard.press('Space')
+      const frozen=await board(p)
+      await p.clock.runFor(500)
+      assert.deepEqual(await board(p),frozen)
+      await p.keyboard.press('Space')
+      await p.clock.runFor(65)
+      assert.notDeepEqual(await board(p),frozen)
+    }
     if(mode==='snake'){
       await p.keyboard.press('ArrowDown')
       await p.clock.runFor(200)
@@ -136,7 +170,13 @@ async function desktopGames(browser){
     assert.equal(await p.locator('[name="mode"]').inputValue(),mode)
     assert.equal(await p.locator('[name="item"]').isDisabled(),mode!=='snake')
     await button(p,'run').click()
-    if(mode==='mole'){
+    if(mode==='fish'){
+      assert.equal(await p.locator('[name="theme"]').inputValue(),'sea')
+      assert.equal(await p.locator('[data-label="target"]').innerText(),'吃鱼数量')
+      const f=(await board(p)).school.find(f=>!f.danger)
+      await p.mouse.click(...await point(p,f.x,f.y))
+      await p.clock.runFor(650)
+    }else if(mode==='mole'){
       const tile=(await board(p)).holes.find(h=>h.open&&!h.bad)
       await p.mouse.click(...await point(p,tile.x,tile.y))
     }else if(mode==='memory'){
@@ -147,7 +187,7 @@ async function desktopGames(browser){
     await button(p,'home').click()
   }
   await p.context().close()
-  console.log('PASS four offline game downloads, keyboard, paddle drag, Chinese creation and four playable victories')
+  console.log('PASS five offline game downloads, keyboard, drag, Chinese creation and five playable victories')
 }
 async function publish(p){
   await button(p,'publish').click()
@@ -155,22 +195,22 @@ async function publish(p){
   await p.locator('[name="allow"]').check()
   await p.locator('#publishForm button[type="submit"]').click()
 }
-async function fork(p,goal){
+async function fork(p,goal,unit){
   await button(p,'remix').click()
-  await p.locator('#forkidea').fill('目标改为'+goal+'对')
+  await p.locator('#forkidea').fill('目标改为'+goal+unit)
   await p.locator('#fork button[type="submit"]').click()
 }
-async function sharing(browser){
+async function sharing(browser,mode,unit,source){
   const p=await pageFor(browser)
-  await button(p,'play','classic-memory').click()
-  await fork(p,4)
+  await button(p,'play','classic-'+mode).click()
+  await fork(p,4,unit)
   await p.locator('#say').fill('限时 55 秒 测试私有文本')
   await button(p,'send').click()
   await button(p,'run').click()
   await publish(p)
   const download=p.waitForEvent('download')
   await button(p,'export').click()
-  const file=path.join(__dirname,'shots','classic-gift.html')
+  const file=path.join(__dirname,'shots','classic-'+mode+'-gift.html')
   await (await download).saveAs(file)
   const html=fs.readFileSync(file,'utf8')
   assert.ok(!html.includes('测试私有文本'))
@@ -178,18 +218,19 @@ async function sharing(browser){
   assert.equal(await score(guest),'0 / 4')
   await button(guest,'run').tap()
   await guest.waitForSelector('.board.active')
-  await fork(guest,2)
+  await fork(guest,2,unit)
   await publish(guest)
-  const result=await guest.evaluate(()=>({
-    source:lookup('classic-memory').cfg.target,
+  const result=await guest.evaluate(mode=>({
+    mode:db.releases[0].cfg.mode,
+    source:lookup('classic-'+mode).cfg.target,
     saved:gift.cfg.target,
     child:db.releases[0].cfg.target,
     authors:db.releases[0].line.map(r=>r.author)
-  }))
-  assert.deepEqual(result,{source:6,saved:4,child:2,authors:['思无界','星野']})
+  }),mode)
+  assert.deepEqual(result,{mode,source,saved:4,child:2,authors:['思无界','星野']})
   await guest.context().close()
   await p.context().close()
-  console.log('PASS offline remix 6 → 4 → 2, retained authors, immutable snapshots and private prompt isolation')
+  console.log('PASS '+mode+' offline remix '+source+' → 4 → 2, retained authors, immutable snapshots and private prompt isolation')
 }
 
 ;(async()=>{
@@ -198,7 +239,8 @@ async function sharing(browser){
   try{
     await mobileGames(browser)
     await desktopGames(browser)
-    await sharing(browser)
+    await sharing(browser,'memory','对',6)
+    await sharing(browser,'fish','条鱼',12)
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })().catch(err=>{console.error(err.stack.slice(0,700));process.exitCode=1})

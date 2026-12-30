@@ -44,6 +44,7 @@ function mountGame(c,onStart){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const tap=['tap','memory','mole','snake'].includes(c.mode),avoid=c.mode==='avoid'
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const reef=c.mode==='fish'?reefPainter(x,c.theme,reduce):null
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,touch=null
@@ -83,7 +84,7 @@ function mountGame(c,onStart){
   x.clearRect(0,0,960,540);x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
-  if(state.arcade)drawArcade(x,state.arcade,c,drawSprite)
+  if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
   else if(!tap){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
@@ -166,7 +167,7 @@ function mountGame(c,onStart){
    }
    else{
     canvas.setPointerCapture(e.pointerId);touch=point(e)
-    if(c.mode==='bricks')present(session.tap(touch.x,touch.y))
+    if(c.mode==='bricks'||reef)present(session.tap(touch.x,touch.y))
    }
  }
  canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
@@ -174,7 +175,7 @@ function mountGame(c,onStart){
  const down=e=>{
    if(e.target.matches('input,textarea,select,button')||$('#dialog').open)return
    if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){e.preventDefault();if(!e.repeat)pause();return}
-   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();keys.add(e.key);if(c.mode==='snake'||c.mode==='bricks')pressed.add(e.key);touch=null}
+   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();keys.add(e.key);if(c.mode==='snake'||c.mode==='bricks'||reef)pressed.add(e.key);touch=null}
  }
  const up=e=>keys.delete(e.key)
  const blur=()=>{if(status==='run')pause()}

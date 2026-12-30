@@ -1,5 +1,5 @@
 'use strict'
-// Repaint the four catalog covers using the same illustrations as the game.
+// Repaint the catalog covers using the same illustrations as the game.
 // This optional art workflow is separate from the offline build and runtime.
 const fs=require('node:fs')
 const path=require('node:path')
@@ -17,6 +17,11 @@ async function paint({mode,background}){
   x.scale(1.5,1.5)
   x.lineCap='round'
   x.lineJoin='round'
+  if(mode==='fish'){
+    paintReef(x,'sea')
+    reefIllustrations(x).cover()
+    return canvas.toDataURL('image/png').split(',')[1]
+  }
   const scale=Math.max(960/image.width,540/image.height)
   const w=image.width*scale,h=image.height*scale
   x.drawImage(image,(960-w)/2,(540-h)/2,w,h)
@@ -124,11 +129,12 @@ async function build(){
   try{
     const page=await browser.newPage()
     await page.context().setOffline(true)
-    for(const file of ['arcade-art.js','arcade.js']){
+    for(const file of ['arcade-art.js','fish-art.js','arcade.js']){
       await page.addScriptTag({path:path.join(__dirname,'src',file)})
     }
     const seeds=await page.evaluate(()=>arcadeSeeds)
     for(const {id,cfg} of seeds){
+      if(process.argv[2] && cfg.mode!==process.argv[2])continue
       const scene=fs.readFileSync(path.join(__dirname,'art',cfg.theme+'.webp'))
       const data=await page.evaluate(paint,{mode:cfg.mode,background:'data:image/webp;base64,'+scene.toString('base64')})
       const out=path.join(__dirname,'art',id+'.webp')
