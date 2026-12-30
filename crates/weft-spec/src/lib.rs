@@ -1,6 +1,12 @@
 //! Stable wire format shared by the editor, game and published snapshots.
 use serde::{Deserialize, Serialize};
 
+pub mod assets;
+pub use assets::{
+    AssetDimensions, AssetManifest, AssetManifestError, AssetRecord, AssetReference,
+    CURRENT_ASSET_MANIFEST_VERSION,
+};
+
 macro_rules! wire_enum {
     ($name:ident { $($variant:ident),+ }) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
