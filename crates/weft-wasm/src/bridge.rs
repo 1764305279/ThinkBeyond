@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::village::{Action, Save, Village};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -17,6 +18,13 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    NewVillage {
+        save: Option<Save>,
+    },
+    Village {
+        id: u32,
+        action: Action,
+    },
     Defaults,
     Validate {
         cfg: GameSpec,
@@ -53,6 +61,7 @@ enum Request {
 #[derive(Default)]
 pub struct Bridge {
     games: BTreeMap<u32, Game>,
+    villages: BTreeMap<u32, Village>,
     serial: u32,
 }
 
@@ -82,6 +91,26 @@ impl Bridge {
 
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::NewVillage { save } => {
+                let village = Village::new(save)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                #[derive(Serialize)]
+                struct Open<'a> {
+                    id: u32,
+                    state: &'a Village,
+                }
+                let answer = encode(Open {
+                    id: self.serial,
+                    state: &village,
+                })?;
+                self.villages.insert(self.serial, village);
+                Ok(answer)
+            }
+            Request::Village { id, action } => {
+                let village = self.villages.get_mut(&id).ok_or(GAME_MISSING)?;
+                village.apply(action)?;
+                encode(village)
+            }
             Request::Defaults => encode(GameSpec::default()),
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
@@ -116,6 +145,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.villages.remove(&id);
                 encode(())
             }
         }

@@ -12,6 +12,23 @@ const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
+test('village handles own their deployment, economy, save and lifetime', () => {
+  const a = weft.newVillage()
+  const b = weft.newVillage(a.state.save)
+  const state = a.act({type:'build', i:6})
+  assert.equal(state.save.built[6], 1)
+  const {battle} = b.act({type:'start', stage:6, seed:42})
+  assert.equal(battle.bases.length, 6)
+  assert.throws(() => b.act({type:'collect'}))
+  assert.equal(b.act({type:'rush'}).battle.units.length, 8)
+  assert.equal(b.act({type:'leave'}).save.gold, a.state.save.gold)
+  a.free()
+  assert.throws(() => a.act({type:'collect'}))
+  assert.throws(() => weft.newVillage({...state.save,slots:[99]}))
+  assert.deepEqual(weft.newVillage(state.save).state, state)
+  b.free()
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])
