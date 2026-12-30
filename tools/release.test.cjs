@@ -11,12 +11,13 @@ const sha = 'a'.repeat(40)
 const tag = 'main-' + sha.slice(0, 12)
 const html = 'ThinkBeyond.html'
 const zip = 'ThinkBeyond-Source.zip'
+const admin = 'ThinkBeyond-Admin.zip'
 const sums = 'SHA256SUMS.txt'
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'thinkbeyond-release-'))
   t.after(() => rmSync(dir, {force: true, recursive: true}))
-  for (const name of [html, zip, 'unrelated.txt']) writeFileSync(join(dir, name), 'test ' + name)
+  for (const name of [html, zip, admin, 'unrelated.txt']) writeFileSync(join(dir, name), 'test ' + name)
   const state = {dir, main: sha, tag: null, writes: [], files: collect(dir, false)}
   const api = async (path, method = 'GET', data) => {
     if (method !== 'GET') state.writes.push([method, path])
@@ -62,12 +63,15 @@ function fixture(t) {
 
 test('only expected files are included and both installers are required for desktop', t => {
   const {dir, files} = fixture(t)
-  assert.deepEqual([...files.keys()], [html, zip, sums])
-  assert.match(files.get(sums).toString(), /^[a-f0-9]{64}  ThinkBeyond\.html\n[a-f0-9]{64}  ThinkBeyond-Source\.zip\n$/)
+  assert.deepEqual([...files.keys()], [html, zip, admin, sums])
+  assert.match(files.get(sums).toString(), /^[a-f0-9]{64}  ThinkBeyond\.html\n[a-f0-9]{64}  ThinkBeyond-Source\.zip\n[a-f0-9]{64}  ThinkBeyond-Admin\.zip\n$/)
+  writeFileSync(join(dir, admin), '')
+  assert.throws(() => collect(dir, false), /Empty release asset/)
+  writeFileSync(join(dir, admin), 'test admin')
   writeFileSync(join(dir, 'ThinkBeyond.exe'), 'test installer')
   assert.throws(() => collect(dir, true), /ENOENT/)
   writeFileSync(join(dir, 'ThinkBeyond.msi'), 'test installer')
-  assert.deepEqual([...collect(dir, true).keys()], [html, zip, 'ThinkBeyond.exe', 'ThinkBeyond.msi', sums])
+  assert.deepEqual([...collect(dir, true).keys()], [html, zip, admin, 'ThinkBeyond.exe', 'ThinkBeyond.msi', sums])
   writeFileSync(join(dir, zip), '')
   assert.throws(() => collect(dir, false), /Empty release asset/)
 })

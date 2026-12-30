@@ -8,7 +8,7 @@ const sha256 = data => createHash('sha256').update(data).digest('hex')
 const sums = entries => Buffer.from(entries.map(([name, hash]) => hash + '  ' + name + '\n').join(''))
 
 function collect(directory, desktop) {
-  const names = ['ThinkBeyond.html', 'ThinkBeyond-Source.zip']
+  const names = ['ThinkBeyond.html', 'ThinkBeyond-Source.zip', 'ThinkBeyond-Admin.zip']
   if (desktop) names.push('ThinkBeyond.exe', 'ThinkBeyond.msi')
   const files = new Map()
   for (const name of names) {
@@ -80,6 +80,7 @@ async function publish({api, repo, sha, run, files}) {
     const body = [
       '下载 `ThinkBeyond.html` 后用浏览器打开，即可离线创作和试玩。',
       files.has('ThinkBeyond.exe') && 'Windows 用户可任选 EXE 或 MSI 安装包。',
+      '管理后台下载 `ThinkBeyond-Admin.zip`，支持 Windows 和 Linux x64。请按包内 README 使用 PHP 8.6 和 MySQL 安装。',
       '源码包 `ThinkBeyond-Source.zip` 已通过解压重建检查。文件校验值见 `SHA256SUMS.txt`。',
       '[主线提交 ' + sha + '](' + url + '/commit/' + sha + ') · [构建记录](' + url + '/actions/runs/' + run + ')'
     ].filter(Boolean).join('\n\n')

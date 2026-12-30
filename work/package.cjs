@@ -42,6 +42,10 @@ async function buildArchive() {
     'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
+    'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
+    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
+  add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
