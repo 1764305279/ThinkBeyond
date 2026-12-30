@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node work/build.cjs",
     "test": "node work/desktop.cjs && cargo test --workspace --locked && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs",
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/effects.test.cjs",
     "package": "node work/build.cjs && node work/package.cjs",
     "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
     "desktop:prepare": "node work/desktop.cjs",
