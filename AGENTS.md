@@ -48,13 +48,60 @@
 
 ## 4. 如何用 Git 开发
 
+**ThinkBeyond 是 GitHub 私有仓库。** 本机以已授权的 Git 和系统凭据管理器访问。GitHub 插件、网页、`gh` 和 Git 的登录状态可能不同。遇到 404 或 `Repository not found`，先按下文用本机 Git 核对地址与读取权限。不要据此判断仓库已删除、重复克隆、改地址或改为公开。不得把令牌写入 URL、命令、配置示例、日志或交接单。
+
 **每个独立步骤验证通过后，自动提交并同步到 GitHub 同名分支。** 代码、测试、配置、文档和项目提示词都适用。只暂存本步骤的改动，在进入下一步或交付前执行 `git commit`。不要按保存次数提交，不要批量暂存整个工作区。
 
 - 用户明确要求本次不提交时，按当次要求执行。纯问答、只读检查或没有可提交差异时，不创建空提交。
 - 只提交本次任务的改动。遇到提交失败，先排查并修复，仍被阻塞时如实说明原因及尚未提交的内容，保留现场。
 - 本机已授权向 `origin` 对应的私有仓库 `https://github.com/1764305279/ThinkBeyond.git` 同步当前分支，无需逐次询问。限于收发地址均唯一且匹配、`git config --bool --get thinkbeyond.autoPush` 为 `true` 的工作树。其他仓库或已关闭同步时只做本地提交。若用户指定仅本地提交，使用 `git -c thinkbeyond.autoPush=false commit` 并提示后续推送会包含该提交。
-- 本机 `post-commit` 和 `post-merge` 钩子负责推送。每步核对 `git rev-parse HEAD` 和 `git ls-remote --refs origin refs/heads/<当前分支>` 的提交号。若网络或登录临时失败，恢复后用 `git hook run post-commit` 重试。遇到敏感文件、远端变化或分叉，保留本地提交并报告，禁止绕过检查、强推或改写历史。
+- 本机 `post-commit` 和 `post-merge` 钩子负责推送。按下方步骤核对远端完整哈希，禁止绕过检查、强推或改写历史。
 - 自动同步不授权自行合入主线、添加其他远端或改变仓库可见性。合入 `main` 仍需用户明确授权。
+
+### 首次克隆与访问检查
+
+1. **已有工作树**先执行下方「开工检查」和 `git rev-parse --show-toplevel`，确认项目、分支和工作树。**首次克隆**才在目标父目录执行 `git clone https://github.com/1764305279/ThinkBeyond.git`，再进入 `ThinkBeyond`。使用有该仓库权限的 GitHub 账号，在系统凭据管理器或浏览器中完成登录。不要把账号密码发到对话中。
+2. 在目标工作树执行以下 PowerShell 检查。只显示匹配结果和远端引用。地址缺失、多值或不匹配时停止联网操作并报告，不打印实际地址。
+
+```powershell
+$expected = 'https://github.com/1764305279/ThinkBeyond.git'
+$fetchUrls = @(git remote get-url --all origin 2>$null)
+$pushUrls = @(git remote get-url --push --all origin 2>$null)
+if ($fetchUrls.Count -ne 1 -or $pushUrls.Count -ne 1 -or
+    $fetchUrls[0] -cne $expected -or $pushUrls[0] -cne $expected) {
+    throw 'origin 收发地址未通过检查'
+}
+git ls-remote --exit-code --refs origin refs/heads/main
+if ($LASTEXITCODE -ne 0) { throw '未能核对远端 main，先排查网络、登录和仓库权限' }
+```
+
+3. 返回哈希只证明有读取权限。若 Git 也无法读取，先核对网络、凭据管理器所选账号及私仓访问权限。若只有插件失败，可继续使用已验证的本机 Git。核对发布资产时还需有权访问 Releases 的客户端。
+
+#### 新克隆配置自动同步
+
+克隆不会复制本机钩子，同一克隆的各工作树共享钩子。用 `git config --bool --get thinkbeyond.autoPush` 检查开关，用 `git rev-parse --git-path hooks` 定位钩子。已配置的工作树无需重复安装。
+
+1. 仅在已获自动同步授权的新克隆中配置。当前分支没有安装脚本时，先查 `git worktree list`，复用同一克隆中含脚本的工作树。若只有远端 `origin/feat/github-sync`，确认本地同名分支与目录均不存在后，可用 `git worktree add --track -b feat/github-sync .worktrees/github-sync origin/feat/github-sync` 并进入该目录。
+2. 核对脚本来源，依次运行 `node --test tools/github-sync.test.cjs` 和 `node tools/github-sync.cjs install`，测试通过才安装。复核开关为 `true` 且两个钩子均存在，返回原工作树。缺脚本、有不同钩子、已明确关闭同步或无写权限时保留本地提交并报告，不覆盖配置。
+
+### 日常拉取同名分支
+
+通过访问检查后执行 `git fetch --no-tags origin`，成功后用 `$branch = git branch --show-current` 取得当前分支，用 `git status --short --branch` 核对上游。分离头指针、跟踪错分支、合并或变基尚未结束、其他进程正在操作该工作树时停止写入。只读进度检查到比较历史为止。
+
+用 `git ls-remote --exit-code --refs origin "refs/heads/$branch"` 确认远端分支。退出码 2 表示无匹配，先核对是否为新分支，其他错误先排查访问。已有分支先确认 `git rev-parse "origin/$branch"` 与刚查到的远端哈希相同，再执行 `git rev-list --left-right --count "HEAD...origin/$branch"`。
+
+| 左列本地独有 | 右列远端独有 | 操作 |
+| --- | --- | --- |
+| 0 | 0 | 已一致，无需拉取或推送。 |
+| 0 | 大于 0 | 仅在工作树干净时执行 `git merge --ff-only "origin/$branch"` 并核对结果。 |
+| 大于 0 | 0 | 检查 `git log --oneline "origin/$branch..HEAD"`，确认所有待推送提交都在授权范围内。 |
+| 大于 0 | 大于 0 | 已分叉。用 `git log --left-right --oneline "HEAD...origin/$branch"` 核对，按授权另行集成。 |
+
+### 提交、推送与失败恢复
+
+1. **验证再提交。** 按「提交与集成」检查差异、逐项暂存和取号。普通提交例如 `git commit -m "docs(git): [r21] document private repository access"`，实际编号按下节重算。提交后用 `git log -1 --oneline --stat` 核对本地结果。
+2. **核对自动推送。** 在当前工作树重新执行 `$branch = git branch --show-current`，比较 `git rev-parse HEAD` 与 `git ls-remote --refs origin "refs/heads/$branch"` 首列完整哈希。只有相同才报告同步成功。新分支首次推送后再核对跟踪关系。
+3. **失败先查远端。** 本地提交已经存在时不要重新提交。网络中断或登录失效后，先恢复访问并重新取回引用。远端已一致就结束。确认仅本地领先或为预期新分支、同步授权和钩子有效后，在原分支执行 `git hook run post-commit` 补推并再次比对。遇到拒绝写入、分支保护、敏感文件或远端分叉时，保留本地提交并报告具体阻塞。不要反复重试、绕过钩子或重置工作区。
 
 ### 版本号和更新机制
 
@@ -109,7 +156,7 @@ git diff --cached --stat
 
 在承载本次任务的分支上完成本地提交。以下命令以引擎任务为例。
 
-- **复用工作树。** 先执行 `git -C .worktrees/engine status --short --branch`。确认工作树干净、分支正确后，用 `git -C .worktrees/engine merge --ff-only main` 同步。若已分叉，先核对双方提交，再正常合并保留历史。
+- **复用工作树。** 先执行 `git -C .worktrees/engine status --short --branch`，进入目标工作树按上文同步同名分支。仅在任务需要引入主线时，核对本地 `main` 与 `origin/main` 一致且目标工作树干净，再执行 `git merge --ff-only main`。若已分叉，先核对双方提交，再按授权正常合并保留历史。
 - **新开独立任务。** 按 `feat/<主题>`、`fix/<主题>`、`docs/<主题>` 命名。确认新分支和目录均不存在后，可执行 `git worktree add -b fix/engine-timeout .worktrees/engine-timeout main`。进入选定目录后再修改和测试。
 
 ### 提交与集成
