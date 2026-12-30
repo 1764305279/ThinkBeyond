@@ -6,6 +6,9 @@
 .projectName strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .projectName svg,.saved{color:var(--muted)}
 .saved,.status{font-size:12px}
+.tools .openFile,.studio .saveFile{color:var(--accent);border:1px solid #acbaff35;background:#9cabff0d}
+.tools .openFile:hover,.studio .saveFile:hover{background:#9cabff1f}
+@media(max-width:1180px){.studio .openFile span{display:none}.studio .openFile{padding:0 6px}}
 .history{font-size:14px;color:#c7cfe1;min-width:32px;min-height:35px;padding:0 10px;border-radius:9px}
 .workbench{display:grid;grid-template-columns:clamp(344px,28%,472px) minmax(0,1fr);min-height:0;flex:1}
 .assistant,.preview{display:flex;min-height:0;min-width:0;flex-direction:column}
