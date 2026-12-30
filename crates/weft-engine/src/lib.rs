@@ -3,7 +3,7 @@
 
 mod effects;
 use effects::EffectPlayer;
-pub use effects::Feedback;
+pub use effects::{Draw, Feedback, Preview};
 use serde::Serialize;
 use weft_spec::effects::Effects;
 use weft_spec::{GameSpec, Mode};
@@ -196,11 +196,7 @@ impl Game {
         if self.time + EPS >= deadline {
             self.time = deadline;
             if self.outcome == Outcome::Running {
-                self.outcome = if self.spec.mode == Mode::Avoid {
-                    Outcome::Won
-                } else {
-                    Outcome::Lost
-                };
+                self.finish(self.spec.mode == Mode::Avoid);
             }
         }
     }
@@ -311,6 +307,13 @@ impl Game {
         self.objects.retain(|obj| obj.ttl > EPS && obj.x > -40.);
     }
 
+    fn finish(&mut self, won: bool) {
+        if self.outcome == Outcome::Running {
+            self.outcome = if won { Outcome::Won } else { Outcome::Lost };
+            self.effects.finish(won);
+        }
+    }
+
     fn hit(&mut self, i: usize) {
         let obj = &mut self.objects[i];
         if obj.bad {
@@ -331,9 +334,9 @@ impl Game {
         self.events.push(hit);
         self.effects.emit(hit);
         if self.hp == 0 {
-            self.outcome = Outcome::Lost;
+            self.finish(false);
         } else if self.spec.mode != Mode::Avoid && self.count >= self.spec.target {
-            self.outcome = Outcome::Won;
+            self.finish(true);
         }
     }
 }

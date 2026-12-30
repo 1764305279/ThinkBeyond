@@ -1,16 +1,43 @@
-//! Bounded, deterministic feedback. Only Game::hit emits, after collision checks.
+//! The event list is ordered by emission and then by the author's layer order.
 use super::{EPS, Hit, Point, Random};
 use serde::Serialize;
-use weft_spec::effects::{Effects, Layer, MAX_PARTICLES};
+use weft_spec::effects::{Effects, Event, Layer, MAX_PARTICLES, Shape};
 
 const STILL: Point = Point { x: 0., y: 0. };
+const SCREEN: Point = Point { x: 480., y: 270. };
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Particle {
     pub x: f64,
     pub y: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub angle: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(skip)]
     velocity: Point,
+}
+
+#[derive(Debug, PartialEq)]
+struct Clock {
+    age: f64,
+    duration: f64,
+}
+
+impl Clock {
+    fn new(delay: u16, duration: u16) -> Self {
+        Self {
+            age: -f64::from(delay) / 1000.,
+            duration: f64::from(duration) / 1000.,
+        }
+    }
+    fn tick(&mut self, dt: f64) -> bool {
+        self.age += dt;
+        self.age + EPS < self.duration
+    }
+    fn progress(&self) -> Option<f64> {
+        (self.age + EPS >= 0.).then(|| self.age.max(0.) / self.duration)
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -18,42 +45,94 @@ pub struct Cloud {
     pub color: String,
     pub alpha: f64,
     pub particles: Vec<Particle>,
+    pub shape: Shape,
+    pub confetti: bool,
     #[serde(skip)]
-    age: f64,
+    clock: Clock,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Light {
+    pub center: Point,
+    pub color: String,
+    pub alpha: f64,
+    pub radius: f64,
+    pub width: u8,
     #[serde(skip)]
-    duration: f64,
+    clock: Clock,
+    #[serde(skip)]
+    reach: f64,
+    #[serde(skip)]
+    intensity: f64,
+}
+
+// Draw particles and lights in one pass without duplicating the v1 particle payload.
+// Each Burst consumes the next cloud in feedback.bursts, including delayed clouds.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Draw {
+    Burst,
+    Ring(Light),
+    Glow(Light),
 }
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Feedback {
     pub bursts: Vec<Cloud>,
+    pub layers: Vec<Draw>,
     pub offset: Point,
     #[serde(skip)]
     shakes: Vec<Tremor>,
 }
 
-impl Feedback {
-    pub fn active(&self) -> bool {
-        !self.bursts.is_empty() || !self.shakes.is_empty()
-    }
-}
-
 #[derive(Debug, PartialEq)]
 struct Tremor {
-    age: f64,
-    duration: f64,
+    clock: Clock,
     amplitude: f64,
 }
 
+impl Feedback {
+    pub fn active(&self) -> bool {
+        !self.layers.is_empty() || !self.shakes.is_empty()
+    }
+
+    // Reserve a hit marker even when older decorations have exhausted the budget.
+    fn space(&mut self, requested: u8, hit: bool) -> usize {
+        let used: usize = self.bursts.iter().map(|b| b.particles.len()).sum();
+        if used == MAX_PARTICLES
+            && hit
+            && let Some(b) = self.bursts.iter_mut().find(|b| b.particles.len() > 1)
+        {
+            b.particles.pop();
+            return 1;
+        }
+        usize::from(requested).min(MAX_PARTICLES - used)
+    }
+}
+
 pub(super) struct EffectPlayer {
-    bindings: [Vec<Layer>; 2],
+    bindings: [Vec<Layer>; 4],
     rng: Random,
     reduced: bool,
     frame: Feedback,
 }
 
-fn seconds(ms: u16) -> f64 {
-    f64::from(ms) / 1000.
+/// A standalone, fixed-seed preview with no gameplay, inputs or score.
+pub struct Preview(EffectPlayer);
+
+impl Preview {
+    pub fn new(config: Effects, event: Event, reduced: bool) -> Result<Self, String> {
+        let mut player = EffectPlayer::new(42, config, reduced)?;
+        player.trigger(event, SCREEN);
+        Ok(Self(player))
+    }
+
+    pub fn advance(&mut self, dt: f64) -> &Feedback {
+        if dt.is_finite() && dt > 0. {
+            self.0.advance(dt.min(super::MAX_STEP));
+        }
+        self.0.frame()
+    }
 }
 
 impl EffectPlayer {
@@ -63,9 +142,10 @@ impl EffectPlayer {
             rng: Random(u64::from(seed) ^ 0x4558_5452_4100_0000),
             reduced,
             frame: Feedback {
-                bursts: Vec::new(),
+                bursts: vec![],
+                layers: vec![],
                 offset: STILL,
-                shakes: Vec::new(),
+                shakes: vec![],
             },
         })
     }
@@ -75,92 +155,223 @@ impl EffectPlayer {
     }
 
     pub fn emit(&mut self, hit: Hit) {
-        let used: usize = self.frame.bursts.iter().map(|b| b.particles.len()).sum();
-        let mut available = MAX_PARTICLES - used;
-        for layer in &self.bindings[usize::from(hit.bad)] {
-            match layer {
+        self.trigger(
+            if hit.bad {
+                Event::Damage
+            } else {
+                Event::Pickup
+            },
+            Point { x: hit.x, y: hit.y },
+        );
+    }
+
+    pub fn finish(&mut self, won: bool) {
+        self.trigger(if won { Event::Win } else { Event::Loss }, SCREEN);
+    }
+
+    fn trigger(&mut self, event: Event, point: Point) {
+        let hit = matches!(event, Event::Pickup | Event::Damage);
+        for layer in &self.bindings[event as usize] {
+            let frame = &mut self.frame;
+            let rng = &mut self.rng;
+            let reduced = self.reduced;
+            let marker = |color: &str, delay: u16, duration: u16| Cloud {
+                color: color.into(),
+                alpha: 0.,
+                shape: Shape::Square,
+                confetti: false,
+                particles: vec![Particle {
+                    x: point.x,
+                    y: point.y,
+                    angle: None,
+                    color: None,
+                    velocity: STILL,
+                }],
+                clock: Clock::new(delay, duration),
+            };
+            let cloud = match layer {
+                Layer::Shake {
+                    delay_ms, params, ..
+                } => {
+                    if !reduced {
+                        frame.shakes.push(Tremor {
+                            clock: Clock::new(*delay_ms, params.duration_ms),
+                            amplitude: f64::from(params.amplitude_px),
+                        });
+                    }
+                    continue;
+                }
+                Layer::Ring {
+                    delay_ms, params, ..
+                } => {
+                    if !reduced {
+                        frame.layers.push(Draw::Ring(Light {
+                            center: point,
+                            color: params.color.clone(),
+                            alpha: 0.,
+                            radius: 0.,
+                            width: params.line_width_px,
+                            clock: Clock::new(*delay_ms, params.duration_ms),
+                            reach: f64::from(params.radius_px),
+                            intensity: 1.,
+                        }));
+                        continue;
+                    }
+                    if frame.space(1, hit) == 0 {
+                        continue;
+                    }
+                    marker(&params.color, *delay_ms, params.duration_ms)
+                }
+                Layer::Glow {
+                    delay_ms, params, ..
+                } => {
+                    if !reduced {
+                        frame.layers.push(Draw::Glow(Light {
+                            center: point,
+                            color: params.color.clone(),
+                            alpha: 0.,
+                            radius: f64::from(params.radius_px),
+                            width: 0,
+                            clock: Clock::new(*delay_ms, params.duration_ms),
+                            reach: 0.,
+                            intensity: f64::from(params.intensity) / 100.,
+                        }));
+                        continue;
+                    }
+                    if frame.space(1, hit) == 0 {
+                        continue;
+                    }
+                    marker(&params.color, *delay_ms, params.duration_ms)
+                }
                 Layer::Burst {
                     delay_ms, params, ..
-                } if available > 0 => {
-                    // Reduced motion retains a stationary hit marker.
-                    let count = if self.reduced {
-                        1
-                    } else {
-                        usize::from(params.count).min(available)
-                    };
-                    available -= count;
+                } => {
+                    let count = frame.space(if reduced { 1 } else { params.count }, hit);
+                    if count == 0 {
+                        continue;
+                    }
                     let speed = f64::from(params.speed_px_per_sec);
                     let particles = (0..count)
                         .map(|_| Particle {
-                            x: hit.x,
-                            y: hit.y,
-                            velocity: if self.reduced {
+                            x: point.x,
+                            y: point.y,
+                            angle: None,
+                            color: None,
+                            velocity: if reduced {
                                 STILL
                             } else {
                                 Point {
-                                    x: self.rng.range(-speed, speed),
-                                    y: self.rng.range(-speed, speed * 10. / 13.),
+                                    x: rng.range(-speed, speed),
+                                    y: rng.range(-speed, speed * 10. / 13.),
                                 }
                             },
                         })
                         .collect();
-                    self.frame.bursts.push(Cloud {
+                    Cloud {
                         color: params.color.clone(),
+                        alpha: 0.,
                         particles,
-                        age: -seconds(*delay_ms),
-                        duration: seconds(params.duration_ms),
-                        alpha: if *delay_ms == 0 { 1. } else { 0. },
-                    });
+                        shape: params.shape,
+                        confetti: false,
+                        clock: Clock::new(*delay_ms, params.duration_ms),
+                    }
                 }
-                Layer::Shake {
+                Layer::Confetti {
                     delay_ms, params, ..
-                } if !self.reduced => {
-                    self.frame.shakes.push(Tremor {
-                        age: -seconds(*delay_ms),
-                        duration: seconds(params.duration_ms),
-                        amplitude: f64::from(params.amplitude_px),
-                    });
+                } => {
+                    if reduced {
+                        continue;
+                    }
+                    let count = frame.space(params.count, false);
+                    if count == 0 {
+                        continue;
+                    }
+                    let speed = f64::from(params.speed_px_per_sec);
+                    let particles = (0..count)
+                        .map(|i| Particle {
+                            x: rng.range(8., 952.),
+                            y: rng.range(-75., 92.),
+                            angle: Some(rng.range(0., std::f64::consts::TAU)),
+                            color: Some(params.colors[i % params.colors.len()].clone()),
+                            velocity: Point {
+                                x: rng.range(-34., 34.),
+                                y: rng.range(speed * 0.72, speed),
+                            },
+                        })
+                        .collect();
+                    Cloud {
+                        color: params.colors[0].clone(),
+                        alpha: 0.,
+                        particles,
+                        shape: Shape::Square,
+                        confetti: true,
+                        clock: Clock::new(*delay_ms, params.duration_ms),
+                    }
                 }
-                _ => {}
-            }
+            };
+            frame.layers.push(Draw::Burst);
+            frame.bursts.push(cloud);
         }
-        if hit.bad {
-            self.shake();
-        }
+        self.advance(0.);
     }
 
     pub fn advance(&mut self, dt: f64) {
         if !self.frame.active() {
             return;
         }
-        self.frame.bursts.retain_mut(|burst| {
-            burst.age += dt;
-            if burst.age + EPS >= burst.duration {
-                return false;
-            }
-            if burst.age + EPS >= 0. {
-                let elapsed = burst.age.clamp(0., dt);
-                burst.alpha = 1. - burst.age.max(0.) / burst.duration;
-                for p in &mut burst.particles {
-                    p.x += p.velocity.x * elapsed;
-                    p.y += p.velocity.y * elapsed;
+        let mut clouds = self.frame.bursts.iter_mut();
+        self.frame.layers.retain_mut(|draw| {
+            match draw {
+                Draw::Burst => {
+                    let b = clouds.next().expect("one cloud per particle command");
+                    if !b.clock.tick(dt) {
+                        return false;
+                    }
+                    if let Some(t) = b.clock.progress() {
+                        b.alpha = if b.confetti {
+                            (4. * (1. - t)).min(1.)
+                        } else {
+                            1. - t
+                        };
+                        let elapsed = b.clock.age.clamp(0., dt);
+                        for p in &mut b.particles {
+                            p.x += p.velocity.x * elapsed;
+                            p.y += p.velocity.y * elapsed;
+                            if let Some(angle) = &mut p.angle {
+                                *angle += elapsed * 6.;
+                            }
+                        }
+                    }
+                }
+                Draw::Ring(light) => {
+                    if !light.clock.tick(dt) {
+                        return false;
+                    }
+                    if let Some(t) = light.clock.progress() {
+                        light.radius = light.reach * (1. - 0.9 * (1. - t).powi(2));
+                        light.alpha = 1. - t;
+                    }
+                }
+                Draw::Glow(light) => {
+                    if !light.clock.tick(dt) {
+                        return false;
+                    }
+                    if let Some(t) = light.clock.progress() {
+                        light.alpha = light.intensity * (t * 5.).min(1.) * (1. - t);
+                    }
                 }
             }
             true
         });
-        self.frame.shakes.retain_mut(|shake| {
-            shake.age += dt;
-            shake.age + EPS < shake.duration
-        });
-        self.shake();
-    }
-
-    fn shake(&mut self) {
+        self.frame
+            .bursts
+            .retain(|b| b.clock.age + EPS < b.clock.duration);
+        self.frame.shakes.retain_mut(|s| s.clock.tick(dt));
         let amplitude = self
             .frame
             .shakes
             .iter()
-            .filter(|s| s.age + EPS >= 0.)
+            .filter(|s| s.clock.progress().is_some())
             .map(|s| s.amplitude)
             .fold(0.0_f64, f64::max);
         self.frame.offset = if amplitude > 0. {
