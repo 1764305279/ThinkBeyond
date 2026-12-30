@@ -8,8 +8,13 @@
 | --- | --- | --- | --- |
 | `feat/rules` | `.worktrees/rules` | `crates/weft-rules` | `cargo test -p weft-rules` |
 | `feat/engine` | `.worktrees/engine` | `crates/weft-engine` | `cargo test -p weft-engine` |
-| `feat/browser` | `.worktrees/browser` | `work/src` 的界面、交互与绘制 | `node work/build.cjs`，然后 `pnpm run test:browser` |
-| 集成负责人 | 仓库根目录 | `weft-spec`、`weft-wasm`、`bridge.js`、工作区清单、锁文件与构建脚本 | README 的全量验证 |
+| `feat/browser` | `.worktrees/browser` | 浏览器编辑器、交互与绘制 | `pnpm test`，然后 `pnpm run test:browser` |
+| `feat/desktop` | `.worktrees/desktop` | `desktop/`、`work/desktop*.cjs`、`work/src/desktop.js` | `pnpm run test:desktop` |
+| `feat/server` | `.worktrees/server` | 服务存储、账号、路由、报表及 `server/tests/service.test.cjs` | `pnpm run test:service` |
+| `feat/admin` | `.worktrees/admin` | `server/admin/`、`server/tests/browser.test.cjs` | `pnpm run test:service`，覆盖桌面与窄屏 |
+| `feat/ai` | `.worktrees/ai` | `server/providers.cjs`、`server/jobs.cjs` 及独立的模型适配测试 | `pnpm run test:service`，只用模拟上游 |
+| `feat/3d` | `.worktrees/3d` | `docs/` 中的 3D 验证范围和验收条件 | 核对路线图、相对链接和 2D 兼容边界 |
+| `integration/v0.2` | `.worktrees/integration-v0.2` | 共享协议、WASM 桥接、编辑器入口、工作区清单、锁文件、构建和跨模块回归 | [全量验证](README.md#代码与测试)、服务、桌面及源码重建 |
 
 模块改动在各自工作树内提交。新增共享字段时，先由集成负责人提交兼容性测试和协议变更，再由其他分支合入。新增依赖时说明用途，集成人核对两份锁文件。分线提交前先执行 `git status --short --branch`，只暂存自己的文件。不要把本机交接记录、临时输出、草稿或认证资料提交到 Git。
 
@@ -22,7 +27,25 @@ git -C .worktrees/engine merge --ff-only main
 git -C .worktrees/engine log -1 --oneline
 ```
 
-先确认对应目录干净。若分支已有未合入的提交，通过正常合并保留变更。集成人从最新 `main` 切出一条集成分支，逐个 `git merge --no-ff feat/engine` 等，运行全量验证后让 `main` 快进到集成结果。工作树共用 Git 对象和分支，各自持有独立的文件和索引。
+以上示例适用于跟随 `main` 的引擎分支。同步前先确认对应目录干净、分支和基线正确。若分支已有未合入的提交，先核对两边历史，再通过正常合并保留变更。工作树共用 Git 对象和分支，各自持有独立的文件和索引。根目录的未提交内容不会进入新工作树。
+
+本轮桌面、服务、后台、模型和 3D 五条分支共用已验证的 `a7a176d` 基线，其中包含思无界离线编辑器、可选服务和桌面工程。要查看五条分支合并后的代码，请进入 `.worktrees/integration-v0.2`。已有工作树时直接复用，先用 `git worktree list` 和 `git branch -vv` 核对。只有分支已经存在、尚未检出且目标目录空闲时，才需要执行类似 `git worktree add .worktrees/desktop feat/desktop` 的命令。
+
+每个新工作树先运行 `pnpm install --frozen-lockfile`。运行全工作区 Cargo 测试或 Clippy 前，先执行 `pnpm run desktop:prepare` 生成图标和页面。`pnpm test` 已包含这一步。各模块通过自测后在各自分支提交。集成人在集成工作树逐个执行 `git merge --no-ff feat/desktop` 等，检查合并结果后依次运行以下命令。
+
+```sh
+pnpm test
+cargo fmt --all --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo clippy -p weft-wasm --locked --target wasm32-unknown-unknown -- -D warnings
+pnpm run test:desktop
+pnpm run test:service
+pnpm run test:browser
+pnpm run desktop:build
+pnpm run package
+```
+
+在 Windows 上验证安装包构建，单独记录是否实际启动和安装。核对离线导出的原作与二创副本能分别打开，游戏目标和署名符合各自的发布快照。全量验收后保留集成分支，经明确授权再合入 `main` 或发布。
 
 需要在另一台电脑保留历史时，可将离线 Git 包复制为 `ThinkBeyond.bundle`，在该文件所在目录执行以下操作。请使用新的目标目录。
 
