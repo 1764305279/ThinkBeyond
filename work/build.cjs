@@ -41,5 +41,10 @@ if (require.main === module) {
   const html = build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
+  if (!process.argv[2]) {
+    const snack = require('./snack/build.cjs')(wasm)
+    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Snack.html'), snack)
+    console.log('Built ThinkBeyond-Snack.html', Buffer.byteLength(snack), 'bytes')
+  }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }

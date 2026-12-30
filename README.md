@@ -11,6 +11,7 @@
 | 你想做什么 | 现在可以做到哪一步 | 在哪里体验 |
 | --- | --- | --- |
 | 用中文做一局游戏 | 飞行收集、极限躲避、点选寻宝三种 2D 模板。可修改时限、目标、生命和速度，试玩、暂停、重开或恢复旧版本。 | [主线 · main](https://github.com/1764305279/ThinkBeyond/tree/main) |
+| 守住夜市小摊 | 《蛋定个葱！》用弹弓发射打工蛋、大葱和辣椒，打退三关九波干饭大军。 | [独立 2D 弹射防守 · feat/snack-rush](work/README.md#蛋定个葱) |
 | 分享作品、保留原版 | 发布后固定当前版本，导出单文件 HTML。允许二创时，接收者可另建草稿，保留来源和署名，再次发布。 | [离线演示](https://github.com/1764305279/ThinkBeyond/blob/main/work/README.md) |
 | 调整游戏界面、保存桌面工程 | 可调整开场、主题色和触控布局。Windows 版可保存、打开 `.thinkbeyond` 工程，保留版本和来源。 | [桌面版与工程文件](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/desktop/README.md) |
 | 编辑对象和触发规则 | 二维密室和灯塔已可试玩。可拖动对象、修改达标数量、撤销和重做。编辑器会检查重叠、无效引用和无法达成的目标。 | [场景编辑 · integration/scene-v2](https://github.com/1764305279/ThinkBeyond/tree/integration/scene-v2) |
@@ -18,6 +19,10 @@
 | 走进 3D 场景 | 已确定 Rust 引擎和 Three.js 建模流程。可走动的密室、灯塔和 3D 离线分享仍在规划中。 | [3D 实施与验收计划](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/docs/3D-ENGINE-PLAN.md) |
 
 **发布范围**　目前发布记录保存在本机，分享靠导出的文件。离线二创开关表达作者意愿，无法限制文件复制。在线托管、跨设备自动同步和多人联机尚未上线。
+
+### 蛋定个葱！
+
+双击构建好的 `outputs/ThinkBeyond-Snack.html`，点「开始营业」。按住场地向吃货连射，或把弹弓上的打工蛋向下拉到「拉满！」再松手，一发最多打穿三只。点头像能换穿透减速的大葱或爆炸辣椒。见[操作、加料和星级](work/README.md#蛋定个葱)。
 
 ### 用一局游戏检查创作和二创
 
@@ -62,6 +67,7 @@ node work/build.cjs
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
+| `crates/weft-engine/src/snack.rs`、`work/snack/` | 夜市弹射防守、角色动画、触屏输入、独立游玩页与浏览器测试 |
 | `work/art`、`work/src/*.cjs` | 场景素材与早期产品规划源稿 |
 
 本地核心验证不需要浏览器。
@@ -84,7 +90,7 @@ pnpm run test:browser
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归与窗口布局。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局和夜市防守。构建后可单独运行 `node --test work/snack/browser.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台和夜市防守 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 

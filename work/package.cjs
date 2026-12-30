@@ -40,6 +40,7 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
+  addFiles('work/snack', /^[\w.-]+\.(js|cjs|html)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
   zip.file('work/art/ThinkBeyond.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
@@ -72,6 +73,8 @@ async function verify(data) {
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    const snack = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond-Snack.html'))
+    if (!read('outputs/ThinkBeyond-Snack.html').equals(snack)) throw new Error('Snack rebuild mismatch')
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})
