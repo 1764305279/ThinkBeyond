@@ -6,6 +6,7 @@ const GITHUB_API = 'https://api.github.com/repos/1764305279/ThinkBeyond';
 const ADMIN_ASSET = 'ThinkBeyond-Admin.zip';
 const CHECKSUMS = 'SHA256SUMS.txt';
 const GITHUB_TOKEN_FILE = 'github-token';
+const UPDATE_PROXY_FILE = 'update-proxy.json';
 
 function normalizeGitHubToken(mixed $value): string
 {
@@ -14,20 +15,20 @@ function normalizeGitHubToken(mixed $value): string
     return $value;
 }
 
-function privateGitHubTokenPath(): string
+function readUpdateFile(string $name): ?string
 {
-    return privateDirectory().'/'.GITHUB_TOKEN_FILE;
+    $path = privateDirectory().'/'.$name;
+    if (!is_file($path)) {
+        return null;
+    }
+    $bytes = @file_get_contents($path);
+    check(is_string($bytes), '无法读取升级配置，请检查 private 目录权限', 503);
+    return $bytes;
 }
 
 function readPrivateGitHubToken(): ?string
 {
-    $path = privateGitHubTokenPath();
-    if (!is_file($path)) {
-        return null;
-    }
-    $token = file_get_contents($path);
-    check(is_string($token), 'GitHub 授权配置无效', 503);
-    $token = trim($token);
+    $token = trim(readUpdateFile(GITHUB_TOKEN_FILE) ?? '');
     return $token === '' ? null : normalizeGitHubToken($token);
 }
 
@@ -51,19 +52,21 @@ function githubTokenStatus(): array
     return ['authorized'=>$token !== null,'tokenSource'=>$token === null ? null : 'private'];
 }
 
-function writePrivateGitHubToken(string $token): void
+function writeUpdateFile(string $name, ?string $bytes): void
 {
-    $path = privateGitHubTokenPath();
-    $dir = dirname($path);
-    check(is_dir($dir), '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+    $path = privateDirectory().'/'.$name;
+    $error = '无法保存升级配置，请检查 private 目录权限';
+    if ($bytes === null) {
+        check(!is_file($path) || @unlink($path), $error, 503);
+        return;
+    }
     $tmp = $path.'.'.bin2hex(random_bytes(8));
     $file = @fopen($tmp, 'xb');
-    check($file, '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+    check($file, $error, 503);
     try {
-        check(chmod($tmp,0600) && fwrite($file,$token."\n") === strlen($token) + 1 && fflush($file),
-            '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+        check(chmod($tmp,0600) && fwrite($file,$bytes) === strlen($bytes) && fflush($file), $error, 503);
         fclose($file);
-        check(rename($tmp,$path), '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+        check(@rename($tmp,$path), $error, 503);
     } finally {
         if (is_resource($file)) {
             fclose($file);
@@ -74,10 +77,20 @@ function writePrivateGitHubToken(string $token): void
     }
 }
 
-function clearPrivateGitHubToken(): void
+// Legacy policies have only a host and port. Never reuse credentials for a different endpoint.
+function updateProxy(array $policy): array
 {
-    $path = privateGitHubTokenPath();
-    check(!is_file($path) || unlink($path), '无法清除 GitHub 授权，请检查 private 目录权限', 503);
+    $legacy = ['type'=>'socks5','user'=>'','password'=>''];
+    $raw = readUpdateFile(UPDATE_PROXY_FILE);
+    if ($raw === null || $policy['proxy_host'] === '') {
+        return $legacy;
+    }
+    $proxy = json_decode($raw,true,8);
+    check(is_array($proxy) && in_array($proxy['type'] ?? null,['http','socks5'],true)
+        && is_string($proxy['user'] ?? null) && is_string($proxy['password'] ?? null),
+        '代理配置无效，请检查 private 目录',503);
+    return ($proxy['host'] ?? null) === $policy['proxy_host'] && ($proxy['port'] ?? null) === $policy['proxy_port']
+        ? $proxy : $legacy;
 }
 
 // Use independent handles. Neither ambient HTTP proxies nor API credentials
@@ -86,13 +99,11 @@ function updateRequest(string $url, array $headers, array $policy, int $limit): 
 {
     $curl = curl_init($url);
     $data = '';
-    $proxy = $policy['proxy_host'];
-    curl_setopt_array($curl, [
+    $options = [
         CURLOPT_HTTPHEADER=>$headers, CURLOPT_USERAGENT=>'ThinkBeyond-Updater/1',
         CURLOPT_FOLLOWLOCATION=>false, CURLOPT_CONNECTTIMEOUT=>8, CURLOPT_TIMEOUT=>90,
         CURLOPT_SSL_VERIFYHOST=>2, CURLOPT_SSL_VERIFYPEER=>true,
-        CURLOPT_PROXY=>$proxy, CURLOPT_NOPROXY=>'', CURLOPT_PROXYTYPE=>CURLPROXY_SOCKS5_HOSTNAME,
-        CURLOPT_PROXYPORT=>$policy['proxy_port'],
+        CURLOPT_PROXY=>$policy['proxy_host'], CURLOPT_NOPROXY=>'',
         CURLOPT_WRITEFUNCTION=>static function ($handle, string $chunk) use (&$data,$limit) {
             if (strlen($data)+strlen($chunk)>$limit) {
                 return 0;
@@ -100,7 +111,23 @@ function updateRequest(string $url, array $headers, array $policy, int $limit): 
             $data .= $chunk;
             return strlen($chunk);
         },
-    ]);
+    ];
+    if ($policy['proxy_host'] !== '') {
+        $proxy = $policy['proxy'];
+        $options[CURLOPT_PROXYPORT] = $policy['proxy_port'];
+        $options[CURLOPT_PROXYTYPE] = $proxy['type'] === 'http' ? CURLPROXY_HTTP : CURLPROXY_SOCKS5_HOSTNAME;
+        if ($proxy['type'] === 'http') {
+            // Keep GitHub headers inside the tunnel and proxy authentication on CONNECT only.
+            $options[CURLOPT_HTTPPROXYTUNNEL] = true;
+            $options[CURLOPT_HEADEROPT] = CURLHEADER_SEPARATE;
+            $options[CURLOPT_PROXYAUTH] = CURLAUTH_BASIC;
+        }
+        if ($proxy['user'] !== '') {
+            $options[CURLOPT_PROXYUSERNAME] = $proxy['user'];
+            $options[CURLOPT_PROXYPASSWORD] = $proxy['password'];
+        }
+    }
+    check(curl_setopt_array($curl,$options), '无法设置升级网络参数', 503);
     check(curl_exec($curl) !== false, '访问 GitHub 失败，请检查网络、代理和下载大小', 502);
     return [curl_getinfo($curl,CURLINFO_RESPONSE_CODE),$data,curl_getinfo($curl,CURLINFO_REDIRECT_URL)];
 }

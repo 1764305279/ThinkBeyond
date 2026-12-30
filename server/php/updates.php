@@ -22,59 +22,93 @@ function currentBuild(): array
 
 function updateSettings(): array
 {
-    return updatePolicy()+['build'=>defined('TB_HOME') ? currentBuild() : null]+githubTokenStatus();
+    $policy = updatePolicy();
+    $proxy = updateProxy($policy);
+    return $policy + [
+        'build'=>defined('TB_HOME') ? currentBuild() : null,
+        'proxyType'=>$proxy['type'], 'proxyAuthenticated'=>$proxy['user'] !== '',
+    ] + githubTokenStatus();
+}
+
+// Saving and upgrading must agree on the endpoint and its private credentials.
+function lockUpdater()
+{
+    $lock = @fopen(TB_HOME.'/update.lock','c');
+    check($lock, '无法打开升级锁，请检查站点目录权限',503);
+    check(flock($lock,LOCK_EX|LOCK_NB), '另一个升级任务正在运行',409);
+    return $lock;
+}
+
+function proxySettings(array $input, string $host, int $port, array $policy): array
+{
+    $previous = updateProxy($policy);
+    $type = $input['proxyType'] ?? $previous['type'];
+    check(in_array($type,['socks5','http'],true), '请选择 HTTP 或 SOCKS5 代理');
+    $user = $input['proxyUser'] ?? '';
+    $password = $input['proxyPassword'] ?? '';
+    $clear = flag($input['clearProxyAuth'] ?? false);
+    check(is_string($user) && is_string($password) && strlen($user)<=255 && strlen($password)<=255
+        && !preg_match('/[\x00-\x1f\x7f]/',$user.$password) && ($type !== 'http' || !str_contains($user,':')),
+        '请检查代理账号和密码的格式');
+    check(($user === '') === ($password === ''), '请同时填写代理账号和密码，或同时留空');
+    check($user === '' || (!$clear && $host !== '' && trim($user) !== ''), '请填写代理地址，且不要同时保存和清除代理认证');
+    if (!$clear && $user === '' && $policy['proxy_host'] === $host && $policy['proxy_port'] === $port
+        && $previous['type'] === $type) {
+        $user = $previous['user'];
+        $password = $previous['password'];
+    }
+    return compact('host','port','type','user','password');
 }
 
 function savePolicy(array $input, int $actor): array
 {
     $host = text($input['host'] ?? null,253,0);
     check($host === '' || filter_var($host,FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME)
-        || filter_var($host,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4), '请填写 SOCKS5 主机名或 IPv4 地址，不含协议、端口和凭据');
+        || filter_var($host,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4), '请填写代理主机名或 IPv4 地址，不含协议、端口和凭据');
     $port = number($input['port'] ?? null,$host === '' ? 0 : 1,$host === '' ? 0 : 65535);
     $automatic = flag($input['automatic'] ?? null);
-    $hasToken = array_key_exists('githubToken',$input);
-    $tokenInput = $hasToken ? $input['githubToken'] : null;
-    check($tokenInput === null || is_string($tokenInput), 'GitHub 授权配置无效');
-    $tokenInput = is_string($tokenInput) ? trim($tokenInput) : '';
+    $tokenInput = $input['githubToken'] ?? '';
+    check(is_string($tokenInput), 'GitHub 授权配置无效');
+    $tokenInput = trim($tokenInput);
     $clearToken = flag($input['clearToken'] ?? false);
     check(!$clearToken || $tokenInput === '', '请只选择保存或清除 GitHub 授权');
     $token = $tokenInput === '' ? null : normalizeGitHubToken($tokenInput);
     check(!demo(), '演示库不允许配置后台更新',403);
     check(!$automatic || defined('TB_HOME'), '源码运行时请通过 Git 更新',409);
-    $previous = null;
-    // Clearing is an explicit action and must work even when the optional
-    // password field is omitted from the request.
-    $tokenChanged = $token !== null || $clearToken;
-    if ($tokenChanged) {
-        $path = privateGitHubTokenPath();
-        $previous = is_file($path) ? file_get_contents($path) : false;
-        check($previous !== false || !is_file($path), '无法读取 GitHub 授权配置', 503);
-    }
     $expected = number($input['revision'] ?? null,1);
+    $lock = defined('TB_HOME') ? lockUpdater() : null;
+    $restore = [];
     try {
-        if ($tokenChanged) {
-            $token === null ? clearPrivateGitHubToken() : writePrivateGitHubToken($token);
-        }
-        transaction(function () use ($automatic,$host,$port,$expected,$actor,$tokenChanged,$token) {
-            $changed = sql('UPDATE update_policy SET automatic=?,proxy_host=?,proxy_port=?,revision=revision+1 WHERE id=1 AND revision=?',
-                [$automatic,$host,$port,$expected])->rowCount();
-            check($changed === 1,'升级设置已变更，请刷新页面',409);
-            audit($actor,'修改后台升级设置',($automatic?'定时升级':'手动升级').' · '.($host?'SOCKS5':'直连')
-                .($tokenChanged ? ($token === null ? ' · 清除 GitHub 授权' : ' · 保存 GitHub 授权') : ''));
+        transaction(function () use ($input,$automatic,$host,$port,$expected,$actor,$clearToken,$token,&$restore) {
+            $policy = updatePolicy();
+            check($policy['revision'] === $expected,'升级设置已变更，请刷新页面',409);
+            $proxy = proxySettings($input,$host,$port,$policy);
+            $files = [UPDATE_PROXY_FILE => $host !== '' && ($proxy['type'] === 'http' || $proxy['user'] !== '')
+                ? encode($proxy)."\n" : null];
+            if ($token !== null || $clearToken) {
+                $files[GITHUB_TOKEN_FILE] = $token === null ? null : $token."\n";
+            }
+            sql('UPDATE update_policy SET automatic=?,proxy_host=?,proxy_port=?,revision=revision+1 WHERE id=1',
+                [$automatic,$host,$port]);
+            audit($actor,'修改后台升级设置',($automatic?'定时升级':'手动升级').' · '.($host !== '' ? strtoupper($proxy['type']) : '直连')
+                .($clearToken ? ' · 清除 GitHub 授权' : ($token !== null ? ' · 保存 GitHub 授权' : '')));
+            foreach ($files as $name=>$bytes) {
+                $before = readUpdateFile($name);
+                if ($before !== $bytes) {
+                    writeUpdateFile($name,$bytes);
+                    $restore[$name] = $before;
+                }
+            }
         });
     } catch (\Throwable $error) {
-        if ($tokenChanged) {
-            try {
-                if ($previous === false) {
-                    clearPrivateGitHubToken();
-                } else {
-                    writePrivateGitHubToken(rtrim((string)$previous, "\r\n"));
-                }
-            } catch (\Throwable) {
-                // Keep the original validation or database error for the caller.
-            }
+        foreach ($restore as $name=>$bytes) {
+            writeUpdateFile($name,$bytes);
         }
         throw $error;
+    } finally {
+        if ($lock) {
+            fclose($lock);
+        }
     }
     return ['ok'=>true];
 }
@@ -177,14 +211,14 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
     } else {
         check($actor && (account($actor)['role'] ?? '') === 'admin','无管理权限',403);
     }
-    $lock = fopen(TB_HOME.'/update.lock','c');
-    check($lock && flock($lock,LOCK_EX|LOCK_NB), '另一个升级任务正在运行',409);
+    $lock = lockUpdater();
     $tmp = $dir = $pointer = null;
     try {
         $policy = updatePolicy();
         if ($action === 'scheduled' && !$policy['automatic']) {
             return ['status'=>'disabled'];
         }
+        $policy['proxy'] = updateProxy($policy);
         $release = latestRelease($current,$policy,$send);
         $assets = $release['assets'];
         unset($release['assets']);
