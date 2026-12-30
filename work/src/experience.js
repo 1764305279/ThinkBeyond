@@ -1,12 +1,4 @@
 // Design travels with each draft and publication. Device preferences never do.
-const designOptions={
- skin:{glass:'柔光',pixel:'像素',clean:'简约'},
- tone:{mint:'薄荷绿',blue:'天蓝',lilac:'丁香紫',peach:'珊瑚橙',gold:'日光黄'},
- dock:{tr:'右上',tl:'左上',br:'右下',bl:'左下'},
- align:{center:'居中',left:'靠左',right:'靠右'},
- loader:{beam:'流光',dots:'跳动方块',off:'关闭动画'},
- display:{fill:'界面内全屏',inline:'嵌入页面'}
-}
 const designDefaults={skin:'glass',tone:'mint',dock:'tr',align:'center',loader:'beam',display:'fill'}
 function gameDesign(value){
  const design={}

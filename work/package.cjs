@@ -38,7 +38,8 @@ async function buildArchive() {
   ]
   for (const file of files) add(file)
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql',
-    'demo.cjs','reports.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
+    'demo.cjs','reports.cjs','moderation.cjs','tests/moderation.test.cjs',
+    'editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
     const dir = 'crates/' + name

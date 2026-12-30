@@ -23,6 +23,13 @@ function overview({one, all}, period) {
 }
 
 const lists = {
+  reviews: {
+    jobKey: 'a.id',
+    fields: `a.id,a.release,a.snapshot,a.status,a.reason,a.created,a.decided,u.name username,u.enabled,
+      b.name actor,(SELECT count(*) FROM reports r WHERE r.review=a.id AND r.resolved IS NULL) reports`,
+    from: 'reviews a JOIN accounts u ON u.id=a.owner LEFT JOIN accounts b ON b.id=a.actor',
+    search: "u.name||' '||json_extract(a.snapshot,'$.title')", filter: 'a.status'
+  },
   users: {
     fields: `a.id,a.name,a.role,a.balance,a.enabled,a.created,
       (SELECT count(*) FROM jobs WHERE owner=a.id AND kind<>'probe') calls,
@@ -57,7 +64,10 @@ function list({one, all}, type, params, owner = null) {
   // A displayed #number identifies the job itself, even on the ledger.
   if (jobKey && /^#\d+$/.test(query)) add(jobKey + '=?', query.slice(1))
   else if (query) add('instr(lower(' + search + '),lower(?))>0', query.slice(0, 80))
-  if (filter && params.get('filter')) add(filter + '=?', params.get('filter'))
+  if (type === 'reviews' && params.get('filter') === 'reported') {
+    check(!owner)
+    where.push('EXISTS (SELECT 1 FROM reports r WHERE r.review=a.id AND r.resolved IS NULL)')
+  } else if (filter && params.get('filter')) add(filter + '=?', params.get('filter'))
   if (params.get('days')) add('a.created>=?', today() - (integer(+params.get('days'), 1, 365) - 1) * day)
   const source = ' FROM ' + from + (where.length ? ' WHERE ' + where.join(' AND ') : '')
   const total = one('SELECT count(*) n' + source, ...args).n
@@ -65,6 +75,18 @@ function list({one, all}, type, params, owner = null) {
   const page = Math.min(Math.max(1, Math.ceil(total / size)), integer(+(params.get('page') || 1), 1, 10000000))
   const rows = all('SELECT ' + fields + source + ' ORDER BY a.id DESC LIMIT ? OFFSET ?',
     ...args, size, (page - 1) * size)
+  if (type === 'reviews') for (const row of rows) {
+    const snapshot = JSON.parse(row.snapshot)
+    delete row.snapshot
+    if (owner) {
+      delete row.reports
+      delete row.username
+      delete row.enabled
+      row.title = snapshot.title
+      row.v = snapshot.v
+      if (row.status === 'approved') row.url = '/play/' + snapshot.id
+    } else row.snapshot = snapshot
+  }
   if (owner) for (const row of rows) {
     delete row.actor
     delete row.upstream

@@ -1,0 +1,140 @@
+'use strict'
+
+const {randomUUID} = require('node:crypto')
+const {check, string, integer, flag} = require('./common.cjs')
+const {seedData, designOptions} = require('../work/src/catalog.js')
+
+const seeds = seedData.map(row => {
+  const [id,,title,author] = row
+  return {id,title,author,v:1,allow:row.at(-1),line:[]}
+})
+const publicId = /^shared-[0-9a-f-]{36}$/
+function fields(value, allowed) {
+  check(value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).every(key => allowed.includes(key)), '请只提交发布版本的公开内容。')
+}
+function design(ui) {
+  if (ui === undefined) return undefined
+  fields(ui, Object.keys(designOptions))
+  const result = {}
+  for (const [key, choices] of Object.entries(designOptions)) {
+    check(typeof ui[key] === 'string' && Object.hasOwn(choices, ui[key]), '界面设计无效。')
+    result[key] = ui[key]
+  }
+  return result
+}
+
+function moderation(store, engine, demo) {
+  const {one, all, run, audit, transaction} = store
+  const published = id => one(`SELECT r.id,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner
+    WHERE r.public_id=? AND r.status='approved' AND u.enabled=1`, id)
+  function snapshotFor(id, preview = false) {
+    const row = preview ? one('SELECT snapshot FROM reviews WHERE id=?', id) : published(id)
+    check(row, '该版本暂不可用。', 404)
+    return JSON.parse(row.snapshot)
+  }
+  // Only an approved share, a creator's own approved local release or a built-in
+  // example can supply attribution. Never accept a byline chain from the browser.
+  function sourceFor(id, owner) {
+    const seed = seeds.find(s => s.id === id)
+    const row = seed ? null : publicId.test(id) ? published(id) :
+      one("SELECT snapshot FROM reviews WHERE owner=? AND release=? AND status='approved'", owner, id)
+    const source = seed || (row && JSON.parse(row.snapshot))
+    check(source?.allow, '来源尚未通过审核、已不可用或未授权二创。请先核对原版。', 409)
+    return source
+  }
+  function lineage(source, owner) {
+    if (source == null) return []
+    const {id, title, v, author, line} = sourceFor(string(source, 80), owner)
+    check(line.length < 32, '二创来源层级过多。')
+    return [...line, {id,title,v,author}]
+  }
+  function submit(user, body) {
+    check(demo || user.role === 'user', '请用独立的创作者账号送审。', 403)
+    fields(body, ['owner','release'])
+    const r = body.release
+    fields(r, ['id','v','title','intro','author','allow','cfg','ui','source'])
+    const key = string(r.id, 80)
+    check(/^[a-zA-Z0-9_-]{6,80}$/.test(key) && !key.startsWith('shared-'), '发布编号无效。')
+    const owner = user.id
+    const existing = one('SELECT id,public_id,snapshot,status FROM reviews WHERE owner=? AND release=?', owner, key)
+    const id = existing?.public_id || 'shared-' + randomUUID()
+    check(r.cfg && typeof r.cfg === 'object' && !Array.isArray(r.cfg), '缺少游戏规则。')
+    if (r.cfg.mode === 'scene') check(Array.isArray(r.cfg.entities) && !r.cfg.entities.some(Array.isArray))
+    const problem = engine.validate(r.cfg)
+    check(problem === '', '游戏规则无效，请修改并重新试玩。')
+    const snapshot = JSON.stringify({
+      id, pid:id, v:integer(r.v, 1), title:string(r.title, 24), intro:string(r.intro, 160),
+      author:string(r.author, 24), avatar:0, allow:!!flag(r.allow), cfg:r.cfg, ui:design(r.ui),
+      line:lineage(r.source, owner), plays:0, forks:0
+    })
+    if (existing) {
+      check(snapshot === existing.snapshot, '该版本已送审，修改后请发布新版本。', 409)
+      return {id:existing.id, status:existing.status}
+    }
+    const review = run('INSERT INTO reviews(owner,release,public_id,snapshot,created) VALUES(?,?,?,?,?)',
+      owner, key, id, snapshot, Date.now()).lastInsertRowid
+    audit(owner, '提交审核', '#' + review)
+    return {id:review, status:'pending'}
+  }
+  function transition(actor, id, before, after, reason, label) {
+    const result = run('UPDATE reviews SET status=?,actor=?,reason=?,decided=? WHERE id=? AND status=?',
+      after, actor, reason, Date.now(), id, before)
+    check(result.changes === 1, '审核状态已更新，请刷新后再操作。', 409)
+    if (before === 'approved') run('UPDATE reports SET resolved=? WHERE review=? AND resolved IS NULL', actor, id)
+    audit(actor, label, '#' + id + (reason ? ' · ' + reason : ''))
+    return {id, status:after}
+  }
+  function creator(user, action, body) {
+    check(body.owner === user.id, '登录账号已变化，请刷新后操作。', 409)
+    return transaction(() => {
+      if (action === 'submit') return submit(user, body)
+      if (action === 'report') {
+        const row = published(string(body.id, 80))
+        check(row, '该版本暂不可用。', 404)
+        const reason = string(body.reason, 240, 2)
+        const result = run(`INSERT INTO reports(review,reporter,reason,created) VALUES(?,?,?,?)
+          ON CONFLICT(review,reporter) DO NOTHING`, row.id, user.id, reason, Date.now())
+        if (result.changes) audit(user.id, '举报作品', '#' + row.id)
+        return {ok:true, duplicate:!result.changes}
+      }
+      const id = integer(body.id, 1)
+      check(one('SELECT 1 FROM reviews WHERE id=? AND owner=?', id, user.id), '找不到该版本。', 404)
+      check(['pending','approved'].includes(body.status))
+      return transition(user.id, id, body.status, 'withdrawn', '', '作者撤回')
+    })
+  }
+  function reports(id, page) {
+    const size = 5
+    const rows = all(`SELECT id,created,reason FROM reports WHERE review=? AND resolved IS NULL
+      ORDER BY id LIMIT ? OFFSET ?`, id, size + 1, (page - 1) * size)
+    return {rows:rows.slice(0,size), more:rows.length > size}
+  }
+  function decide(actor, body) {
+    const id = integer(body.id, 1)
+    const row = one('SELECT owner,snapshot FROM reviews WHERE id=?', id)
+    check(row, '找不到该版本。', 404)
+    check(demo || actor !== row.owner, '不能审核自己的作品。', 403)
+    if (body.action === 'dismiss') {
+      const report = integer(body.report, 1)
+      const result = run('UPDATE reports SET resolved=? WHERE id=? AND review=? AND resolved IS NULL', actor, report, id)
+      check(result.changes === 1, '举报已处理，请刷新。', 409)
+      audit(actor, '驳回举报', '#' + id + ' · 举报 #' + report)
+      return {ok:true}
+    }
+    if (body.action === 'approve') {
+      const snap = JSON.parse(row.snapshot)
+      check(store.account(row.owner)?.enabled, '作者账号已停用。', 409)
+      check(engine.validate(snap.cfg) === '', '此版本的游戏规则已失效。', 409)
+      for (const source of snap.line) sourceFor(source.id, row.owner)
+      return transition(actor, id, 'pending', 'approved', '', '审核通过')
+    }
+    check(['reject','remove'].includes(body.action), '审核操作无效。')
+    const reason = string(body.reason, 240, 2)
+    return body.action === 'reject' ? transition(actor, id, 'pending', 'rejected', reason, '审核退回') :
+      transition(actor, id, 'approved', 'removed', reason, '作品下架')
+  }
+  return {creator, decide, reports, snapshotFor}
+}
+
+module.exports = {moderation}

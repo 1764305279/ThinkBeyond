@@ -42,6 +42,7 @@ async function editor(t,mobile=false){
   <script>
    const weft={defaults:()=>({}),validate:()=>window.problem||''}
    const art={wood:'data:,wood',sea:'data:,sea',sky:'data:,sky',neon:'data:,neon'}
+   ${read('catalog.js')}
    ${read('core.js')}
    const sceneIcon=()=>'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="gold"/></svg>'
    function modal(title,body,cls){

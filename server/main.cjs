@@ -8,6 +8,7 @@ const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
 const {overview, list} = require('./reports.cjs')
+const {moderation} = require('./moderation.cjs')
 
 const root = join(__dirname, '..')
 const read = file => readFileSync(join(root, file), 'utf8')
@@ -46,6 +47,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-service="yes">')
   const channels = routes(env, demo)
   const store = openStore(file, channels, demo)
+  const reviews = moderation(store, engine, demo)
   const demoId = demo && require('./demo.cjs').seed(store)
   check(!publicOrigin || !store.needsAdmin(), '请先在本机完成管理员初始化。')
   const jobs = jobService(store, channels, engine, makeAdapter(channels, engine, send, timeout))
@@ -82,12 +84,22 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(req.headers.host === new URL(expected).host && url.origin === origin, '请求来源无效。', 403)
     const get = req.method === 'GET'
     const path = url.pathname
-    if (get && files.has(path)) {
-      const [type, text] = files.get(path)
+    const play = get && path.match(/^\/play\/(shared-[0-9a-f-]{36})$/)
+    const preview = get && path.match(/^\/admin\/preview\/(\d+)$/)
+    const raw = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(cookie + '='))?.slice(cookie.length + 1)
+    if (get && (files.has(path) || play || preview)) {
+      let [type, text] = files.get(path) || ['text/html', preview ? html : online]
+      if (play || preview) {
+        if (preview) check(store.current(raw)?.role === 'admin', '仅管理员可预览。', 403)
+        const snapshot = reviews.snapshotFor(preview ? integer(+preview[1], 1) : play[1], !!preview)
+        // Use a replacement callback so dollar sequences in user text stay literal.
+        text = text.replace('id="gift">null</script>', () =>
+          'id="gift">' + JSON.stringify(snapshot).replace(/</g, '\\u003c') + '</script>')
+      }
       res.setHeader('Content-Type', type + '; charset=utf-8')
       res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; " +
         "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-        "script-src 'self'" + (path === '/' ? " 'unsafe-inline' 'wasm-unsafe-eval'" : ''))
+        "script-src 'self'" + (path === '/' || play || preview ? " 'unsafe-inline' 'wasm-unsafe-eval'" : ''))
       res.end(text)
       return
     }
@@ -95,7 +107,6 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(get || req.method === 'POST', '不支持的操作。', 405)
     if (!get) check(req.headers.origin === expected, '请从本站提交操作。', 403)
     const body = get ? null : await bodyOf(req)
-    const raw = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(cookie + '='))?.slice(cookie.length + 1)
     const user = store.current(raw)
     const session = id => {
       store.signOut(raw)
@@ -114,6 +125,10 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     check(user, '请先登录账号。', 401, 'login')
     const actor = user.id
+    if (get && path === '/api/reviews') return list(store, 'reviews', url.searchParams, actor)
+    if (!get && path === '/api/reviews') return reviews.creator(user, 'submit', body)
+    if (!get && path === '/api/reviews/withdraw') return reviews.creator(user, 'withdraw', body)
+    if (!get && path === '/api/reviews/report') return reviews.creator(user, 'report', body)
     if (!get && path === '/api/generate') {
       check(body.owner === actor, '登录账号已变化，请刷新后操作。', 409, 'account')
       return jobs.execute(actor, body)
@@ -125,6 +140,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(user.role === 'admin', '仅管理员可操作。', 403)
     const page = path.slice('/api/admin/'.length)
     if (get) {
+      if (page === 'reports') return reviews.reports(integer(+url.searchParams.get('id'), 1),
+        integer(+(url.searchParams.get('page') || 1), 1))
       if (page === 'overview') return overview(store, url.searchParams.get('days'))
       if (page === 'settings') return store.config()
       if (page === 'models') return {
@@ -143,6 +160,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     return store.transaction(() => {
       switch (page) {
+        case 'reviews': return reviews.decide(actor, body)
         case 'models': store.saveModel(body, actor); break
         case 'settings': store.updateSettings(actor, body); break
         case 'adjust': store.adjust(actor, body); break
