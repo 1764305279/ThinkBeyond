@@ -73,6 +73,10 @@ async function verify(data) {
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    const shrine = require('./shrine/build.cjs').name
+    if (!read('outputs/'+shrine).equals(fs.readFileSync(path.join(temp,'outputs',shrine)))) {
+      throw new Error('Shrine rebuild mismatch')
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

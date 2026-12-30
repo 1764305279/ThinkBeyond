@@ -1,5 +1,30 @@
 // Keep a pristine scaffold so only a single published snapshot travels in a shared file.
 const shell=document.documentElement.cloneNode(true)
+shell.querySelector('#shrine')?.remove()
+function openShrine(){
+ const content=$('#shrine')
+ if(!content)return
+ const frame=document.createElement('iframe')
+ frame.title='众智神殿'
+ frame.allowFullscreen=true
+ frame.srcdoc=JSON.parse(content.textContent)
+ frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#060d20'
+ const origin=document.activeElement
+ const overflow=document.body.style.overflow
+ document.body.style.overflow='hidden'
+ $('#app').inert=true
+ document.body.append(frame)
+ frame.focus()
+ function leave(event){
+   if(event.source!==frame.contentWindow||event.data!=='close-shrine')return
+   window.removeEventListener('message',leave)
+   frame.remove()
+   document.body.style.overflow=overflow
+   $('#app').inert=false
+   origin?.focus({preventScroll:true})
+ }
+ window.addEventListener('message',leave)
+}
 function go(dest,id,back=false){
  if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
  else if(!back&&dest!=='player')historyStack=[]
@@ -87,6 +112,7 @@ function versions(){
  modal('版本记录',`<p>恢复会新增一个草稿版本，已发布的游戏保持不变。</p><div class="listing">${p.versions.map((v,i)=>`<div class="ver"><div><b>v${p.versions.length-i} · ${themes[v.cfg.theme]} · ${modes[v.cfg.mode]}</b><p>${esc(v.q)}</p></div>${!i?tag('当前版本'):btn('restore','恢复','btn',String(i))}</div>`).join('')}</div>`)
 }
 const actions={
+ shrine:openShrine,
  home(){go('home')},discover(){go('discover')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},

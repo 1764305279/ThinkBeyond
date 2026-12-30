@@ -18,7 +18,7 @@ function compile() {
   return fs.readFileSync(file)
 }
 
-function build(wasm) {
+function build(wasm, shrine) {
   const art = {}
   for (const k of ['hero', 'sky', 'wood', 'neon', 'sea']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
@@ -30,6 +30,7 @@ function build(wasm) {
   const src = [bridge, ...['core.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
+    .replace('/*SHRINE*/', () => JSON.stringify(shrine).replaceAll('<','\\u003c'))
     .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
@@ -38,7 +39,8 @@ function build(wasm) {
 if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
-  const html = build(wasm)
+  const shrine = require('./shrine/build.cjs').write(path.dirname(out))
+  const html = build(wasm, shrine)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
