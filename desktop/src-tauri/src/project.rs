@@ -4,13 +4,14 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{GameSpec, SceneSpec};
+use weft_spec::{GameSpec, SceneSpec, WaterSpec};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
 enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
+    Water(WaterSpec),
 }
 
 pub const EXT: &str = "thinkbeyond";
@@ -110,6 +111,7 @@ impl Project {
         if doc.versions.iter().any(|cfg| match cfg {
             Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
             Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
+            Revision::Water(spec) => spec.validate().is_err(),
         }) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
@@ -171,6 +173,24 @@ mod tests {
 
     fn decode(doc: &Value) -> Result<Project> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn water_and_classic_revisions_round_trip_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("温泉.thinkbeyond");
+        let mut doc = sample();
+        doc["versions"][1] = json!({
+            "version":1,"mode":"water","theme":"sea","level":2,"time":90,"target":20
+        });
+        decode(&doc).unwrap().write(&path).unwrap();
+        assert_eq!(json!(read(&path).unwrap()), doc);
+
+        doc["versions"][1]["board"] = json!([]);
+        assert!(decode(&doc).is_err());
+        doc["versions"][1].as_object_mut().unwrap().remove("board");
+        doc["versions"][1]["level"] = json!(4);
+        assert!(decode(&doc).is_err());
     }
 
     #[test]
