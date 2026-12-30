@@ -49,7 +49,7 @@ function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${art[r.cfg.theme]})"></div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isScene(r.cfg)?'限时 60 秒，目标改为 1 个':'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
- <div class="suggest">${chips(isScene(r.cfg)?sceneEdits:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫'],'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
+ <div class="suggest">${chips(isScene(r.cfg)?sceneEdits(r.cfg):['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫'],'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
@@ -116,7 +116,7 @@ const actions={
  previewIntro(){game.previewIntro()},
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
  chat(){if(tab!=='chat'){tab='chat';render(false)}},params(){if(tab!=='params'){tab='params';render(false)}},
- suggest(id){$('#say').value=(isScene(newest(project()))?sceneEdits:examples)[id];$('#say').focus();$('#err').textContent=''},
+ suggest(id,b){$('#say').value=b.textContent;$('#say').focus();$('#err').textContent=''},
  history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui))},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},

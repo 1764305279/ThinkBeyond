@@ -39,7 +39,29 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
   }
 })
 const client = ['scenes.js','art.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
-const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
+const {parseScene,simulationClock,sceneEdits} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock,sceneEdits}')(weft,structuredClone)
+
+test('3D suggestions always yield a different valid revision and invalid compound edits yield none',()=>{
+  for(const name of ['3D 密室','3D 灯塔救援']){
+    const original=weft.decode3d(name).cfg
+    for (const time of [30,45,60,120]){
+      const base=weft.decode3d(`限时${time}秒，目标改为1个`,original).cfg
+      const hints=sceneEdits(base)
+      assert.ok(hints.some(h=>h.includes(name==='3D 密室'?'2 把钥匙':'2 座灯塔')))
+      for (const hint of hints){
+        const {cfg,error}=weft.decode3d(hint,base)
+        assert.equal(error,'',hint)
+        assert.notDeepEqual(cfg,base)
+        assert.deepEqual(cfg.entities,base.entities)
+      }
+    }
+    for (const text of ['目标改为1个，限时九秒','限时一百二十一秒，目标改为1个','限时45秒，目标改为0个','限时45秒，目标改为4个']){
+      const result=weft.decode3d(text,original)
+      assert.ok(result.error,text)
+      assert.equal(result.cfg,undefined)
+    }
+  }
+})
 
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{
   let replay

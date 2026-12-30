@@ -101,10 +101,10 @@ function params(c){
 }
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
- const scene=isScene(newest(p))
- const arr=scene?[0,1]:[0,1,2,3,4].filter(i=>!examples[i].includes(themes[newest(p).theme])).slice(0,2)
+ const cfg=newest(p)
+ const edits=isScene(cfg)?sceneEdits(cfg):examples.filter(text=>!text.includes(themes[cfg.theme]))
  return `<div class="chatlog">${msgs}</div>
- <div class="chatBox"><div class="suggest">${arr.map(i=>btn('suggest',(scene?sceneEdits:examples)[i],'chip',String(i))).join('')}</div>
+ <div class="chatBox"><div class="suggest">${chips(edits.slice(0,2),'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
