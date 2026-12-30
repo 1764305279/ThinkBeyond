@@ -46,9 +46,9 @@ if ($op==='locked') {
 }
 try {
     $result=updateService($op,$op==='scheduled'?null:1,$argv[2],$send);
-    echo $result['status'];
+    echo encode($result);
 } catch (Problem $e) {
-    echo 'error-'.$e->status;
+    echo encode(['status'=>'error-'.$e->status,'code'=>$e->tag,'message'=>$e->getMessage()]);
 }
 `
 
@@ -122,6 +122,21 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     await field('clearProxyAuth').waitFor()
     assert.equal(await field('proxyType').inputValue(),'http')
     for(const name of ['proxyUser','proxyPassword','githubToken']) assert.equal(await field(name).inputValue(),'')
+    // A second check must also remove any install button left by the first.
+    const check=page.locator('[data-do="checkUpdate"]')
+    const install=page.locator('#update-action button')
+    let response={status:'available',available:true,revision:102,tag:'main-bbbbbbbbbbbb',sha:'b'.repeat(40)}
+    await page.route('**/api/admin/update-check',route=>route.fulfill({json:response}))
+    await check.click()
+    await install.waitFor()
+    for (const message of ['正式版 main-bbbbbbbbbbbb 未提供管理后台包。已保留当前版本，请等待兼容的正式版。',
+      '正式版 main-bbbbbbbbbbbb 与当前后台的版本历史已分叉。已保留当前版本，请等待包含当前提交的正式版。']) {
+      response={status:'unavailable',available:false,message}
+      await check.click()
+      await page.getByText(message,{exact:true}).waitFor()
+      assert.equal(await install.count(),0)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    }
     await page.setViewportSize({width:1280,height:850})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   } finally {await browser.close()}
@@ -139,7 +154,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   query('UPDATE accounts SET balance=44 WHERE id=1')
   let sha='b'.repeat(40)
   let bytes=await bundle({sha,revision:102})
-  let mode='ok',requests=0,tunnels=0,leaks=0,authorized=0
+  let mode='ok',requests=0,tunnels=0,leaks=0,authorized=0,comparisons=0,downloads=0
   const apiServer=http.createServer((req,res)=>{
     requests++
     if(req.headers['proxy-authorization']) leaks++
@@ -147,6 +162,14 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     const sums=Buffer.from((mode==='checksum'?'0'.repeat(64):hash(bytes))+'  ThinkBeyond-Admin.zip\n')
     const asset=(name,id,data)=>({name,id,size:data.length,state:'uploaded',digest:'sha256:'+hash(data)})
     const assets=[asset('SHA256SUMS.txt',1,sums),asset('ThinkBeyond-Admin.zip',2,bytes)]
+    if(mode==='missing') assets.pop()
+    if(mode==='no-sums') assets.shift()
+    if(mode==='duplicate') assets.push(assets[1])
+    if(mode==='bad-digest') assets[1].digest=null
+    if(req.url.startsWith('/releases/assets/')) downloads++
+    if(mode==='unauthorized'||mode==='unreachable') {
+      res.writeHead(mode==='unauthorized'?401:503); res.end(); return
+    }
     if(req.url==='/fixture') {
       if(req.headers.authorization) leaks++
       if(mode==='offline') {res.writeHead(503);res.end();return}
@@ -158,9 +181,13 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     }
     authorized++
     if(req.url==='/releases/latest') res.end(JSON.stringify({target_commitish:sha,tag_name:tag,
-      draft:false,prerelease:false,assets:mode==='missing'?[]:assets}))
+      draft:false,prerelease:false,assets:mode==='empty'?[]:assets}))
     else if(req.url==='/git/ref/tags/'+tag) res.end(JSON.stringify({object:{sha:mode==='tag'?initial:sha}}))
-    else if(req.url.startsWith('/compare/')) res.end(JSON.stringify({status:mode==='old'?'behind':'ahead',ahead_by:1}))
+    else if(req.url.startsWith('/compare/')) {
+      comparisons++
+      const status=({old:'behind',missing:'diverged',fork:'diverged',unknown:'unknown'})[mode]||'ahead'
+      res.end(JSON.stringify({status,ahead_by:mode==='invalid-count'?0:1}))
+    }
     else if(req.url==='/releases/assets/1') res.end(sums)
     else if(req.url==='/releases/assets/2') {
       res.writeHead(302,{Location:mode==='redirect'?'https://example.invalid/test':'https://release-assets.githubusercontent.com/fixture'})
@@ -215,14 +242,42 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     const [code]=await once(child,'close')
     const kind=err.match(/(?:Uncaught )?[\w\\]*Error|SQLSTATE\[\w+\]|Warning|Fatal/)?.[0]||''
     assert.equal(code,0,mode+' '+action+' '+kind)
-    assert.equal(out,expected,mode+' '+action)
+    const result=JSON.parse(out)
+    assert.equal(result.status,expected,mode+' '+action)
+    assert.ok(!('assets' in result))
+    return result
+  }
+  async function checkUnavailable(action) {
+    for (const [scenario,reason,explanation] of [
+      ['missing','missing_package',/未提供管理后台包/],
+      ['empty','missing_package',/未提供管理后台包/],
+      ['fork','diverged',/历史已分叉/],
+    ]) {
+      mode=scenario
+      const before={comparisons,downloads}
+      const result=await run(action,action==='install'?'error-409':'unavailable',null)
+      assert.equal(result.reason??result.code,reason)
+      assert.match(result.message,explanation)
+      if(action!=='install') assert.equal(result.available,false)
+      assert.equal(comparisons-before.comparisons,scenario==='fork'?1:0)
+      assert.equal(downloads,before.downloads)
+    }
   }
   await run('scheduled','disabled')
   await run('locked','error-409')
   assert.equal(requests,0)
   await run('check','available',null)
   assert.equal(tunnels,0)
-  for(const [scenario,status] of Object.entries({old:'current',denied:'error-502',missing:'error-502',
+  await checkUnavailable('check')
+  await checkUnavailable('install')
+  assert.equal(existsSync(join(cwd,'current')),false)
+  assert.equal(downloads,0)
+  for (const [scenario,code] of Object.entries({unauthorized:'github_auth',denied:'github_access',unreachable:'github_http'})) {
+    mode=scenario
+    assert.equal((await run('check','error-502')).code,code)
+  }
+  for(const [scenario,status] of Object.entries({old:'current',denied:'error-502',unknown:'error-502',
+    'no-sums':'error-502',duplicate:'error-502','bad-digest':'error-502','invalid-count':'error-502',
     tag:'error-502',offline:'error-502',corrupt:'error-502',checksum:'error-502',redirect:'error-502'})) {
     mode=scenario
     await run('install',status)
@@ -281,6 +336,11 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   settings.revision=saved.revision
   requireAuth=true
   await saveProxy({port:proxyPort,proxyType:'socks5',automatic:true,...auth})
+  const beforeSkip=await api('admin/updates')
+  await checkUnavailable('scheduled')
+  assert.equal(readFileSync(join(cwd,'current'),'utf8'),first)
+  assert.deepEqual(await api('admin/updates'),beforeSkip)
+  assert.equal((await api('catalog')).user.balance,44)
   mode='ok'
   const seen=requests
   const proxied=tunnels

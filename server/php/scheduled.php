@@ -11,6 +11,7 @@ try {
     $result = updateService('scheduled',null);
     echo match ($result['status']) {
         'disabled'=>"已关闭自动升级。\n",
+        'unavailable'=>$result['message']."\n",
         'installed'=>"后台已升级至 ".$result['tag']."。\n",
         default=>"当前没有可用的新版本。\n",
     };

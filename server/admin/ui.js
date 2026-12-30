@@ -359,8 +359,8 @@ async function requestUpdate(sha) {
   try {
     const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{})
     if (result.status==='installed') return location.reload()
-    if (!result.available) {
-      status.textContent='没有可用的新版本。'
+    if (result.status!=='available' || result.available!==true) {
+      status.textContent=result.message || '没有可用的新版本。'
       return
     }
     status.textContent='可升级至 r'+result.revision+' · '+result.tag
