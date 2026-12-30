@@ -40,6 +40,7 @@ function board(c,studio=false){
   ${ib('settings','settings','游戏设置')}
   ${btn('exitGame',icon('back')+`<span>${studio?'返回创作台':'作品详情'}</span>`,'exitGame','',studio?'返回创作台':'返回作品详情')}
  </div>
+ ${isSpatial(c)?spatialPad():''}
  <div class="curtain" id="curtain"></div>
  </div></div>`
 }
@@ -69,11 +70,13 @@ function mountGame(c,title,ui,onStart,onInput){
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set()
  let session=null,status='new',raf,prev,touch=null
+ const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run'):null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const pauseButton=board.querySelector('[data-a=pause]')
  function setStatus(value){
   status=board.dataset.state=value
+  spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   fps.hidden=!prefs.showFps||value!=='run'
  }
@@ -166,7 +169,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function resize(){
   const cssWidth=canvas.getBoundingClientRect().width
-  const width=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/16)))
+  const width=prefs.resolution||Math.max(640,Math.min(spatial?960:1920,16*Math.round(cssWidth*devicePixelRatio/16)))
   if(canvas.width!==width){
    canvas.width=width;canvas.height=width*9/16
    x.setTransform(width/960,0,0,width/960,0,0)
@@ -184,6 +187,7 @@ function mountGame(c,title,ui,onStart,onInput){
  let state=coverState
  function clearInput(){
   keys.clear();touch=null
+  spatial?.reset()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -205,6 +209,11 @@ function mountGame(c,title,ui,onStart,onInput){
    x.restore()
  }
  function paint(){
+  if(spatial){
+   if(session)spatial.draw(session,state)
+   else if(status!=='over')x.clearRect(0,0,960,540)
+   return
+  }
   const {player:p,objects,time:t,inv}=state
   if(texture)x.drawImage(texture,0,0,960,540)
   else x.clearRect(0,0,960,540)
@@ -223,7 +232,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function refresh(){
   const {time:t,count,hp}=state
-  score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?'点击'+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
   if(life)life.textContent=hp
   time.textContent=Math.max(0,Math.ceil(c.time-t))+'s'
  }
@@ -267,7 +276,12 @@ function mountGame(c,title,ui,onStart,onInput){
     measureFrom=now;drawn=0
    }
   }
-  if(!advance(elapsed,dt=>{
+  if(spatial){
+   if(!Number.isFinite(elapsed)||elapsed>.5)return pause()
+   const next=session.advance(Math.max(0,elapsed),spatial.input(keys))
+   if(next.count>state.count){onInput?.();sound.play('pickup')}
+   present(next,elapsed,false)
+  }else if(!advance(elapsed,dt=>{
    present(session.step(dt,dx,dy,touch),dt,false)
    return status==='run'
   }))return pause()
@@ -282,7 +296,13 @@ function mountGame(c,title,ui,onStart,onInput){
    const problem=validate(c)
    if(problem){toast(problem);return}
    advance=simulationClock()
-   session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
+   try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(c,Math.floor(Math.random()*0x100000000))}
+   catch(err){
+    setStatus('new')
+    curtain.className='curtain dark'
+    curtain.innerHTML='<div class="result" role="alert">'+esc(err.message)+'</div>'
+    return
+   }
    present(session.snapshot())
    if(!session)return
    sound.play('start')
@@ -303,6 +323,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function pause(){
   if(status!=='run')return
+  if(spatial)session.pause()
   setStatus('pause');cancelAnimationFrame(raf);clearInput()
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
@@ -316,6 +337,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  canvas.onpointerdown=e=>{
    if(status!=='run')return
+   if(spatial){spatial.act();return}
    if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
@@ -331,6 +353,11 @@ function mountGame(c,title,ui,onStart,onInput){
  canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
  const down=e=>{
   if($('#dialog').open)return
+  if(spatial&&status==='run'&&e.code==='KeyE'){
+   e.preventDefault()
+   if(!e.repeat)spatial.act()
+   return
+  }
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
   if(e.target.matches('input,textarea,select,button'))return
   if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){

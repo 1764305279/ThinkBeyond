@@ -21,8 +21,10 @@ function help(){
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null,receipt=''){
+ const problem=verifySpatial(c)
+ if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
- const title=r?(r.title.slice(0,16)+' · 新篇'):isScene(c)?(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):names[c.theme]
+ const title=r?(r.title.slice(0,16)+' · 新篇'):isScene(c)?(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):names[c.theme]
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui)
  if(receipt)p.versions[0].receipt=receipt
@@ -31,6 +33,8 @@ function makeProject(q,c,r=null,receipt=''){
  save();go('studio',p.id)
 }
 function change(q,c,note,receipt='',design=project().versions[0].ui){
+ const problem=verifySpatial(c)
+ if(problem)return error(problem)
  const p=project(),old=newest(p)
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
@@ -54,7 +58,7 @@ function remix(r){
 function publish(){
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
-  return modal('先试玩当前版本',`<p>发布前请先${isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
+  return modal('先试玩当前版本',`<p>发布前请先${isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${art[c.theme]})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
@@ -70,7 +74,7 @@ function submitRelease(f){
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
- const problem=validate(cfg)
+ const problem=validate(cfg)||verifySpatial(cfg)
  if(problem)return error(problem)
  const v=(current(p)?.v||0)+1
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
@@ -80,7 +84,12 @@ function submitRelease(f){
  <p class="disclaimer">作品已保存为独立快照。导出单文件后，他人可离线游玩${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+'导出游玩页','btn wide',r.id)}`)
 }
 function exportGame(r){
+ const problem=verifySpatial(r.cfg)
+ if(problem)return toast(problem)
  const documentCopy=shell.cloneNode(true)
+ const assets=isSpatial(r.cfg)?spatialAssets():{}
+ documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
+   [...modelRefs(r.cfg).keys()].map(name=>[name,assets[name]])))
  documentCopy.querySelector('#gift').textContent=JSON.stringify(r).replace(/</g,'\\u003c')
  documentCopy.querySelector('title').textContent=r.title+' · ThinkBeyond'
  const blob=new Blob(['<!DOCTYPE html>\n'+documentCopy.outerHTML],{type:'text/html;charset=utf-8'})
@@ -103,7 +112,8 @@ const actions={
  sceneEdit(){
   const p=project(),revision=p.versions[0]
   if(!isScene(revision.cfg))return
-  openSceneEditor(revision.cfg,cfg=>{
+  const openEditor=isSpatial(revision.cfg)?openSpatialEditor:openSceneEditor
+  openEditor(revision.cfg,cfg=>{
    if(project()!==p||p.versions[0]!==revision)return error('草稿已更新，请重新打开编辑器。')
    if(!diff(revision.cfg,cfg).length){$('#dialog').close();return}
    change('编辑场景与通关规则',cfg)

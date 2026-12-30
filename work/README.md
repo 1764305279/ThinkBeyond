@@ -84,3 +84,6 @@ python work/normalize.py
 ```
 
 最后一步使用 pypdf 修正某些中文字体导出时的部首映射，写入 outputs/ThinkBeyond-Plan.pdf。重建评审稿会更新 work/review.html，如直接编辑该 HTML 请先保留副本。
+## 3D 离线体验
+
+参阅[密室和灯塔救援的操作与二创](../README.md#试玩-3d-密室和灯塔救援)。从项目根目录先运行 `pnpm run test:models`，再运行 `node --test work/spatial.test.cjs`。后者会写入 `work/shots/room3d.html`、`child3d.html` 和 `rescue3d.html`，可分别离线打开。测试使用真实 WASM 和可控帧时钟，屏幕方向键用指针按住，交互按钮用模拟触屏点按。

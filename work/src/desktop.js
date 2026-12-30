@@ -34,6 +34,15 @@ const projectFiles=(()=>{
   return choose(async()=>{
    const file=await native.invoke('open_project')
    if(!file)return
+   const checked=new Set()
+   for(const cfg of file.versions){
+    if(cfg.mode!=='scene3d')continue
+    const refs=[...modelRefs(cfg).keys()].sort().join(',')
+    if(checked.has(refs))continue
+    const problem=verifySpatial(cfg)
+    if(problem)return toast(problem)
+    checked.add(refs)
+   }
    // The Rust reader checks the entire document before any draft is created.
    const versions=file.versions.map((cfg,i)=>({
     cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg)

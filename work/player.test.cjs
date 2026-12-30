@@ -242,6 +242,10 @@ test('classic mixed prompts keep the entire draft and invalid scene edits do not
 
 test('scene controls and FPS stay clear of legal hit areas, including real corner taps',async t=>{
   const p=await player(t,{viewport:{width:568,height:320},hasTouch:true,reducedMotion:'reduce'})
+  // Viewport changes may stall a busy host long enough to trigger auto-pause.
+  // This test exercises hit geometry. Long frames are covered by the clock tests.
+  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
   const corners=[[60,470],[60,100],[900,100],[900,470]]
   await p.evaluate(points=>{
     playerSettings.showFps=true
@@ -250,6 +254,7 @@ test('scene controls and FPS stay clear of legal hit areas, including real corne
     makeProject('四角触控',cfg)
   },corners)
   await p.click('[data-a=run]')
+  await p.clock.runFor(32)
   await p.waitForSelector('#board[data-state=run]')
   const blocked=[]
   for(const [width,height] of [[320,180],[320,568],[667,375],[844,390],[1280,720],[568,320]]){

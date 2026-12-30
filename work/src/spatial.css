@@ -1,0 +1,18 @@
+.spatialPad{position:absolute;inset:auto 0 max(10px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;padding:0 2.5%;pointer-events:none;z-index:3;--side:clamp(34px,6cqw,52px)}
+.board[data-dock^=b] .spatialPad{bottom:calc(var(--side) + 20px)}
+.spatialPad button{pointer-events:auto;touch-action:none;user-select:none;background:#0a243bdf;color:#fff;border:1px solid #a0e2eb77;border-radius:14px;box-shadow:0 2px 7px #00172940;font:600 14px system-ui;padding:0 12px;height:var(--side)}
+.spatialPad button:active,.spatialPad .inReach{background:#70f3ce;color:#073830}
+.spatialPad .directions{display:grid;gap:3px;grid-template-columns:repeat(3,var(--side))}
+.spatialPad .directions button{padding:0;font-size:20px}
+.spatialPad [data-move=w]{grid-column:2}
+.spatialPad [data-move=a]{grid-column:1}
+#spatialEditor{display:grid;gap:12px}
+#spatialEditor p{font-size:14px;color:#b9c8dc;line-height:1.6}
+#spatialEditor canvas{width:100%;height:auto;border-radius:12px}
+#spatialEditor .row{flex-wrap:wrap}
+#spatialEditor .primary{margin-left:auto}
+#spatialEditor .error:empty{display:none}
+@container (max-height:260px){
+ .spatialPad{--side:30px;bottom:5px}
+ .spatialPad [data-move=use]{font-size:12px}
+}
