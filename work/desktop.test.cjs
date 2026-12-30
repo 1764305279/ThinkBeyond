@@ -25,9 +25,16 @@ test('Windows icon has valid small and large PNG frames', async()=>{
   }
 })
 
-test('desktop and offline editors have identical embedded content', () => {
+test('desktop preparation refreshes the editor, key preview and both standalone games', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
   assert.ok(fs.readFileSync(index).equals(html))
+  const key = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond-Key.html'))
+  assert.ok(key.length > 0 && fs.readFileSync(path.join(path.dirname(index), 'key.html')).equals(key))
+  for(const [game,source] of [['Fish','fish-ui.js'],['Bubble','bubble-ui.js']]){
+    const code=fs.readFileSync(path.join(__dirname,'src',source),'utf8')
+    const solo=fs.readFileSync(path.resolve(__dirname,'../outputs/ThinkBeyond-'+game+'.html'),'utf8')
+    assert.ok(html.toString().includes(code)&&solo.includes(code),game+' uses current controls in both builds')
+  }
   const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../desktop/src-tauri/tauri.conf.json')))
   assert.equal(config.app.withGlobalTauri, true)
   assert.equal(config.build.frontendDist, 'dist')
