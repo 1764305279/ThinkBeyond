@@ -6,7 +6,7 @@
 
 ## 默认使用 PHP 8.6 和 MySQL
 
-独立包可直接按[网页安装说明](php/README.md#网页安装)部署，在首页填写 MySQL 连接信息并创建管理员。下文的构建命令适用于源码开发。演示与正式服务必须使用不同的数据库。旧 Node.js 服务仅供对照和迁移，使用 pnpm run start:legacy 或 pnpm run demo:legacy。
+独立包可直接按[网页安装说明](php/README.md#网页安装)部署，在首页输入安装码自动检测运行环境，检查 MySQL 5.7（至少 5.7.9）或 8.x 连接并创建管理员。宝塔禁用 putenv 时可在外层入口定义 [TB_SITE_ORIGIN](php/README.md#宝塔-https-与旧包替换)。下文的构建命令适用于源码开发。演示与正式服务必须使用不同的数据库。旧 Node.js 服务仅供对照和迁移，使用 pnpm run start:legacy 或 pnpm run demo:legacy。
 
 ## 部署方式
 

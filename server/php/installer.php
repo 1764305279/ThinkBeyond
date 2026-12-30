@@ -90,7 +90,7 @@ function mysqlStep(string $stage, callable $work): mixed
     } catch (\PDOException $e) {
         // Never expose driver messages, connection details or SQL in web or CLI diagnostics.
         [$code,$hint] = match ((int)($e->errorInfo[1] ?? $e->getCode())) {
-            2002,2003,2005,2006,2013 => ['connect','请检查宝塔 MySQL 服务、主机和端口，同机可填 127.0.0.1'],
+            2002,2003,2005,2006,2013 => ['connect','请检查宝塔 MySQL 服务是否启动，以及主机和端口是否正确'],
             1045,1130,1698,2054,2061 => ['auth','认证失败，请核对数据库用户名、密码、允许访问的主机和认证方式'],
             1044,1142,1143,1227,1370 => ['permission','权限不足，请在宝塔创建空库并为专用账号授予该库的建表、索引、外键和读写权限'],
             1049 => ['database','数据库不存在，请先在宝塔创建指定空库'],
@@ -139,14 +139,53 @@ function mysqlTarget(array $connection, bool $create): array
     return [$pdo,$profile,$exists];
 }
 
-function install(?string $legacy, bool $upgrade, ?array $web = null): void
+function installationChecks(?string $directory = null): array
 {
-    check(PHP_VERSION_ID >= 80600 && PHP_INT_SIZE === 8, '请使用 64 位 PHP 8.6');
-    check(function_exists('proc_open'), '请启用 proc_open');
+    $checks = [];
+    $add = function (string $label, bool $ok, string $fix, string $detail = '可用') use (&$checks) {
+        $checks[] = ['label'=>$label, 'ok'=>$ok, 'detail'=>$ok ? $detail : $fix];
+    };
+    $add('PHP', PHP_VERSION_ID >= 80600 && PHP_INT_SIZE === 8, '请切换站点至 64 位 PHP 8.6 或更高版本',
+        PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION.' · 64 位');
     foreach (['pdo_mysql','mbstring','bcmath','curl','zip','ctype'] as $ext) {
-        check(extension_loaded($ext), '缺少 PHP 扩展 '.$ext);
+        $add($ext, extension_loaded($ext), "请在宝塔当前站点的 PHP 扩展中启用 $ext，重启 PHP 服务");
     }
-    check(is_array(rules(['op'=>'defaults'])), '规则校验程序不可用');
+    $canRun = true;
+    foreach (['proc_open','proc_close'] as $function) {
+        $enabled = function_exists($function);
+        $canRun = $canRun && $enabled;
+        $add($function, $enabled, "请检查站点 PHP 的禁用函数设置，规则程序需要 $function");
+    }
+    if ($directory !== null) {
+        $add('private 目录', is_writable($directory), '请授予站点 PHP 进程对 private 目录的读写权限');
+    }
+    $engine = false;
+    if ($canRun) {
+        try {
+            $engine = is_array(@rules(['op'=>'defaults']));
+        } catch (\Throwable) {
+            // Report a fixed hint instead of the executable path or system error.
+        }
+    }
+    $add('规则程序', $engine, $canRun ? '请核对系统架构和规则文件，Linux 须有执行权限（755）' : '请先启用进程函数');
+    return $checks;
+}
+
+function requireEnvironment(array $checks): void
+{
+    foreach ($checks as $row) {
+        check($row['ok'], $row['detail'], 503, 'environment');
+    }
+}
+
+function install(?string $legacy, bool $upgrade): void
+{
+    requireEnvironment(installationChecks());
+    installDatabase($legacy,$upgrade);
+}
+
+function installDatabase(?string $legacy, bool $upgrade, ?array $web = null): void
+{
     $connection = $web ?? databaseSettings();
     [$pdo,$profile,$exists] = mysqlTarget($connection,!$upgrade);
     check(!$upgrade || $exists, '升级时未找到原数据库');

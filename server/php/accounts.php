@@ -48,7 +48,7 @@ function sessionFor(?int $id): array
         sql('DELETE FROM sessions WHERE expires<=?', [now()]);
     });
     setcookie('tb_session', $id ? $raw : '', ['expires' => $id ? time()+43200 : 1, 'path' => '/',
-        'secure' => (bool)getenv('WEFT_ORIGIN'), 'httponly' => true, 'samesite' => 'Strict']);
+        'secure' => (bool)siteOrigin(), 'httponly' => true, 'samesite' => 'Strict']);
     return catalog($id ? account($id) : null);
 }
 
@@ -64,7 +64,7 @@ function accountCredentials(array $body, bool $creating): array
 
 function loginOrCreate(string $action, array $body, ?int $actor = null): int
 {
-    $ip = (getenv('WEFT_ORIGIN') ? $_SERVER['HTTP_X_REAL_IP'] ?? null : null) ?: $_SERVER['REMOTE_ADDR'];
+    $ip = (siteOrigin() ? $_SERVER['HTTP_X_REAL_IP'] ?? null : null) ?: $_SERVER['REMOTE_ADDR'];
     $hash = hash('sha256', $ip);
     $hits = transaction(function () use ($hash) {
         sql('DELETE FROM attempts WHERE start_ms<=?', [now()-60000]);
@@ -92,7 +92,7 @@ function loginOrCreate(string $action, array $body, ?int $actor = null): int
         $cfg = settings();
         $setup = $action === 'setup';
         if ($setup) {
-            check(!getenv('WEFT_ORIGIN') && setupNeeded(), '管理员已初始化或当前不允许初始化', 403);
+            check(!siteOrigin() && setupNeeded(), '管理员已初始化或当前不允许初始化', 403);
         } elseif ($actor) {
             check((account($actor)['role'] ?? null) === 'admin', '无管理权限', 403);
         } else {

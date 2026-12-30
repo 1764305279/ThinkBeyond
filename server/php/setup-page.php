@@ -19,7 +19,7 @@ h1{font-size:25px;letter-spacing:-.6px;margin-bottom:3px}
 h2{font-size:17px;margin-bottom:16px}
 h2 b{background:#eeefff;color:#504cd7;border-radius:8px;font-size:13px;width:26px;text-align:center;line-height:26px}
 section,footer{padding:24px 30px}
-.owner,.details{border-bottom:1px solid #e4e8f1}
+.owner,.health,.details{border-bottom:1px solid #e4e8f1}
 .owner,.details,.pair{display:grid;grid-template-columns:1fr 1fr;align-items:start}
 .owner{align-items:center;gap:24px}
 .details section+section{border-left:1px solid #e4e8f1}
@@ -37,6 +37,20 @@ button{border:0;background:#504cd7;color:white;cursor:pointer;font-weight:600;pa
 button:hover{background:#403bc8}
 button:disabled{cursor:wait;opacity:.65}
 small{display:block;margin-top:11px}
+.health{background:#fafbff;padding-block:18px}
+.health h2{font-size:15px;margin:0}
+.health>div{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.secondary{padding:6px 12px;color:#433bc0;background:#eeefff;min-height:36px;font-size:13px}
+.secondary:hover{background:#dedffe}
+.secondary:disabled{cursor:default}
+#checks{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:10px 0 0;list-style:none}
+#checks:empty{display:none}
+#checks li{border:1px solid #c3e6dc;background:#effaf5;color:#14634c;font-size:12px;padding:3px 9px;border-radius:7px;overflow-wrap:anywhere}
+#checks li.failed{width:100%;background:#fff3ee;border-color:#f3d0c3;color:#983d23}
+#database-status{margin-top:9px}
+[data-state=error]{color:#a52f38}
+[data-state=ok]{color:#14634c}
+[data-state=warning]{color:#855218}
 [role=alert]{color:#af303a;font-weight:600}
 @media(max-width:720px){
   main{max-width:500px}.owner,.details{grid-template-columns:1fr}.owner{gap:16px}
@@ -55,6 +69,11 @@ small{display:block;margin-top:11px}
         <p>在主机文件管理器中打开站点目录下的 <code>private/install-code.txt</code>，复制安装码以确认管理权限。</p></div>
       <label>一次性安装码<input name="code" type="password" required maxlength="32" placeholder="粘贴 32 位安装码"></label>
     </section>
+    <section class="health" aria-labelledby="health-title">
+      <div><h2 id="health-title">环境检测</h2><button type="button" class="secondary" id="refresh">重新检测</button></div>
+      <p id="health-status" aria-live="polite">输入完整安装码后，自动检查 PHP、扩展、目录和规则程序。</p>
+      <ul id="checks" aria-label="环境检测结果"></ul>
+    </section>
     <div class="details">
       <section>
         <h2><b>1</b>连接 MySQL</h2>
@@ -65,7 +84,9 @@ small{display:block;margin-top:11px}
         <label>数据库名<input name="database" required maxlength="64" pattern="[a-zA-Z0-9_]+" value="thinkbeyond"></label>
         <label>数据库用户名<input name="user" required maxlength="32" placeholder="填写 MySQL 专用账号"></label>
         <label>数据库密码<input name="dbPassword" required type="password" placeholder="填写 MySQL 账号的密码"></label>
-        <small>请使用空库。账号有建库权限时，可自动创建新库。</small>
+        <small>支持 MySQL 5.7.9 及以上的 5.7 系列和 8.x。请使用专用空库。</small>
+        <button type="button" id="probe" class="secondary" disabled>检测数据库</button>
+        <p id="database-status" aria-live="polite">仅检查连接、版本和库状态，不建库、不写入数据。</p>
       </section>
       <section>
         <h2><b>2</b>创建管理员</h2>
@@ -77,38 +98,114 @@ small{display:block;margin-top:11px}
     </div>
     <footer>
       <p id="status" aria-live="polite">安装完成后将关闭此入口，并自动进入后台。</p>
-      <button type="submit">安装并进入后台</button>
+      <button type="submit" disabled>安装并进入后台</button>
     </footer>
     <noscript>请启用 JavaScript 后刷新页面继续安装。</noscript>
   </form>
 </main>
 <script nonce="<?= $nonce ?>">
 const form = document.querySelector('form')
-const button = form.querySelector('button')
+const button = form.querySelector('[type=submit]')
 const message = document.querySelector('#status')
+const health = document.querySelector('#health-status')
+const checks = document.querySelector('#checks')
+const database = document.querySelector('#database-status')
+const refresh = document.querySelector('#refresh')
+const probe = document.querySelector('#probe')
+const code = form.elements.namedItem('code')
+const connection = ['host','port','database','user','dbPassword'].map(key => form.elements.namedItem(key))
+const waiting = health.textContent
+const pending = database.textContent
+let ready = false
+let busy = false
+
+function setBusy(value) {
+  busy = value
+  refresh.disabled = value
+  button.disabled = probe.disabled = value || !ready
+  code.readOnly = value
+}
+function show(node,text,state='') {
+  node.textContent = text
+  node.dataset.state = state
+}
+async function send(path,data) {
+  const response = await fetch(path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  })
+  const result = await response.json()
+  if (!response.ok || result.error) throw new Error(result.error || '请求失败，请稍后重试')
+  return result
+}
+function failure(error,fallback) {
+  return error instanceof TypeError || error instanceof SyntaxError ? fallback : error.message
+}
+async function checkEnvironment() {
+  if (busy) return
+  checks.replaceChildren()
+  ready = false
+  show(database,pending)
+  setBusy(true)
+  try {
+    if (code.value.trim().length !== 32) return show(health,waiting)
+    show(health,'正在检测安装环境…')
+    const result = await send('/api/install/check',{code:code.value})
+    for (const item of result.checks) {
+      const row = document.createElement('li')
+      row.className = item.ok ? '' : 'failed'
+      row.textContent = (item.ok ? '✓ ' : '需处理 · ') + item.label
+      if (!item.ok || item.label === 'PHP') row.textContent += ' · ' + item.detail
+      checks.append(row)
+    }
+    ready = result.ok
+    show(health,ready ? '环境检测通过，可继续检测数据库。' : '请处理下列问题，然后重新检测。',ready ? 'ok' : 'error')
+  } catch (error) {
+    show(health,failure(error,'未收到检测结果，请检查站点配置后重试。'),'error')
+  } finally {
+    setBusy(false)
+  }
+}
+code.addEventListener('input',checkEnvironment)
+refresh.addEventListener('click',checkEnvironment)
+for (const input of connection) input.addEventListener('input',()=>show(database,pending))
+probe.addEventListener('click',async()=>{
+  if (!ready || busy || !connection.every(input=>input.reportValidity())) return
+  setBusy(true)
+  show(database,'正在检测数据库…')
+  const data = {code:code.value}
+  for (const input of connection) {
+    input.readOnly = true
+    data[input.name] = input.value
+  }
+  try {
+    const {database:info} = await send('/api/install/check',data)
+    show(database,'MySQL ' + info.version + ' · ' + info.detail,info.state === 'missing' ? 'warning' : 'ok')
+  } catch (error) {
+    show(database,failure(error,'检测未完成，请稍后重试。'),'error')
+  } finally {
+    for (const input of connection) input.readOnly = false
+    setBusy(false)
+  }
+})
 form.addEventListener('submit', async event => {
   event.preventDefault()
-  if (button.disabled) return
-  button.disabled = true
+  if (!ready || busy) return
+  setBusy(true)
   message.removeAttribute('role')
   message.textContent = '正在连接数据库并初始化后台，请稍候…'
   try {
-    const response = await fetch('/api/install', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(Object.fromEntries(new FormData(form)))
-    })
-    const result = await response.json()
-    if (response.ok && result.ok) {
+    const result = await send('/api/install',Object.fromEntries(new FormData(form)))
+    if (result.ok) {
       form.reset()
       location.replace('/admin/')
       return
     }
-    message.textContent = result.error || '安装未完成，请检查后重试'
-  } catch {
-    message.textContent = '未收到安装结果，请刷新页面确认安装状态'
+    message.textContent = '安装未完成，请检查后重试'
+  } catch (error) {
+    message.textContent = failure(error,'未收到安装结果，请刷新页面确认安装状态')
   }
   message.setAttribute('role','alert')
-  button.disabled = false
+  setBusy(false)
 })
 </script>
 </body>

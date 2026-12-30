@@ -60,7 +60,9 @@ async function lab(t) {
   assert.equal(result.status,0,'MySQL test instance initialization')
   writeFileSync(init, "ALTER USER 'root'@'localhost' ACCOUNT LOCK;\n"+
     "CREATE USER 'fixture'@'127.0.0.1' IDENTIFIED BY '"+secret+"';\n"+
-    "GRANT ALL ON *.* TO 'fixture'@'127.0.0.1';\n", {mode:0o600})
+    "GRANT ALL ON *.* TO 'fixture'@'127.0.0.1';\n"+
+    "CREATE USER 'fixture_reader'@'127.0.0.1' IDENTIFIED BY '"+secret+"';\n"+
+    "GRANT SELECT ON fixture_readonly.* TO 'fixture_reader'@'127.0.0.1';\n", {mode:0o600})
   if (!legacy && process.platform === 'win32') config.push('--no-monitor')
   mysql = spawn('mysqld',[...config,'--port='+env.TB_DB_PORT,'--bind-address=127.0.0.1',
     '--skip-name-resolve','--init-file='+init],opts)

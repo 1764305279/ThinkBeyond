@@ -110,7 +110,7 @@ function adminWrite(string $page, array $user, array $body): array
 function dispatch(): array
 {
     $host = $_SERVER['HTTP_HOST'] ?? '';
-    $origin = getenv('WEFT_ORIGIN');
+    $origin = siteOrigin();
     if ($origin) {
         check(!demo() && secureUrl($origin) && $origin === 'https://'.$host, '站点不匹配', 403);
     } else {
@@ -120,15 +120,16 @@ function dispatch(): array
     }
     $path = explode('?', $_SERVER['REQUEST_URI'], 2)[0];
     $get = $_SERVER['REQUEST_METHOD'] === 'GET';
+    $installer = in_array($path, ['/api/install','/api/install/check'], true);
     if (needsInstallation()) {
         if ($get && in_array($path, ['/','/admin','/admin/','/install'], true)) {
             require dirname(__DIR__).'/setup.php';
             installationPage();
         }
-        check($path === '/api/install' || ($get && $path === '/admin/ThinkBeyond.svg'),
+        check($installer || ($get && $path === '/admin/ThinkBeyond.svg'),
             '请先在站点首页完成安装', 503);
     } else {
-        check($path !== '/api/install' && $path !== '/install', '安装入口已关闭', 409);
+        check(!$installer && $path !== '/install', '安装入口已关闭', 409);
     }
     if ($get && !str_starts_with($path, '/api/')) {
         serveAsset($path);
@@ -137,10 +138,10 @@ function dispatch(): array
     check($get || $_SERVER['REQUEST_METHOD'] === 'POST', '不支持该请求方式', 405);
     check($get || ($_SERVER['HTTP_ORIGIN'] ?? '') === $origin, '站点不匹配', 403);
     $body = $get ? [] : requestBody();
-    if ($path === '/api/install') {
+    if ($installer) {
         check(!$get, '请提交安装表单', 405);
         require dirname(__DIR__).'/setup.php';
-        return installFromBrowser($body);
+        return $path === '/api/install/check' ? checkInstallation($body) : installFromBrowser($body);
     }
     ready();
     $user = current();

@@ -2,10 +2,10 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {join} = require('node:path')
-const {existsSync, readFileSync, renameSync} = require('node:fs')
+const {existsSync, readFileSync, renameSync, writeFileSync} = require('node:fs')
 const {request} = require('node:http')
 const Zip = require('jszip')
-const {lab,unpack} = require('./lab.cjs')
+const {lab,port,unpack} = require('./lab.cjs')
 const {bundle} = require('./package.cjs')
 const launch = require('../../work/browser.cjs')
 
@@ -37,6 +37,7 @@ test('first visit, protected browser install, restart, interrupted activation an
   // Even incomplete environment settings must not expose installation on an existing site.
   const configured=await serve({...noDatabase,TB_DB_NAME:'fixture_only'},cwd,'public')
   await configured.api('install',data,409)
+  await configured.api('install/check',data,409)
   await configured.stop()
   const site=await serve(noDatabase,cwd,'public')
   await site.api('install',data,403)
@@ -46,8 +47,46 @@ test('first visit, protected browser install, restart, interrupted activation an
   assert.equal(install.status,200)
   assert.equal(install.headers.get('cache-control'),'no-store')
   const code=readFileSync(codePath,'utf8').trim()
-  assert.ok(code.length===32 && !(await install.text()).includes(code))
+  const html=await install.text()
+  assert.ok(code.length===32 && !html.includes(code))
+  assert.match(html,/环境检测/)
+  assert.doesNotMatch(html,/pdo_mysql|proc_open|mbstring|SQLSTATE|PHP 8\.6\./i)
   const input={...data,code}
+  await site.api('install/check',undefined,405)
+  await site.api('install/check',{code:'invalid'},403)
+  const health=await site.api('install/check',{code})
+  assert.equal(health.ok,true)
+  assert.ok(health.checks.every(row=>row.ok))
+  assert.ok(health.checks.some(row=>row.label==='pdo_mysql'))
+  const limited=await serve(noDatabase,cwd,'public',['-n','-d','disable_functions=proc_open,putenv'])
+  const checks=await limited.api('install/check',{code})
+  assert.equal(checks.ok,false)
+  assert.ok(checks.checks.some(row=>row.label==='proc_open' && !row.ok))
+  assert.ok(checks.checks.some(row=>row.label==='pdo_mysql' && !row.ok))
+  await limited.api('install',input,503)
+  await limited.stop()
+  const checkDb=(override={},status=200)=>site.api('install/check',{...input,...override},status)
+  const missing=await checkDb()
+  assert.equal(missing.database.state,'missing')
+  assert.match(missing.database.version,/^(5\.7|8\.\d+)\.\d+$/)
+  const wrong=await checkDb({dbPassword:'wrong-fixture'},400)
+  assert.equal(wrong.code,'mysql_auth')
+  const offline=await checkDb({port:String(await port())},400)
+  assert.equal(offline.code,'mysql_connect')
+  for (const result of [health,checks,wrong,offline,missing]) {
+    const output=JSON.stringify(result)
+    for (const value of [code,data.dbPassword,admin.password,'SQLSTATE','fixture','127.0.0.1',dir,'wrong-fixture']) {
+      assert.ok(!output.includes(JSON.stringify(value).slice(1,-1)),'installation diagnostics must be redacted')
+    }
+  }
+  const readonly={database:'fixture_readonly',user:'fixture_reader'}
+  query('CREATE DATABASE fixture_readonly',{TB_DB_NAME:'information_schema'})
+  assert.equal((await checkDb(readonly)).database.state,'empty')
+  const denied=await site.api('install',{...input,...readonly},400)
+  assert.equal(denied.code,'mysql_permission')
+  assert.match(denied.error,/建表/)
+  assert.equal(query('SHOW TABLES',{TB_DB_NAME:readonly.database}),'[]')
+  assert.equal((await checkDb({user:'fixture_reader',database:'fixture_other'},400)).code,'mysql_permission')
   const post=body=>fetch(site.origin+'/api/install',{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify(body)})
   assert.equal((await post(input)).status,403)
@@ -62,6 +101,7 @@ test('first visit, protected browser install, restart, interrupted activation an
   query('CREATE DATABASE fixture_existing',{TB_DB_NAME:'information_schema'})
   const old={TB_DB_NAME:'fixture_existing'}
   php(['install.php'],old,0,cwd)
+  await checkDb({database:old.TB_DB_NAME},409)
   await site.api('install',{...input,database:old.TB_DB_NAME},400)
   assert.equal(query('SELECT COUNT(*) FROM accounts',old),'[[0]]')
 
@@ -76,6 +116,12 @@ test('first visit, protected browser install, restart, interrupted activation an
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     const field=key=>page.locator('input[name="'+key+'"]')
     for (const [key,value] of Object.entries(input)) await field(key).fill(value)
+    await page.locator('#checks').filter({hasText:'pdo_mysql'}).waitFor()
+    await page.getByRole('button',{name:'检测数据库'}).click()
+    await page.locator('#database-status').filter({hasText:'尚未创建'}).waitFor()
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.equal(query("SELECT COUNT(*) FROM schemata WHERE schema_name='tb_live_test'",
+      {TB_DB_NAME:'information_schema'}),'[[0]]')
     const button=page.getByRole('button',{name:'安装并进入后台'})
     const alert=page.getByRole('alert')
     await field('confirm').fill('mismatched-fixture')
@@ -84,7 +130,7 @@ test('first visit, protected browser install, restart, interrupted activation an
     await field('confirm').fill(admin.password)
     await field('dbPassword').fill('invalid-fixture')
     await button.click()
-    await alert.filter({hasText:'MySQL'}).waitFor()
+    await alert.filter({hasText:'认证失败'}).waitFor()
     assert.equal(existsSync(saved),false)
     assert.equal(existsSync(join(root,'pending/database.json')),false)
     await field('dbPassword').fill(data.dbPassword)
@@ -101,6 +147,7 @@ test('first visit, protected browser install, restart, interrupted activation an
   assert.equal(query('SELECT COUNT(*) FROM models'),'[[3]]')
   assert.equal(query("SELECT COUNT(*) FROM accounts WHERE role='admin'"),'[[1]]')
   await site.api('install',input,409)
+  await site.api('install/check',{code},409)
   await site.api('setup',admin,403)
   for (const path of ['/private/installed/database.json','/private/install-code.txt','/install.php']) {
     assert.equal((await fetch(site.origin+path)).status,404)
@@ -121,9 +168,14 @@ test('first visit, protected browser install, restart, interrupted activation an
 
   // Simulate a process stop after the database commit but before publishing the directory.
   renameSync(join(root,'installed'),join(root,'pending'))
-  const remote=await serve({...noDatabase,WEFT_ORIGIN:'https://fixture.invalid'},cwd,'public')
+  const entry=join(cwd,'public/index.php')
+  writeFileSync(entry,readFileSync(entry,'utf8').replace('<?php',"<?php\ndefine('TB_SITE_ORIGIN','https://fixture.invalid');"))
+  const remote=await serve({...noDatabase,WEFT_ORIGIN:'https://unused.invalid'},cwd,'public',['-d','disable_functions=putenv'])
+  assert.equal((await fetch(remote.origin+'/')).status,403)
   assert.equal(await viaProxy(remote.origin,'/admin/'),200)
   const retry={...input,code:readFileSync(codePath,'utf8').trim()}
+  assert.equal(await viaProxy(remote.origin,'/api/install/check',retry,'http://fixture.invalid'),403)
+  assert.equal(await viaProxy(remote.origin,'/api/install/check',retry),200)
   assert.equal(await viaProxy(remote.origin,'/api/install',retry,'http://fixture.invalid'),403)
   assert.equal(await viaProxy(remote.origin,'/api/install',{...retry,name:'另一站长'}),409)
   assert.equal(await viaProxy(remote.origin,'/api/install',retry),200)

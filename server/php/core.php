@@ -69,6 +69,15 @@ function today(): int
     return intdiv(now() + 28800000, 86400000) * 86400000 - 28800000;
 }
 
+function siteOrigin(): string
+{
+    if (defined('TB_SITE_ORIGIN')) {
+        check(is_string(TB_SITE_ORIGIN) && TB_SITE_ORIGIN !== '', '请检查站点 HTTPS 来源设置', 503);
+        return TB_SITE_ORIGIN;
+    }
+    return getenv('WEFT_ORIGIN') ?: '';
+}
+
 function demo(): bool
 {
     return getenv('TB_DEMO') === '1';
