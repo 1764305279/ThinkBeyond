@@ -18,6 +18,7 @@ use weft_engine::{
     capy::{Capy, aim},
     cloudstride::Cloudstride,
     flight::{Control, Flight},
+    legday::{Buttons, Run},
     overtime::{Input, Overtime},
 };
 use weft_spec::Scene3dSpec;
@@ -172,6 +173,18 @@ enum Request {
         dt: f64,
         action: Option<TurtleAction>,
     },
+    NewRun {
+        bird: u8,
+        seed: u32,
+    },
+    RunStep {
+        id: u32,
+        dt: f64,
+        input: Buttons,
+    },
+    RunSnapshot {
+        id: u32,
+    },
     NewFlight {
         players: u8,
         seed: u32,
@@ -297,6 +310,7 @@ pub struct Bridge {
     villages: BTreeMap<u32, Village>,
     kitchens: BTreeMap<u32, Kitchen>,
     dives: BTreeMap<u32, Dive>,
+    runs: BTreeMap<u32, Run>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -635,6 +649,18 @@ impl Bridge {
                 game.advance(dt, action);
                 encode(game.snapshot())
             }
+            Request::NewRun { bird, seed } => {
+                let game = Run::new(bird, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.runs.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::RunStep { id, dt, input } => {
+                let game = self.runs.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::RunSnapshot { id } => encode(self.runs.get(&id).ok_or(GAME_MISSING)?),
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -700,6 +726,7 @@ impl Bridge {
                 self.snack_defenses.remove(&id);
                 self.defenses.remove(&id);
                 self.starfall.remove(&id);
+                self.runs.remove(&id);
                 self.flights.remove(&id);
                 self.overtime.remove(&id);
                 self.capy.remove(&id);

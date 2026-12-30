@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#40c6f4">
+<title>鸡腿长脚了！ · 思无界</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<canvas aria-label="鸡腿长脚了！横版跑酷"></canvas>
+<svg width="0" height="0" aria-hidden="true">
+  <symbol id="playIcon" viewBox="0 0 40 40"><path d="M8 5Q8 2 12 4L36 18Q39 20 36 23L12 37Q8 39 8 35Z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 40 40"><path d="M12 6L29 20 12 34Z"/></symbol>
+  <symbol id="speaker" viewBox="0 0 40 40"><path d="M3 14H10L21 5V35L10 26H3Z"/><path d="M26 13Q32 20 26 27 M31 7Q42 20 31 33" fill="none"/></symbol>
+  <symbol id="quiet" viewBox="0 0 40 40"><path d="M3 14H10L21 5V35L10 26H3Z"/><path d="M27 15L37 25 M37 15L27 25"/></symbol>
+  <symbol id="screenIcon" viewBox="0 0 40 40"><path d="M5 14V5H14 M26 5H35V14 M35 26V35H26 M14 35H5V26" fill="none" stroke-width="5"/></symbol>
+  <symbol id="crown" viewBox="0 0 40 40"><path d="M5 28L2 9 12 16 20 4 28 16 38 9 35 28Z" fill="#ffcf29" stroke="#ffcf29"/><path d="M7 34H33" stroke="#ffcf29"/></symbol>
+  <symbol id="pauseIcon" viewBox="0 0 40 40"><path d="M9 7H15V33H9Z M25 7H31V33H25Z"/></symbol>
+  <symbol id="jumpIcon" viewBox="0 0 40 40"><path d="M5 19L20 4 35 19H27V34H13V19Z"/></symbol>
+  <symbol id="slideIcon" viewBox="0 0 40 40"><circle cx="30" cy="8" r="4"/><path d="M23 16L15 23 4 17 M24 16L17 28H34 M4 34H33" stroke-width="5" fill="none"/></symbol>
+</svg>
+<main id="stage">
+  <section id="menu" aria-label="鸡腿长脚了！">
+    <div id="record" class="chip"><svg><use href="#crown"/></svg>最远 <b id="best">0 m</b></div>
+    <div id="options">
+      <button id="help" aria-label="玩法说明">?</button>
+      <button id="sound"><svg><use href="#speaker"/></svg></button>
+      <button id="screen" aria-label="全屏"><svg><use href="#screenIcon"/></svg></button>
+    </div>
+    <div id="go">
+      <button id="start" class="primary"><svg><use href="#playIcon"/></svg>开始狂奔</button>
+      <div id="keys" class="chip"><kbd>空格</kbd>二段跳<i></i><kbd>↓</kbd>滑铲</div>
+    </div>
+    <div id="cast">
+      <button id="prev" aria-label="上一个角色"><svg><use href="#arrow"/></svg></button>
+      <div aria-live="polite"><strong id="name"></strong><span id="perk"></span></div>
+      <button id="next" aria-label="下一个角色"><svg><use href="#arrow"/></svg></button>
+    </div>
+  </section>
+  <section id="controls" hidden aria-label="跑酷操作">
+    <button id="pause" aria-label="暂停"><svg><use href="#pauseIcon"/></svg></button>
+    <button id="slide"><svg><use href="#slideIcon"/></svg>滑铲</button>
+    <button id="jump"><svg><use href="#jumpIcon"/></svg>跳跃</button>
+  </section>
+</main>
+<dialog id="panel" aria-labelledby="caption">
+  <h1 id="caption"></h1>
+  <div id="how" hidden>
+    <p><b>跳跃</b> 空格或 ↑，空中再按一次翻过高摞蒸笼。</p>
+    <p><b>滑铲</b> 按 ↓ 或 S 钻过招牌，空中按可快速落地。</p>
+    <p><b>暴走</b> 吃满 32 个荷包蛋自动起飞。撞碎障碍，飞越缺口！</p>
+    <p><b>道具</b> 磁铁吸蛋，护盾挡一次伤。连续吃蛋得分最高翻四倍。</p>
+    <p>点画面也能跳。按 P 或 Esc 暂停。</p>
+  </div>
+  <div id="result" hidden>
+    <p id="joke"></p>
+    <strong id="metres"></strong>
+    <b id="personal"></b>
+    <div class="stats">
+      <div><b id="points"></b>总分</div>
+      <div><b id="eggs"></b>荷包蛋</div>
+      <div><b id="cleared"></b>过障</div>
+    </div>
+  </div>
+  <div id="break" hidden></div>
+  <div class="actions">
+    <button id="home" hidden>换只鸡</button>
+    <button id="retry" hidden>重开</button>
+    <button id="accept" class="primary"></button>
+  </div>
+</dialog>
+<script>
+'use strict'
+/*__SOURCE__*/
+</script>
+</body>
+</html>

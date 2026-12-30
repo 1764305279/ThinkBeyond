@@ -149,6 +149,14 @@ function createWeft(base64) {
         free: () => checked({op: 'free', id})
       }
     },
+    newRun(bird, seed) {
+      const {id} = checked({op: 'newRun', bird, seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'runSnapshot', id}),
+        step: (dt, input = {}) => checked({op: 'runStep', id, dt, input}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newFlight(players, seed) {
       const {id} = checked({op: 'newFlight', players, seed: seed >>> 0})
       return {
