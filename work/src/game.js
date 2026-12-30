@@ -40,17 +40,29 @@ function board(c,studio=false){
 let game=null
 function mountGame(c,onStart){
  const canvas=$('#surface'),x=canvas.getContext('2d')
- let objects=[],p,particles=[],status='new',t,count,hp,keys=new Set(),touch=null,nextGood,nextBad,raf,prev,inv,shake=0
+ const tap=c.mode==='tap',avoid=c.mode==='avoid'
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
- const clamp=(n,l,h)=>Math.max(l,Math.min(h,n)),rand=(a,b)=>a+Math.random()*(b-a)
- const tap=c.mode==='tap',avoid=c.mode==='avoid',v=[0,150,205,270][c.speed]
- const red='#ff4061',gold='#fff6a6'
- const obj=(a,b,bad=false)=>({x:a,y:b,base:b,bad,seed:Math.random()*6,ttl:tap?3.7:9,vy:rand(-27,27)})
- function reset(){
-  p={x:200,y:267};hp=c.lives;count=0;t=0;inv=0;shake=0;keys.clear();touch=null
-  particles=[];objects=[];nextGood=.1;nextBad=1.3
+ const rand=(a,b)=>a+Math.random()*(b-a)
+ const keys=new Set()
+ let session=null,status='new',raf,prev,touch=null
+ let particles=[],shake=0
+ // The cover is decorative. Starting a game replaces it with a Rust snapshot.
+ const cover=tap
+  ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
+  : [[338,223,avoid],[476,173,avoid],[607,210,avoid],[716,322,true],[857,232,avoid]]
+ let state={
+  player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
+  time:0,inv:0
  }
- function hit(a,b,r){return (a.x-b.x)**2+(a.y-b.y)**2<r*r}
+ function clearInput(){
+  keys.clear();touch=null
+ }
+ function release(){
+  cancelAnimationFrame(raf)
+  clearInput()
+  session?.free()
+  session=null
+ }
  function drawSprite(k,a,b,s=3,r=0){
    const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
    x.save();x.translate(Math.round(a),Math.round(b));x.rotate(r)
@@ -65,6 +77,7 @@ function mountGame(c,onStart){
    x.restore()
  }
  function paint(){
+  const {player:p,objects,time:t,inv}=state
   x.clearRect(0,0,960,540);x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
@@ -73,74 +86,53 @@ function mountGame(c,onStart){
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:o.bad?3:3,Math.sin(t*2+o.seed)*.09)
+  for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
  function refresh(){
+  const {time:t,count,hp}=state
   $('#score').textContent=avoid?Math.floor(t)+'s':`${count} / ${c.target}`
   $('#life').textContent=hp;$('#time').textContent=Math.max(0,Math.ceil(c.time-t))+'s'
  }
- function effect(o){
-   if(o.bad&&inv>0)return
-   o.gone=true
-   if(o.bad){hp--;inv=1.1;shake=.2}
-   else count++
-   for(let i=0;i<12&&!reduce;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?red:gold})
-   refresh()
-   if(hp<=0)finish(false)
-   else if(!avoid&&count>=c.target)finish(true)
+ function present(snapshot,dt=0){
+  state=snapshot
+  shake=Math.max(0,shake-dt)
+  if(!reduce){
+   for(const o of state.events){
+    if(o.bad)shake=.2
+    for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
+   }
+   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
+   particles=particles.filter(o=>o.tt>0)
+  }
+  refresh();paint()
+  if(state.outcome!=='running')finish()
  }
- function finish(won){
-   status='over';cancelAnimationFrame(raf);touch=null;keys.clear()
+ function finish(){
+   const {time:t,hp,count}=state,won=state.outcome==='won'
+   status='over';release()
    $('#curtain').className='curtain dark';$('#curtain').innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${tap?'点亮':'收集'} ${count} / ${c.target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div><button class="btn white" data-a="run">${icon('reset')}再玩一次</button>`
  }
- function spawn(bad){
-   let o
-   for(let i=0;i<14;i++){
-    o=obj(tap?rand(64,896):990,rand(100,470),bad)
-    if(!objects.some(a=>hit(a,o,tap?118:90)))break
-   }
-   if(!objects.some(a=>hit(a,o,tap?76:60)))objects.push(o)
- }
+ const held=(a,b)=>keys.has(a)||keys.has(b)
  function frame(now){
   if(status!=='run')return
-  const dt=clamp((now-prev)/1000,0,.06);prev=now;t+=dt
-  inv-=dt;shake-=dt
-  if(!tap){
-   if(touch){
-    const f=1-Math.exp(-14*dt);p.x+=(touch.x-p.x)*f;p.y+=(touch.y-p.y)*f
-   }
-   const held=(a,b)=>keys.has(a)||keys.has(b)
-   p.x+=dt*440*(held('ArrowRight','d')-held('ArrowLeft','a'))
-   p.y+=dt*440*(held('ArrowDown','s')-held('ArrowUp','w'))
-   p.x=clamp(p.x,45,915);p.y=clamp(p.y,57,505)
-  }
-  if(!avoid&&t>=nextGood){spawn(false);nextGood=t+(tap?.62:Math.min(1.15,(c.time-3)/(c.target*1.5)))}
-  if(t>=nextBad){spawn(true);nextBad=t+(avoid?1.05-c.speed*.15:tap?1.9:2.3-c.speed*.21)}
-  for(let o of objects){
-   if(tap){o.y=o.base+Math.sin(o.seed+t*c.speed)*19;o.ttl-=dt}
-   else{
-    o.x-=v*dt;o.y=o.base+Math.sin(o.seed+t*2)*16
-    if(hit(o,p,o.bad?31:44))effect(o)
-   }
-   if(status!=='run')break
-  }
-  objects=objects.filter(o=>!o.gone&&o.x>-40&&o.ttl>0)
-  for(let o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
-  particles=particles.filter(o=>o.tt>0)
-  refresh();paint()
-  if(status!=='run')return
-  if(t>=c.time){finish(avoid);return}
-  raf=requestAnimationFrame(frame)
+  const dt=Math.max(0,Math.min((now-prev)/1000,.06))
+  prev=now
+  const dx=held('ArrowRight','d')-held('ArrowLeft','a')
+  const dy=held('ArrowDown','s')-held('ArrowUp','w')
+  present(session.step(dt,dx,dy,touch),dt)
+  if(status==='run')raf=requestAnimationFrame(frame)
  }
  function start(){
-  if(status==='run')return
+  if(status==='run'||status==='destroyed')return
   if(status!=='pause'){
-    reset()
-    if(!tap)objects.push(obj(485,250,avoid),obj(780,145,avoid),obj(930,370,true))
-    else objects.push(obj(290,280),obj(720,177),obj(456,368,true))
-    onStart?.()
+   release()
+   particles=[];shake=0
+   session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
+   present(session.snapshot())
+   if(!session)return
+   onStart?.()
   }
   status='run';prev=performance.now()
   $('#curtain').className='curtain hidden'
@@ -150,7 +142,7 @@ function mountGame(c,onStart){
  function pause(){
    if(status==='pause'){start();return}
    if(status!=='run')return
-   status='pause';cancelAnimationFrame(raf);keys.clear();touch=null
+   status='pause';cancelAnimationFrame(raf);clearInput()
    $('#curtain').className='curtain dark'
    $('#curtain').innerHTML=`<div class="result"><h2>已暂停</h2></div><button class="btn white" data-a="run">${icon('play')}继续游戏</button>`
  }
@@ -160,7 +152,10 @@ function mountGame(c,onStart){
  }
  canvas.onpointerdown=e=>{
    if(status!=='run')return
-   if(tap){const o=objects.filter(o=>!o.gone&&hit(o,point(e),45)).sort((a,b)=>a.bad-b.bad)[0];if(o)effect(o)}
+   if(tap){
+    const {x,y}=point(e)
+    present(session.tap(x,y))
+   }
    else{canvas.setPointerCapture(e.pointerId);touch=point(e)}
  }
  canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
@@ -174,8 +169,19 @@ function mountGame(c,onStart){
  const blur=()=>{if(status==='run')pause()}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
  document.addEventListener('visibilitychange',blur)
- reset()
- objects=tap?[obj(180,305),obj(355,157),obj(520,266,true),obj(732,193),obj(841,331)]:[obj(338,223,avoid),obj(476,173,avoid),obj(607,210,avoid),obj(716,322,true),obj(857,232,avoid)]
  paint()
- game={start,pause,blur,restart(){status='over';cancelAnimationFrame(raf);start()},destroy(){cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',blur)}}
+ game={start,pause,blur,
+  restart(){
+   if(status==='destroyed')return
+   status='over';start()
+  },
+  destroy(){
+   status='destroyed';release()
+   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+   window.removeEventListener('keydown',down)
+   window.removeEventListener('keyup',up)
+   window.removeEventListener('blur',blur)
+   document.removeEventListener('visibilitychange',blur)
+  }
+ }
 }
