@@ -2,6 +2,7 @@
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
 pub mod scene;
+pub mod water;
 
 use serde::Serialize;
 use weft_spec::{GameSpec, Mode};
