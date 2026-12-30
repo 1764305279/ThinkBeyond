@@ -3612,6 +3612,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "weft-rules",
  "weft-spec",
 ]
 

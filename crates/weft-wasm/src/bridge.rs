@@ -5,6 +5,8 @@ use weft_engine::Game;
 use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
 use weft_engine::scene::{self, SceneGame};
+use weft_engine::spatial::{self, Intent, SpatialGame};
+use weft_spec::Scene3dSpec;
 use weft_spec::{GameSpec, Mode, SceneSpec};
 use weft_spec::{ModelRef, ModelView};
 
@@ -21,6 +23,24 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    Decode3d {
+        text: String,
+        old: Option<Scene3dSpec>,
+    },
+    Validate3d {
+        cfg: Scene3dSpec,
+    },
+    New3d {
+        cfg: Scene3dSpec,
+    },
+    Advance3d {
+        id: u32,
+        dt: f64,
+        input: Intent,
+    },
+    Pause3d {
+        id: u32,
+    },
     NewView {
         cfg: ModelView,
     },
@@ -74,6 +94,7 @@ enum Request {
 }
 
 enum Session {
+    Spatial(Box<SpatialGame>),
     View(ModelView, Option<Model>),
     Classic(Game),
     Scene(SceneGame),
@@ -82,6 +103,7 @@ enum Session {
 impl Session {
     fn snapshot(&self) -> Reply {
         match self {
+            Self::Spatial(game) => encode(game.snapshot()),
             Self::View(..) => Err("模型预览不支持游戏操作。".into()),
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
@@ -143,6 +165,32 @@ impl Bridge {
 
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::Decode3d { text, old } => {
+                let cfg = weft_rules::spatial::decode(&text, old.as_ref())?;
+                spatial::validate(&cfg)?;
+                encode(json!({"cfg":cfg,"error":""}))
+            }
+            Request::Validate3d { cfg } => {
+                spatial::validate(&cfg)?;
+                encode(json!({"error":""}))
+            }
+            Request::New3d { cfg } => {
+                self.insert(Session::Spatial(Box::new(SpatialGame::new(cfg)?)))
+            }
+            Request::Advance3d { id, dt, input } => {
+                let Session::Spatial(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.advance(dt, input)?;
+                encode(game.snapshot())
+            }
+            Request::Pause3d { id } => {
+                let Session::Spatial(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.pause();
+                encode(())
+            }
             Request::NewView { cfg } => {
                 model::validate_view(&cfg)?;
                 self.insert(Session::View(cfg, None))
@@ -151,6 +199,7 @@ impl Bridge {
                 let bytes = std::mem::take(&mut self.binary);
                 let asset = Model::load(&key, &bytes)?;
                 match self.game(id)? {
+                    Session::Spatial(game) => game.install(&key, asset)?,
                     Session::View(cfg, slot) if cfg.model == key => *slot = Some(asset),
                     _ => return Err(format!("资源 {} 与此场景不匹配。", key.id)),
                 }
@@ -166,6 +215,10 @@ impl Bridge {
                     return Err("视角无效。".into());
                 }
                 match self.games.get(&id).ok_or(GAME_MISSING)? {
+                    Session::Spatial(game) => {
+                        self.frame.begin(width, height)?;
+                        game.draw(&mut self.frame)?;
+                    }
                     Session::View(_, Some(model)) => {
                         self.frame.begin(width, height)?;
                         self.frame.preview(model, yaw);

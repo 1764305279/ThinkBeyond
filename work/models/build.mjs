@@ -14,6 +14,8 @@ globalThis.FileReader = class {
 }
 
 const palette = {
+  ivory:[0xfff1d4,.12,.5], red:[0xf46445,.22,.43], teal:[0x197a82,.24,.42],
+  tile:[0x326175,.14,.62], slate:[0x356779,.12,.62], stone:[0x71889b,.22,.46],brass:[0xc9874b,.48,.37],
   amber: [0xf2a32e, .62, .28], gold: [0xffdc76, .64, .23], bronze: [0x98431c, .6, .32],
   jade: [0x2ed9be, .25, .14], ink: [0x153146, .2, .65]
 }
@@ -52,6 +54,95 @@ function key() {
   box('bronze',.105,-.344,0,.04,.056,.054)
 }
 
+
+// A single baked stage includes the floor and a waist-high wall at the origin.
+// The physics layout is versioned in Rust alongside this asset revision.
+function stage() {
+  box('ink',0,-.34,0,12,.50,8)
+  box('amber',0,-.28,0,12.03,.05,8.03)
+  for(let ix=0;ix<12;ix++)for(let iz=0;iz<8;iz++){
+    const x=ix-5.5,z=iz-3.5
+    box((ix+iz)%2?'tile':'slate',x,-.055,z,.985,.11,.985)
+  }
+  for(const side of [-1,1]){
+    box('brass',side*5.81,.008,0,.028,.016,7.65)
+    box('brass',0,.008,side*3.81,11.64,.016,.028)
+    for(const end of [-1,1]){
+      box('amber',side*5.63,.017,end*3.63,.18,.025,.18,Math.PI/4)
+      box('jade',side*5.63,.033,end*3.63,.095,.025,.095,Math.PI/4)
+    }
+  }
+  box('ink',0,.47,0,3.6,.94,.4)
+  for(let i=-2;i<=2;i++){
+    box('stone',i*.706,.465,0,.681,.82,.416)
+    box('teal',i*.706,.47,.215,.28,.28,.03,Math.PI/4)
+    box('brass',i*.706,.47,.24,.14,.14,.03,Math.PI/4)
+  }
+  box('brass',0,.956,0,3.65,.072,.46)
+  box('stone',0,1.004,0,3.6,.062,.42)
+}
+
+function actor(){
+  // Hooded courier with a white visor and a coral scarf.
+  add('ink',new T.CylinderGeometry(.31,.33,.012,18),0,.014,0)
+  for(const s of [-1,1]){
+    box('ink',s*.11,.108,.018,.15,.17,.21)
+    box('ivory',s*.236,.32,.02,.11,.19,.13,s*.11)
+  }
+  add('teal',new T.CylinderGeometry(.176,.242,.31,10),0,.32,0)
+  box('red',0,.466,-.16,.115,.13,.43,0)
+  add('red',new T.CylinderGeometry(.232,.248,.085,12),0,.49,0)
+  add('ivory',new T.SphereGeometry(.276,12,8),0,.72,0)
+  box('ink',0,.72,.207,.39,.167,.107)
+  for(const s of [-1,1]) box('jade',s*.103,.738,.266,.046,.079,.023)
+  box('amber',0,.977,0,.107,.107,.095,Math.PI/4)
+}
+
+function marker(){
+  for(const r of [.38,.47])add('jade',new T.TorusGeometry(r,.022,6,28),0,.027,0,0,Math.PI/2)
+  add('teal',new T.BoxGeometry(.48,.025,.48).rotateY(Math.PI/4),0,.013,0)
+  add('jade',new T.BoxGeometry(.25,.022,.25).rotateY(Math.PI/4),0,.037,0)
+}
+
+function door(){
+  box('ink',0,.048,0,1.57,.096,.77)
+  for (const s of [-1,1]){
+    box('stone',s*.61,.77,0,.17,1.5,.38)
+    box('gold',s*.61,1.48,0,.205,.09,.41)
+    box('brass',s*.61,.22,0,.21,.28,.43)
+    box('bronze',s*.255,.779,0,.485,1.42,.16)
+    box('amber',s*.435,.78,.09,.042,1.38,.06)
+  }
+  box('stone',0,1.61,0,1.52,.16,.42)
+  box('amber',0,1.71,0,1.6,.072,.45)
+  box('jade',0,1.633,.213,.235,.235,.053,Math.PI/4)
+  disc('gold',0,.86,.123,.226,.07,8)
+  disc('ink',0,.91,.165,.078,.04,12)
+  box('ink',0,.82,.176,.086,.16,.028)
+}
+
+function beacon(){
+  add('stone',new T.CylinderGeometry(.423,.48,.16,10),0,.08,0)
+  for (let i=0;i<4;i++)add(i%2?'red':'ivory',new T.CylinderGeometry(.297-i*.031,.328-i*.031,.242,12),0,.28+i*.242,0)
+  add('ink',new T.CylinderGeometry(.32,.27,.095,12),0,1.17,0)
+  add('amber',new T.CylinderGeometry(.216,.216,.3,10),0,1.36,0)
+  for(const sx of [-1,1])for(const sz of [-1,1])box('ink',sx*.165,1.35,sz*.165,.033,.32,.033)
+  add('red',new T.ConeGeometry(.36,.28,12),0,1.645,0)
+  box('ivory',0,1.83,0,.052,.15,.052)
+}
+
+function boat(){
+  const hull=new T.CylinderGeometry(.66,.44,.37,8)
+  hull.scale(1.38,1,.72)
+  add('red',hull,0,.24,0)
+  box('ivory',0,.441,0,1.31,.095,.64)
+  box('ivory',-.05,.686,0,.76,.425,.54)
+  box('teal',-.05,.715,0,.785,.211,.566)
+  box('ink',-.05,.937,0,.89,.095,.61)
+  box('ivory',-.12,1.09,0,.052,.31,.052)
+  box('red',.029,1.196,0,.279,.147,.04)
+  for(const s of [-1,1])ring('gold',s*.402,.385,.426,.106,.032)
+}
 async function exportVerified(id, make, version=1) {
   shapes.clear()
   make()
@@ -106,7 +197,10 @@ async function exportVerified(id, make, version=1) {
 }
 
 await mkdir(new URL('generated/',import.meta.url), {recursive:true})
-const assets = [await exportVerified('key',key)]
+const assets = []
+for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat})) {
+  assets.push(await exportVerified(id,make))
+}
 const catalog = new URL('catalog.json',import.meta.url)
 if (process.argv.includes('--update-catalog')) {
   await writeFile(catalog,JSON.stringify(assets,null,2)+'\n')

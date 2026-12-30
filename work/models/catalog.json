@@ -12,5 +12,89 @@
     "triangles": 1932,
     "license": "ThinkBeyond original",
     "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "stage",
+    "version": 1,
+    "file": "stage-v1.glb",
+    "sha256": "06b09a854581dd41b2d4f01a971893a61a481399b9457468df9f292dddaaa101",
+    "size": [
+      12.03,
+      1.625,
+      8.03
+    ],
+    "triangles": 1536,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "actor",
+    "version": 1,
+    "file": "actor-v1.glb",
+    "sha256": "ba7cbaa45f73a7c98dc737f56ea17eed896d2adda4d7843c751a401208834c82",
+    "size": [
+      0.64997,
+      1.04466,
+      0.705
+    ],
+    "triangles": 436,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "marker",
+    "version": 1,
+    "file": "marker-v1.glb",
+    "sha256": "1e0d7b35a92472955e7eddea601e3698eef6ce89ae7cb76bcaca159fb4f7f55c",
+    "size": [
+      0.984,
+      0.0475,
+      0.984
+    ],
+    "triangles": 696,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "door",
+    "version": 1,
+    "file": "door-v1.glb",
+    "sha256": "cb80b1308c5209eadf299e8367511daab414f5e28ba5da66b5322176151c0f48",
+    "size": [
+      1.6,
+      1.79917,
+      0.77
+    ],
+    "triangles": 260,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "beacon",
+    "version": 1,
+    "file": "beacon-v1.glb",
+    "sha256": "f7b9b4b949685bff6e454b2ff32dd3ebea50ecdc43d793f9c0811d1ea7d40fd6",
+    "size": [
+      0.91301,
+      1.905,
+      0.96
+    ],
+    "triangles": 404,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "boat",
+    "version": 1,
+    "file": "boat-v1.glb",
+    "sha256": "5a2168bdab30e0f4edf068712ab6b3b3c0a0417aec696eea908a8c7ef042ec7a",
+    "size": [
+      1.8216,
+      1.2145,
+      0.9504
+    ],
+    "triangles": 1128,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
   }
 ]

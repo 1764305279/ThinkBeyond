@@ -11,6 +11,30 @@ assert.ok(payload, 'The offline file must include a WebAssembly engine')
 const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
+
+test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  for(const name of ['3D 密室','3D 灯塔救援']){
+    const {cfg,error}=weft.decode3d(name)
+    assert.equal(error,'')
+    assert.equal(weft.validate(cfg),'')
+    assert.throws(()=>weft.spatial(cfg,{...assets,'stage-v1':''}),/stage/)
+    const game=weft.spatial(cfg,assets)
+    const initial=Buffer.from(game.pixels(640,360))
+    assert.equal(initial.length,640*360*4)
+    assert(new Set(initial).size>140)
+    for(let i=0;i<3;i++)game.advance(.5,{dx:0,dz:-1,interact:false})
+    const one=game.advance(1/60,{dx:0,dz:0,interact:true})
+    assert.equal(one.count,1)
+    assert(!initial.equals(Buffer.from(game.pixels(640,360))))
+    game.pause()
+    assert.deepEqual(game.snapshot(),one)
+    game.free()
+    assert.throws(()=>game.pixels(640,360),/结束/)
+    assert.throws(()=>game.snapshot(),/结束/)
+  }
+})
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
 const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
 

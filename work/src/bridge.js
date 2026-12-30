@@ -35,9 +35,27 @@ function createWeft(base64) {
   }
   return Object.freeze({
     view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
+    decode3d: (text,old) => call({op:'decode3d',text,old}),
+    spatial(cfg,assets) {
+      const {id}=checked({op:'new3d',cfg})
+      const renderer=graphics(id)
+      try {
+        for(const [name,key] of modelRefs(cfg)){
+          const data=assets[name]
+          if(!data)throw new Error('资源 '+name+' 缺失。')
+          renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
+        }
+        return {...renderer,snapshot:()=>checked({op:'snapshot',id}),
+          pause:()=>checked({op:'pause3d',id}),
+          advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
+      } catch(err) {
+        renderer.free()
+        throw err
+      }
+    },
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
-    validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
     newGame(cfg, seed) {
       const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
       return {
@@ -50,3 +68,7 @@ function createWeft(base64) {
   })
 }
 const weft = createWeft('/*__WASM__*/')
+function modelRefs(cfg){
+  if(cfg?.mode!=='scene3d')return new Map()
+  return new Map([cfg.stage,cfg.actor,cfg.marker,...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
+}

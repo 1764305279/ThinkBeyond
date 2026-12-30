@@ -4,6 +4,7 @@
 pub mod model;
 pub mod render;
 pub mod scene;
+pub mod spatial;
 
 use serde::Serialize;
 use weft_spec::{GameSpec, Mode};

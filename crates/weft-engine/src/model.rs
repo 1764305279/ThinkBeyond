@@ -37,6 +37,10 @@ pub fn validate_view(view: &ModelView) -> Result<(), String> {
     record(&view.model).map(drop)
 }
 
+pub(crate) fn validate_ref(key: &ModelRef) -> Result<(), String> {
+    record(key).map(drop)
+}
+
 pub struct Model {
     pub(crate) surfaces: Vec<Surface>,
     pub size: Vec3,

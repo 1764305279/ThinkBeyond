@@ -1,6 +1,7 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
 mod coverage;
 mod numbers;
+pub mod spatial;
 mod text;
 
 use weft_spec::{GameSpec, Item, Mode, Theme};
