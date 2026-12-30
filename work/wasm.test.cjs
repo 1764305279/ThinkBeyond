@@ -96,6 +96,30 @@ test('single file with a self-contained module and compatible game fields', () =
   })
 })
 
+test('both offline builds use the same fish simulation, each tap queues one blade', () => {
+  const solo = readFileSync(join(__dirname, '..', 'outputs', 'ThinkBeyond-Fish.html'), 'utf8')
+  assert.ok(solo.includes(bridge))
+  assert.doesNotMatch(solo, /<script\b[^>]*\bsrc=|localStorage|weftarc|__SOURCE__/i)
+  const {cfg} = weft.decode('剁鱼，30 秒命中十二刀', weft.defaults())
+  const g = weft.newGame(cfg, 28)
+  const other = weft.newGame(weft.defaults(), 28)
+  assert.ok(!('fish' in other.snapshot()))
+  assert.equal(g.snapshot().fish.ribs.length, 17)
+  const first = g.tap(480, 283)
+  assert.equal(first.fish.blades.length, 1)
+  assert.equal(g.tap(40, 46).fish.blades.length, 2)
+  g.step(.06, 0, 0, null)
+  assert.equal(g.step(.06, 0, 0, null).count, 0)
+  const s = g.step(.06, 0, 0, null)
+  assert.deepEqual(s.events.map(e => e.bad), [false, true])
+  assert.deepEqual([s.count, s.fish.combo, s.fish.misses, s.fish.best], [1, 0, 1, 1])
+  const actions = new Set()
+  for (let i = 0; i < 180; i++) actions.add(g.step(.06, 0, 0, null).fish.action)
+  assert.deepEqual([...actions].sort(), ['head', 'jump', 'rest', 'roll', 'tail'])
+  g.free()
+  other.free()
+})
+
 test('UTF-8 edits honor existing versions, explicit modes and error recovery', () => {
   const base = weft.defaults()
   const first = weft.decode('深海里收集８颗宝石，限时１分钟', base, '')
@@ -208,4 +232,27 @@ test('a one-stage template can win, time out and restart without changing its dr
     assert.deepEqual(replay.snapshot(), cover)
     replay.free()
   }
+})
+
+test('bubble matches replay both inputs, ignore invalid commands and support CPU play', () => {
+  const {cfg} = weft.decode('双人泡泡对战，10 秒，1 条命', weft.defaults())
+  const idle = {dir: 0, drop: false}
+  const run = weft.newGame(cfg, 42)
+  const copy = weft.newGame(cfg, 42)
+  const classic = weft.newGame(weft.defaults(), 42)
+  assert.throws(() => classic.bubbleStep(.05, idle))
+  assert.ok(!('arena' in classic.snapshot()))
+  assert.throws(() => run.bubbleStep(.05, {...idle, dir: 5}))
+  assert.equal(run.snapshot().time, 0)
+  for (let i = 0; i < 42; i++) {
+    const command = {...idle, drop: i === 0}
+    const a = run.bubbleStep(.05, command, idle)
+    assert.deepEqual(copy.bubbleStep(.05, command, idle), a)
+  }
+  assert.equal(run.snapshot().outcome, 'lost')
+  const bot = weft.newGame(cfg, 42)
+  for (let i = 0; i < 40; i++) bot.bubbleStep(.05, idle)
+  assert.ok(bot.snapshot().arena.bubbles.length)
+  for (const game of [run, copy, bot, classic]) game.free()
+  assert.throws(() => copy.bubbleStep(.05, idle))
 })

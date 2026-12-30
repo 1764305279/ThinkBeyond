@@ -27,20 +27,82 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
         next.item = item;
         recognized = true;
     }
+    // In a chopping game it is the fish that jumps and dodges. "点击" in a
+    // description of the controls must not turn it into a treasure hunt.
+    let chop = contains(&q, &["剁鱼", "切鱼", "砍鱼", "这鱼会躲", "chop"])
+        || (q.contains('鱼') && contains(&q, &["砧板", "菜刀", "躲刀"]));
     let platform_mode = platform::intent(&q);
-    let requested = platform_mode.or_else(|| {
-        // An edit such as “收集三封信” changes the jump collectible.
-        // Explicit flight and tap requests can still leave platform mode.
-        mode(&q).filter(|m| {
-            !(old.mode == Mode::Jump
-                && *m == Mode::Collect
-                && !contains(&q, &["飞行", "飞机", "collect"]))
+    let bubble = contains(&q, &["泡泡", "水球对战", "水球大战", "bubble"]);
+    let requested = bubble.then_some(Mode::Bubble).or_else(|| {
+        chop.then_some(Mode::Chop).or(platform_mode).or_else(|| {
+            // An edit such as “收集三封信” changes the jump collectible.
+            // Explicit flight and tap requests can still leave platform mode.
+            mode(&q).filter(|m| {
+                if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"])
+                {
+                    return false;
+                }
+                !(old.mode == Mode::Jump
+                    && *m == Mode::Collect
+                    && !contains(&q, &["飞行", "飞机", "collect"]))
+            })
         })
     });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
     coverage::check(&folded, next.mode)?;
-    if next.mode.is_platform() || platform_mode.is_some() {
+    if next.mode == Mode::Bubble {
+        if chop
+            || items(&q).next().is_some()
+            || contains(
+                &q,
+                &[
+                    "收集",
+                    "寻宝",
+                    "飞行",
+                    "闯关",
+                    "关卡",
+                    "合作",
+                    "机关",
+                    "跳跃",
+                    "联网",
+                    "联机",
+                    "在线",
+                    "复刻",
+                    "照搬",
+                    "原版",
+                    "一模一样",
+                    "自定义地图",
+                    "初始威力",
+                    "无限",
+                    "射程",
+                    "消除",
+                ],
+            )
+        {
+            return Err("泡泡对战使用原创地图，可在开局时选择单人或同屏双人。请调整场景、时长、每人生命或速度，整条要求未应用。".into());
+        }
+    } else if bubble {
+        return Err("请切换到泡泡对战或自动玩法，整条要求未应用。".into());
+    } else if next.mode == Mode::Chop {
+        if items(&q).next().is_some()
+            || contains(
+                &q,
+                &[
+                    "双人",
+                    "机关",
+                    "生命",
+                    "条命",
+                    "次机会",
+                    "闯关",
+                    "收集",
+                    "寻宝",
+                ],
+            )
+        {
+            return Err("剁鱼是单人限时挑战，可调整命中刀数、速度和时间。整条要求未应用。".into());
+        }
+    } else if next.mode.is_platform() || platform_mode.is_some() {
         platform::check(&q, next.mode, platform_mode)?;
     } else if contains(&q, &["闯关", "关卡", "关数"]) {
         return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
@@ -53,7 +115,7 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&folded) {
+    if unsupported(&folded) || (next.mode != Mode::Bubble && folded.contains("对战")) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
@@ -67,6 +129,7 @@ fn collection_cap(mode: Mode, time: i32) -> i32 {
     match mode {
         Mode::Tap => available * 13 / 10,
         Mode::Collect => available * 3 / 4,
+        Mode::Chop => time.clamp(10, 120).min(50),
         _ => 50,
     }
 }
@@ -83,11 +146,20 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
     }
-    if c.mode == Mode::Avoid {
+    if matches!(c.mode, Mode::Avoid | Mode::Bubble) {
         return Ok(());
     }
     if c.mode.is_platform() {
         return platform::validate(c);
+    }
+    if c.mode == Mode::Chop {
+        let cap = collection_cap(c.mode, c.time);
+        if !(1..=cap).contains(&c.target) {
+            return Err(format!(
+                "当前时限请设置为命中 1 到 {cap} 刀，或增加游戏时间。"
+            ));
+        }
+        return Ok(());
     }
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
@@ -212,7 +284,6 @@ fn unsupported(q: &str) -> bool {
             "消除",
             "太空",
             "赛车",
-            "对战",
             "攻击",
             "打怪",
             "音效",

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
 use weft_engine::scene::{self, SceneGame};
+use weft_engine::{Game, bubble::Input};
 use weft_spec::{GameSpec, Mode, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -46,6 +46,12 @@ enum Request {
         dx: i32,
         dy: i32,
         touch: Option<Point>,
+    },
+    BubbleStep {
+        id: u32,
+        dt: f64,
+        first: Input,
+        second: Option<Input>,
     },
     PlatformStep {
         id: u32,
@@ -149,6 +155,24 @@ impl Bridge {
                     Session::Scene(g) => g.step(dt),
                 }
                 game.snapshot()
+            }
+            Request::BubbleStep {
+                id,
+                dt,
+                first,
+                second,
+            } => {
+                let Session::Classic(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                if game.snapshot().arena.is_none()
+                    || first.dir > 4
+                    || second.is_some_and(|p| p.dir > 4)
+                {
+                    return Err(INVALID_INPUT.into());
+                }
+                game.step_bubble(dt, first, second);
+                encode(game.snapshot())
             }
             Request::PlatformStep {
                 id,

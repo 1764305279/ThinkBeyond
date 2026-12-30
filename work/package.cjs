@@ -34,7 +34,7 @@ async function buildArchive() {
     'desktop/src-tauri/capabilities/default.json',
     'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql',
@@ -80,8 +80,10 @@ async function verify(data) {
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
-    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Bubble.html']) {
+      const rebuilt = fs.readFileSync(path.join(temp, 'outputs', html))
+      if (!read('outputs/' + html).equals(rebuilt)) throw new Error(html + ' rebuild mismatch')
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

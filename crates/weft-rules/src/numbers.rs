@@ -112,7 +112,10 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
         } else if seconds(rest) {
             time.explicit = Some(n);
-        } else if !next.mode.is_platform() && quantity(rest) {
+        } else if !next.mode.is_platform()
+            && !matches!(next.mode, Mode::Bubble | Mode::Chop)
+            && quantity(rest)
+        {
             super::coverage::check_object(rest)?;
             target.explicit = Some(n);
         } else if labelled(
@@ -123,6 +126,15 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             lives.label.get_or_insert(n);
         } else if labelled(before, &["限时", "时间"], &["调为", "设为", "改为", "为"]) {
             time.label.get_or_insert(n);
+        } else if next.mode == Mode::Bubble {
+            if !(n == 2 && starts(rest, &["人", "个人", "位玩家", "d"])
+                || n == 1 && rest.starts_with('人'))
+            {
+                return Err(
+                    "泡泡对战只支持单人或同屏双人。请用秒数和每人生命数设置规则，整条要求未应用。"
+                        .into(),
+                );
+            }
         } else if next.mode.is_platform() {
             if next.mode == Mode::Jump && quantity(rest) && super::items(rest).next().is_some() {
                 super::coverage::check_object(rest)?;
@@ -136,6 +148,19 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             {
                 return Err(platform::FIXED_MAP.into());
             }
+        } else if next.mode == Mode::Chop {
+            // "一条鱼，点击一次剁一刀" describes the control, not the goal.
+            if (rest.starts_with('刀') && !(n == 1 && ends(before, &["剁", "砍", "切", "落"])))
+                || labelled(
+                    before,
+                    &["命中", "剁中", "目标", "刀数", "击中"],
+                    &["改为", "改成", "设为", "变成", "为"],
+                )
+            {
+                target.explicit = Some(n);
+            } else if starts(rest, &["条鱼", "只鱼"]) && n != 1 {
+                return Err("砧板上只有一条鱼，请用“命中 8 刀”设置目标。".into());
+            }
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
                 before,
@@ -147,11 +172,22 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             target.label.get_or_insert(n);
         }
     }
+    if next.mode == Mode::Bubble && old_mode != Mode::Bubble {
+        next.time = 90;
+    }
+    if next.mode == Mode::Chop && old_mode != Mode::Chop {
+        next.time = 30;
+    }
     let changed = lives.assign(&mut next.lives) | time.assign(&mut next.time);
     if next.mode.is_platform() && !old_mode.is_platform() {
         // A legacy target of 10 stars must not turn into 10 stages.
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
-    } else if old_mode.is_platform() && !next.mode.is_platform() {
+    } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
+        next.target = 12.min(super::collection_cap(next.mode, next.time));
+    } else if (old_mode.is_platform() || matches!(old_mode, Mode::Chop | Mode::Bubble))
+        && old_mode != next.mode
+        && !next.mode.is_platform()
+    {
         next.target = GameSpec::default()
             .target
             .min(super::collection_cap(next.mode, next.time));

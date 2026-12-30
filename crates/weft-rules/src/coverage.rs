@@ -17,6 +17,7 @@ fn has_trigger(clause: &str, selected: Mode) -> bool {
     // A duration per game is an initial setting. A duration per hit is a rule.
     clause.split('每').skip(1).any(|tail| {
         !tail.starts_with(['局', '场', '轮'])
+            && !(selected == Mode::Bubble && tail.starts_with('人'))
             && !(selected.is_platform() && tail.starts_with('关'))
             && !["次游戏", "个玩家", "位玩家"]
                 .iter()
@@ -56,7 +57,7 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
         (&["钥匙", "开门", "扇门", "大门", "密室"][..], "钥匙与开门"),
         (&["灯塔", "救援船", "救生船"], "点亮灯塔或召唤救援船"),
         (
-            if selected == Mode::Duo {
+            if matches!(selected, Mode::Duo | Mode::Bubble) {
                 &["组队", "多人"][..]
             } else {
                 &["双人", "两人", "二人", "2人", "合作", "组队", "多人"]
@@ -160,6 +161,7 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
             .match_indices(['棵', '件', '辆', '间', '架', '座', '把', '扇', '朵', '条'])
             .any(|(pos, _)| {
                 clause[..pos].ends_with(is_numeral)
+                    && !(selected == Mode::Chop && clause[pos..].starts_with("条鱼"))
                     && !clause[pos..].starts_with("条命")
                     && !clause[pos..].starts_with("条生命")
             })

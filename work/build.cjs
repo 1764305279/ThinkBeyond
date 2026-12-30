@@ -18,20 +18,30 @@ function compile() {
   return fs.readFileSync(file)
 }
 
-function build(wasm) {
+const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
+const bubbleScripts = ['bubble-art.js', 'bubble-ui.js']
+function build(wasm, solo = '') {
+  const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
+  if (solo) {
+    const scripts = solo === 'bubble' ? bubbleScripts : fishScripts
+    const source = [bridge, ...scripts.map(read)].join('\n')
+    new Function(source)
+    return read(solo + '.html')
+      .replace('/*__STYLE__*/', () => read(solo + '.css'))
+      .replace('/*__SOURCE__*/', () => source)
+  }
   const art = {}
   for (const k of ['hero', 'sky', 'wood', 'neon', 'sea']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
     art[k] = 'data:image/webp;base64,' + image.toString('base64')
   }
-  const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...['core.js', 'scenes.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...[...fishScripts, ...bubbleScripts, 'core.js', 'scenes.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('platform.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('platform.css') + read('fish.css') + read('bubble.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
@@ -40,7 +50,13 @@ if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
+  const games = process.argv[2] ? [] : ['Fish','Bubble'].map(name => [name, build(wasm, name.toLowerCase())])
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
+  for (const [name, solo] of games) {
+    const file = 'ThinkBeyond-' + name + '.html'
+    fs.writeFileSync(path.join(root, 'outputs', file), solo)
+    console.log('Built', file, Buffer.byteLength(solo), 'bytes')
+  }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }
