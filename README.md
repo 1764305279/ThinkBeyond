@@ -16,6 +16,12 @@
 
 **[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html`，用浏览器打开即可。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
+## 在首页打开独立游戏
+
+运行 `pnpm run build` 后打开 `outputs/ThinkBeyond.html`，在「独立游戏」选择一款。点击「返回游戏库」结束当前游戏，回到原来的页面。团队体验包解压时请把所有 HTML 保留在同一目录。Windows 体验版已包含相同的游戏。
+
+独立游戏也可以直接打开或单独分享各自的 HTML 文件。进度保存在游玩设备上。独立页面没有编辑器的发布和二创功能。
+
 ## 项目进度
 
 网页和 Windows 编辑器共用离线页面。可以从中文描述开始，也可以先试玩横版闯关、经典街机或剁鱼挑战，再从喜欢的版本创作。

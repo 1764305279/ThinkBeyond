@@ -2,6 +2,7 @@
 const shell=document.documentElement.cloneNode(true)
 shell.removeAttribute('data-service')
 shell.querySelector('#buildInfo')?.remove()
+shell.querySelector('#offlineGames')?.remove()
 function go(dest,id,back=false){
  if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
  else if(!back&&dest!=='player')historyStack=[]

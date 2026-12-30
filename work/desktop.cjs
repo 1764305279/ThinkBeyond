@@ -43,6 +43,9 @@ async function main() {
 
   fs.mkdirSync(dist, {recursive: true})
   fs.copyFileSync(output, index)
+  for (const {name} of require('./standalone.cjs')) {
+    fs.copyFileSync(path.join(root, 'outputs', name), path.join(dist, name))
+  }
   fs.copyFileSync(path.join(root,'outputs','ThinkBeyond-Key.html'), path.join(dist,'key.html'))
   await prepareIcon()
   console.log('Prepared desktop assets', path.relative(root, index))
