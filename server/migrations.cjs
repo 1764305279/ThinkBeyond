@@ -15,7 +15,15 @@ const changes = [
      cost_pico TEXT,
      currency TEXT,
      UNIQUE(job,attempt)
-   ) STRICT;`
+   ) STRICT;`,
+  `CREATE TABLE channel_state (
+     id TEXT PRIMARY KEY,
+     enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL CHECK(revision > 0)
+   ) STRICT;
+   ALTER TABLE calls ADD COLUMN connected INTEGER;
+   ALTER TABLE calls ADD COLUMN structured INTEGER;
+   ALTER TABLE calls ADD COLUMN validated INTEGER;`
 ]
 
 function version(db) {

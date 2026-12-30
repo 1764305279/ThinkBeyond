@@ -129,10 +129,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models(),
-        channels: Object.entries(channels).map(([id, {name, ready, hint}]) => ({
-          id, name, ready, hint,
-          last: store.one('SELECT status,reason,created FROM jobs WHERE channel=? ORDER BY id DESC LIMIT 1', id)
-        }))
+        channels: store.channelList()
       }
       return list(store, page, url.searchParams)
     }
@@ -143,6 +140,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     return store.transaction(() => {
       switch (page) {
+        case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
         case 'settings': store.updateSettings(actor, body); break
         case 'adjust': store.adjust(actor, body); break

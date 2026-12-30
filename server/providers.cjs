@@ -13,11 +13,29 @@ function routes(env, demo = false) {
       '兼容渠道需配置 HTTPS 接口地址。')
   }
   const route = (name, url, key, hint) => ({name, url, key, hint, ready: !!(url && key?.trim())})
-  return {
+  const all = {
     openai: route('OpenAI', 'https://api.openai.com/v1/chat/completions', env.WEFT_OPENAI_KEY, 'WEFT_OPENAI_KEY'),
     deepseek: route('DeepSeek', 'https://api.deepseek.com/chat/completions', env.WEFT_DEEPSEEK_KEY, 'WEFT_DEEPSEEK_KEY'),
     compatible: route('自定义兼容接口', custom, env.WEFT_COMPAT_KEY, 'WEFT_COMPAT_URL · WEFT_COMPAT_KEY')
   }
+  // Each operator-defined slot is independent of the original compatible endpoint.
+  for (const id of (env.WEFT_CHANNELS || '').split(',').map(s=>s.trim()).filter(Boolean)) {
+    check(/^[a-z][a-z0-9_]{0,23}$/.test(id) && !(id in all), '渠道 ID 无效或重复。')
+    const prefix = 'WEFT_CHANNEL_' + id.toUpperCase()
+    const protocol = env[prefix+'_PROTOCOL'] || 'compatible'
+    check(['compatible','openai','deepseek'].includes(protocol), '不支持此渠道协议。')
+    const name = (env[prefix+'_NAME'] || id).trim()
+    check(name.length && name.length<=40, '请检查渠道名称。')
+    const url = env[prefix+'_URL']
+    if (url) {
+      let parsed
+      try { parsed = new URL(url) } catch {}
+      check(parsed?.protocol === 'https:' && !parsed.username && !parsed.password &&
+        !parsed.search && !parsed.hash && parsed.pathname !== '/', '渠道需要完整的 HTTPS 接口地址。')
+    }
+    all[id] = {...route(name,url,env[prefix+'_KEY'],prefix),protocol,optIn:true}
+  }
+  return all
 }
 
 const system = `你是 ThinkBeyond 游戏规则编辑器。只返回一个 JSON 对象，不输出代码或说明。
@@ -50,8 +68,10 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       await new Promise(resolve => setTimeout(resolve, 450))
       const result = engine.decode(input.prompt, input.base, input.forced)
       check(!result.error, result.error, 422, 'unsupported')
+      usage.structured = 1
       return result.cfg
     }
+    usage.connected = 0
     const signal = AbortSignal.timeout(timeout)
     let data
     try {
@@ -62,9 +82,11 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
           model: model.upstream,
           messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
           response_format: {type: 'json_object'}, stream: false,
-          ...(model.channel === 'openai' ? {max_completion_tokens: 1024, store: false} : {max_tokens: 1024})
+          ...((channel.protocol || model.channel) === 'openai' ? {max_completion_tokens: 1024, store: false} : {max_tokens: 1024})
         })
       })
+      usage.connected = 1
+      usage.structured = 0
       if (!response.ok || response.status === 206) {
         // A failed cleanup must not mask the status already returned by the provider.
         try { await response.body?.cancel() } catch {}
@@ -80,6 +102,7 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       check(!choice?.message?.refusal && choice?.finish_reason === 'stop' &&
         typeof choice.message?.content === 'string', '模型未返回完整规则。', 502, 'format')
       const cfg = JSON.parse(choice.message.content)
+      usage.structured = Number(!!cfg && typeof cfg === 'object' && !Array.isArray(cfg))
       check(!cfg?.unsupported, '当前游戏引擎暂不支持这项需求，请调整描述。', 422, 'unsupported')
       return cfg
     } catch (e) {

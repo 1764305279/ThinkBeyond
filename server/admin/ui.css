@@ -170,3 +170,6 @@ header .text{font-size:12px}.plot{margin:0 15px 16px;height:194px}.ranking{min-h
 }
 @media(max-width:380px){header .text svg{display:none}.metric{padding:10px}.metric small{font-size:11px}.title p{max-width:270px}.symbol{display:none}.metric strong{font-size:22px}.gate .panel{padding:22px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;font-size:13px}
+.channel code,.channel h2{overflow-wrap:anywhere}

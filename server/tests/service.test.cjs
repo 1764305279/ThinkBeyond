@@ -215,3 +215,52 @@ test('network timeout, missing channel and no simulated accounts in live mode',a
   }),20)
   await assert.rejects(()=>adapter({channel:'openai',upstream:'mock'},{},{}),e=>e.code==='timeout')
 })
+
+test('independent compatible channels, probe diagnostics, isolation and in-flight settlement',async t=>{
+  const environment={...env,WEFT_CHANNELS:'east,west'}
+  for(const id of ['EAST','WEST']){
+    const p='WEFT_CHANNEL_'+id
+    environment[p+'_URL']='https://'+id.toLowerCase()+'.invalid/v1/chat/completions'
+    environment[p+'_KEY']='fictional-'+id
+  }
+  let unblock,started
+  const waiting = new Promise(resolve=>{started=resolve})
+  const pending = new Promise(resolve=>{unblock=resolve})
+  let hold=false
+  const calls=[]
+  const {client}=await start(t,{env:environment,send:async url=>{
+    calls.push(new URL(url).hostname)
+    if(hold){started();await pending}
+    return response(target)
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:20,request:randomUUID(),note:'模拟额度'})
+  const get=()=>a('admin/models')
+  const chan=async id=>(await get()).channels.find(c=>c.id===id)
+  const toggle=async id=>{const c=await chan(id);await a('admin/channels',{...c,enabled:!c.enabled})}
+  for(const channel of ['east','west']){
+    await a('admin/models',{name:'模拟 '+channel,channel,upstream:'sample',price:2,description:'',enabled:true})
+    const c=await chan(channel)
+    assert.ok(!c.ready && c.configured)
+    await u('admin/channels',{...c,enabled:true},403)
+    await toggle(channel)
+    await a('admin/channels',{...c,enabled:true},409)
+  }
+  const catalog=await get()
+  assert.doesNotMatch(JSON.stringify(catalog),/fictional-|\.invalid/)
+  const [east,west]=['east','west'].map(id=>catalog.models.find(m=>m.channel===id))
+  hold=true
+  const first=u('generate',task(user.id,east))
+  await waiting
+  try {await toggle('east')} finally {hold=false;unblock()}
+  assert.equal((await first).price,2)
+  await u('generate',task(user.id,east),409)
+  await u('generate',task(user.id,west))
+  await a('admin/probe',{model:east.id,revision:east.revision,request:randomUUID()})
+  const {last}=await chan('east')
+  assert.deepEqual([last.connected,last.structured,last.validated,last.metered],[1,1,1,1])
+  assert.deepEqual(calls,['east.invalid','west.invalid','east.invalid'])
+  assert.equal((await u('catalog')).user.balance,16)
+})

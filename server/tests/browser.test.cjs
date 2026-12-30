@@ -71,6 +71,15 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       assert.equal(store.models().length,3)
       await click(p,'probe')
       await save(p)
+      await p.locator('nav a[href="#channels"]').click()
+      await p.locator('.diagnostics').waitFor()
+      assert.match(await p.locator('.diagnostics').innerText(), /规则校验 通过/)
+      for (const enabled of [false,true]) {
+        await click(p,'channel-state')
+        await save(p)
+        assert.equal(store.channelState('sandbox').enabled,enabled)
+      }
+      await p.locator('nav a[href="#models"]').click()
       await click(p,'toggle')
       await save(p)
       assert.equal(store.model(1).enabled,0)

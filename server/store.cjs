@@ -49,9 +49,35 @@ function openStore(file, channels, demo) {
     'INSERT INTO audit(actor,action,detail,created) VALUES(?,?,?,?)', actor, action, detail, Date.now())
   const model = id => one('SELECT * FROM models WHERE id=?', id)
   const models = () => all('SELECT * FROM models ORDER BY price,id')
+  function channelState(id) {
+    const route = channels[id]
+    const row = one('SELECT enabled,revision FROM channel_state WHERE id=?',id)
+    const enabled = row ? !!row.enabled : !!route && !route.optIn
+    return {enabled,revision:row?.revision || 0,configured:!!route?.ready,ready:enabled && !!route?.ready}
+  }
+  function setChannel(body, actor) {
+    const {id} = body
+    check(typeof id === 'string' && Object.hasOwn(channels,id), '请选择有效渠道。')
+    const current = channelState(id)
+    check(current.revision === body.revision, '渠道状态已改变，请刷新。',409)
+    const enabled = flag(body.enabled)
+    check(!enabled || current.configured, '请先在服务端配置渠道。')
+    run(`INSERT INTO channel_state(id,enabled,revision) VALUES(?,?,1)
+      ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,revision=revision+1`,id,enabled)
+    audit(actor, enabled ? '启用渠道' : '停用渠道', id+' · '+channels[id].name)
+  }
+  function channelList() {
+    return Object.entries(channels).map(([id,route]) => ({
+      id,name:route.name,hint:route.hint,protocol:route.protocol || id,...channelState(id),
+      last:one(`SELECT j.status,j.reason,j.created,c.connected,c.structured,c.validated,
+        CASE WHEN c.id IS NULL THEN NULL ELSE (c.input IS NOT NULL AND c.output IS NOT NULL) END metered
+        FROM jobs j LEFT JOIN calls c ON c.job=j.id AND c.attempt=1
+        WHERE j.channel=? ORDER BY j.id DESC LIMIT 1`,id)
+    }))
+  }
   const catalog = () => models().filter(m => m.enabled).map(m => ({
     id: m.id, name: m.name, price: m.price, description: m.description, revision: m.revision,
-    provider: channels[m.channel]?.name, ready: !!channels[m.channel]?.ready
+    provider: channels[m.channel]?.name, ready: channelState(m.channel).ready
   }))
 
   function saveModel(fields, actor) {
@@ -188,7 +214,7 @@ function openStore(file, channels, demo) {
     })
   }
   maintenance()
-  return {db, run, one, all, transaction, audit, post, account, config, insertUser, model, models, catalog,
+  return {db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
     needsAdmin, signIn, signOut, current, authenticate, saveModel, changeUser, adjust, updateSettings, maintenance}
 }
 

@@ -246,19 +246,29 @@ function models() {
   return `<section class="panel"><div class="head"><h2>模型目录 <small>　${data.models.length} 个</small></h2><a class="text" href="#channels">检查渠道${icon('right',14)}</a></div>
   <div class="scroll"><table><thead><tr><th>模型 / 上游 ID</th><th>算力渠道</th><th>单次价格</th><th>可用状态</th><th>操作</th></tr></thead>
   <tbody>${data.models.map(m=>{
-    const c=data.channels.find(c=>c.id===m.channel)
+    const c=data.channels.find(c=>c.id===m.channel) || {name:'渠道已移除',configured:false,ready:false}
     return `<tr><td><b>${cellName(m.name)}</b><small>${cellName(m.upstream)}</small></td>
-    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分</td><td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill('缺少配置','wait')}</td>
-    <td>${btn('probe','测试',m.id,'text',!c.ready)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
+    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分</td><td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill(c.configured?'已停用':'缺少配置','wait')}</td>
+    <td>${btn('probe','测试',m.id,'text',!c.configured)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
   }).join('')}</tbody></table></div></section>
   <p style="margin:16px 2px">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
+}
+function diagnostics(c) {
+  if(!c.last) return ''
+  const labels = {connected:'连接',structured:'结构化输出',validated:'规则校验',metered:'用量回传'}
+  return '<div class="diagnostics">'+Object.entries(labels).map(([field,label])=>{
+    const v=c.last[field]
+    return '<span>'+label+' '+(v==null?'—':v?'通过':field==='metered'?'缺失':'未通过')+'</span>'
+  }).join('')+'</div>'
 }
 function channels() {
   return `<div class="channels">${data.channels.map(c=>{
     const rows = data.models.filter(m=>m.channel===c.id)
-    return `<section class="panel channel"><div class="head"><h2>${safe(c.name)}</h2>${c.ready?pill(info.demo?'模拟':'已配置','ok'):pill('待配置','wait')}</div>
-    <div><small>${info.demo?'模式':'服务端配置项'}</small><br><code>${safe(c.hint)}</code></div>
+    return `<section class="panel channel"><div class="head"><h2>${safe(c.name)}</h2>${c.ready?pill(info.demo?'模拟':'已配置','ok'):pill(c.configured?'已停用':'待配置','wait')}</div>
+    <div><small>协议 · ${safe(c.protocol)}　${info.demo?'模式':'服务端配置项'}</small><br><code>${safe(c.hint)}</code></div>
     <div><small>最近调用</small><div class="flex">${c.last?status(c.last.status)+' '+date(c.last.created):'暂无调用'}</div></div>
+    ${diagnostics(c)}
+    <div>${btn('channel-state',c.enabled?'停用渠道':'启用渠道',data.channels.indexOf(c),'btn',!c.configured&&!c.enabled)}</div>
     <div class="foot">${rows.filter(m=>m.enabled).length} / ${rows.length} 已上架<div class="grow"></div><a href="#models" class="text">管理模型 ${icon('right',14)}</a></div>
     </section>`
   }).join('')}</div><div class="callout">${info.demo?'演示仅在本地解析中文规则，两个档位用于体验不同的扣费流程。正式服务支持 OpenAI、DeepSeek 和自定义兼容接口。':'在服务端配置对应的环境变量后重启服务。自定义渠道需提供完整的 HTTPS Chat Completions 地址。配置状态仅表示参数已设置，可到模型目录发起一次测试验证连通性。'}</div>`
@@ -315,7 +325,7 @@ async function handle(form, fn) {
   } finally {form.inert=false}
 }
 function modelEdit(m) {
-  const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':' · 待配置')]))
+  const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':c.configured?' · 已停用':' · 待配置')]))
   modal(m?'编辑模型':'新增模型',
     input('name','用户看到的名称',m?.name,'required maxlength="32"')+
     `<label>算力渠道${select('channel',items,m?.channel,'算力渠道')}</label>`+
@@ -337,6 +347,12 @@ function detail(r) {
   ]))
 }
 const commands = {
+  'channel-state'(index) {
+    const c = data.channels[index]
+    const action = c.enabled?'停用渠道':'启用渠道'
+    modal(action,`<p>${safe(c.name)} · ${c.enabled?'停止接收新的创作请求，正在生成的任务按原报价结算。管理员仍可主动测试。':'已上架模型将可供创作者使用。'}</p>`,action,
+      async()=>{await api('admin/channels',{id:c.id,revision:c.revision,enabled:!c.enabled})},c.enabled)
+  },
   refresh:load, close:()=>dialog.close(), menu:()=>$('.frame').classList.toggle('open'),
   async logout(){info=await api('logout',{});gate()},
   period(id){period=id;load()},page(id){query.page=id;load()},reset:navigate,csv,

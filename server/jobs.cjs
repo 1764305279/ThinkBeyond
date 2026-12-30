@@ -36,7 +36,7 @@ function jobService(store, channels, engine, generate) {
     check(user?.enabled, '账号已停用。', 403)
     check(!probe || user.role === 'admin', '无管理权限。', 403)
     check(probe || settings.online, '云端生成已暂停，可切换本地规则。', 503, 'paused')
-    check(row && (row.enabled || probe) && channels[row.channel]?.ready, '此模型暂不可用，请重新选择。', 409, 'unavailable')
+    check(row && (row.enabled || probe) && channels[row.channel]?.ready && (probe || store.channelState(row.channel).ready), '此模型暂不可用，请重新选择。', 409, 'unavailable')
     check(row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
     const price = probe ? 0 : row.price
     check(user.balance - user.held >= price, '可用积分不足，请联系管理员或切换本地规则。', 409, 'balance')
@@ -65,16 +65,19 @@ function jobService(store, channels, engine, generate) {
     if (replay) return receipt(owner, id)
     const usage = {input: null, output: null}
     function finishCall(status, reason = null) {
-      run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?
+      run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?
         WHERE job=? AND attempt=1 AND status='pending'`,
-        status, reason, Date.now() - now, usage.input, usage.output, id)
+        status, reason, Date.now() - now, usage.input, usage.output,
+        usage.connected ?? null, usage.structured ?? null, usage.validated ?? null, id)
     }
     try {
       const cfg = await generate(row, input, usage)
+      usage.validated = 0
       check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
         '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
       check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),
         '没有产生有效改动，请换一种描述。', 422, 'unchanged')
+      usage.validated = 1
       transaction(() => {
         check(account(owner).enabled, '该账号已停用。', 403, 'disabled')
         const written = run(`UPDATE jobs SET status='success',result=?,duration=?,input=?,output=?
