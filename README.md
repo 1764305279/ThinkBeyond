@@ -88,4 +88,4 @@ pnpm run package
 
 ## 协作与范围
 
-参见 [分支与协作约定](CONTRIBUTING.md)、[操作演示](work/README.md) 和 [GitHub 同步设置](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/CONTRIBUTING.md)。主线使用本地中文模板识别指令。Rust 负责规则和模拟，浏览器通过 WASM 调用引擎，JavaScript 负责编辑器、输入和 Canvas 绘制。
+参见 [分支与协作约定](CONTRIBUTING.md)、[操作演示](work/README.md) 和 [GitHub 同步设置](CONTRIBUTING.md#github-同步)。主线使用本地中文模板识别指令。Rust 负责规则和模拟，浏览器通过 WASM 调用引擎，JavaScript 负责编辑器、输入和 Canvas 绘制。
