@@ -177,3 +177,40 @@ test('flight frames are atomic, correctly typed and isolated from classic game h
   assert.equal(other.snapshot().time, 0)
   other.free()
 })
+
+test('overtime handles, rewards, all three loadouts and director fight replay offline', () => {
+  assert.throws(() => weft.newOvertime(3, 1))
+  function play(hero) {
+    const run = weft.newOvertime(hero, 1)
+    const other = weft.newOvertime(hero, 1)
+    let s = run.snapshot()
+    assert.throws(() => run.pick(0))
+    assert.deepEqual(s, other.snapshot())
+    const seen = new Set()
+    for (let i = 0; i < 2800 && s.phase === 'fight'; i++) {
+      seen.add(s.floor)
+      const dx = Math.cos(s.elapsed * .95) * 140 + 480 - s.pos.x
+      const dy = Math.sin(s.elapsed * .95) * 138 + 320 - s.pos.y
+      const d = Math.hypot(dx, dy) || 1
+      s = run.step(.05, {fire: true, dx: dx / d, dy: dy / d})
+      if (s.phase === 'pick') {
+        assert.equal(new Set(s.choices).size, 3)
+        assert.ok(s.choices.every(n => !s.perks.includes(n) && (hero !== 2 || n !== 5)))
+        assert.deepEqual(run.step(.05, {fire: true}), s)
+        s = run.pick([2, 0, 1, 3, 7, 8, 5, 4, 6].find(n => s.choices.includes(n)))
+      }
+    }
+    assert.equal(s.phase, 'won')
+    assert.equal(s.perks.length, 4)
+    assert.deepEqual([...seen], [5, 4, 3, 2, 1])
+    assert.deepEqual(run.step(.05, {dash: true}), s)
+    assert.equal(other.snapshot().time, 0)
+    other.free()
+    run.free()
+    assert.throws(() => run.snapshot())
+    return s
+  }
+  assert.deepEqual(play(0), play(0))
+  play(1)
+  play(2)
+})

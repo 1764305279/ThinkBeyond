@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use weft_engine::{
     Game,
     flight::{Control, Flight},
+    overtime::{Input, Overtime},
 };
 use weft_spec::{GameSpec, Mode};
 
@@ -36,6 +37,22 @@ enum Request {
     NewFlight {
         players: u8,
         seed: u32,
+    },
+    NewOvertime {
+        hero: u8,
+        seed: u32,
+    },
+    OvertimeStep {
+        id: u32,
+        dt: f64,
+        input: Input,
+    },
+    OvertimePick {
+        id: u32,
+        perk: usize,
+    },
+    OvertimeSnapshot {
+        id: u32,
     },
     FlightStep {
         id: u32,
@@ -77,6 +94,7 @@ enum Request {
 pub struct Bridge {
     games: BTreeMap<u32, Game>,
     flights: BTreeMap<u32, Flight>,
+    overtime: BTreeMap<u32, Overtime>,
     serial: u32,
 }
 
@@ -121,6 +139,25 @@ impl Bridge {
                 self.games.insert(self.serial, Game::new(cfg, seed));
                 encode(json!({ "id": self.serial }))
             }
+            Request::NewOvertime { hero, seed } => {
+                let game = Overtime::new(hero, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.overtime.insert(self.serial, game);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::OvertimeStep { id, dt, input } => {
+                let game = self.overtime.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::OvertimePick { id, perk } => {
+                let game = self.overtime.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.pick(perk) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
+            Request::OvertimeSnapshot { id } => encode(self.overtime.get(&id).ok_or(GAME_MISSING)?),
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -170,6 +207,7 @@ impl Bridge {
             Request::Free { id } => {
                 self.games.remove(&id);
                 self.flights.remove(&id);
+                self.overtime.remove(&id);
                 encode(())
             }
         }

@@ -20,6 +20,15 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
+    newOvertime(hero, seed) {
+      const {id} = checked({op: 'newOvertime', hero, seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'overtimeSnapshot', id}),
+        step: (dt, input) => checked({op: 'overtimeStep', id, dt, input}),
+        pick: perk => checked({op: 'overtimePick', id, perk}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newFlight(players, seed) {
       const {id} = checked({op: 'newFlight', players, seed: seed >>> 0})
       return {
