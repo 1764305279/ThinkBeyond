@@ -5,19 +5,24 @@ fs.mkdirSync('work/shots',{recursive:true})
 let br
 ;(async()=>{
 br=await require('./browser.cjs')()
-const ctx=await br.newContext({viewport:{width:1440,height:940},locale:'zh-CN',acceptDownloads:true})
+const ctx=await br.newContext({viewport:{width:1440,height:940},locale:'zh-CN',acceptDownloads:true,reducedMotion:'reduce'})
 await ctx.setOffline(true)
+// Both the editor and the reopened export use this clock. Slow CI frames must
+// not trigger the game's background pause between starting and the first input.
+const start=new Date('2026-01-01T00:00:00Z')
+await ctx.clock.install({time:start})
+await ctx.clock.pauseAt(new Date(start.getTime()+60000))
 async function page(url){
  let p=await ctx.newPage();p.setDefaultTimeout(3000)
  p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message.slice(0,200))})
- await p.goto(url);await p.evaluate(()=>document.fonts.ready)
+ await p.goto(url,{timeout:30000});await p.evaluate(()=>document.fonts.ready)
  assert.equal(await p.evaluate(()=>typeof weft?.newGame),'function')
  return p
 }
 let p=await page(url)
 const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),click=(k,s)=>a(k,s).click({timeout:4500}),db=()=>p.evaluate(()=>JSON.parse(JSON.stringify(db))),get=s=>p.locator(s).first()
 const fill=(s,q)=>get(s).fill(q)
-const run=async()=>{await click('run');await p.waitForSelector('#board[data-state=run]')}
+const run=async()=>{await click('run');await p.waitForSelector('#board[data-state=run]',{timeout:10000})}
 const size=async(w,h)=>{await p.setViewportSize({width:w,height:h});await p.waitForTimeout(90)}
 const shot=async(name)=>{
  await p.waitForTimeout(260)
@@ -66,7 +71,7 @@ await get('#params button[type=submit]').click()
 await shot('params')
 await click('history');await click('restore','[data-id="1"]')
 assert.equal((await db()).projects[0].versions[0].cfg.item,'mail')
-await run();await p.keyboard.down('ArrowDown');await p.waitForTimeout(300);await p.keyboard.up('ArrowDown');await p.keyboard.press('Space')
+await run();await p.keyboard.down('ArrowDown');await ctx.clock.runFor(300);await p.keyboard.up('ArrowDown');await p.keyboard.press('Space')
 assert.ok(await get('.curtain.dark').isVisible());await run();await click('pause');await click('exitGame')
 await click('rename');await fill('#rename input','投递晚霞');await get('#rename .btn').click()
 await click('publish')
@@ -96,7 +101,7 @@ await size(1440,920);await click('remix');await click('forkHint','[data-id="2"]'
 await get('#fork button[type=submit]').click()
 assert.equal((await db()).projects[0].line[0].title,'星屿邮差')
 await run()
-await p.waitForTimeout(290)
+await ctx.clock.runFor(290)
 await get('canvas').evaluate(e=>{let r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.x+290*r.width/960,clientY:r.y+280*r.height/540,bubbles:true}))})
 assert.match(await get('#score').innerText(),/^1 /)
 await click('pause');await click('exitGame')
@@ -112,7 +117,7 @@ assert.equal((await db()).projects[0].line[0].author,'星野')
 assert.equal(await p.locator('.studio .remixEntry').count(),0)
 await shot('giftStudio')
 await run()
-await p.waitForTimeout(140)
+await ctx.clock.runFor(140)
 await get('canvas').evaluate(e=>{let r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.x+290*r.width/960,clientY:r.y+280*r.height/540,bubbles:true}))})
 assert.match(await get('.result').innerText(),/挑战成功/)
 await click('exitGame');await click('publish');await get('input[name="confirm"]').check();await get('#publishForm button[type=submit]').click()
