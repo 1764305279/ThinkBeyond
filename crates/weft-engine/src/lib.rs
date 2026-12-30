@@ -9,6 +9,7 @@ pub mod spatial;
 pub mod fish;
 mod levels;
 pub mod platform;
+pub mod turtle;
 
 use platform::Stage;
 use serde::Serialize;

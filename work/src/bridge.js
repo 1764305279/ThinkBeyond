@@ -53,6 +53,13 @@ function createWeft(base64) {
         throw err
       }
     },
+    turtle(seed) {
+      const {id} = checked({op:'newTurtle', seed:seed >>> 0})
+      return {
+        step: (dt, action) => checked({op:'turtleStep', id, dt, action}),
+        free: () => checked({op:'free', id})
+      }
+    },
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
