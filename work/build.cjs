@@ -50,9 +50,13 @@ if (require.main === module) {
   const solo = !process.argv[2] && build(wasm, true)
   const {name,buildFlight} = require('./flight/build.cjs')
   const flight = solo && buildFlight(wasm)
+  const overtime = require('./overtime/build.cjs')
+  const office = solo && overtime.buildOvertime(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
   if (solo) {
+    fs.writeFileSync(path.join(root, 'outputs', overtime.name), office)
+    console.log('Built', overtime.name, Buffer.byteLength(office), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', name), flight)
     console.log('Built', name, Buffer.byteLength(flight), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
