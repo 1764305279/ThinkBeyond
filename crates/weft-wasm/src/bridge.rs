@@ -6,6 +6,7 @@ use weft_engine::badminton::{Badminton, Input as BadmintonInput};
 use weft_engine::bubble::Input as BubbleInput;
 use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
 use weft_engine::duel::{Duel, Input as DuelInput};
+use weft_engine::duo::{self, DuoGame};
 use weft_engine::heist::{Command, Heist};
 use weft_engine::hotpot::Kitchen;
 use weft_engine::model::{self, Model};
@@ -27,7 +28,7 @@ use weft_engine::{
     overtime::{Input, Overtime},
 };
 use weft_spec::Scene3dSpec;
-use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Mode, SceneSpec, WaterSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Mode, SceneSpec, WaterSpec};
 use weft_spec::{ModelRef, ModelView};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -124,6 +125,18 @@ enum Request {
         text: String,
         old: Option<WaterSpec>,
         forced: bool,
+    },
+    ValidateDuo {
+        cfg: DuoSpec,
+    },
+    NewDuo {
+        cfg: DuoSpec,
+    },
+    StepDuo {
+        id: u32,
+        dt: f64,
+        axes: [i32; 2],
+        jumps: [bool; 2],
     },
     Decode {
         text: String,
@@ -362,6 +375,7 @@ enum Session {
     Duel(Duel),
     Badminton(Badminton),
     Water(Box<WaterGame>),
+    Duo(Box<DuoGame>),
 }
 
 impl Session {
@@ -375,6 +389,7 @@ impl Session {
             Self::Duel(game) => encode(game.snapshot()),
             Self::Badminton(game) => encode(game.snapshot()),
             Self::Water(game) => encode(game.snapshot()),
+            Self::Duo(game) => encode(game.snapshot()),
         }
     }
 }
@@ -574,6 +589,23 @@ impl Bridge {
             Request::DecodeWater { text, old, forced } => {
                 let cfg = weft_rules::decode_water(&text, old.as_ref(), forced)?;
                 encode(cfg.map(|cfg| json!({ "cfg": cfg, "error": "" })))
+            }
+            Request::ValidateDuo { cfg } => {
+                duo::validate(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::NewDuo { cfg } => self.insert(Session::Duo(Box::new(DuoGame::new(cfg)?))),
+            Request::StepDuo {
+                id,
+                dt,
+                axes,
+                jumps,
+            } => {
+                let Session::Duo(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.step(dt, axes, jumps);
+                encode(game.snapshot())
             }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
@@ -1072,6 +1104,41 @@ mod tests {
         }
         run(b, json!({"op":"free","id":duo["id"]}));
         assert_eq!(run(b, input)["error"], GAME_MISSING);
+    }
+
+    #[test]
+    fn duo_checks_both_inputs_and_shares_snapshot_and_free() {
+        let b = &mut Bridge::default();
+        let mut cfg = json!({
+            "version":3,"mode":"duo","theme":"wood","time":120,"lives":5,"level":1
+        });
+        assert_eq!(run(b, json!({"op":"validateDuo","cfg":cfg}))["error"], "");
+        let id = run(b, json!({"op":"newDuo","cfg":cfg}))["id"].clone();
+        let snapshot = json!({"op":"snapshot","id":id});
+        let start = run(b, snapshot.clone());
+        assert_eq!(start["target"], 4);
+        let step = json!({"op":"stepDuo","id":id,"dt":0.02,"axes":[1,-1],"jumps":[true,false]});
+        let moved = run(b, step.clone());
+        let players = &moved["players"];
+        assert_eq!(players[0]["x"], 62.4);
+        assert_eq!(players[1]["x"], 897.6);
+        assert_eq!(players[0]["grounded"], false);
+        assert_eq!(players[1]["grounded"], true);
+        for req in [
+            json!({"op":"tap","id":id,"x":50,"y":50}),
+            json!({"op":"step","id":id,"dt":0.02,"dx":1,"dy":0}),
+            json!({"op":"stepDuo","id":id,"dt":0.02,"axes":[1],"jumps":[false,false]}),
+        ] {
+            assert!(run(b, req)["error"].is_string());
+        }
+        assert_eq!(run(b, snapshot), moved);
+        assert!(run(b, json!({"op":"free","id":id})).is_null());
+        assert_eq!(run(b, step)["error"], GAME_MISSING);
+        cfg["level"] = json!(3);
+        for op in ["validateDuo", "newDuo"] {
+            assert!(run(b, json!({"op":op,"cfg":cfg}))["error"].is_string());
+        }
+        assert!(b.games.is_empty());
     }
 
     #[test]

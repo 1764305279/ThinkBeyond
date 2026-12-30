@@ -4,13 +4,14 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Scene3dSpec, SceneSpec, WaterSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Scene3dSpec, SceneSpec, WaterSpec};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
 pub(crate) enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
+    Duo(DuoSpec),
     Water(WaterSpec),
     Duel(DuelSpec),
     Badminton(BadmintonSpec),
@@ -25,6 +26,7 @@ impl Revision {
             Self::Duel(spec) => weft_rules::validate_duel(spec).is_ok(),
             Self::Badminton(spec) => weft_rules::validate_badminton(spec).is_ok(),
             Self::Water(spec) => spec.validate().is_ok(),
+            Self::Duo(spec) => weft_engine::duo::validate(spec).is_ok(),
             Self::Spatial(spec) => weft_engine::spatial::validate(spec).is_ok(),
         };
         valid.then_some(()).ok_or("游戏规则、场景或资源版本无效。")
@@ -260,6 +262,17 @@ mod tests {
             invalid["versions"][1][key] = json!(value);
             assert!(decode(&invalid).is_err());
         }
+    }
+
+    #[test]
+    fn duo_history_preserves_levels_and_rejects_invalid_older_drafts() {
+        let mut doc = sample();
+        doc["versions"][1] = json!({
+            "version":3,"mode":"duo","theme":"wood","time":120,"lives":5,"level":2
+        });
+        assert_eq!(json!(decode(&doc).unwrap()), doc);
+        doc["versions"][1]["level"] = json!(0);
+        assert!(decode(&doc).is_err());
     }
 
     #[test]

@@ -5,6 +5,7 @@ pub mod badminton;
 pub mod bubble;
 pub mod dive;
 pub mod duel;
+pub mod duo;
 pub mod heist;
 pub mod hotpot;
 pub mod model;

@@ -243,6 +243,49 @@ test('water revisions and live terrain stay independent across WASM sessions and
   assert.throws(() => game.nextLevel())
 })
 
+test('legacy platform duo and versioned forest duo keep distinct controls and snapshots', () => {
+  const legacy = {...weft.defaults(), mode:'duo', theme:'wood', target:2}
+  const forest = {version:3, mode:'duo', theme:'wood', level:1, time:120, lives:5}
+  assert.equal(weft.validate(legacy), '')
+  assert.equal(weft.validate(forest), '')
+  assert.ok(weft.validate({...legacy, level:1}))
+  const bridge = weft.newGame(legacy, 7)
+  const woods = weft.newGame(forest)
+  try {
+    const initialBridge = bridge.snapshot(), initialWoods = woods.snapshot()
+    assert.throws(() => bridge.stepDuo(1/60, [1,0], [false,false]))
+    assert.throws(() => woods.platformStep(1/60, 1, false))
+    assert.deepEqual(bridge.snapshot(), initialBridge)
+    assert.deepEqual(woods.snapshot(), initialWoods)
+    assert.equal(bridge.platformStep(1/60, 1, false).stage.actors.length, 2)
+    assert.equal(woods.stepDuo(1/60, [1,0], [false,false]).players.length, 2)
+  } finally {
+    bridge.free()
+    woods.free()
+  }
+})
+
+test('duo games accept separate controls and keep their own level and lifetime', () => {
+  const cfg = {version:3, mode:'duo', theme:'wood', level:1, time:120, lives:5}
+  assert.equal(weft.validate(cfg), '')
+  for (const patch of [{version:2}, {level:3}, {time:29}, {lives:0}, {target:4}]) {
+    assert.ok(weft.validate({...cfg, ...patch}))
+    assert.throws(() => weft.newGame({...cfg, ...patch}))
+  }
+  const a = weft.newGame(cfg), b = weft.newGame({...cfg, level:2})
+  try {
+    const initial = a.snapshot()
+    assert.equal(initial.target, 4)
+    const {players} = a.stepDuo(1/60, [1,-1], [false,true])
+    assert.ok(players[0].x > initial.players[0].x && players[1].x < initial.players[1].x)
+    assert.deepEqual(players.map(p => p.grounded), [true,false])
+    assert.equal(b.snapshot().target, 6)
+    assert.equal(b.snapshot().time, 0)
+    assert.throws(() => a.step(1/60, 0, 0, null))
+  } finally { a.free(); b.free() }
+  assert.throws(() => a.stepDuo(1/60, [0,0], [false,false]))
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

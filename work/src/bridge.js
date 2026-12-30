@@ -34,6 +34,8 @@ function createWeft(base64) {
     }
   }
   function specRequest(op, cfg, seed) {
+    // Legacy duo uses the seven-field platform spec. Only forest courses carry a version and level.
+    if (cfg?.mode === 'duo' && ('version' in cfg || 'level' in cfg)) return {op: op + 'Duo', cfg}
     if (cfg?.mode === 'scene3d' && op === 'validate') return {op: 'validate3d', cfg}
     if (cfg?.mode === 'scene') return {op: op + 'Scene', cfg}
     if (cfg?.mode === 'duel') return {op: op + 'Duel', cfg}
@@ -197,6 +199,7 @@ function createWeft(base64) {
         platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
           checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
         badminton: inputs => checked({op: 'badminton', id, inputs}),
+        stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         dig: (from, to) => checked({op:'dig', id, from, to}),
         nextLevel: () => checked({op:'nextLevel', id}),
