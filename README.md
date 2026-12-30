@@ -6,6 +6,10 @@
 
 **[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟检查一次更新，需要已授权的 GitHub CLI 或 Git，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
+## 先玩一局《龟速？我装的！》
+
+运行 `pnpm run build`，双击打开 `outputs/ThinkBeyond-Turtle.html`。点「开始狂奔」，按空格跳跃，空中再按一次可二段跳。遇见低飞的海鸥，按 ↓ 缩壳冲刺。也可以直接在手机浏览器玩。详见[三段赛道与操作](work/README.md#小海龟冲海)。
+
 ## 项目进度
 
 网页和 Windows 编辑器共用离线页面。可以从中文描述开始，也可以先试玩横版闯关、经典街机或剁鱼挑战，再从喜欢的版本创作。
@@ -13,6 +17,7 @@
 | 你想做什么 | 现在可以做到哪一步 | 在哪里体验 |
 | --- | --- | --- |
 | 用中文做一局游戏 | 飞行收集、极限躲避、点选寻宝三种 2D 模板。可修改时限、目标、生命和速度，试玩、暂停、重开或恢复旧版本。 | [主线 · main](https://github.com/1764305279/ThinkBeyond/tree/main) |
+| 让小海龟冲进大海 | 《龟速？我装的！》选一只搞怪小海龟，二段跳越过沙堡，缩壳撞飞海鸥，收集海星暴走。 | [独立离线小游戏](work/README.md#小海龟冲海) |
 | 玩横版闯关、和朋友同屏合作 | 本分支支持《风铃云阶》《霓虹险轨》《双灯渡桥》，每种玩法有三张原创地图。可直接玩、导出或用模板创作。 | [横版闯关操作说明](work/README.md#横版闯关) |
 | 分享作品、保留原版 | 发布后固定当前版本，导出单文件 HTML。允许二创时，接收者可另建草稿，保留来源和署名，再次发布。 | [离线演示](https://github.com/1764305279/ThinkBeyond/blob/main/work/README.md) |
 | 调整游戏界面、保存桌面工程 | 可调整开场、主题色和触控布局。Windows 版可保存、打开 `.thinkbeyond` 工程，保留版本和来源。 | [桌面版与工程文件](desktop/README.md) |

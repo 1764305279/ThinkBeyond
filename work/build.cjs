@@ -18,6 +18,17 @@ function compile() {
   return fs.readFileSync(file)
 }
 
+function buildTurtle(wasm) {
+  const turtle = file => fs.readFileSync(path.join(__dirname, 'turtle', file), 'utf8')
+  const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
+  const scripts = ['cast', 'beach', 'draw', 'game']
+  const source = Object.fromEntries(scripts.map(name => [name, turtle(name + '.js')]))
+  new Function([bridge, ...Object.values(source)].join('\n'))
+  return turtle('index.html').replace('/*__STYLE__*/', () => turtle('style.css'))
+    .replace('/*__BRIDGE__*/', () => bridge)
+    .replace(/\/\*__(CAST|BEACH|DRAW|GAME)__\*\//g, (_, name) => source[name.toLowerCase()])
+}
+
 const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
 function build(wasm, solo = false) {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
@@ -66,6 +77,9 @@ if (require.main === module) {
     .replace('/*__KEY__*/', () => key.toString('base64'))
   fs.writeFileSync(path.join(path.dirname(out),'ThinkBeyond-Key.html'), preview)
   if (solo) {
+    const turtle = buildTurtle(wasm)
+    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Turtle.html'), turtle)
+    console.log('Built ThinkBeyond-Turtle.html', Buffer.byteLength(turtle), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
     console.log('Built ThinkBeyond-Fish.html', Buffer.byteLength(solo), 'bytes')
   }

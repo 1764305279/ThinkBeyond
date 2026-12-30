@@ -53,6 +53,7 @@ async function buildArchive() {
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  addFiles('work/turtle', /^[\w.-]+\.(js|cjs|css|html)$/)
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/shrine', /^(?:[\w.-]+\.(?:js|cjs|css|html|md)|eci\.json)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
@@ -95,6 +96,7 @@ async function verify(data) {
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Fish.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Fish.html')))) throw new Error('Fish rebuild mismatch')
+    if (!read('outputs/ThinkBeyond-Turtle.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Turtle.html')))) throw new Error('Turtle rebuild mismatch')
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})
