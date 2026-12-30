@@ -1,0 +1,217 @@
+'use strict'
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {createHash} = require('node:crypto')
+const {spawn} = require('node:child_process')
+const {once} = require('node:events')
+const {readFileSync,existsSync} = require('node:fs')
+const {join} = require('node:path')
+const http = require('node:http')
+const net = require('node:net')
+const Zip = require('jszip')
+const {lab,unpack} = require('./lab.cjs')
+const {bundle} = require('./package.cjs')
+const launch = require('../../work/browser.cjs')
+const hash = bytes=>createHash('sha256').update(bytes).digest('hex')
+
+async function listen(t,server) {
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  return server.address().port
+}
+
+// The injected transport exists only in this test process. Production URLs are fixed.
+const exercise = String.raw`
+namespace ThinkBeyond;
+require 'bootstrap.php';
+require TB_APP.'/server/php/core.php';
+require TB_APP.'/server/php/updates.php';
+ready();
+$send = function($url,$headers,$policy,$limit) {
+    if (str_starts_with($url,GITHUB_API.'/')) {
+        $path = substr($url,strlen(GITHUB_API));
+    } elseif ($url === 'https://release-assets.githubusercontent.com/fixture') {
+        $path = '/fixture';
+    } else {
+        exit(3);
+    }
+    return updateRequest('http://127.0.0.1:'.getenv('MOCK_PORT').$path,$headers,$policy,$limit);
+};
+$op=$argv[1];
+if ($op==='locked') {
+    $lock=fopen('update.lock','c');
+    flock($lock,LOCK_EX);
+    $op='install';
+}
+try {
+    $result=updateService($op,$op==='scheduled'?null:1,$argv[2],$send);
+    echo $result['status'];
+} catch (Problem $e) {
+    echo 'error-'.$e->status;
+}
+`
+
+test('private releases, proxy, lock, validation, scheduled and manual upgrades preserve data',async t=>{
+  const {dir,php,serve,env,query,noDatabase}=await lab(t)
+  const cwd=join(dir,'admin')
+  const initial='a'.repeat(40)
+  const zip=await Zip.loadAsync(await bundle({sha:initial,revision:101}))
+  await unpack(zip,cwd)
+  const admin={name:'测试管理',password:'example-admin-only'}
+  const setup=await serve(noDatabase,cwd,'public')
+  assert.equal((await fetch(setup.origin+'/')).status,200)
+  await setup.api('install',{...admin,confirm:admin.password,host:'127.0.0.1',port:env.TB_DB_PORT,
+    database:env.TB_DB_NAME,user:env.TB_DB_USER,dbPassword:env.TB_DB_PASSWORD,
+    code:readFileSync(join(cwd,'private/install-code.txt'),'utf8').trim()})
+  await setup.stop()
+  php(['update.php'],noDatabase,0,cwd)
+  const {api,origin}=await serve(noDatabase,cwd,'public')
+  await api('admin/update-check',{},401)
+  await api('login',admin)
+  const viewer=await serve(noDatabase,cwd,'public')
+  await viewer.api('register',{name:'测试用户',password:'example-user-only'})
+  await viewer.api('admin/updates',undefined,403)
+  await viewer.api('admin/update-install',{},403)
+  await viewer.api('admin/updates',{},403)
+  const settings={revision:1,host:'127.0.0.1',port:1080,automatic:false}
+  await api('admin/updates',{...settings,host:'socks5://localhost'},400)
+  await api('admin/updates',{...settings,port:70000},400)
+  const privateToken='fixture-private-token-only'
+  const replacementToken='fixture-private-replacement-only'
+  await api('admin/updates',{...settings,host:'',port:0,githubToken:privateToken})
+  let configured=await api('admin/updates')
+  assert.equal(configured.authorized,true)
+  assert.equal(configured.tokenSource,'private')
+  assert.equal(JSON.stringify(configured).includes(privateToken),false)
+  assert.equal(readFileSync(join(cwd,'private','github-token'),'utf8').trim(),privateToken)
+  settings.revision=configured.revision
+  await api('admin/updates',{...settings,host:'',port:0,githubToken:replacementToken})
+  configured=await api('admin/updates')
+  assert.equal(configured.tokenSource,'private')
+  assert.equal(readFileSync(join(cwd,'private','github-token'),'utf8').trim(),replacementToken)
+  settings.revision=configured.revision
+  const browser=await launch()
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}})
+    page.setDefaultTimeout(8000)
+    await page.goto(origin+'/admin/#updates')
+    await page.locator('#access [name=name]').fill(admin.name)
+    await page.locator('#access [name=password]').fill(admin.password)
+    await page.locator('#access button').click()
+    await page.locator('#updates').waitFor()
+    assert.ok(await page.getByText('当前版本 · r101').isVisible())
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  } finally {await browser.close()}
+  query('UPDATE accounts SET balance=44 WHERE id=1')
+  let sha='b'.repeat(40)
+  let bytes=await bundle({sha,revision:102})
+  let mode='ok',requests=0,tunnels=0,leaks=0,authorized=0
+  const apiServer=http.createServer((req,res)=>{
+    requests++
+    const tag='main-'+sha.slice(0,12)
+    const sums=Buffer.from((mode==='checksum'?'0'.repeat(64):hash(bytes))+'  ThinkBeyond-Admin.zip\n')
+    const asset=(name,id,data)=>({name,id,size:data.length,state:'uploaded',digest:'sha256:'+hash(data)})
+    const assets=[asset('SHA256SUMS.txt',1,sums),asset('ThinkBeyond-Admin.zip',2,bytes)]
+    if(req.url==='/fixture') {
+      if(req.headers.authorization) leaks++
+      if(mode==='offline') {res.writeHead(503);res.end();return}
+      res.end(mode==='corrupt'?Buffer.alloc(bytes.length):bytes)
+      return
+    }
+    if(!['Bearer local-test-only','Bearer '+privateToken,'Bearer '+replacementToken].includes(req.headers.authorization)||mode==='denied') {
+      res.writeHead(403); res.end(); return
+    }
+    authorized++
+    if(req.url==='/releases/latest') res.end(JSON.stringify({target_commitish:sha,tag_name:tag,
+      draft:false,prerelease:false,assets:mode==='missing'?[]:assets}))
+    else if(req.url==='/git/ref/tags/'+tag) res.end(JSON.stringify({object:{sha:mode==='tag'?initial:sha}}))
+    else if(req.url.startsWith('/compare/')) res.end(JSON.stringify({status:mode==='old'?'behind':'ahead',ahead_by:1}))
+    else if(req.url==='/releases/assets/1') res.end(sums)
+    else if(req.url==='/releases/assets/2') {
+      res.writeHead(302,{Location:mode==='redirect'?'https://example.invalid/test':'https://release-assets.githubusercontent.com/fixture'})
+      res.end()
+    } else {res.writeHead(404);res.end()}
+  })
+  const direct=await listen(t,apiServer)
+  // This fake SOCKS5 endpoint can only hand a loopback connection to the fixture.
+  const proxy=net.createServer(socket=>{
+    socket.once('data',greeting=>{
+      if(greeting[0]!==5)return socket.destroy()
+      socket.write(Buffer.from([5,0]))
+      socket.once('data',connect=>{
+        if(connect[1]!==1 || connect.readUInt16BE(connect.length-2)!==direct)return socket.destroy()
+        tunnels++
+        socket.write(Buffer.from([5,0,0,1,127,0,0,1,0,0]))
+        apiServer.emit('connection',socket)
+      })
+    })
+  })
+  const proxyPort=await listen(t,proxy)
+  async function run(action,expected,token='local-test-only') {
+    const childEnv={...env,...noDatabase,MOCK_PORT:String(direct)}
+    if (token !== null) childEnv.TB_GITHUB_TOKEN=token
+    const child=spawn('php',['-r',exercise,'--',action,sha],{cwd,windowsHide:true,env:childEnv,stdio:['ignore','pipe','pipe']})
+    let out='',err=''
+    child.stdout.on('data',chunk=>out+=chunk)
+    child.stderr.on('data',chunk=>err+=chunk)
+    const [code]=await once(child,'close')
+    const kind=err.match(/(?:Uncaught )?[\w\\]*Error|SQLSTATE\[\w+\]|Warning|Fatal/)?.[0]||''
+    assert.equal(code,0,mode+' '+action+' '+kind)
+    assert.equal(out,expected,mode+' '+action)
+  }
+  await run('scheduled','disabled')
+  await run('locked','error-409')
+  assert.equal(requests,0)
+  await run('check','available',null)
+  assert.equal(tunnels,0)
+  for(const [scenario,status] of Object.entries({old:'current',denied:'error-502',missing:'error-502',
+    tag:'error-502',offline:'error-502',corrupt:'error-502',checksum:'error-502',redirect:'error-502'})) {
+    mode=scenario
+    await run('install',status)
+    assert.equal(existsSync(join(cwd,'current')),false)
+  }
+  mode='ok'
+  const valid=bytes
+  const wrong=await Zip.loadAsync(bytes)
+  wrong.file('app/server/php/core.php','changed')
+  bytes=await wrong.generateAsync({type:'nodebuffer'})
+  await run('install','error-502')
+  assert.equal(existsSync(join(cwd,'current')),false)
+  bytes=valid
+  await run('install','installed')
+  await run('install','current')
+  const first=readFileSync(join(cwd,'current'),'utf8')
+  assert.equal((await api('admin/updates')).build.revision,102)
+  sha='c'.repeat(40)
+  bytes=await bundle({sha,revision:103})
+  await api('admin/updates',{...settings,automatic:true,port:proxyPort})
+  await api('admin/updates',settings,409)
+  const saved=await api('admin/updates')
+  assert.equal(saved.proxy_port,proxyPort)
+  assert.equal(saved.authorized,true)
+  assert.equal(saved.tokenSource,'private')
+  mode='corrupt'
+  await run('scheduled','error-502')
+  assert.equal(readFileSync(join(cwd,'current'),'utf8'),first)
+  assert.equal((await api('catalog')).user.balance,44)
+  mode='ok'
+  const seen=requests
+  const proxied=tunnels
+  await run('check','available')
+  await run('scheduled','installed')
+  assert.equal(tunnels-proxied,requests-seen)
+  assert.ok(tunnels-proxied>=9)
+  assert.equal(leaks,0)
+  assert.ok(authorized>0)
+  assert.equal((await api('admin/updates')).build.revision,103)
+  assert.equal((await api('catalog')).user.balance,44)
+  assert.ok(existsSync(join(cwd,first,'manifest.json')))
+  const beforeClear=await api('admin/updates')
+  await api('admin/updates',{revision:beforeClear.revision,host:'',port:0,automatic:false,clearToken:true})
+  const cleared=await api('admin/updates')
+  assert.equal(cleared.authorized,false)
+  assert.equal(cleared.tokenSource,null)
+  assert.equal(existsSync(join(cwd,'private','github-token')),false)
+  await run('scheduled','disabled')
+})
