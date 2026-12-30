@@ -465,6 +465,27 @@ test('only a scoped balance request reaches the provider, without account data o
   assert.equal(store.one('SELECT count(*) n FROM calls').n,1)
 })
 
+test('local rules are not proof of online ownership, version or permission to remix',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(target)}})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构试用',request:randomUUID()})
+  const draft={...target,time:30,target:12}
+  for(const kind of ['edit','remix']){
+    const order=task(user.id,models[0],{kind,base:draft,prompt:'改成 8 只，帮新手平衡难度'})
+    for(const extra of [{projectId:1,baseVersion:1},{sourceRelease:1,allow:true},{base:{...draft,owner:user.id}}]){
+      await u('generate',{...order,...extra},400)
+    }
+    const local=await u('generate',{...order,prompt:'改成 8 只'})
+    assert.deepEqual(local.cfg,{...draft,target:8})
+  }
+  assert.equal(calls,0)
+  assert.equal(store.one('SELECT count(*) n FROM jobs').n,0)
+  assert.equal(store.account(user.id).balance,20)
+})
+
 test('missing or malformed classification cannot reserve points or invoke the provider',async t=>{
   const {jobService}=require('../jobs.cjs')
   const {client,store}=await start(t)
