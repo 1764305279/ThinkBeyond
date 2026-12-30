@@ -86,7 +86,7 @@ function simulationClock(){
 function mountGame(c,title,ui,onStart,onInput){
  if(c.mode==='chop'){
   const fish=mountFish(c,onStart,onInput)
-  game={...fish,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
+  game={...fish,stop:fish.blur,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
    setDesign(){},previewIntro:fish.restart}
   return
  }
@@ -114,6 +114,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const pauseButton=board.querySelector('[data-a=pause]')
  function setStatus(value){
   status=board.dataset.state=value
+  if(studio&&value!=='destroyed')$('#testStatus').textContent=({new:'预览就绪',loading:'正在加载',run:'试玩中',pause:'已暂停',over:'本局结束'})[value]
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   fps.hidden=!prefs.showFps||value!=='run'
@@ -130,9 +131,11 @@ function mountGame(c,title,ui,onStart,onInput){
  function cancelLoading(){
   loadingId++
   clearTimeout(loadingTimer);clearTimeout(decodeTimer)
+  if(status==='loading')release()
  }
  function loadScene(autoStart){
   if(status!=='new')return
+  listen()
   setStatus('loading')
   startWhenReady=autoStart
   const id=++loadingId
@@ -154,7 +157,7 @@ function mountGame(c,title,ui,onStart,onInput){
   })
   Promise.all([animation,decoded]).then(([,ok])=>{
    if(status!=='loading'||loadingId!==id)return
-   clearTimeout(decodeTimer)
+   clearTimeout(decodeTimer);release()
    if(!ok){
     setStatus('new')
     curtain.className='curtain dark'
@@ -240,7 +243,19 @@ function mountGame(c,title,ui,onStart,onInput){
   controls?.clear()
   spatial?.reset()
  }
+ function listen(){
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up)
+  window.addEventListener('blur',blur)
+  window.addEventListener('pagehide',blur)
+  document.addEventListener('visibilitychange',blur)
+ }
  function release(){
+  window.removeEventListener('keydown',down)
+  window.removeEventListener('keyup',up)
+  window.removeEventListener('blur',blur)
+  window.removeEventListener('pagehide',blur)
+  document.removeEventListener('visibilitychange',blur)
+
   cancelAnimationFrame(raf)
   clearInput()
   session?.free()
@@ -365,6 +380,7 @@ function mountGame(c,title,ui,onStart,onInput){
    }
    present(session.snapshot())
    if(!session)return
+   listen()
    sound.play('start')
    onStart?.()
   }
@@ -377,7 +393,7 @@ function mountGame(c,title,ui,onStart,onInput){
  function start(){
   if(!['new','pause','over'].includes(status))return
   sound.unlock()
-  if(design.display==='fill')fill()
+  if(design.display==='fill'&&status!=='pause')fill()
   if(!texture){loadScene(true);return}
   startSession()
  }
@@ -389,7 +405,7 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
    ${btn('run',icon('play')+'继续游戏','btn playPrimary')}
    ${btn('restart',icon('reset',17)+'重开','btn playSecondary')}</div>`
-  canvas.focus({preventScroll:true})
+  if(!document.activeElement.closest('.assistant'))focus()
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
@@ -458,17 +474,22 @@ function mountGame(c,title,ui,onStart,onInput){
   if(status==='run')pause()
   else exit()
  }
- window.addEventListener('keydown',down);window.addEventListener('keyup',up)
- window.addEventListener('blur',blur)
- window.addEventListener('pagehide',blur)
  window.addEventListener('resize',resize)
- document.addEventListener('visibilitychange',blur)
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
  if(platform)refresh()
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
+  get active(){return session!==null||status==='loading'},
+  stop(){
+   if(status==='destroyed')return
+   exit();cancelLoading();release()
+   state=coverState;particles=[];shake=0
+   if(platform)refresh()
+   ready();paint()
+   curtain.querySelector('button').focus({preventScroll:true})
+  },
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
   restart(){
    if(status==='destroyed'||status==='loading')return
@@ -481,12 +502,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
-   window.removeEventListener('keydown',down)
-   window.removeEventListener('keyup',up)
-   window.removeEventListener('blur',blur)
-   window.removeEventListener('pagehide',blur)
    window.removeEventListener('resize',resize)
-   document.removeEventListener('visibilitychange',blur)
   }
  }
 }

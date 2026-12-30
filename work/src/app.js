@@ -169,7 +169,8 @@ function params(c){
  return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',modes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,stages?3:50)}${select('item',items)}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
  <p id="chopNote" class="footnote" ${c.mode==='chop'?'':'hidden'}>场景决定厨房配色。剁鱼不扣生命，目标最多 50 刀且不能超过限时秒数。</p>
- <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
+ <div class="error" id="paramError" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button>
+ <div class="paramReview" hidden><strong>尚未应用</strong><p id="paramDiff" role="status"></p>${btn('discardParams','放弃参数修改','discard')}</div></form>`
 }
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
@@ -188,10 +189,10 @@ function studio(){
  <div class="workbench"><aside class="assistant">
  <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
- ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
- <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
+ <div id="chatPanel">${chat(p)}</div>${isScene(c)?'':params(c)}${designForm(p.versions[0].ui)}</aside>
+ <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${btn('stop','停止','stopTest','','停止试玩')}${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
  <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
- <div class="status"><i></i>预览就绪<span class="push"></span>${themes[c.theme]}场景<span>·</span>${isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>16 ∶ 9</div></main></div></div>`
+ <div class="status"><i></i><span id="testStatus" role="status">预览就绪</span><span class="push"></span>${themes[c.theme]}场景<span>·</span>${isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){
  game?.destroy();game=null
@@ -201,8 +202,8 @@ function render(top=true){
   const p=project()
   const revision=p.versions[0]
   mountGame(revision.cfg,p.title,revision.ui,null,()=>playtested.add(revision))
-  const log=$('.chatlog')
-  if(log)log.scrollTop=log.scrollHeight
+  restoreInputs()
+  showPanel(tab)
  }else if(screen==='player'){
   const r=lookup(chosen)
   mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))

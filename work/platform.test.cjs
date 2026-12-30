@@ -114,7 +114,7 @@ test('changing mode preserves separate quantities and stages, including historic
   assert.equal(await item.isDisabled(), false)
   await p.fill('[name=time]', '10')
   await p.click('#params button[type=submit]')
-  assert.match(await p.innerText('#err'), /时间太短/)
+  assert.match(await p.innerText('#paramError'), /时间太短/)
   assert.equal((await draft(p)).mode, 'tap')
   await p.fill('[name=time]', '30')
   await p.click('#params button[type=submit]')

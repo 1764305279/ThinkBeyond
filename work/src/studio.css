@@ -118,3 +118,14 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
 .teamBuild .waiting{color:#b1bacb}
 .teamButton{white-space:nowrap;flex-shrink:0}
 @media(max-width:1150px){.teamButton span,.studio .teamButton{display:none}.teamButton{padding:0 5px}}
+
+#chatPanel{display:flex;flex-direction:column;min-height:0;flex:1}
+.studio [hidden]{display:none!important}
+.paramReview{border:1px solid #3e4b70;border-radius:12px;padding:12px 14px;background:#191f31;color:#dae2ff;font-size:14px}
+.paramReview p{line-height:1.6;margin:6px 0 0;white-space:pre-line}
+.discard{color:#bdcaff;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.tabs .pending:before{content:'';width:7px;height:7px;border-radius:50%;background:#ffce85}
+.stopTest{display:none;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 8px;color:#ffd1cd;font-size:14px}
+.stopTest:before{content:'';height:10px;width:10px;background:currentColor;border-radius:2px}
+.preview:has(.board:not([data-state=new])) .stopTest{display:inline-flex}
+@media(max-width:375px){.preview .boardBar b svg{display:none}.preview .boardBar.bar{gap:4px;padding:0 8px}}
