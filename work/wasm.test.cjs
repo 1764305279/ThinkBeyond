@@ -134,3 +134,37 @@ test('a one-stage template can win, time out and restart without changing its dr
     replay.free()
   }
 })
+
+test('hotpot levels use isolated two-player frames and release both kinds of handles', () => {
+  for (const level of [-1, 0, 7, 1.5]) assert.throws(() => weft.newKitchen(level))
+  const first = weft.newKitchen(1), other = weft.newKitchen(6)
+  const classic = weft.newGame(weft.defaults(), 42)
+  const snapshot = other.step()
+  assert.equal(snapshot.level, 6)
+  assert.equal(snapshot.time, 0)
+  const frame = first.step(0.05, 1, true, -1, true)
+  assert.ok(frame.players.every(p => p.vy < 0))
+  assert.ok(frame.players[0].vx > 0 && frame.players[1].vx < 0)
+  assert.throws(() => first.step(0.05, 1, true, -1, 1))
+  assert.deepEqual(first.step(), frame)
+  assert.deepEqual(other.step(), snapshot)
+  first.free()
+  first.free()
+  assert.throws(() => first.step())
+  assert.equal(classic.snapshot().time, 0)
+  classic.free()
+  other.free()
+})
+
+const runRoute = require('./hotpot/routes.cjs')
+for (let level = 1; level <= 6; level++) {
+  test('hotpot solo, three stars and no spills, level ' + level, () => {
+    const game = weft.newKitchen(level)
+    const tape = runRoute(game, level)
+    const replay = weft.newKitchen(level)
+    for (const input of tape) replay.step(1/60, ...input)
+    assert.deepEqual(replay.step(), game.step())
+    game.free()
+    replay.free()
+  })
+}

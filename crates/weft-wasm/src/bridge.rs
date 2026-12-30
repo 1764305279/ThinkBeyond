@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
+use weft_engine::{Game, hotpot::Kitchen};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -25,6 +25,14 @@ enum Request {
         text: String,
         old: GameSpec,
         forced: Option<Mode>,
+    },
+    NewKitchen {
+        level: u8,
+    },
+    KitchenStep {
+        id: u32,
+        dt: f64,
+        input: [(i32, bool); 2],
     },
     NewGame {
         cfg: GameSpec,
@@ -60,6 +68,7 @@ enum Request {
 
 #[derive(Default)]
 pub struct Bridge {
+    kitchens: BTreeMap<u32, Kitchen>,
     games: BTreeMap<u32, Game>,
     serial: u32,
 }
@@ -98,6 +107,17 @@ impl Bridge {
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
+            }
+            Request::NewKitchen { level } => {
+                let game = Kitchen::new(level).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.kitchens.insert(self.serial, game);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::KitchenStep { id, dt, input } => {
+                let game = self.kitchens.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
             }
             Request::NewGame { cfg, seed } => {
                 weft_rules::validate(&cfg)?;
@@ -139,6 +159,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.kitchens.remove(&id);
                 encode(())
             }
         }
