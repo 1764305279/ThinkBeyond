@@ -1,0 +1,23 @@
+[package]
+name = "thinkbeyond-desktop"
+version = "0.2.0"
+edition.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2.5.2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = ["wry"] }
+serde.workspace = true
+serde_json.workspace = true
+weft-spec.workspace = true
+weft-rules.workspace = true
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+tokio = { version = "1", features = ["process", "sync", "time"] }
+rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(windows)'.dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

@@ -34,6 +34,12 @@ jobs:
         run: |
           pnpm run test:desktop
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Give every main build a distinct Windows installer version and release identity.
+          $conf = 'desktop/src-tauri/tauri.conf.json'
+          $config = Get-Content -Raw $conf | ConvertFrom-Json
+          $config.version = $config.version -replace '\.0$', ".$env:GITHUB_RUN_NUMBER"
+          $config | ConvertTo-Json -Depth 16 | Set-Content -Encoding utf8NoBOM $conf
+          $env:THINKBEYOND_RELEASE_SHA = $env:GITHUB_SHA
           pnpm run desktop:build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           foreach ($format in @('nsis', 'msi')) {
