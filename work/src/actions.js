@@ -65,7 +65,8 @@ function publish(){
 function submitRelease(f){
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
  if(!title||!intro)return error('请输入有效的名称和简介。')
- if(validate(cfg))return error(validate(cfg))
+ const problem=validate(cfg)
+ if(problem)return error(problem)
  const v=(current(p)?.v||0)+1
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  p.title=title;db.releases.unshift(r);save()
@@ -136,7 +137,8 @@ document.addEventListener('submit',e=>{
  if(f.id==='params'){
    const c={...newest(project())}
    for(const [k,v] of o)c[k]=typeof defaults[k]==='number'?+v:v
-   if(validate(c))return error(validate(c))
+   const problem=validate(c)
+   if(problem)return error(problem)
    change('手动调整游戏参数',c)
  }
 })

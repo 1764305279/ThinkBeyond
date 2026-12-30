@@ -129,6 +129,8 @@ function mountGame(c,onStart){
   if(status!=='pause'){
    release()
    particles=[];shake=0
+   const problem=validate(c)
+   if(problem){toast(problem);return}
    session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
    present(session.snapshot())
    if(!session)return
