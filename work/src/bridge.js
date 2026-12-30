@@ -20,6 +20,16 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
+    newDive(profile, seed) {
+      const {id, prices, costs} = checked({op: 'newDive', profile, seed: seed >>> 0})
+      return {
+        prices, costs,
+        swim: (steps = 0, controls = {}) => checked({op: 'swim', id, steps, controls}),
+        serve: () => checked({op: 'serve', id}),
+        buy: index => checked({op: 'buy', id, index}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newGame(cfg, seed) {
       const {id} = checked({op: 'newGame', cfg, seed: seed >>> 0})
       return {

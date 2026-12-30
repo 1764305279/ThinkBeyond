@@ -80,3 +80,17 @@ test('tap and collection victories, timeout, and repeated restart', () => {
   idle.free()
   moving.free()
 })
+
+test('offline dive can land, sell once, buy an upgrade and release its handle', () => {
+  const d = weft.newDive({coins: 40}, 7)
+  assert.equal(d.swim().air, 2700)
+  for (let i = 0; i < 4; i++) d.swim(6, {fire:true})
+  for (let i = 0; i < 8; i++) d.swim(6, {dy:-1})
+  assert.equal(d.swim().phase, 'cooking')
+  const sale = d.serve()
+  assert.equal(sale.profile.book[0], 1)
+  assert.deepEqual(sale, d.serve())
+  assert.equal(d.buy(0).profile.coins, sale.profile.coins - d.costs[0])
+  d.free()
+  assert.throws(() => d.swim(), /已结束/)
+})
