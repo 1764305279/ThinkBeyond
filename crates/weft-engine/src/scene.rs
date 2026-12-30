@@ -1,10 +1,15 @@
 //! Bounded, data-driven scenes. Resolve all references before exposing a game.
 //! Artwork and theme have no effect on the actions assigned to an entity.
 
+mod behavior;
 use crate::{EPS, Outcome};
+pub use behavior::BehaviorSnapshot;
 use serde::Serialize;
 use std::collections::BTreeMap;
-use weft_spec::{CountAction, CountGroup, SceneEntity, SceneRule, SceneSpec, TapAction};
+use weft_spec::{
+    BehaviorSpec, BehaviorTrigger, CountAction, CountGroup, SceneEntity, SceneRule, SceneSpec,
+    TapAction, input::TICKS_PER_SECOND,
+};
 
 const RADIUS: i32 = 44;
 
@@ -38,7 +43,7 @@ pub(crate) struct RuleObject<'a> {
 }
 
 fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
-    if spec.version != 2 || spec.behaviors.is_some() {
+    if spec.version != 2 {
         return Err("暂不支持此场景版本。".into());
     }
     check_entities(&spec.entities)?;
@@ -51,7 +56,13 @@ fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
             enabled: e.enabled,
         })
         .collect::<Vec<_>>();
-    RuleState::compile(&objects, &spec.rules, spec.time, None)
+    RuleState::compile(
+        &objects,
+        &spec.rules,
+        spec.time,
+        None,
+        spec.behaviors.as_ref(),
+    )
 }
 
 // The wire ID is the only persistent identity. Slots are local to a single
@@ -60,11 +71,7 @@ fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
 struct EntityIds(BTreeMap<String, usize>);
 
 pub(crate) fn validate_id(id: &str) -> Result<(), String> {
-    if !(1..=32).contains(&id.len())
-        || !id
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-    {
+    if !weft_rules::behavior::valid_id(id) {
         return Err("对象编号需由 1 到 32 位英文字母、数字、下划线或短横线组成。".into());
     }
     Ok(())
@@ -94,6 +101,7 @@ impl RuleState {
         rules: &[SceneRule],
         time: i32,
         group: Option<&CountGroup>,
+        behaviors: Option<&BehaviorSpec>,
     ) -> Result<Self, String> {
         if !(10..=120).contains(&time) {
             return Err("游戏时长需要在 10 到 120 秒之间。".into());
@@ -105,6 +113,59 @@ impl RuleState {
         for (i, e) in entities.iter().enumerate() {
             ids.insert(e.id, i)?;
         }
+        let mut states: Vec<_> = entities
+            .iter()
+            .map(|e| EntityState {
+                id: e.id.to_owned(),
+                visible: e.visible,
+                enabled: e.enabled,
+                active: false,
+            })
+            .collect();
+        let mut outcome = Outcome::Running;
+        let program = if let Some(spec) = behaviors {
+            if !rules.is_empty() || group.is_some() {
+                return Err("使用行为事件时请清空旧规则并移除第二组计数。".into());
+            }
+            weft_rules::behavior::validate(spec, entities.iter().map(|e| e.id))?;
+            let mut runtime = Box::new(behavior::Runtime::new(spec));
+            runtime.start(behavior::World {
+                ids: &ids,
+                entities: &mut states,
+                outcome: &mut outcome,
+            });
+            Program::Behavior(runtime)
+        } else {
+            Program::legacy(&ids, entities, rules, group)?
+        };
+        Ok(Self {
+            ids,
+            entities: states,
+            program,
+            deadline: time.into(),
+            time: 0.,
+            outcome,
+        })
+    }
+}
+
+enum Program {
+    Legacy {
+        taps: Vec<(TapAction, bool)>,
+        primary: Counter,
+        secondary: Option<Counter>,
+        exit: usize,
+    },
+    Behavior(Box<behavior::Runtime>),
+}
+
+impl Program {
+    fn legacy(
+        ids: &EntityIds,
+        entities: &[RuleObject<'_>],
+        rules: &[SceneRule],
+        group: Option<&CountGroup>,
+    ) -> Result<Self, String> {
         if rules.len() > 13 {
             return Err("场景最多支持 12 条点击规则和一条计数规则。".into());
         }
@@ -170,27 +231,11 @@ impl RuleState {
                 return Err(format!("对象 {} 需要在开局时可见并可点击。", e.id));
             }
         }
-        Ok(Self {
-            ids,
-            entities: entities
-                .iter()
-                .zip(taps)
-                .zip(in_secondary)
-                .map(|((e, action), secondary)| EntityState {
-                    secondary,
-                    id: e.id.to_owned(),
-                    visible: e.visible,
-                    enabled: e.enabled,
-                    active: false,
-                    action,
-                })
-                .collect(),
+        Ok(Self::Legacy {
+            taps: taps.into_iter().zip(in_secondary).collect(),
             primary,
             secondary,
             exit,
-            deadline: time.into(),
-            time: 0.,
-            outcome: Outcome::Running,
         })
     }
 }
@@ -205,10 +250,6 @@ pub struct EntityState {
     pub visible: bool,
     pub enabled: bool,
     pub active: bool,
-    #[serde(skip)]
-    action: TapAction,
-    #[serde(skip)]
-    secondary: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -218,6 +259,8 @@ pub struct SceneSnapshot<'a> {
     pub count: i32,
     #[serde(rename = "secondaryCount", skip_serializing_if = "Option::is_none")]
     pub secondary_count: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub behaviors: Option<&'a BehaviorSnapshot>,
     pub outcome: Outcome,
 }
 
@@ -260,9 +303,7 @@ pub(crate) struct RuleState {
     ids: EntityIds,
     entities: Vec<EntityState>,
     deadline: f64,
-    primary: Counter,
-    secondary: Option<Counter>,
-    exit: usize,
+    program: Program,
     time: f64,
     outcome: Outcome,
 }
@@ -321,22 +362,44 @@ impl RuleState {
     }
 
     pub(crate) fn snapshot(&self) -> SceneSnapshot<'_> {
+        let (count, secondary_count, behaviors) = match &self.program {
+            Program::Legacy {
+                primary, secondary, ..
+            } => (primary.count, secondary.as_ref().map(|c| c.count), None),
+            Program::Behavior(runtime) => (runtime.count(), None, Some(&runtime.state)),
+        };
         SceneSnapshot {
             entities: &self.entities,
             time: self.time,
-            count: self.primary.count,
-            secondary_count: self.secondary.as_ref().map(|c| c.count),
+            count,
+            secondary_count,
+            behaviors,
             outcome: self.outcome,
         }
     }
 
-    /// Resolve inputs for a tick before advancing the clock. This scene has
-    /// no motion to substep, so consume the entire elapsed interval.
+    /// Direct step callers may supply fractional or multi-tick intervals.
+    /// Advance whole behavior ticks after input, before the global deadline.
     pub(crate) fn step(&mut self, dt: f64) {
         if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0. {
             return;
         }
-        self.time += dt;
+        self.time = (self.time + dt).min(self.deadline);
+        if let Program::Behavior(runtime) = &mut self.program {
+            let hz = f64::from(TICKS_PER_SECOND);
+            let ticks = ((self.time + EPS) * hz).floor() as u32;
+            while runtime.ticks < ticks {
+                runtime.tick(behavior::World {
+                    ids: &self.ids,
+                    entities: &mut self.entities,
+                    outcome: &mut self.outcome,
+                });
+                if self.outcome != Outcome::Running {
+                    self.time = f64::from(runtime.ticks) / hz;
+                    return;
+                }
+            }
+        }
         if self.time + EPS >= self.deadline {
             self.time = self.deadline;
             self.outcome = Outcome::Lost;
@@ -344,9 +407,9 @@ impl RuleState {
     }
 
     // Called exactly once for a tick which began in Running. An interaction
-    // may have won during this tick, in which case time still advances.
+    // may have ended play during this tick, in which case time still advances.
     pub(crate) fn finish_tick(&mut self) {
-        if self.outcome == Outcome::Won {
+        if self.outcome != Outcome::Running {
             self.time = (self.time + crate::fixed::STEP).min(self.deadline);
         } else {
             self.step(crate::fixed::STEP);
@@ -365,7 +428,27 @@ impl RuleState {
         if !entity.visible || !entity.enabled {
             return false;
         }
-        match entity.action {
+        let (action, in_secondary, primary, secondary, exit) = match &mut self.program {
+            Program::Behavior(runtime) => {
+                return runtime.dispatch(
+                    BehaviorTrigger::Interact {
+                        entity: id.to_owned(),
+                    },
+                    &mut behavior::World {
+                        ids: &self.ids,
+                        entities: &mut self.entities,
+                        outcome: &mut self.outcome,
+                    },
+                );
+            }
+            Program::Legacy {
+                taps,
+                primary,
+                secondary,
+                exit,
+            } => (taps[slot].0, taps[slot].1, primary, secondary, *exit),
+        };
+        match action {
             TapAction::Take => entity.visible = false,
             TapAction::Light => entity.active = true,
             TapAction::Win => {
@@ -374,16 +457,13 @@ impl RuleState {
             }
         }
         entity.enabled = false;
-        if entity.secondary {
-            self.secondary
-                .as_mut()
-                .expect("validated secondary group")
-                .count += 1;
+        if in_secondary {
+            secondary.as_mut().expect("validated secondary group").count += 1;
         } else {
-            self.primary.count += 1;
+            primary.count += 1;
         }
-        if self.primary.reached() && self.secondary.as_ref().is_none_or(Counter::reached) {
-            let exit = &mut self.entities[self.exit];
+        if primary.reached() && secondary.as_ref().is_none_or(Counter::reached) {
+            let exit = &mut self.entities[exit];
             exit.visible = true;
             exit.enabled = true;
             exit.active = true;
@@ -505,7 +585,7 @@ mod tests {
             ["item-2", "item-1", "item-3"],
         ] {
             let mut state =
-                RuleState::compile(&entities, &spec.rules, spec.time, Some(&group)).unwrap();
+                RuleState::compile(&entities, &spec.rules, spec.time, Some(&group), None).unwrap();
             for id in order {
                 assert!(state.interact(id));
                 assert!(!state.interact(id));

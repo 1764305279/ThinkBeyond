@@ -114,9 +114,6 @@ pub fn upgrade(cfg: &Scene3dSpec) -> Result<Scene3dSpec, String> {
 }
 
 fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
-    if cfg.behaviors.is_some() {
-        return Err("暂不支持此行为版本。".into());
-    }
     let wall = Wall::compile(cfg)?;
     for key in cfg.resources() {
         crate::model::validate_ref(key)?;
@@ -133,7 +130,13 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
             enabled: e.enabled,
         })
         .collect::<Vec<_>>();
-    let state = RuleState::compile(&objects, &cfg.rules, cfg.time, cfg.secondary.as_ref())?;
+    let state = RuleState::compile(
+        &objects,
+        &cfg.rules,
+        cfg.time,
+        cfg.secondary.as_ref(),
+        cfg.behaviors.as_ref(),
+    )?;
     for (i, e) in cfg.entities.iter().enumerate() {
         if !matches!(e.model.id.as_str(), "door" | "boat" | "key" | "beacon") {
             return Err(format!("资源 {} 不能用于互动对象。", e.model.id));

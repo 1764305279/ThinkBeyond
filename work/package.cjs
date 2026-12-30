@@ -49,6 +49,8 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   add('crates/weft-engine/src/run/replay.rs')
+  add('crates/weft-engine/src/scene/behavior.rs')
+  add('crates/weft-engine/tests/fixtures/rescue.json')
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole))\.webp$/)
   add('work/art/ThinkBeyond.svg')
