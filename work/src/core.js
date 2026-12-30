@@ -36,7 +36,7 @@ const modes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝'}
 const items={star:'星星',gem:'宝石',light:'萤火虫',mail:'信封'}
 const names={sky:'云端信使',neon:'霓虹疾驰',wood:'萤火小径',sea:'深蓝回声'}
 const speeds=['','舒缓','标准','快速']
-const defaults={theme:'sky',mode:'collect',time:45,target:10,lives:3,speed:2,item:'star'}
+const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
 const desc=c=> c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
@@ -48,60 +48,16 @@ const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target
 function diff(a,b){
   return Object.keys(labels).filter(k=>a[k]!==b[k]&&(b.mode!=='avoid'||!['item','target'].includes(k)))
 }
-const tips='试试“森林里点击 8 只萤火虫”或“改成霓虹城市，躲避 30 秒”。'
 function explain(c,old){
  let d=old?diff(old,c):[]
  if(!old||d.length>3)return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
  return d.map(k=>labels[k]+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
 }
 function decode(text,old=defaults,forced=''){
- const c={...old}
- let q=text.toLowerCase().replace(/\s/g,'').replace(/[０-９]/g,v=>v.charCodeAt(0)-65296)
- q=q.replace(/(?:做|制作|生成|来|想要|设计|创建|开发|弄|打造|玩|要)(?:一|1)个/g,'').replace(/(?:从|把|将)([^，。；、,]{1,16}?)(?:替换成|换为|换成|改成|改为|变成|调到|修改为|改到)/g,(_,s)=>s.match(/^(目标|时间|时长|生命|数量|限时|速度)/)?.[1]||'')
- q=q.replace(/[零一二两三四五六七八九十百]+(?=秒|分钟|个|只|封|颗|条|次|点生命|条命|命|枚|分钟)/g,s=>{
-   const n=t=>t==='两'?2:Math.max('零一二三四五六七八九'.indexOf(t),0)
-   if(s.includes('百')||s.length>3)return '999'
-   let [a,b]=s.split('十');return b===undefined?n(a):(a?n(a):1)*10+n(b)
- })
- let hits=0
- const set=(k,v)=>{c[k]=v;hits++}
- if(/赛博|霓虹|城市|都市|夜晚|夜景|夜空|neon/.test(q))set('theme','neon')
- else if(/海底|深海|水下|海洋|潜水|鲸|大海|海中(?!.*云海)|ocean/.test(q)&&!q.includes('云海'))set('theme','sea')
- else if(/森林|树林|林间|丛林|草地|萤火|forest/.test(q))set('theme','wood')
- else if(/云|天空|天际|飞岛|灯塔|白天|sky/.test(q))set('theme','sky')
- if(/萤火|萤光/.test(q))set('item','light')
- else if(/钻石|宝石|水晶/.test(q))set('item','gem')
- else if(/信封|封信|邮件|信件/.test(q))set('item','mail')
- else if(/星|star/.test(q))set('item','star')
- if(/点选|点击|点亮|点按|寻宝|tap/.test(q))set('mode','tap')
- else if(/躲避挑战|躲避游戏|生存|坚持|存活|只躲|活过|撑过|avoid/.test(q)&&!/收集|搜集/.test(q))set('mode','avoid')
- else if(/收集|搜集|接住|拾取|吃到|飞行|飞机|collect/.test(q))set('mode','collect')
- else if(/躲|避开|闪避/.test(q))set('mode','avoid')
- if(forced)c.mode=forced
- if(/慢一点|减速|减慢|速度降低|慢点/.test(q))set('speed',Math.max(1,c.speed-1))
- else if(/快一点|加速|加快|速度提高|快点/.test(q))set('speed',Math.min(3,c.speed+1))
- else if(/简单|舒缓|慢|轻松|容易|休闲|降低难度/.test(q))set('speed',1)
- else if(/快速|困难|快|极速|高难|更难/.test(q))set('speed',3)
- else if(/中等|标准|正常/.test(q))set('speed',2)
- const last=re=>Array.from(q.matchAll(re)).at(-1)
- const life=last(/(-?\d+)(?:条命|条生命|点生命|次机会|命)/g)||q.match(/(?:生命值?|血量|命数)(?:增加到|调为|为|改成|改为|设为|设成|到)?(-?\d+)/)
- const tm=last(/(-?\d+)(秒|分钟|s\b)/g)||q.match(/(?:限时|时间)(?:调为|设为|改为|为)?(-?\d+)/)
- const num=last(/(-?\d+)(?:个(?!游戏|玩法|场景|世界)|颗|只|枚|封|星|宝石|水晶)/g)||q.match(/(?:收集|数量|目标|点击)(?:改为|改成|设为|变成|为)?(-?\d+)(?![\d秒条分])/)
- if(life)set('lives',/(?:加|增加|额外给|多给|再给)\d+(?:条命|条生命|点生命|命)/.test(q)?old.lives+(+life[1]):/(?:减|减少|扣掉)\d+(?:条命|条生命|点生命|命)/.test(q)?old.lives-(+life[1]):+life[1])
- if(tm){const delta=+tm[1]*(tm[2]==='分钟'?60:1)
- set('time',/(?:增加|延长|加)\d+(秒|分钟)/.test(q)?old.time+delta:/(?:缩短|减少|减)\d+(秒|分钟)/.test(q)?old.time-delta:delta)}
- if(num)set('target',+num[1])
- if(!hits)return {error:'这条描述还无法用本地模板实现。'+tips}
- if(/多人|联网|联机|3d|射击|建造|跑酷|回合制|角色扮演|益智|消除|跳跃|跳台|闯关|太空|赛车|对战|攻击|打怪|音效|配乐|音乐|主角换|换成猫|小猫|小狗|皮肤|关卡|boss|鼠标速度|无敌|无限|不要|取消|移除|禁止|没有|去掉|删掉|别改|保持.*不变|\d+\.\d+/.test(q))return {error:'描述中含有当前演示还不支持的玩法、素材或限制。请使用下方示例或直接调节参数。'}
- return {cfg:c,error:validate(c)}
+ return weft.decode(text,old,forced)
 }
 function validate(c){
- if(c.time<10||c.time>120)return '游戏时长需要在 10 到 120 秒之间。'
- if(c.lives<1||c.lives>9)return '生命数请设为 1 到 9 条。'
- if(c.mode!=='avoid'&&(c.target<1||c.target>50))return '收集数量请设为 1 到 50。'
- const cap=Math.floor((c.time-3)*(c.mode==='tap'?1.3:.75))
- if(c.mode!=='avoid'&&c.target>cap)return `时间太短。请增加时长，或将目标降至 ${cap} 个以内。`
- return ''
+ return weft.validate(c)
 }
 const seeds=[
  ['sky','collect','星屿邮差','阿洛',1,12840,86,'驾驶纸飞机，穿过落日的云海。把散落的星光送回远处的灯塔。',45,10,'star',2,true],
