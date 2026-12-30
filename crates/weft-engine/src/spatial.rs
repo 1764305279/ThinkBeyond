@@ -126,6 +126,7 @@ pub struct SpatialGame {
     tick: u32,
     remainder: f64,
     pending: bool,
+    stage_cache: std::cell::RefCell<Frame>,
 }
 
 impl SpatialGame {
@@ -141,12 +142,16 @@ impl SpatialGame {
             tick: 0,
             remainder: 0.,
             pending: false,
+            stage_cache: std::cell::RefCell::default(),
         })
     }
 
     pub fn install(&mut self, key: &ModelRef, model: Model) -> Result<(), String> {
         if !self.cfg.resources().any(|r| r == key) {
             return Err(format!("资源 {} 未被此场景引用。", key.id));
+        }
+        if key == &self.cfg.stage {
+            self.stage_cache = std::cell::RefCell::default();
         }
         self.models.insert(key.id.clone(), model);
         Ok(())
@@ -274,6 +279,29 @@ impl SpatialGame {
             pitch: 0.93,
             yaw: 0.,
         };
+        // Revision 1 has a fixed camera and exactly one immutable stage.
+        // Keep a single size per game and discard it with the model on free.
+        let mut stage = self.stage_cache.borrow_mut();
+        if stage.size() != frame.size() {
+            let key = &self.cfg.stage;
+            let model = self
+                .models
+                .get(&key.id)
+                .ok_or_else(|| format!("资源 {} 尚未加载。", key.id))?;
+            frame.draw(
+                model,
+                camera,
+                Placement {
+                    position: [0.; 3],
+                    yaw: 0.,
+                    scale: 1.,
+                    lit: false,
+                },
+            );
+            stage.copy_from(frame);
+        } else {
+            frame.copy_from(&stage);
+        }
         let mut draw = |key: &ModelRef, position, yaw, lit| {
             let model = self
                 .models
@@ -291,7 +319,6 @@ impl SpatialGame {
             );
             Ok::<(), String>(())
         };
-        draw(&self.cfg.stage, [0.; 3], 0., false)?;
         draw(
             &self.cfg.marker,
             [CHECKPOINT[0], 0., CHECKPOINT[1]],

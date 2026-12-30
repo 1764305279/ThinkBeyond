@@ -39,6 +39,18 @@ fn rotate([x, y, z]: Vec3, (s, c): (f32, f32)) -> Vec3 {
 }
 
 impl Frame {
+    /// Copy depth as well as colour so dynamic objects stay behind static walls.
+    pub(crate) fn copy_from(&mut self, source: &Frame) {
+        self.width = source.width;
+        self.height = source.height;
+        self.pixels.clone_from(&source.pixels);
+        self.depth.clone_from(&source.depth);
+    }
+
+    pub(crate) fn size(&self) -> (usize, usize) {
+        (self.width, self.height)
+    }
+
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
     }
