@@ -114,6 +114,10 @@ async function load() {
   const main = $('main')
   if (!main) return
   main.setAttribute('aria-busy','true')
+  // The old rows remain visible until the response replaces them. Keep navigation available.
+  if (main.querySelector('#search')) {
+    main.querySelectorAll('button,input,select').forEach(control=>control.disabled=true)
+  }
   try {
     const fetchPage = k=>api('admin/'+k)
     const result = page === 'overview' ? await Promise.all([fetchPage('overview?days='+period),fetchPage('jobs?size=6'),fetchPage('models'),fetchPage('settings')]) :
@@ -132,7 +136,9 @@ async function load() {
     if (chart) draw()
   } catch(e) {
     if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
-  } finally {main.removeAttribute('aria-busy')}
+  } finally {
+    if (t === ticket) main.removeAttribute('aria-busy')
+  }
 }
 function overview() {
   const [{totals:m,users,trend,ranking},recent,catalog,settings] = data

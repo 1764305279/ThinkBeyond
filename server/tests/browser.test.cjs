@@ -115,6 +115,41 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
   await p.waitForSelector('#access')
 })
 
+test('admin cannot export or page through old rows while a filter is loading', async t=>{
+  const {ctx,url}=await setup(t,{demo:true})
+  const p=await ctx.newPage()
+  await p.goto(url+'/admin#jobs')
+  await p.click('#access button')
+  await p.click('[data-do=page][data-id="2"]')
+  await p.waitForSelector('.pager:has-text("2 /")')
+
+  const pending=Promise.withResolvers()
+  await p.route('**/api/admin/jobs?*',async route=>{
+    await pending.promise
+    await route.continue()
+  },{times:1})
+  try {
+    await p.selectOption('#search [name=filter]','failed')
+    const [request]=await Promise.all([p.waitForRequest('**/api/admin/jobs?*'),p.click('#search .primary')])
+    const params=new URL(request.url()).searchParams
+    assert.equal(params.get('page'),'1')
+    assert.equal(params.get('filter'),'failed')
+    assert.equal(await p.locator('[data-do=csv]').isDisabled(),true)
+    assert.equal(await p.locator('.pager button:enabled').count(),0)
+    assert.equal(await p.locator('[data-do=detail]:enabled').count(),0)
+  } finally { pending.resolve() }
+  await p.waitForSelector('.pager:has-text("1 /")')
+  assert.equal(await p.locator('#search [name=filter]').inputValue(),'failed')
+  assert.ok(await p.locator('tbody tr').count()>0)
+  assert.equal(await p.locator('tbody tr:not(:has(.pill.bad))').count(),0)
+  const [download]=await Promise.all([p.waitForEvent('download'),click(p,'csv')])
+  assert.ok(download.suggestedFilename().endsWith('-1.csv'))
+  await p.click('nav a[href="#ledger"]')
+  await p.waitForSelector('main h1:has-text("积分流水")')
+  assert.equal(await p.locator('#search [name=filter]').inputValue(),'')
+  assert.equal(await p.locator('.pager button').first().isDisabled(),true)
+})
+
 test('creator chooses model through login, updates and remixes with server prices, gets a clean export',async t=>{
   const {ctx,url,store}=await setup(t,{demo:true})
   const p=await ctx.newPage()
