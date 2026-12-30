@@ -57,11 +57,12 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput,swipeToBrowse=false){
+function mountGame(c,title,ui,onStart,onInput,feedView=null){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
  const portrait=board.classList.contains('phoneBoard')
  const [worldW,worldH]=portrait?[540,960]:[960,540]
+ let view={width:worldW,height:worldH}
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
@@ -169,14 +170,20 @@ function mountGame(c,title,ui,onStart,onInput,swipeToBrowse=false){
  function resize(){
   // Rotating during a touch drag invalidates its mapping to the game surface.
   if(drag?.type==='touch'&&drag.portrait!==(innerHeight>=innerWidth))pause()
-  const cssWidth=canvas.getBoundingClientRect().width
-  const longEdge=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/(portrait?9:16))))
-  const width=longEdge*worldW/960
-  if(canvas.width!==width||canvas.height!==longEdge*worldH/960){
-   canvas.width=width;canvas.height=longEdge*worldH/960
-   x.setTransform(width/worldW,0,0,width/worldW,0,0)
-   paint()
-  }
+  const rect=canvas.getBoundingClientRect()
+  if(!rect.width||!rect.height)return
+  const next=feedView?feedView(rect):view
+  const span=Math.max(next.width,next.height)
+  const cssEdge=feedView?Math.max(rect.width,rect.height):rect.width*(portrait?16/9:1)
+  const longEdge=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssEdge*devicePixelRatio/16)))
+  const width=Math.round(longEdge*next.width/span),height=Math.round(longEdge*next.height/span)
+  if(canvas.width===width&&canvas.height===height&&next.width===view.width&&next.height===view.height)return
+  view=next
+  canvas.width=width;canvas.height=height
+  // Center the Rust world in the view. The background extends under the controls.
+  x.setTransform(width/view.width,0,0,height/view.height,0,0)
+  x.translate((view.width-worldW)/2,(view.height-worldH)/2)
+  paint()
  }
  // The cover is decorative. Starting a game replaces it with a Rust snapshot.
  const cover=tap
@@ -220,14 +227,15 @@ function mountGame(c,title,ui,onStart,onInput,swipeToBrowse=false){
  }
  function paint(){
   const {player:p,objects,time:t,inv}=state
+  const left=(worldW-view.width)/2,top=(worldH-view.height)/2
   if(texture){
-   const scale=Math.max(worldW/texture.width,worldH/texture.height)
+   const scale=Math.max(view.width/texture.width,view.height/texture.height)
    const w=texture.width*scale,h=texture.height*scale
    x.drawImage(texture,(worldW-w)/2,(worldH-h)/2,w,h)
-  }else x.clearRect(0,0,worldW,worldH)
+  }else x.clearRect(left,top,view.width,view.height)
+  x.fillStyle='#0514361c';x.fillRect(left,top,view.width,view.height)
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
-  x.fillStyle='#0514361c';x.fillRect(0,0,worldW,worldH)
   if(scene)paintScene(x,c,state,reduce)
   if(!tap){
    x.save()
@@ -332,7 +340,8 @@ function mountGame(c,title,ui,onStart,onInput,swipeToBrowse=false){
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
-   return {x:(e.clientX-r.left)*worldW/r.width,y:(e.clientY-r.top)*worldH/r.height}
+   return {x:worldW/2+((e.clientX-r.left)/r.width-.5)*view.width,
+           y:worldH/2+((e.clientY-r.top)/r.height-.5)*view.height}
  }
  function tapAt(e){
   const {x,y}=point(e)
@@ -347,7 +356,7 @@ function mountGame(c,title,ui,onStart,onInput,swipeToBrowse=false){
    if(status!=='run')return
    if(tap){
     // On a swipeable tap game, resolve only a stationary release as a tap.
-    if(!swipeToBrowse)return tapAt(e)
+    if(!feedView)return tapAt(e)
     pendingTap=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
     if(pendingTap)canvas.setPointerCapture(e.pointerId)
    }

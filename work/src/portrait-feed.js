@@ -27,40 +27,45 @@ const phoneFeed=(()=>{
   </div>`
  }
  function open(id){
+  window.ThinkBeyondPlayer?.setImmersive(true)
   try{list=[...saved(),...demos]}
   catch{list=demos;toast('暂时无法读取已发布作品，先看看内置游戏。')}
   index=id?Math.max(0,list.findIndex(r=>key(r)===id)):0
   show()
+ }
+ // Keep the 540 × 960 world undistorted. A tap can reach within 19 world
+ // units of either end (64 minus the 45 hit radius). Only add room if the
+ // 44px controls and their 8px inset would cover that range.
+ function feedView({width,height}){
+  const edge=Math.min(52,height/4)
+  const scale=Math.min(width/540,(height-2*edge)/(960-2*19))
+  return {width:width/scale,height:height/scale}
  }
  function show(direction=0){
   game?.destroy()
   currentRelease=null
   const r=list[index]
   const root=$('#app')
-  root.innerHTML=`<main class="phoneFeed" style="--cover:url(${art[r.cfg.theme]})">
-   <div class="feedTop">${ib('lobby','back','返回游戏列表')}<b>竖屏游戏</b>
-    <span class="feedCounter">${index+1} / ${list.length}</span>
-    <div class="push"></div>${ib('importPortrait','plus','导入竖屏稿')}
-   </div>
-   <div class="feedSheet">
-    ${board(r.cfg,false,true)}
-    <div class="swipeZone">
-     <div class="feedCredit" aria-live="polite"><b>${esc(r.title)}</b>
-      <small>${esc(r.author)} · v${r.v} · ${modeName(r.cfg)}</small>
-     </div>
-     <div class="feedNav">${ib('prevPortrait','up','上一款')}${ib('nextPortrait','down','下一款')}</div>
-     <div class="swipeHint">${icon('up',15)} 在这里上下滑动换游戏</div>
+  root.innerHTML=`<main class="phoneFeed">${board(r.cfg,false,true)}</main>`
+  const sheet=$('.phoneBoard'),tap=r.cfg.mode==='tap'
+  sheet.insertAdjacentHTML('beforeend',`
+   <div class="feedTools">${ib('lobby','back','返回游戏列表')}${ib('importPortrait','plus','导入竖屏稿')}</div>
+   <div class="swipeZone${tap?'':' dragGrip'}">
+    <div class="feedInfo">
+     <div class="feedCredit" aria-live="polite">${esc(r.author)} · v${r.v}</div>
+     <div class="swipeHint">${icon('up',14)}${tap?'上下滑动换游戏':'从底部滑动换游戏'}</div>
     </div>
-   </div>
-  </main>`
-  const sheet=$('.feedSheet')
+    <div class="feedNav">${ib('prevPortrait','up','上一款')}
+     <span class="feedCounter">${index+1} / ${list.length}</span>
+     ${ib('nextPortrait','down','下一款')}</div>
+   </div>`)
   if(direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    sheet.animate([{transform:'translateY('+direction*45+'%)',opacity:.5},{transform:'translateY(0)',opacity:1}],
     {duration:240,easing:'cubic-bezier(.2,.75,.25,1)'})
   }
-  mountGame(r.cfg,r.title,{...r.ui,display:'inline'},null,null,true)
+  mountGame(r.cfg,r.title,{...r.ui,display:'inline'},null,null,feedView)
   game.enter()
-  swipes(sheet,r.cfg.mode==='tap')
+  swipes(sheet,tap)
  }
  function move(delta){
   if(!active()||$('#dialog').open)return
@@ -78,7 +83,7 @@ const phoneFeed=(()=>{
    if(!e.isPrimary){reset();return}
    if(e.button!==0||e.target.closest('button,input,select')||$('#dialog').open)return
    const running=e.target.closest('[data-state=run]')
-   if(running&&!tap)return
+   if(running&&!tap&&!e.target.closest('.dragGrip'))return
    start={id:e.pointerId,x:e.clientX,y:e.clientY}
    if(!running||e.target.id!=='surface')sheet.setPointerCapture(e.pointerId)
   }

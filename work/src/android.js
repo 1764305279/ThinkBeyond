@@ -3,6 +3,7 @@ const screen='player'
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 let currentRelease=null
 function lobby(){
+ window.ThinkBeyondPlayer?.setImmersive(false)
  game?.destroy()
  game=null
  currentRelease=null

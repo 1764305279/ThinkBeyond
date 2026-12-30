@@ -17,10 +17,16 @@ async function inputFile(page,button,buffer,name='test.tbportrait'){
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click(action(button))])
   await chooser.setFiles({name,mimeType:'application/octet-stream',buffer})
 }
-async function tapTarget(page){
+async function firstTarget(page){
   const r=await page.locator('#surface').boundingBox()
-  assert.ok(Math.abs(r.width/r.height-9/16)<.002,'canvas has a 9:16 playfield')
-  await page.mouse.click(r.x+280*r.width/540,r.y+670*r.height/960)
+  // On tall phones the 540 × 960 Rust world is centered at full width.
+  return {x:r.x+280*r.width/540,y:r.y+r.height/2+(670-480)*r.width/540}
+}
+async function fillsViewport(p){
+  const r=await p.locator('#surface').boundingBox()
+  assert.deepEqual(r,{x:0,y:0,...p.viewportSize()},'the entire viewport belongs to the canvas')
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+    document.documentElement.scrollHeight<=innerHeight))
 }
 async function swipe(p,delta,selector='.phoneBoard'){
   const r=await p.locator(selector).boundingBox()
@@ -31,8 +37,7 @@ async function swipe(p,delta,selector='.phoneBoard'){
   await p.mouse.up()
 }
 async function touchSwipe(p,dy,cancel=false){
-  const r=await p.locator('#surface').boundingBox()
-  const x=r.x+280*r.width/540,y=r.y+670*r.height/960
+  const {x,y}=await firstTarget(p)
   const session=await p.context().newCDPSession(p)
   const touch=(type,offset)=>session.send('Input.dispatchTouchEvent',{
     type,touchPoints:offset==null?[]:[{x,y:y+offset,id:1}]
@@ -74,7 +79,10 @@ test('only the phone app can publish a portrait draft, including after PC backup
   assert.match(await pc.innerText('#dialog'),/先试玩/)
   await pc.click(action('tryRevision'))
   await pc.waitForSelector('#playWindow [data-state=run]')
-  await tapTarget(pc)
+  const preview=await pc.locator('#surface').boundingBox()
+  assert.ok(Math.abs(preview.width/preview.height-9/16)<.002,'PC keeps the 9:16 preview')
+  const target=await firstTarget(pc)
+  await pc.mouse.click(target.x,target.y)
   await pc.waitForSelector('#board[data-state=run] #score')
   assert.match(await pc.innerText('#score'),/^1 *\//)
   await pc.click(action('exitGame'))
@@ -132,9 +140,11 @@ test('only the phone app can publish a portrait draft, including after PC backup
   await phone.reload()
   await phone.click(action('feed'))
   await ready(phone)
-  assert.equal(await phone.innerText('.feedCredit b'),data.title)
+  assert.equal(await phone.innerText('.intro h2'),data.title)
   await run(phone)
-  await tapTarget(phone)
+  await fillsViewport(phone)
+  const hit=await firstTarget(phone)
+  await phone.touchscreen.tap(hit.x,hit.y)
   assert.match(await phone.innerText('#score'),/^1 *\//)
   await phone.evaluate(()=>androidBack())
   await inputFile(phone,'importPortrait',buffer)
@@ -156,12 +166,19 @@ test('swipe vertically between single active games, keep drag input and pause sa
   await p.click(action('feed'))
   await ready(p)
   await shot(p,'portrait-feed')
+  await fillsViewport(p)
   await swipe(p,-20)
   assert.equal(await p.innerText('.feedCounter'),'1 / 4')
   await swipe(p,-150)
   await ready(p)
   assert.equal(await p.innerText('.feedCounter'),'2 / 4')
   await run(p)
+  await fillsViewport(p)
+  for(const selector of ['.feedCredit','.feedNav','.swipeHint','.feedCounter',action('importPortrait')]){
+    assert.equal(await p.locator(selector).isVisible(),false,selector+' stays out of play')
+  }
+  const grip=await p.locator('.swipeZone').boundingBox()
+  assert.ok(grip.width<=130&&grip.height>=44&&grip.height<=52,'small dedicated swipe target')
   await swipe(p,-125,'#surface')
   assert.equal(await p.innerText('.feedCounter'),'2 / 4')
   await p.click(action('settings'))
@@ -177,8 +194,8 @@ test('swipe vertically between single active games, keep drag input and pause sa
   await p.click(action('prevPortrait'))
   await ready(p)
   await run(p)
-  const rect=await p.locator('#surface').boundingBox()
-  await p.touchscreen.tap(rect.x+280*rect.width/540,rect.y+670*rect.height/960)
+  const {x,y}=await firstTarget(p)
+  await p.touchscreen.tap(x,y)
   assert.match(await p.innerText('#score'),/^1 *\//)
   await shot(p,'portrait-play')
   await touchSwipe(p,-115,true)
@@ -189,6 +206,7 @@ test('swipe vertically between single active games, keep drag input and pause sa
   await run(p)
   await touchSwipe(p,-125)
   assert.equal(await p.innerText('.feedCounter'),'2 / 4')
+  await p.click(action('pause'))
   await p.click(action('prevPortrait'))
   await ready(p)
   await run(p)
@@ -201,13 +219,45 @@ test('swipe vertically between single active games, keep drag input and pause sa
   assert.equal(await p.locator('#surface').count(),1)
   for(const [width,height] of [[320,568],[430,932],[768,1024],[844,390]]){
     await p.setViewportSize({width,height})
-    const box=await p.locator('#surface').boundingBox()
-    assert.ok(box.width>0&&Math.abs(box.width/box.height-9/16)<.002)
-    assert.ok(box.y>=0&&box.y+box.height<=height+1)
+    await fillsViewport(p)
     assert.ok(await p.locator(action('nextPortrait')).isVisible())
-    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await run(p)
+    await fillsViewport(p)
+    await p.click(action('pause'))
+    await fillsViewport(p)
+    await p.click(action('restart'))
+    await p.click(action('pause'))
   }
   assert.equal(await p.evaluate(()=>androidBack()),true)
   assert.equal(await p.locator('#board').count(),0)
   assert.deepEqual(errors,[])
+})
+test('the Android host enters immersive mode for the feed only and restores it on exit',async t=>{
+  const b=await browser()
+  t.after(()=>b.close())
+  const p=await b.newPage({viewport:{width:412,height:915},hasTouch:true,isMobile:true,reducedMotion:'reduce'})
+  await p.addInitScript(()=>{
+    window.ThinkBeyondPlayer={setImmersive(enabled){window.immersive=enabled}}
+  })
+  await openAndroid(p)
+  await p.click(action('feed'))
+  await ready(p)
+  assert.equal(await p.evaluate(()=>window.immersive),true)
+  await run(p)
+  await p.click(action('settings'))
+  await p.selectOption('[name=resolution]','640')
+  await p.check('[name=showFps]')
+  assert.equal(await p.evaluate(()=>androidBack()),true)
+  assert.equal(await p.getAttribute('#board','data-state'),'pause')
+  await run(p)
+  await fillsViewport(p)
+  const {x,y}=await firstTarget(p)
+  await p.touchscreen.tap(x,y)
+  assert.match(await p.innerText('#score'),/^1 *\//)
+  await p.click(action('lobby'))
+  assert.equal(await p.evaluate(()=>window.immersive),false)
+  await p.locator(action('play')).first().click()
+  await ready(p)
+  assert.equal(await p.evaluate(()=>window.immersive),false)
+  assert.equal(await p.locator('.phoneFeed').count(),0)
 })

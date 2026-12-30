@@ -1,9 +1,14 @@
 package com.thinkbeyond.player;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import java.io.IOException;
 
@@ -12,15 +17,27 @@ public final class MainActivity extends Activity {
     private static final int PICK = 31;
     private WebView view;
     private ValueCallback<Uri[]> selected;
+    private boolean immersive;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
-        setContentView(view);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(view);
+        setContentView(frame);
         view.setBackgroundColor(0xff0c111c);
-        view.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
+            int left = insets.getSystemWindowInsetLeft(), top = insets.getSystemWindowInsetTop();
+            int right = insets.getSystemWindowInsetRight(), bottom = insets.getSystemWindowInsetBottom();
+            // Hidden system bars can leave a camera cutout over the controls.
+            if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                left = Math.max(left, cutout.getSafeInsetLeft());
+                top = Math.max(top, cutout.getSafeInsetTop());
+                right = Math.max(right, cutout.getSafeInsetRight());
+                bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+            }
+            v.setPadding(left, top, right, bottom);
             return insets;
         });
         WebSettings prefs = view.getSettings();
@@ -56,7 +73,41 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        // Only the packaged player document is served by the WebViewClient.
+        view.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void setImmersive(boolean enabled) {
+                view.post(() -> {
+                    if (isDestroyed() || immersive == enabled) return;
+                    immersive = enabled;
+                    applySystemBars();
+                });
+            }
+        }, "ThinkBeyondPlayer");
         view.loadUrl(PLAYER);
+    }
+
+    private void applySystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            if (immersive) {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.systemBars());
+            } else {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE);
+                bars.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(immersive
+                ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                : View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && immersive) applySystemBars();
     }
 
     private void finishPicker(Uri uri) {
