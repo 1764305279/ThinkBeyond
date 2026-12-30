@@ -29,6 +29,7 @@ item: star 星星、gem 宝石、mail 信封、light 萤火虫。speed 为 1 慢
 只允许以下七字段，示例 {"theme":"wood","mode":"tap","item":"light","time":30,"target":12,"lives":3,"speed":1}。`
 
 async function boundedJSON(response) {
+  check(response.body, '模型返回内容为空。', 502, 'format')
   const chunks = []
   let size = 0
   for await (const chunk of response.body) {
@@ -64,8 +65,10 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
           ...(model.channel === 'openai' ? {max_completion_tokens: 1024, store: false} : {max_tokens: 1024})
         })
       })
-      if (!response.ok) {
-        await response.body?.cancel()
+      if (!response.ok || response.status === 206) {
+        // A failed cleanup must not mask the status already returned by the provider.
+        try { await response.body?.cancel() } catch {}
+        if (response.status === 206) throw new Problem(502, '模型未返回完整规则。', 'format')
         if (response.status === 429) throw new Problem(503, '上游忙，请稍后重试。', 'limited')
         if ([401, 403].includes(response.status)) throw new Problem(503, '渠道授权异常，请联系管理员。', 'auth')
         throw new Problem(502, '模型服务暂不可用。', 'upstream')
@@ -73,7 +76,7 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       data = await boundedJSON(response)
       usage.input = tokens(data?.usage?.prompt_tokens)
       usage.output = tokens(data?.usage?.completion_tokens)
-      const choice = data?.choices?.[0]
+      const choice = Array.isArray(data?.choices) ? data.choices[0] : null
       check(!choice?.message?.refusal && choice?.finish_reason === 'stop' &&
         typeof choice.message?.content === 'string', '模型未返回完整规则。', 502, 'format')
       const cfg = JSON.parse(choice.message.content)
