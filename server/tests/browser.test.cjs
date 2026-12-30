@@ -173,6 +173,16 @@ test('creator chooses model through login, updates and remixes with server price
   await p.waitForSelector('.receipt:has-text("3 积分")')
   assert.equal(store.account(1).balance,117)
   await p.selectOption('.modelSelector','2')
+  const submitted=[]
+  p.on('request',req=>{if(req.url().endsWith('/generate'))submitted.push(req.method())})
+  for(const text of ['横版跳跃，收集星星','霓虹城市躲机关','森林双人闯关，60 秒过两关，5 条命']){
+    await p.fill('#say',text)
+    await press(p,'send')
+    await p.waitForSelector('#err:has-text("横版闯关使用本地规则")')
+    assert.equal(await p.evaluate(()=>project().versions.length),1)
+  }
+  assert.deepEqual(submitted,[])
+  assert.equal(store.account(1).balance,117)
   await p.fill('#say','点亮两座灯塔后出现救援船')
   await press(p,'send')
   await p.waitForSelector('#err:has-text("本次未提交任务")')

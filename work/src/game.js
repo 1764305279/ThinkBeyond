@@ -22,18 +22,52 @@ function sprite(k){
  return `<svg viewBox="0 0 ${w} ${a.length}" shape-rendering="crispEdges" class="sprite ${k}" aria-hidden="true">${palettes[k].map((color,i)=>`<path fill="${color}" d="${a.map((row,y)=>[...row].map((c,x)=>+c===i+1?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/>`).join('')}</svg>`
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
+const fishPosters=new Map()
+function fishBadge(c){
+ if(!fishPosters.has(c.theme)){
+  const poster=document.createElement('canvas')
+  poster.width=640;poster.height=360
+  const ctx=poster.getContext('2d')
+  ctx.scale(2/3,2/3)
+  fishKitchen(ctx,{w:960,h:540},c.theme)
+  const session=weft.newGame({...fishEdition.cfg,theme:c.theme},0)
+  try{
+   ctx.translate(480,283);ctx.scale(1.32,1.32);ctx.translate(-480,-283)
+   drawFish(ctx,session.snapshot().fish,0,{x:623,y:188})
+   fishCleaver(ctx,623,188,-.23,1,0)
+   fishPosters.set(c.theme,poster.toDataURL('image/webp',.88))
+  }finally{session.free()}
+ }
+ return `<img src="${fishPosters.get(c.theme)}" alt="" width="640" height="360" class="fishPoster">`
+}
+let bubblePoster
 function badgeArt(c){
  if(arcadeInfo[c.mode])return ''
+ if(c.mode==='bubble'){
+  if(!bubblePoster){
+   const canvas=document.createElement('canvas')
+   canvas.width=640;canvas.height=400
+   bubbleArt.paint(canvas,c)(null,false,1)
+   bubblePoster=canvas.toDataURL('image/webp',.92)
+  }
+  return '<img class="fishPoster" src="'+bubblePoster+'" alt="">'
+ }
+ if(c.mode==='chop')return fishBadge(c)
+ if(isPlatform(c.mode))return platformBadge(c)
  if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
- return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
+ if(c.mode==='bubble')return bubbleBoard(c)
+ if(c.mode==='chop')return fishBoard(c)
+ const platform=isPlatform(c.mode)
+ return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${platform?' platformBoard':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
  <div class="arena${isScene(c)||arcadeInfo[c.mode]?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
-  <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):arcadeInfo[c.mode]&&c.mode!=='snake'?icon('game',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">${arcadeInfo[c.mode]?'0 / '+c.target:'0'}</b></span>
+  <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):arcadeInfo[c.mode]&&c.mode!=='snake'?icon('game',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">${arcadeInfo[c.mode]?'0 / '+c.target:'0'}</b></span>
   ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
+  ${platform?'<span id="task" role="status"></span>':''}
   <span id="fps" hidden></span>
  </div>
  <div class="gameControls">
@@ -43,6 +77,7 @@ function board(c,studio=false){
  </div>
  ${isSpatial(c)?spatialPad():''}
  <div class="curtain" id="curtain"></div>
+ ${platform?platformDeck(c):''}
  </div></div>`
 }
 let game=null
@@ -60,10 +95,13 @@ function simulationClock(){
  }
 }
 function mountGame(c,title,ui,onStart,onInput){
+ if(c.mode==='bubble'){game=mountBubble(c,onStart,onInput);return}
+ if(c.mode==='chop'){game=mountFish(c,onStart,onInput);return}
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
+ const platform=isPlatform(c.mode)
  const scene=isScene(c),arcade=arcadeInfo[c.mode],avoid=c.mode==='avoid'
  const tap=scene||['tap','memory','mole','snake'].includes(c.mode)
  const target=scene?sceneGoal(c).value:c.target
@@ -75,6 +113,10 @@ function mountGame(c,title,ui,onStart,onInput){
  const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run'):null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
+ const focus=()=>canvas.focus({preventScroll:true})
+ const controls=platform?platformControls(c,()=>status==='run',focus,onInput):null
+ const updateStage=platform?platformHud(c):null
+ const updateSound=platform?platformSound(sound,focus):null
  const pauseButton=board.querySelector('[data-a=pause]')
  function setStatus(value){
   status=board.dataset.state=value
@@ -107,7 +149,7 @@ function mountGame(c,title,ui,onStart,onInput){
   const scene=new Image()
   scene.src=art[c.theme]
   const wait=reduce||design.loader==='off'?0:850
-  const animation=new Promise(resolve=>{loadingTimer=setTimeout(resolve,wait)})
+  const animation=wait?new Promise(resolve=>{loadingTimer=setTimeout(resolve,wait)}):Promise.resolve()
   const decoded=new Promise(resolve=>{
    decodeTimer=setTimeout(()=>resolve(false),6000)
    if(scene.decode)scene.decode().then(()=>resolve(true),()=>resolve(false))
@@ -162,6 +204,7 @@ function mountGame(c,title,ui,onStart,onInput){
   release()
   cancelLoading()
   state=coverState
+  if(platform)refresh()
   particles=[];shake=0
   setStatus('new')
   texture=null
@@ -182,7 +225,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const cover=tap
   ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
   : [[338,223,avoid],[476,173,avoid],[607,210,avoid],[716,322,true],[857,232,avoid]]
- const coverState={
+ const coverState=platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
@@ -190,6 +233,7 @@ function mountGame(c,title,ui,onStart,onInput){
  function clearInput(){
   keys.clear();pressed.clear();touch=null
   spatial?.reset()
+  controls?.clear()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -223,25 +267,31 @@ function mountGame(c,title,ui,onStart,onInput){
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
-  if(scene)paintScene(x,c,state,reduce)
+  if(platform)drawPlatform(x,c,state,reduce,drawSprite)
+  else if(scene)paintScene(x,c,state,reduce)
   else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite)
   else if(!tap){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  if(!scene&&!arcade)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(!scene&&!arcade&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
  function refresh(){
   const {time:t,count,hp}=state
-  score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  if(platform)updateStage(state.stage)
+  else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
   if(life)life.textContent=hp
   const preview=state.arcade?.preview
   time.textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'
  }
  function present(snapshot,dt=0,draw=true){
+  if(platform&&dt>0){
+   if(snapshot.stage.number!==state.stage.number){particles=[];sound.play('stage')}
+   else if(snapshot.stage.actors.some((a,i)=>a.vy<0&&state.stage.actors[i].vy>=0))sound.play('jump')
+  }
   state=snapshot
   shake=Math.max(0,shake-dt)
   for(const o of state.events||[]){
@@ -260,7 +310,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -288,7 +338,7 @@ function mountGame(c,title,ui,onStart,onInput){
    const dx=held('ArrowRight','d')-held('ArrowLeft','a')
    const dy=held('ArrowDown','s')-held('ArrowUp','w')
    pressed.clear()
-   present(session.step(dt,dx,dy,touch),dt,false)
+   present(controls?controls.step(session,dt):session.step(dt,dx,dy,touch),dt,false)
    return status==='run'
   }))return pause()
   if(draw&&status==='run'){refresh();paint()}
@@ -344,6 +394,7 @@ function mountGame(c,title,ui,onStart,onInput){
  canvas.onpointerdown=e=>{
    if(status!=='run')return
    if(spatial){spatial.act();return}
+   if(platform){focus();return}
    if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
@@ -374,13 +425,14 @@ function mountGame(c,title,ui,onStart,onInput){
    if(!e.repeat)status==='run'?pause():start()
    return
   }
+  if(controls)return controls.keydown(e)
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);touch=null
    if(c.mode==='snake'||c.mode==='bricks')pressed.add(e.key)
    if(c.mode==='snake'||(!tap&&(c.mode!=='bricks'||['a','d','ArrowLeft','ArrowRight'].includes(e.key))))onInput?.()
   }
  }
- const up=e=>keys.delete(e.key)
+ const up=e=>{keys.delete(e.key);controls?.keyup(e)}
  const blur=()=>{
   startWhenReady=false
   if(status==='run')pause()
@@ -397,9 +449,10 @@ function mountGame(c,title,ui,onStart,onInput){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
+ if(platform)refresh()
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
-  settings(){showPlayerSettings(design,sound,resize)},
+  settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
   restart(){
    if(status==='destroyed'||status==='loading')return
    if(texture)setStatus('over')

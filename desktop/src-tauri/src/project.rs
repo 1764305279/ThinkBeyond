@@ -191,6 +191,21 @@ mod tests {
     }
 
     #[test]
+    fn platform_revisions_keep_stage_counts_separate_from_classic_targets() {
+        let mut doc = sample();
+        for mode in ["jump", "traps", "duo"] {
+            doc["versions"][1]["mode"] = json!(mode);
+            doc["versions"][1]["target"] = json!(3);
+            assert_eq!(json!(decode(&doc).unwrap()), doc);
+            doc["versions"][1]["target"] = json!(4);
+            assert!(decode(&doc).is_err());
+        }
+        doc["versions"][1]["target"] = json!(3);
+        doc["versions"][1]["time"] = json!(29);
+        assert!(decode(&doc).is_err());
+    }
+
+    #[test]
     fn scenes_preserve_object_identity_and_validate_the_entire_history() {
         let mut doc = sample();
         doc["versions"][1] = json!({

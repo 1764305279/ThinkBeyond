@@ -2,13 +2,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::bubble::Input;
 use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
 use weft_engine::scene::{self, SceneGame};
 use weft_engine::spatial::{self, Intent, SpatialGame};
-use weft_spec::Scene3dSpec;
-use weft_spec::{GameSpec, Mode, SceneSpec};
-use weft_spec::{ModelRef, ModelView};
+use weft_spec::{GameSpec, Mode, ModelRef, ModelView, Scene3dSpec, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -82,6 +81,20 @@ enum Request {
         dx: i32,
         dy: i32,
         touch: Option<Point>,
+    },
+    BubbleStep {
+        id: u32,
+        dt: f64,
+        first: Input,
+        second: Option<Input>,
+    },
+    PlatformStep {
+        id: u32,
+        dt: f64,
+        dx: i32,
+        jump: bool,
+        dx2: i32,
+        jump2: bool,
     },
     Tap {
         id: u32,
@@ -264,6 +277,41 @@ impl Bridge {
                 }
                 game.snapshot()
             }
+            Request::BubbleStep {
+                id,
+                dt,
+                first,
+                second,
+            } => {
+                let Session::Classic(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                if game.snapshot().arena.is_none()
+                    || first.dir > 4
+                    || second.is_some_and(|p| p.dir > 4)
+                {
+                    return Err(INVALID_INPUT.into());
+                }
+                game.step_bubble(dt, first, second);
+                encode(game.snapshot())
+            }
+            Request::PlatformStep {
+                id,
+                dt,
+                dx,
+                jump,
+                dx2,
+                jump2,
+            } => {
+                let Session::Classic(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                if game.snapshot().stage.is_none() {
+                    return Err(INVALID_INPUT.into());
+                }
+                game.step_platform(dt, dx, jump, dx2, jump2);
+                encode(game.snapshot())
+            }
             Request::Tap { id, x, y } => {
                 let game = self.game(id)?;
                 match game {
@@ -318,6 +366,86 @@ mod tests {
         let stale = run(b, json!({"op":"snapshot","id":first}));
         assert_eq!(stale["error"], GAME_MISSING);
         assert_eq!(b.games.len(), 1);
+    }
+
+    #[test]
+    fn platform_input_is_atomic_and_does_not_advance_old_sessions() {
+        let b = &mut Bridge::default();
+        let old = run(
+            b,
+            json!({"op":"newGame","cfg":GameSpec::default(),"seed":5}),
+        );
+        let mut input = json!({
+            "op":"platformStep","id":old["id"],"dt":0.04,
+            "dx":1,"jump":true,"dx2":-1,"jump2":true
+        });
+        assert_eq!(run(b, input.clone())["error"], INVALID_INPUT);
+        let classic = run(b, json!({"op":"snapshot","id":old["id"]}));
+        assert!(classic.get("stage").is_none());
+        assert_eq!(classic["time"], 0.);
+
+        let cfg = GameSpec {
+            mode: Mode::Duo,
+            target: 3,
+            ..GameSpec::default()
+        };
+        let duo = run(b, json!({"op":"newGame","cfg":cfg,"seed":1}));
+        input["id"] = duo["id"].clone();
+        let mut invalid = input.clone();
+        invalid["jump2"] = json!(1);
+        assert_eq!(run(b, invalid)["error"], INVALID_INPUT);
+        let frame = run(b, input.clone());
+        assert_eq!(frame["time"], 0.04);
+        let players = &frame["stage"]["actors"];
+        assert_eq!(players.as_array().unwrap().len(), 2);
+        for actor in players.as_array().unwrap() {
+            assert!(actor["vy"].as_f64().unwrap() < 0.);
+        }
+        run(b, json!({"op":"free","id":duo["id"]}));
+        assert_eq!(run(b, input)["error"], GAME_MISSING);
+    }
+
+    #[test]
+    fn mode_specific_state_and_inputs_stay_isolated() {
+        let b = &mut Bridge::default();
+        for (mode, expected) in [
+            ("collect", None),
+            ("avoid", None),
+            ("tap", None),
+            ("jump", Some("stage")),
+            ("traps", Some("stage")),
+            ("duo", Some("stage")),
+            ("snake", Some("arcade")),
+            ("bricks", Some("arcade")),
+            ("memory", Some("arcade")),
+            ("mole", Some("arcade")),
+            ("chop", Some("fish")),
+            ("bubble", Some("arena")),
+        ] {
+            let mut cfg = json!(GameSpec::default());
+            cfg["mode"] = json!(mode);
+            cfg["target"] = json!(2);
+            let session = run(b, json!({"op":"newGame","cfg":cfg,"seed":17}));
+            let id = session["id"].as_u64().expect(mode);
+            let snapshot = json!({"op":"snapshot","id":id});
+            let initial = run(b, snapshot.clone());
+            for key in ["stage", "arcade", "fish", "arena"] {
+                assert_eq!(initial.get(key).is_some(), expected == Some(key), "{mode}");
+            }
+            if expected != Some("stage") {
+                let request = json!({"op":"platformStep","id":id,"dt":0.04,
+                    "dx":1,"jump":true,"dx2":-1,"jump2":true});
+                assert_eq!(run(b, request)["error"], INVALID_INPUT, "{mode}");
+            }
+            if expected != Some("arena") {
+                let request = json!({"op":"bubbleStep","id":id,"dt":0.04,
+                    "first":{"dir":1,"drop":true},"second":{"dir":3,"drop":true}});
+                assert_eq!(run(b, request)["error"], INVALID_INPUT, "{mode}");
+            }
+            assert_eq!(run(b, snapshot), initial, "{mode}");
+            assert!(run(b, json!({"op":"free","id":id})).is_null());
+        }
+        assert!(b.games.is_empty());
     }
 
     #[test]

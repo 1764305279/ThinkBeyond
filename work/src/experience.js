@@ -67,6 +67,10 @@ function readPlayerSettings(){
  return prefs
 }
 const playerSettings=readPlayerSettings()
+function persistPlayerSettings(){
+ try{localStorage.setItem(playerKey,JSON.stringify(playerSettings));return true}
+ catch{return false}
+}
 
 // Short synthesized game effects. Unlock on a user gesture even if loading is asynchronous.
 function gameSound(){
@@ -90,7 +94,7 @@ function gameSound(){
  function play(kind){
   if(!master||audio.state!=='running'||playerSettings.muted||!playerSettings.volume)return
   const [from,to,duration]={
-   start:[340,680,.15],pickup:[770,1400,.11],hit:[190,48,.18],
+   jump:[280,660,.13],stage:[540,1300,.25],start:[340,680,.15],pickup:[770,1400,.11],hit:[190,48,.18],
    won:[480,1650,.34],lost:[320,62,.36]
   }[kind]
   const t=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain()
@@ -152,8 +156,7 @@ function showPlayerSettings(design,sound,refresh){
  function saveSettings(){
   sound.volume()
   refresh()
-  try{localStorage.setItem(playerKey,JSON.stringify(prefs))}
-  catch{$('#playPrefs .prefsHint').textContent='本机存储不可用，设置仅在本次打开期间生效。'}
+  if(!persistPlayerSettings()){$('#playPrefs .prefsHint').textContent='本机存储不可用，设置仅在本次打开期间生效。'}
  }
  bind()
 }

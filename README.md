@@ -8,13 +8,49 @@
 
 ## 集成分支的试玩范围
 
-这个分支整合了 2D 场景、3D 密室与灯塔救援，同时保留飞行收集、极限躲避和点选寻宝。下方步骤适用于本分支的本地构建。正式版以主线发布页为准。
+本分支将两条开发线的离线玩法放进同一个编辑器。使用本地规则即可创作、试玩、发布和二创。正式版以主线发布页为准。
 
-横版跳跃、躲机关、同屏双人闯关和四种街机玩法已接入 Rust 规则与模拟。闯关目标按关数计算，街机目标按玩法计数。可用 `cargo test --locked -p weft-engine -p weft-rules` 检查。横版闯关的编辑器和触控入口仍待接入。
+| 想先试什么 | 打开方式 |
+| --- | --- |
+| 创作和分享 | 打开 `outputs/ThinkBeyond.html`。支持飞行收集、极限躲避、点选寻宝、四款街机、三种横版闯关、剁鱼、泡泡对战，以及 2D 和 3D 互动场景。 |
+| 直接玩剁鱼或泡泡对战 | 打开 `outputs/ThinkBeyond-Fish.html` 或 `outputs/ThinkBeyond-Bubble.html`。独立页从开场直接玩，编辑和发布请用创作台。 |
+| 检查 3D 资源 | 打开 `outputs/ThinkBeyond-Key.html`，可离线查看钥匙模型。 |
+
+从 Git 首次构建需要 Node.js 24、Rust、pnpm 和 WASM 编译目标。安装依赖后运行 `pnpm run build`，即可生成以上四个页面。显式指定默认路径 `node work/build.cjs outputs/ThinkBeyond.html` 也会刷新四个页面。指定其他路径时只生成创作台和同目录的钥匙预览。
+
+### 玩一局泡泡对战
+
+构建后打开 `outputs/ThinkBeyond-Bubble.html`，选择地图，点「单人挑战」或「双人对战」。青团用 **WASD** 移动、**空格** 放泡泡。桃桃用 **方向键** 移动、**回车** 放泡泡。单人也能用方向键。按 **P** 暂停。
+
+放完泡泡，赶快转弯躲到掩体后面。水花会沿十字方向冲开木箱，引爆沿途的泡泡。可以捡道具加强水花、增加泡泡或加快移动。每人初始 3 条命，限时 90 秒。打开 `outputs/ThinkBeyond.html` 可以修改规则和发布二创版。[查看玩法和分享说明](work/README.md#泡泡对战)。
+
+### 先玩一局剁鱼挑战
+
+构建后直接用浏览器打开 `outputs/ThinkBeyond-Fish.html`。点鱼身落第一刀，30 秒内命中 12 刀就赢。翘头时瞄鱼尾，翘尾时瞄鱼头。鱼跃起时看准落点再出刀。支持鼠标和触屏，按空格或点右上角暂停。
+
+想改规则，打开 `outputs/ThinkBeyond.html`，点首页「这鱼会躲！」，选择「用此模板创作」。也可以输入「剁鱼，20 秒命中 8 刀，速度慢一点」。[试玩与分享说明](work/README.md#剁鱼挑战)中介绍了独立游戏和可二创游玩页的区别。
+
+### 玩一局横版闯关
+
+在本分支构建后打开 `outputs/ThinkBeyond.html`。在首页「横版闯关」点封面，选择「开始游戏」。单人用 **← →** 移动、**↑** 跳跃。双人共用一台设备，青色用 **A D W**，橙色用 **← → ↑**。手机可横屏全屏，按住方向时用另一根手指点跳跃。
+
+想做自己的版本，点「用此模板创作」，或输入「森林双人闯关，60 秒过两关，5 条命」。每局可选 1 至 3 关，整局共用倒计时和生命。关卡布局固定，横版跳跃可以更换收集物。要保留原作署名，请在游玩页选「二创这个版本」。
+
+### 在 Windows 上保存闯关工程
+
+运行 `pnpm install --frozen-lockfile` 和 `pnpm run desktop:dev` 打开桌面版。选择《双灯渡桥》并二创，输入「只玩一关」。按 **Ctrl+S** 保存工程，再用 **Ctrl+O** 打开，检查副本仍为一关。通过版本记录可恢复三关，原文件不变。需要安装包时运行 `pnpm run desktop:build`，在 `target/release/bundle/` 中选择安装程序。详见[桌面说明](desktop/README.md)。
+
+横版跳跃、躲机关和双人闯关使用本地规则。若在服务版中使用，请先切换到本地规则。服务端的模拟演示与配置见[服务说明](server/README.md)。
+
+### 用一局游戏检查创作和二创
+
+1. 输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」，开始创作并试玩。
+2. 发布时勾选允许二创，导出游玩页。用另一台设备或独立浏览器打开文件，检查断网后能否继续玩。
+3. 选择「二创这个版本」，将目标改为 8 只，试玩后再发布。分别打开两个版本，原作仍需 12 只，二创只需 8 只，并保留原作者和来源。
 
 ## 经典街机游戏库
 
-首页内置 4 款经典街机和 4 款社区精选作品。打开 `outputs/ThinkBeyond.html`，点击首页「经典街机」中的封面即可试玩。「发现游戏」可按作品名或玩法搜索。四款新作使用原创角色和画面，无需联网或安装插件。
+首页的「经典街机」有 4 款游戏，另有横版闯关和社区精选。打开 `outputs/ThinkBeyond.html`，点击首页「经典街机」中的封面即可试玩。「发现游戏」可按作品名或玩法搜索。四款新作使用原创角色和画面，无需联网或安装插件。
 
 | 作品 | 玩法 | 操作 | 可直接输入的创作示例 |
 | --- | --- | --- | --- |
@@ -46,7 +82,7 @@
 
 ### 3D 模型预览
 
-首次从 Git 构建先执行 `pnpm install --frozen-lockfile`，然后 `pnpm run test:models`。打开 [日轮钥匙](outputs/ThinkBeyond-Key.html) 即可断网旋转观察，点击正面和背面可检查齿向。Windows 准备步骤会一并打包此预览。源模型在 [work/models/build.mjs](work/models/build.mjs)，执行 `pnpm run models` 会用 Three.js 重建并回读 `work/models/generated/key-v1.glb`，再与[版本清单](work/models/catalog.json)比对。所有模型为思无界原创，以米为单位，Y 轴向上，正面朝 +Z，无外部贴图、骨骼和动画。修改模型请新增版本并保留旧版，核对后通过 `node work/models/build.mjs --update-catalog` 更新清单。
+首次从 Git 构建先执行 `pnpm install --frozen-lockfile`，然后 `pnpm run test:models`。打开日轮钥匙预览 `outputs/ThinkBeyond-Key.html` 即可断网旋转观察，点击正面和背面可检查齿向。Windows 准备步骤会一并打包此预览。源模型在 [work/models/build.mjs](work/models/build.mjs)，执行 `pnpm run models` 会用 Three.js 重建并回读 `work/models/generated/key-v1.glb`，再与[版本清单](work/models/catalog.json)比对。所有模型为思无界原创，以米为单位，Y 轴向上，正面朝 +Z，无外部贴图、骨骼和动画。修改模型请新增版本并保留旧版，核对后通过 `node work/models/build.mjs --update-catalog` 更新清单。
 
 Rust 通过 sha2 校验清单摘要，支持无外部依赖、三角形无索引、变换已烘焙的 GLB 子集，按材质、法线和深度缓冲软件绘制。单个模型上限 1 MiB，独立传输，JSON 请求仍限 16 KiB。浏览器和桌面共用 WASM。Three.js 仅为建模开发依赖。
 
@@ -54,7 +90,7 @@ Rust 通过 sha2 校验清单摘要，支持无外部依赖、三角形无索引
 
 新版本沿用原有的浏览器草稿存储键。部分浏览器会按本地 HTML 文件路径隔离数据。如果新页面中没有旧草稿，请在同一浏览器中从原路径打开旧文件。
 
-有交付文件时，直接打开 [outputs/ThinkBeyond.html](outputs/ThinkBeyond.html)。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
+有交付文件时，直接打开 `outputs/ThinkBeyond.html`。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
 
 ### 用同一套规则做两款游戏
 
@@ -93,10 +129,11 @@ pnpm run desktop:build
 
 ```sh
 rustup target add wasm32-unknown-unknown
-node work/build.cjs
+pnpm install --frozen-lockfile
+pnpm run build
 ```
 
-脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本、五张场景图和四张街机封面嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。源码包已附校验过的 GLB，从 Git 首次构建需要安装建模依赖。
+脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本、五张场景图和四张街机封面嵌入 `outputs/ThinkBeyond.html`。使用默认路径时同时生成两个独立游戏和钥匙预览。指定其他路径时只写创作台和同目录的钥匙预览。源码包已附校验过的 GLB，从 Git 首次构建需要安装建模依赖。
 
 ## 代码与测试
 
@@ -105,13 +142,16 @@ node work/build.cjs
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |
 | `crates/weft-rules` | 中文模板解析、增量修改和合法性检查 |
 | `work/src/arcade.js`、`work/src/arcade-art.js`、`work/covers.cjs` | 街机游戏库、画面绘制与封面制作 |
-| `crates/weft-engine` | 输入、移动、生成、碰撞、计时、经典玩法与互动场景的规则执行 |
+| `crates/weft-engine` | 输入、移动、生成、碰撞、计时、经典玩法、街机、九张闯关地图、剁鱼、泡泡对战与互动场景的规则执行 |
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
+| `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关模板、像素画、按键和多点触控 |
 | `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
 | `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
 | `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |
+| `work/src/bubble-*.js`、`bubble.css`、`bubble.html` | 绘制海岛、角色与水花，处理键盘、触屏、音效和独立游玩 |
+| `work/src/fish-*.js`、`fish.css`、`fish.html` | 绘制砧板、鱼和菜刀，处理交互、音效和独立游玩页布局 |
 
 本地核心验证不需要浏览器。在新工作树或刚解压的源码目录中，先安装依赖并准备桌面资源。Windows 上 Tauri 编译时需要由品牌 SVG 生成的图标，该图标不随源码分发。
 
@@ -132,15 +172,17 @@ node --test work/wasm.test.cjs
 pnpm install --frozen-lockfile
 pnpm test
 pnpm run test:browser
+pnpm run test:desktop
+pnpm run test:service
 pnpm run package
 ```
 
-`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局、互动场景、3D 试玩与四款街机的分享及二创。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局、互动场景、3D 试玩、街机、横版闯关、剁鱼和泡泡对战。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的四个 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 
 请参照[分支协作与 GitHub 同步](CONTRIBUTING.md#github-同步)和[主线自动发布](CONTRIBUTING.md#主线自动发布)。集成分支只同步提交。
 
-参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。本地支持飞行收集、极限躲避、点选寻宝和带一个计数条件的互动场景。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持经典的七字段玩法，互动场景需选本地规则。多人服务和服务端作品发布尚未接入。离线二创开关只表达作者意愿。
+参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持经典的七字段玩法，互动场景需选本地规则。双人玩法使用同一台设备。联网对战和服务端作品发布尚未接入。离线二创开关只表达作者意愿。
 
 源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。

@@ -35,7 +35,7 @@ async function buildArchive() {
     'desktop/src-tauri/capabilities/default.json',
     'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/wasm.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/wasm.test.cjs', 'work/arcade.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
@@ -80,12 +80,13 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
+    execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
-    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
-    if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
+    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Key.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Bubble.html']) {
+      const rebuilt = fs.readFileSync(path.join(temp, 'outputs', html))
+      if (!read('outputs/' + html).equals(rebuilt)) throw new Error(html + ' rebuild mismatch')
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

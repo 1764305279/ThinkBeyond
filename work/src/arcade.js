@@ -41,8 +41,5 @@ const arcadeSeeds=Object.entries(arcadeInfo).map(([mode,entry],index)=>{
     plays:0,forks:0,intro:entry.intro,allow:true,cfg:{mode,...entry.cfg},v:1,line:[]}
 })
 const posterFor=c=>art[arcadeInfo[c.mode]?'classic-'+c.mode:c.theme]
-const usesItem=mode=>['collect','tap','snake'].includes(mode)
-const targetUnit=c=>arcadeInfo[c.mode]?.unit||(c.item==='light'?'只':c.item==='mail'?'封':'颗')+items[c.item]
 const actionVerb=mode=>arcadeInfo[mode]?.progress||(mode==='tap'?'点亮':'收集')
-const targetLabel=mode=>({bricks:'砖块数',memory:'配对数',mole:'鼹鼠数'})[mode]||'数量'
 const speedLabel=mode=>({bricks:'球速',memory:'翻牌速度',mole:'出洞速度'})[mode]||'速度'

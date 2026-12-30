@@ -25,7 +25,9 @@ wire_enum!(Mode {
     Snake,
     Bricks,
     Memory,
-    Mole
+    Mole,
+    Chop,
+    Bubble
 });
 impl Mode {
     /// Platform games share the seven-field format. Their target is a stage count.

@@ -18,9 +18,14 @@ impl Arcade {
             Mode::Bricks => Self::Bricks(Bricks::new(speed, rng)),
             Mode::Memory => Self::Memory(Memory::new(speed, spec.target, rng)),
             Mode::Mole => Self::Mole(Mole::new(speed, rng)),
-            Mode::Collect | Mode::Tap | Mode::Avoid | Mode::Jump | Mode::Traps | Mode::Duo => {
-                return None;
-            }
+            Mode::Collect
+            | Mode::Tap
+            | Mode::Avoid
+            | Mode::Jump
+            | Mode::Traps
+            | Mode::Duo
+            | Mode::Chop
+            | Mode::Bubble => return None,
         })
     }
 

@@ -8,6 +8,7 @@ const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
 const modes=['snake','bricks','memory','mole']
+const catalogIds=['sky','neon','wood','sea','jump','traps','duo','chop','bubble',...modes.map(mode=>'classic-'+mode)].sort()
 const names=['贪吃蛇','打砖块','翻牌配对','打地鼠']
 const errors=[]
 const pageFor=async(browser,mobile=false,file=release)=>{
@@ -47,7 +48,10 @@ async function point(p,x,y){
 async function mobileGames(browser){
   const p=await pageFor(browser,true)
   await observe(p)
-  assert.equal(await p.locator('.card').count(),8)
+  assert.equal(await p.locator('.classics .card').count(),4)
+  assert.equal(await p.locator('.arcadeRow .card').count(),3)
+  assert.equal(await p.locator('.card').count(),11)
+  assert.deepEqual(await p.locator('.card,.samples [data-a=play]').evaluateAll(items=>items.map(item=>item.dataset.id).sort()),catalogIds)
   await button(p,'classics').tap()
   assert.equal(await p.locator('.card').count(),4)
   for(const [i,mode] of modes.entries()){
@@ -111,7 +115,8 @@ async function saveClassic(p,browser,mode){
   const file=path.resolve('outputs','classics',download.suggestedFilename())
   await download.saveAs(file)
   const guest=await pageFor(browser,true,url(file))
-  assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow,showList().length]),[mode,'思无界',true,8])
+  assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow]),[mode,'思无界',true])
+  assert.deepEqual(await guest.evaluate(()=>showList().map(game=>game.pid).sort()),catalogIds)
   await button(guest,'run').tap()
   await guest.waitForSelector('#board[data-state=run]')
   await button(guest,'exitGame').tap()

@@ -13,14 +13,9 @@ const ACTIONS: &[&str] = &[
 fn has_trigger(clause: &str, selected: Mode) -> bool {
     // A duration per game is an initial setting. A duration per hit is a rule.
     clause.split('每').skip(1).any(|tail| {
-        if selected == Mode::Jump
-            && ["关收集", "关搜集", "关拾取"]
-                .iter()
-                .any(|s| tail.starts_with(s))
-        {
-            return false;
-        }
         !tail.starts_with(['局', '场', '轮'])
+            && !(selected == Mode::Bubble && tail.starts_with('人'))
+            && !(selected.is_platform() && tail.starts_with('关'))
             && !["次游戏", "个玩家", "位玩家"]
                 .iter()
                 .any(|s| tail.starts_with(s))
@@ -53,26 +48,23 @@ fn has_trigger(clause: &str, selected: Mode) -> bool {
             }))
 }
 
-pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
+pub(super) fn check(q: &str, mode_query: &str, selected: Mode) -> Result<(), String> {
     let mut missing = Vec::new();
+    let local_players = matches!(selected, Mode::Duo | Mode::Bubble)
+        && !contains(
+            mode_query,
+            &[
+                "收集", "拾取", "搜集", "躲避", "寻宝", "飞行", "点击", "点选",
+            ],
+        );
+    if contains(q, &["组队", "多人"])
+        || (!local_players && contains(mode_query, &["双人", "两人", "二人", "2人", "合作"]))
+    {
+        missing.push("双人或多人玩法");
+    }
     for (terms, reason) in [
         (&["钥匙", "开门", "扇门", "大门", "密室"][..], "钥匙与开门"),
         (&["灯塔", "救援船", "救生船"], "点亮灯塔或召唤救援船"),
-        (
-            if selected == Mode::Duo
-                && !contains(
-                    q,
-                    &[
-                        "收集", "拾取", "搜集", "躲避", "寻宝", "飞行", "点击", "点选",
-                    ],
-                )
-            {
-                &["组队", "多人"][..]
-            } else {
-                &["双人", "两人", "二人", "2人", "合作", "组队", "多人"][..]
-            },
-            "双人或多人玩法",
-        ),
         (
             &[
                 "怪物",
@@ -145,7 +137,7 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
         ));
     }
 
-    let noun_mode = super::arcade_mode(q).unwrap_or(selected);
+    let noun_mode = super::arcade_mode(mode_query).unwrap_or(selected);
     for clause in q.split(SEPARATORS) {
         // A recognized subject ("森林里") cannot satisfy an unrelated feature
         // request ("加入天气系统"). Numeric edits are checked below by unit.
@@ -171,6 +163,7 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
             .match_indices(['棵', '件', '辆', '间', '架', '座', '把', '扇', '朵', '条'])
             .any(|(pos, _)| {
                 clause[..pos].ends_with(is_numeral)
+                    && !(selected == Mode::Chop && clause[pos..].starts_with("条鱼"))
                     && !clause[pos..].starts_with("条命")
                     && !clause[pos..].starts_with("条生命")
             })
@@ -180,6 +173,12 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
         // An action without a number still needs a supported collectible.
         for verb in ACTIONS {
             for noun in clause.split(verb).skip(1) {
+                if selected == Mode::Duo
+                    && *verb == "点亮"
+                    && (noun.starts_with("同色开关") || noun.starts_with("开关"))
+                {
+                    continue;
+                }
                 if !noun.starts_with(is_numeral)
                     && !noun.starts_with([
                         '游', '玩', '挑', '模', '物', '数', '改', '换', '到', '完', '为', '类',

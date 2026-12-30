@@ -71,6 +71,80 @@ test('legacy v1 projects reopen independently and acquire a default design for e
   })
 })
 
+async function projectWindow(t){
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true})
+  page.setDefaultTimeout(5000)
+  await page.addInitScript(()=>{
+    window.__TAURI__={core:{async invoke(command,args){
+      if(command==='save_project'){window.saved=JSON.parse(args.data);return true}
+      if(command==='open_project')return structuredClone(window.saved)
+      throw new Error('unexpected file command')
+    }}}
+  })
+  await page.goto(url)
+  return page
+}
+
+for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,target:8}],['bubble','森林，每人两条命',{theme:'wood',lives:2}]]){
+  test(mode+' saves and reopens an independent desktop remix with rules and credit', async t=>{
+    const page=await projectWindow(t)
+    const press=action=>page.locator(pick(action)).first().click()
+    await page.click('[data-a=play][data-id='+mode+']')
+    await press('remix')
+    await page.fill('#forkidea',edit)
+    await page.click('#fork button[type=submit]')
+    const original=await page.evaluate(()=>project())
+    const cfg=original.versions[0].cfg
+    assert.equal(cfg.mode,mode)
+    for(const [key,value] of Object.entries(goal))assert.equal(cfg[key],value)
+    assert.equal(original.line.at(-1).id,mode)
+    await press('saveProject')
+    await page.waitForFunction(()=>window.saved)
+    await press('openProject')
+    await page.waitForFunction(id=>project().id!==id,original.id)
+    const copy=await page.evaluate(()=>project())
+    assert.deepEqual(copy.versions[0].cfg,cfg)
+    assert.deepEqual(copy.line,original.line)
+    assert.equal(await page.locator(mode==='bubble'?'.bubbleShell':'.fishGo').count(),1)
+    assert.equal(await page.locator(pick('design')).count(),0)
+    assert.deepEqual(await page.evaluate(()=>db.projects[1]),original)
+  })
+}
+
+test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
+  const page=await projectWindow(t)
+  const press=action=>page.locator(pick(action)).first().click()
+  await page.click('[data-a=play][data-id=duo]')
+  await press('remix')
+  await page.click('#fork button[type=submit]')
+  for(const prompt of ['只玩一关','换成横版跳跃，闯两关','改成躲机关','集齐三把钥匙开门']){
+    await page.fill('#say',prompt)
+    await press('send')
+  }
+  await page.keyboard.press('Control+s')
+  const saved=await page.evaluate(()=>window.saved)
+  assert.deepEqual(saved.versions.map(v=>[v.mode,v.target??null]),
+    [['scene',null],['traps',2],['jump',2],['duo',1],['duo',3]])
+  assert.deepEqual(saved.line,[{id:'duo',title:'双灯渡桥',author:'思无界',v:1}])
+  assert.equal(saved.designs[4].skin,'pixel')
+  assert.ok(!JSON.stringify(saved).includes('只玩一关'))
+  await page.keyboard.press('Control+o')
+  await press('history')
+  await page.click('[data-a=restore][data-id="3"]')
+  assert.deepEqual(await page.evaluate(()=>newest(project())),saved.versions[3])
+  assert.deepEqual(await page.evaluate(()=>project().line),saved.line)
+  assert.equal(await page.locator('[data-control]').count(),6)
+  await press('run')
+  await page.waitForSelector('#board[data-state=run]')
+  await page.keyboard.press('w')
+  await page.waitForFunction(()=>playtested.has(project().versions[0]))
+  assert.equal(await page.innerText('#score'),'第 1/1 关')
+  assert.deepEqual(await page.evaluate(()=>db.projects[1].versions.map(v=>v.cfg)),saved.versions)
+  assert.deepEqual(await page.evaluate(()=>window.saved),saved)
+})
+
 test('mixed scene and classic revisions reopen as an editable independent desktop project', async t => {
   const browser=await launch()
   t.after(()=>browser.close())

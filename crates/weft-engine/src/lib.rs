@@ -1,6 +1,8 @@
 //! Headless simulation in a 960 x 540 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
+pub mod bubble;
+pub mod fish;
 mod levels;
 pub mod model;
 pub mod platform;
@@ -30,6 +32,7 @@ pub enum Outcome {
     Running,
     Won,
     Lost,
+    Draw,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -83,6 +86,10 @@ pub struct Snapshot<'a> {
     pub events: &'a [Hit],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stage: Option<&'a Stage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fish: Option<&'a fish::Fish>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arena: Option<&'a bubble::Arena>,
 }
 
 // SplitMix64 keeps object placement independent of cosmetic randomness in the UI.
@@ -121,6 +128,8 @@ pub struct Game {
     outcome: Outcome,
     events: Vec<Hit>,
     stage: Option<Stage>,
+    fish: Option<fish::Fish>,
+    arena: Option<bubble::Arena>,
 }
 
 impl Game {
@@ -153,8 +162,19 @@ impl Game {
             outcome: Outcome::Running,
             events: Vec::new(),
             stage: None,
+            fish: None,
+            arena: None,
         };
 
+        if spec.mode == Mode::Bubble {
+            game.player = Point { x: 0., y: 0. };
+            game.arena = Some(bubble::Arena::new(spec, &mut game.rng));
+            return game;
+        }
+        if spec.mode == Mode::Chop {
+            game.fish = Some(fish::Fish::new(&mut game.rng));
+            return game;
+        }
         if spec.mode.is_platform() {
             game.stage = Some(levels::load(spec.mode, 1));
             return game;
@@ -189,12 +209,25 @@ impl Game {
             outcome: self.outcome,
             events: &self.events,
             stage: self.stage.as_ref(),
+            fish: self.fish.as_ref(),
+            arena: self.arena.as_ref(),
         }
     }
 
     /// Advances one browser frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
+        if self.arena.is_some() {
+            let dir = match (dx.signum(), dy.signum()) {
+                (1, _) => 1,
+                (-1, _) => 3,
+                (_, 1) => 2,
+                (_, -1) => 4,
+                _ => 0,
+            };
+            self.step_bubble(dt, bubble::Input { dir, drop: false }, None);
+            return;
+        }
         if self.stage.is_some() {
             self.step_platform(dt, dx, dy < 0, 0, false);
             return;
@@ -202,6 +235,11 @@ impl Game {
         let Some(dt) = self.begin_step(dt) else {
             return;
         };
+        if self.fish.is_some() {
+            self.step_fish();
+            self.check_deadline();
+            return;
+        }
         self.inv -= dt;
         if self.inv < EPS {
             self.inv = 0.0;
@@ -243,8 +281,7 @@ impl Game {
         }
     }
 
-    /// Resolve a single tap immediately. A collectible takes precedence when
-    /// the edges of two hit circles overlap.
+    /// A cleaver lands after its wind-up. Other tap targets resolve immediately.
     pub fn tap(&mut self, x: f64, y: f64) {
         self.events.clear();
         if self.outcome != Outcome::Running || !x.is_finite() || !y.is_finite() {
@@ -254,6 +291,10 @@ impl Game {
             if let Some(event) = board.tap(x, y) {
                 self.resolve(event);
             }
+            return;
+        }
+        if let Some(fish) = &mut self.fish {
+            fish.chop(self.time, Point { x, y }, self.spec.speed, &mut self.rng);
             return;
         }
         if self.spec.mode != Mode::Tap {
@@ -318,7 +359,9 @@ impl Game {
                     | Mode::Snake
                     | Mode::Bricks
                     | Mode::Memory
-                    | Mode::Mole => unreachable!(),
+                    | Mode::Mole
+                    | Mode::Chop
+                    | Mode::Bubble => unreachable!(),
                 };
         }
     }

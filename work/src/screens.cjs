@@ -1,6 +1,6 @@
 module.exports=({page,pic,grid,block,note,list,table,screen})=>{
 const sw=(c,t)=>`<div class="swatch"><i style="background:${c}"></i><div><strong>${t}</strong><span>${c}</span></div></div>`
-page('04 &nbsp; / &nbsp; 视觉系统','让游戏画面承担色彩，工具保持安静','导航栏将星光图标与英文名 ThinkBeyond 并排展示。高饱和像素画负责表现世界，编辑器使用深色背景、清晰文字和少量状态色。',
+page('04 &nbsp; / &nbsp; 视觉系统','让游戏画面承担色彩，工具保持安静','导航栏将品牌图标与英文名 ThinkBeyond 并排展示。高饱和像素画负责表现世界，编辑器使用深色背景、清晰文字和少量状态色。',
  grid(sw('#0A0C13','页面背景'),sw('#171B28','浮层与卡片'),sw('#AFBDFF','主操作'),sw('#6AE3B7','已应用'))+
  table(['组件','桌面规范','手机与无障碍要求'],[
  ['文字层级','界面优先使用思源黑体或系统中文字体。首页标题 38–60 px，页面标题 32 px，正文 14–16 px。','手机标题 25–32 px。操作说明与错误文案使用完整句子，避免仅显示图标。'],

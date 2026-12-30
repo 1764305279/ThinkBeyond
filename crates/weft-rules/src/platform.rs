@@ -43,9 +43,18 @@ pub(super) fn check(q: &str, mode: Mode, requested: Option<Mode>) -> Result<(), 
         || requested.is_some_and(|requested| requested != mode)
         || contains(
             q,
-            &["飞行", "飞机", "寻宝", "点击", "点选", "极限躲避", "生存"],
+            &[
+                "飞行",
+                "飞机",
+                "寻宝",
+                "躲避游戏",
+                "点击",
+                "点选",
+                "极限躲避",
+                "生存",
+            ],
         )
-        || (mode == Mode::Duo && (contains(q, TRAPS) || q.contains("尖刺")))
+        || (mode == Mode::Duo && (contains(q, TRAPS) || contains(q, &["尖刺", "躲避", "闪避"])))
     {
         return Err(MIXED.into());
     }
@@ -94,17 +103,22 @@ pub(super) fn check(q: &str, mode: Mode, requested: Option<Mode>) -> Result<(), 
     }
     const COLLECT: &[&str] = &["收集", "搜集", "拾取"];
     if mode != Mode::Jump && (items(q).next().is_some() || contains(q, COLLECT)) {
-        return Err("只有横版跳跃需要收集目标物，整条要求未应用。".into());
+        return Err("双人闯关和躲机关没有收集目标。请选择横版跳跃，整条要求未应用。".into());
     }
     if items(q).count() > 1 {
         return Err("横版跳跃每次只可选择一种目标物，整条要求未应用。".into());
     }
     for clause in q.split(['，', ',', '。', '；', ';']) {
-        if clause
-            .split_once("每关")
-            .is_some_and(|(_, tail)| contains(tail, &["秒", "分钟", "命"]))
-            || (contains(clause, &["碰到", "撞到", "掉落", "每次", "受伤", "触发"])
-                && contains(clause, &["扣", "损失", "增加", "减少", "失去"]))
+        if clause.split_once("每关").is_some_and(|(_, tail)| {
+            contains(
+                tail,
+                &["秒", "分钟", "命", "次机会", "血量", "限时", "时间"],
+            ) || tail
+                .split(|c: char| c.is_ascii_digit())
+                .skip(1)
+                .any(super::numbers::seconds)
+        }) || (contains(clause, &["碰到", "撞到", "掉落", "每次", "受伤", "触发"])
+            && contains(clause, &["扣", "损失", "增加", "减少", "失去"]))
         {
             return Err("时限和生命由整局共用，整条要求未应用。请写整局的总时长和生命数。".into());
         }
