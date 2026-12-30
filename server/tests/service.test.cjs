@@ -87,6 +87,32 @@ test('bootstrap, role checks, creator accounts, adjustments, recovery and persis
   }
 })
 
+test('job number lookup reconciles exactly one generation and its debit',async t=>{
+  const {client}=await start(t)
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {models,user}=await u('register',creator)
+  const model=models[0]
+  await a('admin/adjust',{owner:user.id,delta:10*model.price,note:'复核任务 #1',request:randomUUID()})
+  for(let id=1;id<=10;id++) assert.equal((await u('generate',task(user.id,model))).id,id)
+
+  const query='?q='+encodeURIComponent(' #1 ')+'&size=1'
+  const jobs=await a('admin/jobs'+query)
+  const ledger=await a('admin/ledger'+query)
+  assert.deepEqual([jobs.total,ledger.total],[1,1])
+  assert.equal(jobs.rows[0].id,1)
+  assert.equal(ledger.rows[0].job,jobs.rows[0].id)
+  assert.equal(ledger.rows[0].delta,-jobs.rows[0].price)
+  assert.equal((await u('history'+query)).total,1)
+  assert.equal((await u('ledger'+query)).total,1)
+  assert.equal((await a('history'+query)).total,0)
+  assert.equal((await a('ledger'+query)).total,0)
+  assert.equal((await a('admin/jobs'+query+'&filter=failed')).total,0)
+  assert.equal((await a('admin/ledger'+query+'&filter=adjust')).total,0)
+  assert.equal((await a('admin/ledger?q=%2310')).rows[0].job,10)
+  assert.equal((await a('admin/ledger?q='+encodeURIComponent('复核任务 #1'))).total,1)
+})
+
 test('atomic reservation, idempotency, price snapshots, new price acknowledgement and disabled models',async t=>{
   let finish,called
   const started = new Promise(resolve=>called=resolve)

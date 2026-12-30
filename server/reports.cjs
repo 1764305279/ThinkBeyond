@@ -30,11 +30,13 @@ const lists = {
     from: 'accounts a', search: 'a.name', filter: 'a.enabled'
   },
   jobs: {
+    jobKey: 'a.id',
     fields: `a.id,a.owner,u.name username,a.kind,a.model,a.name,a.channel,a.upstream,a.price,
       a.status,a.reason,a.created,a.duration,a.input,a.output`,
     from: 'jobs a JOIN accounts u ON u.id=a.owner', search: "u.name||' '||a.name||' #'||a.id", filter: 'a.status'
   },
   ledger: {
+    jobKey: 'a.job',
     fields: 'a.id,a.owner,u.name username,a.kind,a.delta,a.balance,a.note,b.name actor,a.job,a.created',
     from: 'ledger a JOIN accounts u ON u.id=a.owner JOIN accounts b ON b.id=a.actor',
     search: "u.name||' '||a.note||' #'||coalesce(a.job,'')", filter: 'a.kind'
@@ -47,11 +49,14 @@ const lists = {
 
 function list({one, all}, type, params, owner = null) {
   check(Object.hasOwn(lists, type), '没有此列表。', 404)
-  const {fields, from, search, filter} = lists[type]
+  const {fields, from, search, filter, jobKey} = lists[type]
   const where = [], args = []
   const add = (clause, value) => { where.push(clause); args.push(value) }
   if (owner) add('a.owner=?', owner)
-  if (params.get('q')) add('instr(lower(' + search + '),lower(?))>0', params.get('q').trim().slice(0, 80))
+  const query = (params.get('q') || '').trim()
+  // A displayed #number identifies the job itself, even on the ledger.
+  if (jobKey && /^#\d+$/.test(query)) add(jobKey + '=?', query.slice(1))
+  else if (query) add('instr(lower(' + search + '),lower(?))>0', query.slice(0, 80))
   if (filter && params.get('filter')) add(filter + '=?', params.get('filter'))
   if (params.get('days')) add('a.created>=?', today() - (integer(+params.get('days'), 1, 365) - 1) * day)
   const source = ' FROM ' + from + (where.length ? ' WHERE ' + where.join(' AND ') : '')
