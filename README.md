@@ -101,6 +101,10 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 旧草稿仍使用原来的存储键。部分浏览器按本地文件路径隔离数据。如果改名后看不到旧稿，请先保留旧文件，用原浏览器从原路径打开并导出作品。
 
+### 部署管理后台
+
+使用独立的 `ThinkBeyond-Admin.zip`，按 [PHP 8.6 和 MySQL 安装说明](server/php/README.md) 完成初始化或旧库迁移。`pnpm run package:admin` 可生成本机平台包。正式包同时包含 Windows 和 Linux x64 规则程序。离线创作、游玩和 Windows 桌面版仍可单独使用。
+
 ## 代码与测试
 
 | 目录 | 责任 |

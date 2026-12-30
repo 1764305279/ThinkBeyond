@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','models','reports','jobs','reviews'] as $module) {
+foreach (['core','accounts','models','reports','jobs','reviews','updates'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -74,6 +74,7 @@ function adminGet(string $page): array
         return ['models'=>$models,'channels'=>array_values(channels())];
     }
     return match ($page) {
+        'updates'=>updateSettings(),
         'settings'=>settings(), 'overview'=>overview(), 'costs'=>costs(), 'costs.csv'=>costs(true),
         default=>records($page),
     };
@@ -82,6 +83,9 @@ function adminGet(string $page): array
 function adminWrite(string $page, array $user, array $body): array
 {
     $id = $user['id'];
+    if ($page === 'update-check' || $page === 'update-install') {
+        return updateService($page === 'update-check' ? 'check' : 'install',$id,$body['sha'] ?? null);
+    }
     if ($page === 'create-user') {
         loginOrCreate('create', $body, $id);
         return ['ok'=>true];
@@ -93,6 +97,7 @@ function adminWrite(string $page, array $user, array $body): array
         return executeJob($id, $body, true);
     }
     return transaction(fn()=>match ($page) {
+        'updates'=>savePolicy($body,$id),
         'adjust','settings','status'=>changeAccount($page,$body,$id),
         'models'=>saveModel($body,$id), 'channels'=>changeChannel($body,$id),
         'preview-price'=>pricing($body,null), 'purchase'=>pricing($body,$id),

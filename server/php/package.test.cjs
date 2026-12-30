@@ -14,7 +14,7 @@ test('install a self-contained admin archive with no local data',async t=>{
   const zip=await Zip.loadAsync(bytes,{checkCRC32:true})
   const manifest=JSON.parse(await zip.file('app/manifest.json').async('string'))
   assert.equal(manifest.revision,10)
-  const expected=['README.md','bootstrap.php','install.php','public/index.php','app/manifest.json',
+  const expected=['README.md','bootstrap.php','install.php','update.php','public/index.php','app/manifest.json',
     'app/target/release/thinkbeyond-rules'+(process.platform==='win32'?'.exe':''),...sources.map(f=>'app/'+f)]
   assert.deepEqual(Object.keys(zip.files).sort(),expected.sort())
   for (const [name,entry] of Object.entries(zip.files)) {

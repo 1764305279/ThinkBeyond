@@ -48,6 +48,7 @@ test('install, resume, migrate SQLite once and authenticate a legacy user', asyn
   const legacy = {TB_DB_NAME:'tb_import_test'}
   const migrate = [...install,'--sqlite='+old]
   php(migrate,legacy,1)
+  php(install,legacy,1)
   assert.equal(query('SELECT COUNT(*) FROM accounts',legacy),'[[0]]')
   const fixed = new DatabaseSync(old)
   fixed.exec("UPDATE jobs SET status='failed'")

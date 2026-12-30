@@ -91,11 +91,12 @@ function install(?string $legacy, bool $upgrade): void
     if (!$tables) {
         check(!$upgrade, '升级时未找到原数据库');
         db()->exec(substr($ddl, strrpos($ddl, 'CREATE TABLE')));
-        sql('INSERT INTO service_meta VALUES(1,0,?)', [$mode]);
+        sql('INSERT INTO service_meta VALUES(1,0,?)', [$legacy === null ? $mode : 'import']);
     }
     check(!$tables || in_array('service_meta', $tables, true), '不能覆盖已有数据库');
     $meta = one('SELECT schema_version,mode FROM service_meta WHERE id=1');
-    check($meta && $meta['mode'] === $mode && $meta['schema_version'] >= 0
+    $expectedMode = $legacy !== null && ($meta['schema_version'] ?? null) === 0 ? 'import' : $mode;
+    check($meta && $meta['mode'] === $expectedMode && $meta['schema_version'] >= 0
         && $meta['schema_version'] <= SCHEMA_VERSION, '数据库版本或运行模式不匹配');
     $version = $meta['schema_version'];
     if ($version === 0) {
@@ -105,13 +106,13 @@ function install(?string $legacy, bool $upgrade): void
                 db()->exec($statement);
             }
         }
-        transaction(function () use ($legacy) {
+        transaction(function () use ($legacy,$mode) {
             if ($legacy === null) {
                 seed();
             } else {
                 importLegacy($legacy);
             }
-            sql('UPDATE service_meta SET schema_version=1 WHERE id=1');
+            sql('UPDATE service_meta SET schema_version=1,mode=? WHERE id=1',[$mode]);
         });
         $version = 1;
     } else {

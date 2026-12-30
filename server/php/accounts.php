@@ -17,7 +17,7 @@ function catalog(?array $user): array
         $list[] = array_intersect_key($row, array_flip(['id','name','price','description','revision']))
             + ['provider' => $ch['name'] ?? '未配置', 'ready' => $ch['ready'] ?? false];
     }
-    return ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(),
+    return ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(), 'updates'=>!demo(),
         'registration' => (bool)$cfg['registration'], 'online' => (bool)$cfg['online'],
         'daily' => $cfg['daily'], 'gift' => $cfg['gift']];
 }

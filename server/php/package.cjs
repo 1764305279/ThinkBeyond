@@ -11,7 +11,7 @@ const sources = [
   'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',
   'outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html','outputs/service-catalog.json',
   ...['core.php','accounts.php','models.php','reviews.php','reports.php','jobs.php','schema.sql',
-    'install.php','public/index.php'].map(name=>'server/php/'+name)
+    'install.php','public/index.php','updates.php','github.php','scheduled.php'].map(name=>'server/php/'+name)
 ]
 function version() {
   if (!existsSync(resolve(root,'.git'))) return JSON.parse(file('work/version.json'))
@@ -29,6 +29,7 @@ async function bundle({sha,revision}, universal=false) {
   }
   add('README.md',file('server/php/README.md'))
   add('bootstrap.php',file('server/php/bootstrap.php'))
+  add('update.php',"<?php\nrequire __DIR__.'/bootstrap.php';\nrequire TB_APP.'/server/php/scheduled.php';\n")
   add('install.php',"<?php\nrequire __DIR__.'/bootstrap.php';\nrequire TB_APP.'/server/php/install.php';\n")
   add('public/index.php',"<?php\nrequire dirname(__DIR__).'/bootstrap.php';\nrequire TB_APP.'/server/php/public/index.php';\n")
   const files = {}
