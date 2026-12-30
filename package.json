@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "scripts": {
     "build": "node work/build.cjs",
+    "shrine:update": "node work/shrine/update.cjs",
+    "test:standings": "node --test work/shrine/standings.test.cjs",
     "test": "cargo test --workspace --locked && node work/build.cjs && node --test work/wasm.test.cjs",
     "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs",
     "package": "node work/package.cjs"

@@ -40,6 +40,7 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
+  addFiles('work/shrine', /^(?:[\w.-]+\.(?:js|cjs|css|html|md)|eci\.json)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
   zip.file('work/art/ThinkBeyond.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
