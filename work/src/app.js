@@ -26,7 +26,7 @@ const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" dat
 const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','思无界 ThinkBeyond 首页')
-const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${projectFiles.tools()}${accountTools()}</div></div></header>`
+const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${projectFiles.tools()}${desktopUpdates.button()}${accountTools()}</div></div></header>`
 const minor=()=>`<footer class="wrap"><span>思无界 ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}作品保存在本机 · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
@@ -184,7 +184,7 @@ function studio(){
  const p=project(),c=newest(p),n=p.versions.length
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
- <div class="push"></div>${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
+ <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
  <div class="workbench"><aside class="assistant">
  <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}

@@ -112,6 +112,7 @@ function versions(){
 const actions={
  ...serviceActions,
  ...projectFiles.actions,
+ ...desktopUpdates.actions,
  home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},

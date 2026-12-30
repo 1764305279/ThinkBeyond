@@ -4,6 +4,8 @@
 mod project;
 #[cfg(any(windows, test))]
 mod publication;
+#[cfg(windows)]
+mod updates;
 
 #[cfg(windows)]
 mod files {
@@ -81,12 +83,19 @@ mod files {
 fn main() {
     let app = tauri::Builder::default();
     #[cfg(windows)]
-    let app = app.invoke_handler(tauri::generate_handler![
-        files::open_game,
-        files::save_game,
-        files::open_project,
-        files::save_project
-    ]);
+    let app = app
+        .setup(|app| {
+            updates::start(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            updates::update_status,
+            updates::open_release_page,
+            files::open_game,
+            files::save_game,
+            files::open_project,
+            files::save_project
+        ]);
     app.run(tauri::generate_context!())
         .expect("error while running ThinkBeyond desktop application")
 }
