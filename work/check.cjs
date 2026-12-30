@@ -23,7 +23,8 @@ const shot=async(name)=>{
  let r=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.documentElement.scrollHeight, ...Array.from(document.querySelectorAll('.composer,.hero h1,.poster,.stageIn,.meta,.assistant,.gameGrid,.modalHead')).filter((x,i,a)=>a.findIndex(y=>y.className===x.className)===i).map(x=>{let s=x.getBoundingClientRect();return [x.className,Math.round(s.x),Math.round(s.y),Math.round(s.width),Math.round(s.height)]})])
  assert.ok(r[0]<=r[1]+1,`${name} width: ${r[0]} / ${r[1]}`)
  const dest='work/shots/'+name+'.png'
- await p.screenshot({path:dest,fullPage:true,animations:'disabled'})
+ // Full-page capture and PNG encoding can outlast the short locator timeout.
+ await p.screenshot({path:dest,fullPage:true,animations:'disabled',timeout:15000})
  shots.push(name);console.log(name,JSON.stringify(r))
  if(!name.startsWith('mobile'))await sharp(dest).resize({width:850}).png().toFile('work/shots/'+name+'-sm.png')
 }

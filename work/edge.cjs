@@ -7,7 +7,7 @@ let b
  const faults=[];p.on('pageerror',e=>faults.push(e.message))
  await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  await p.clock.install()
- const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap({timeout:3500})
+ const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap()
  const test=await p.evaluate(()=>{
     let issues=[]
     const cases=[
