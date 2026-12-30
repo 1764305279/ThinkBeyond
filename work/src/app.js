@@ -1,4 +1,11 @@
 const gift=readGift()
+// A cached page can receive pagehide without a visibility change. Restoring it
+// only re-enables the controls. The player must explicitly resume the session.
+let pageHidden=false
+const playSuspended=()=>pageHidden||document.hidden
+window.addEventListener('pagehide',()=>{pageHidden=true;game?.blur()})
+window.addEventListener('pageshow',()=>{pageHidden=false})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)game?.blur()})
 const guestKey='weftarc.ui.2'+(gift?'.guest.'+gift.id:'')
 let dbkey=guestKey,me=gift?'访客小梭':'星野'
 const empty=()=>({projects:[],releases:[],stats:{},favorites:[],recent:[]})

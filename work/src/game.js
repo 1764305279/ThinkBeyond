@@ -123,7 +123,7 @@ function mountGame(c,title,ui,onStart,onInput){
    texture=scene
    paint()
    ready()
-   if(startWhenReady&&!document.hidden&&!$('#dialog').open)startSession()
+   if(startWhenReady&&!playSuspended()&&!$('#dialog').open)startSession()
   })
  }
  function fill(){
@@ -304,7 +304,7 @@ function mountGame(c,title,ui,onStart,onInput){
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
  }
  function start(){
-  if(!['new','pause','over'].includes(status))return
+  if(playSuspended()||!['new','pause','over'].includes(status))return
   sound.unlock()
   if(design.display==='fill')fill()
   if(!texture){loadScene(true);return}
@@ -321,12 +321,17 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
-   return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
+   if(!r.width||!r.height)return null
+   // Pointer capture keeps delivering moves in the margins outside the canvas.
+   return {x:Math.max(0,Math.min(960,(e.clientX-r.left)*960/r.width)),
+           y:Math.max(0,Math.min(540,(e.clientY-r.top)*540/r.height))}
  }
  canvas.onpointerdown=e=>{
    if(status!=='run')return
+   const target=point(e)
+   if(!target)return
    if(tap){
-    const {x,y}=point(e)
+    const {x,y}=target
     const next=session.tap(x,y)
     if(next.count>state.count){
      onInput?.()
@@ -336,7 +341,7 @@ function mountGame(c,title,ui,onStart,onInput){
    }
    else if(!drag){
     canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target:point(e)}
+    drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target}
     onInput?.()
    }
  }
@@ -384,9 +389,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  window.addEventListener('keydown',down);window.addEventListener('keyup',up)
  window.addEventListener('blur',blur)
- window.addEventListener('pagehide',blur)
  window.addEventListener('resize',resize)
- document.addEventListener('visibilitychange',blur)
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
@@ -394,7 +397,7 @@ function mountGame(c,title,ui,onStart,onInput){
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   settings(){showPlayerSettings(design,sound,resize)},
   restart(){
-   if(status==='destroyed'||status==='loading')return
+   if(playSuspended()||status==='destroyed'||status==='loading')return
    if(texture)setStatus('over')
    start()
   },
@@ -408,9 +411,7 @@ function mountGame(c,title,ui,onStart,onInput){
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)
-   window.removeEventListener('pagehide',blur)
    window.removeEventListener('resize',resize)
-   document.removeEventListener('visibilitychange',blur)
   }
  }
 }

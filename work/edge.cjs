@@ -1,4 +1,96 @@
 const path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('node:assert/strict')
+const {devices}=require('playwright')
+
+async function checkTouch(browser){
+ const p=await browser.newPage({...devices['Pixel 7'],offline:true,reducedMotion:'reduce',locale:'zh-CN'})
+ const faults=[]
+ p.on('pageerror',e=>faults.push(e.message))
+ p.setDefaultTimeout(10000)
+ await p.clock.install({time:new Date(0)})
+ await p.clock.pauseAt(new Date(60000))
+ await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
+ await p.tap('[data-a=play][data-id=sky]')
+ await p.tap('#playWindow [data-a=run]')
+ const surface=p.locator('#surface'),board=p.locator('#board'),resume=p.locator('#playWindow [data-a=run]')
+ await p.waitForSelector('#board[data-state=run]')
+ // Read the actual requests sent to WASM. Never substitute a game or a clock step.
+ await p.evaluate(()=>{
+  const encode=TextEncoder.prototype.encode
+  window.steps=[]
+  TextEncoder.prototype.encode=function(value){
+   if(typeof value==='string'&&value.includes('"op":"step"'))window.steps.push(JSON.parse(value))
+   return encode.apply(this,arguments)
+  }
+  $('#surface').addEventListener('pointerdown',e=>window.activeId=e.pointerId)
+  $('#surface').addEventListener('pointermove',()=>window.didMove=true)
+ })
+ const session=await p.context().newCDPSession(p)
+ const send=async(type,x,y)=>{
+  if(type==='touchMove')await p.evaluate(()=>window.didMove=false)
+  await session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{id:1,x,y}]})
+  if(type==='touchMove')await p.waitForFunction(()=>window.didMove)
+ }
+ async function input(){
+  await p.evaluate(()=>window.steps.length=0)
+  await p.clock.runFor(50)
+  return p.evaluate(()=>window.steps.at(-1))
+ }
+ const errors=[]
+ for(const event of ['visibilitychange','pagehide']){
+  const portrait=event==='visibilitychange'
+  if(!portrait)await p.setViewportSize({width:839,height:412})
+  const box=await surface.boundingBox()
+  const x=box.x+box.width*.25,y=box.y+box.height*.75
+  await p.keyboard.down('ArrowRight')
+  await send('touchStart',x,y)
+  const {touch:start,dx}=await input()
+  assert.equal(dx,1,'keyboard input held before backgrounding')
+  assert.ok(Math.abs(start.x-240)<1&&Math.abs(start.y-405)<1,'logical position after resize')
+  // Keep capture while outside. The bridge must only see the nearest canvas edge.
+  if(portrait)await send('touchMove',x,box.y-16)
+  else await send('touchMove',box.x+box.width+16,y)
+  const edge=(await input()).touch
+  assert.deepEqual(edge,portrait?{x:start.x,y:0}:{x:960,y:start.y})
+  await send('touchMove',x,y)
+  assert.deepEqual((await input()).touch,start)
+  const time=await p.innerText('#time')
+  const transition=hidden=>p.evaluate(({event,hidden})=>{
+   if(event==='pagehide'){
+    window.dispatchEvent(new PageTransitionEvent(hidden?'pagehide':'pageshow',{persisted:true}))
+   }else{
+    Object.defineProperty(document,'hidden',{configurable:true,value:hidden})
+    document.dispatchEvent(new Event('visibilitychange'))
+    if(!hidden)delete document.hidden
+   }
+  },{event,hidden})
+  await transition(true)
+  assert.equal(await board.getAttribute('data-state'),'pause')
+  assert.equal(await surface.evaluate(el=>el.hasPointerCapture(window.activeId)),false)
+  // A queued click in the background must not restart the simulation.
+  await resume.evaluate(button=>button.click())
+  if(await board.getAttribute('data-state')!=='pause'){
+   errors.push([event,'resumed while hidden'])
+   await transition(true)
+  }
+  const before=await p.evaluate(()=>steps.length)
+  await p.clock.fastForward(30000)
+  await transition(false)
+  await p.clock.runFor(1200)
+  assert.equal(await board.getAttribute('data-state'),'pause')
+  assert.equal(await p.innerText('#time'),time)
+  assert.equal(await p.evaluate(()=>steps.length),before)
+  await resume.evaluate(button=>button.click())
+  const step=await input()
+  assert.deepEqual([step.touch,step.dx,step.dy],[null,0,0])
+  await p.keyboard.up('ArrowRight')
+  await send('touchEnd')
+  await p.clock.runFor(1100)
+  assert.ok(parseInt(await p.innerText('#time'))<parseInt(time))
+ }
+ assert.deepEqual([...errors,...faults],[])
+ await p.context().close()
+ console.log('PASS portrait and rotated touch mapping, slide-out, visibilitychange and pagehide')
+}
 let b
 ;(async()=>{
  b=await require('./browser.cjs')()
@@ -50,4 +142,5 @@ let b
  assert.match(await p.locator('.result').innerText(),/挑战成功/)
  assert.deepEqual(faults,[])
  console.log('PASS mobile creation, touch win, timeout, survival win')
+ await checkTouch(b)
 })().catch(e=>{console.log('FAIL',e.message.slice(0,300));process.exitCode=1}).finally(async()=>b?.close())
