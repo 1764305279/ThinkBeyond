@@ -19,13 +19,15 @@ function compile() {
 }
 
 const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
-function build(wasm, solo = false) {
+const bubbleScripts = ['bubble-art.js', 'bubble-ui.js']
+function build(wasm, solo = '') {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   if (solo) {
-    const source = [bridge, ...fishScripts.map(read)].join('\n')
+    const scripts = solo === 'bubble' ? bubbleScripts : fishScripts
+    const source = [bridge, ...scripts.map(read)].join('\n')
     new Function(source)
-    return read('fish.html')
-      .replace('/*__STYLE__*/', () => read('fish.css'))
+    return read(solo + '.html')
+      .replace('/*__STYLE__*/', () => read(solo + '.css'))
       .replace('/*__SOURCE__*/', () => source)
   }
   const art = {}
@@ -37,11 +39,11 @@ function build(wasm, solo = false) {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'offline-games.js', 'app.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'offline-games.js', 'app.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('platform.css') + read('spatial.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('platform.css') + read('spatial.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(require('./standalone.cjs').map(({title, genre, name}) => ({title, genre, name}))))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__MODELS__', () => JSON.stringify(models))
@@ -60,7 +62,7 @@ if (require.main === module) {
   const out = process.argv[2] || standard
   const wasm = compile()
   const html = build(wasm)
-  const solo = path.relative(standard, path.resolve(out)) === '' && build(wasm, true)
+  const solo = path.relative(standard, path.resolve(out)) === '' && build(wasm, 'fish')
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
   const key = fs.readFileSync(path.join(__dirname,'models/generated/key-v1.glb'))
@@ -69,6 +71,7 @@ if (require.main === module) {
   fs.writeFileSync(path.join(path.dirname(out),'ThinkBeyond-Key.html'), preview)
   if (solo) {
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
+    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Bubble.html'), build(wasm, 'bubble'))
     for (const game of require('./standalone.cjs')) {
       const page = game.build(wasm)
       fs.writeFileSync(path.join(root, 'outputs', game.name), page)

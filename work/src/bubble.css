@@ -1,0 +1,221 @@
+/* Bubble Island is shared by the studio, the published player and the arcade file. */
+.bubbleSolo {
+  margin:0; min-height:100dvh; overflow:hidden; background:#13b7de;
+}
+.bubbleSolo main {margin:0; width:100%; max-width:none; padding:0}
+.bubbleShell {
+  position:relative; width:100%; color:white; overflow:hidden; border-radius:18px;
+  background:linear-gradient(#1babf6,#5ae9fd 46%,#16c6e7 52%,#117ed9);
+  isolation:isolate; user-select:none; -webkit-user-select:none;
+  font:800 16px/1.3 "Microsoft YaHei UI","PingFang SC",sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+.bubbleShell *, .bubbleShell *::before, .bubbleShell *::after {box-sizing:border-box}
+.bubbleShell [hidden]{display:none!important}
+.bubbleShell button {
+  margin:0; padding:0; color:inherit; font:inherit; line-height:1.12;
+  background:none; border:0; cursor:pointer; border-radius:50px;
+  display:inline-flex; align-items:center; justify-content:center;
+  transition:transform .13s ease,filter .13s ease;
+}
+.bubbleShell button:hover {filter:brightness(1.08); transform:translateY(-2px)}
+.bubbleShell button:active,.bubbleShell button.bbPressed {filter:brightness(.92);transform:translateY(2px)}
+.bubbleShell button:focus-visible {outline:3px solid #fff;outline-offset:3px}
+.bubbleShell svg {width:1em; height:1em; display:block; flex-shrink:0; pointer-events:none}
+.bubbleShell:is(:fullscreen,.bbExpanded), .bubbleSolo .bubbleShell {
+  position:fixed; inset:0; z-index:99; border-radius:0; height:100dvh;
+  display:flex; justify-content:center; align-items:center;
+}
+.bubbleShell::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:radial-gradient(ellipse at 20% 12%,#ffffff41,transparent 27%),
+    repeating-radial-gradient(ellipse at 50% 122%,#3ce8ff16 0% 5%,transparent 6% 11%);
+}
+.bbArea {width:100%; position:relative;container-type:inline-size}
+.bubbleShell:is(:fullscreen,.bbExpanded) .bbArea,.bubbleSolo .bbArea {
+  width:min(100%,160dvh); flex-shrink:0; box-shadow:0 0 7vmin #06569f54
+}
+.bbScene {
+  position:relative; width:100%; aspect-ratio:8/5; overflow:hidden;
+  container-type:inline-size;
+}
+.bbScene canvas {display:block;position:absolute;inset:0;width:100%;height:100%;outline:0;touch-action:none}
+.bbTitle {position:absolute;inset:0;pointer-events:none}
+.bubbleShell:not([data-mode=title]) .bbTitle {display:none}
+.bbBrand {
+  position:absolute; top:3.5%; left:2.75%; display:flex; align-items:center; gap:.63cqw;
+  color:#fff; text-shadow:0 .19cqw #076293,0 .15cqw .5cqw #06648a;
+  font-size:2.05cqw;letter-spacing:.15cqw;
+}
+.bbBrand i,.bbDrop i {
+  position:relative;display:block;width:1.22em;aspect-ratio:1;
+  border:.12em solid #fff;border-radius:50%;box-shadow:inset -.14em -.16em 0 #55ddff,0 .12em .2em #035eb0;
+  background:radial-gradient(circle at 28% 24%,white 0 11%,transparent 13%),radial-gradient(circle at 44% 50%,#38f7fc,#1077ff);
+}
+.bbMenu {position:absolute;left:35%;width:30%;top:57.6%;display:grid;justify-items:center;gap:1.7cqw;pointer-events:auto}
+.bubbleShell :is(.bbGold,.bbBlue,.bbLight) {
+  position:relative; width:100%; height:6cqw; font-size:2.94cqw; letter-spacing:.12cqw;
+  border:.32cqw solid #fff; border-radius:5cqw; gap:1.05cqw;
+  -webkit-text-stroke:.045em; box-shadow:0 .48cqw 0 #0c529b,0 .85cqw 1.2cqw #00498663,
+    inset 0 .26cqw 0 #ffffff90,inset 0 -.47cqw 0 #ac4b1c38;
+}
+.bubbleShell .bbGold {
+  background:linear-gradient(#fff89c 0%,#ffdf48 41%,#ffb62c 89%);
+  color:#78350d;text-shadow:0 .13cqw #fff29d
+}
+.bubbleShell .bbBlue {
+  background:linear-gradient(#65efff,#15bcff 46%,#138af4);
+  color:#fff;text-shadow:0 .2cqw #0d6cc4
+}
+.bubbleShell .bbLight {background:linear-gradient(white,#ceefff);color:#0874a1}
+.bbMenu>:is(.bbGold,.bbBlue)::before {
+  content:'';position:absolute;top:11%;left:6%;width:8%;height:9%;
+  background:#fff9;border-radius:100%;transform:rotate(-19deg)
+}
+.bbMenu .bbBlue {height:5.6cqw;font-size:2.7cqw}
+.bbMenu svg {width:1em;height:1em}
+.bbMap {
+  display:flex; align-items:center; justify-content:space-between;
+  background:#035eaba6; border:.16cqw solid #b7fbffb5; border-radius:5cqw;
+  margin-top:.25cqw; font-size:1.83cqw; letter-spacing:.08cqw;
+  text-shadow:0 .15cqw #12669b;box-shadow:inset 0 .18cqw .3cqw #0761a3a1;
+}
+.bbMap b {display:inline-flex;align-items:center;gap:.52cqw;padding:.55cqw 1.1cqw;white-space:nowrap}
+.bbMap b svg {color:#d8ff7c}
+.bbMap button {width:3.65cqw;height:3.65cqw}
+.bbMap button:first-child svg {transform:rotate(180deg)}
+.bbTools {position:absolute;top:3.05%;right:2.2%;display:flex;gap:1cqw}
+.bubbleShell .bbTool {
+  width:4.45cqw;height:4.45cqw;font-size:2.43cqw;
+  color:#11578d;border:.23cqw solid white; background:linear-gradient(#fff,#c6f4ff);
+  box-shadow:0 .32cqw #0866a5,0 .49cqw .55cqw #0b579452,inset 0 -.2cqw 0 #84d7f2;
+}
+.bbTool[data-bubble=pause],.bubbleShell:not([data-mode=title]) .bbTool[data-bubble=help] {display:none}
+.bubbleShell:not([data-mode=title]) .bbTools {top:2%;right:1.4%;gap:.7cqw}
+.bubbleShell:not([data-mode=title]) .bbTool[data-bubble=pause]{display:flex}
+.bubbleShell:not([data-mode=title]) .bbTool[data-bubble=full]{position:absolute;right:90.6cqw}
+.bbStatus {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.bbReady,.bbShade {position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.bbReady {pointer-events:none;text-align:center;color:#fff;font-size:2.3cqw;text-shadow:0 .27cqw #094c9b}
+.bbReady strong {
+  font-size:7.75cqw;color:#fff274;paint-order:stroke fill;-webkit-text-stroke:1.06cqw #0c5896;
+  text-shadow:0 .62cqw #063895;transform:rotate(-5deg);margin-bottom:1cqw;
+}
+.bbReady span {padding:.46cqw 2cqw;border-radius:3cqw;background:#0c5796e6}
+.bbShade {background:#04366880;backdrop-filter:blur(3px);z-index:4}
+.bbPanel {
+  width:50%;padding:2.25cqw 3.2cqw 3.14cqw;text-align:center;
+  color:#23506f;background:linear-gradient(#fdffff 20%,#d9fbff);
+  box-shadow:0 .65cqw #1599de,0 .96cqw #075eaa,0 2cqw 5cqw #0b417899;
+  border:.5cqw solid #fff;border-radius:3.4cqw;font-size:2cqw;
+}
+.bbPanel h2 {font:1000 4.4cqw/1.4 "Microsoft YaHei UI",sans-serif;letter-spacing:.13cqw;margin:0;color:#1374b1}
+.bbPanel p {margin:1cqw 0;font-size:inherit;line-height:1.57;color:inherit}
+.bbActions {display:grid;justify-items:center;gap:1.5cqw;margin:2.1cqw auto 0;width:71%}
+.bbActions button:is(.bbGold,.bbBlue,.bbLight){font-size:2.46cqw;height:5.4cqw}
+.bubbleShell[data-mode=help] .bbPanel {width:68%;padding:1.55cqw 3cqw 2.5cqw}
+.bbRules {text-align:left;font-size:1.87cqw;font-weight:600}
+.bbRules b {color:#006fb1}
+.bbKeys,.bbTouch {display:none}
+.bubbleSolo .bubbleShell:is([data-mode=run],[data-mode=ready]) .bbKeys {
+  position:absolute;display:block;top:100%;width:100%;text-align:center;padding-top:1cqw;
+  font-size:clamp(12px,1.26cqw,20px);text-shadow:0 2px 1px #075577
+}
+.bubbleSolo .bubbleShell:is([data-mode=run],[data-mode=ready],[data-mode=pause],[data-mode=end]) .bbArea {
+  width:min(100%,149dvh)
+}
+.bbTouch {position:absolute;inset:0;pointer-events:none}
+.bbStick,.bbDrop {pointer-events:auto;touch-action:none;position:absolute}
+.bbStick {
+  bottom:4%;left:1%;width:11.4cqw;aspect-ratio:1;
+  background:#0d508abf;border:.25cqw solid white;border-radius:50%;
+  box-shadow:0 .2cqw .25cqw #0c6494,inset 0 .3cqw .8cqw #0e427788
+}
+.bbStick i {
+  position:absolute;inset:36%;border-radius:50%;
+  background:radial-gradient(ellipse at 40% 20%,white,#4bc8fe 67%,#1198de);
+  box-shadow:0 .29cqw 0 #0b428a
+}
+.bbP1 .bbStick i {background:linear-gradient(#ffc0d3,#ff5d88)}
+.bbStick .bbDir {
+  position:absolute;inset:0 0 0 66%;height:34%;margin:auto;width:34%;
+  border-radius:50%;transform-origin:-47% center;
+  transform:rotate(var(--turn));font-size:2.9cqw
+}
+.bbStick .bbDir:is(.bbPressed,:active,:hover) {background:#fff5;transform:rotate(var(--turn))}
+.bbPad .bbDrop {
+  bottom:6%;right:2%;width:9.4cqw;aspect-ratio:1;
+  border:.34cqw solid white;background:linear-gradient(#ffec60,#ffab2b);
+  box-shadow:0 .52cqw #b96826,0 .75cqw 1cqw #053b7355;
+}
+.bbDrop i {font-size:4.45cqw;pointer-events:none}
+.bbP1 .bbDrop i {background:radial-gradient(circle at 28% 24%,white 0 11%,transparent 13%),linear-gradient(#ffb8d4,#ec3289);box-shadow:inset -.14em -.16em 0 #ff9ce1}
+.bubbleShell[data-duel=false] .bbP1 {display:none}
+.bubbleShell[data-duel=true] .bbP0 .bbDrop {left:2%;right:auto;bottom:50%}
+.bubbleShell[data-duel=true] .bbP1 .bbStick {right:1%;left:auto}
+.bubbleShell[data-duel=true] .bbP1 .bbDrop {bottom:50%}
+@media (pointer:coarse),(any-pointer:coarse) {
+  .bubbleShell:is([data-mode=run],[data-mode=ready]) .bbTouch {display:block}
+  .bubbleSolo .bubbleShell:is([data-mode=run],[data-mode=ready]) .bbKeys {display:none}
+  .bubbleSolo .bubbleShell:is([data-mode=run],[data-mode=ready],[data-mode=pause],[data-mode=end]) .bbArea {width:min(100%,160dvh)}
+  .bubbleSolo .bbArea:has(.bbTouch) {box-shadow:none}
+  .bubbleShell:is([data-mode=ready],[data-mode=run]) .bbScene {touch-action:none}
+}
+@media (max-aspect-ratio: 11/10) {
+  .bubbleShell:is(:fullscreen,.bbExpanded), .bubbleSolo .bubbleShell {
+    background:linear-gradient(#119bff,#64e4ff 46%,#11b5ee 51%,#146ade);
+  }
+  .bubbleShell .bbTitle .bbMenu {top:55%;width:34%;left:33%;gap:1.65cqw}
+  .bbMenu button:is(.bbBlue,.bbGold){font-size:3.55cqw;height:7.35cqw}
+  .bbMenu .bbMap {font-size:2.78cqw}
+  .bbMap button {width:6.6cqw;height:6.6cqw}
+  .bubbleShell[data-mode=title] .bbTool {width:7.6cqw;height:7.6cqw;font-size:4.9cqw}
+  .bubbleShell[data-mode=title] .bbTools {right:1%;gap:1.3cqw}
+  .bubbleShell[data-mode=title] .bbBrand {font-size:3cqw}
+  .bubbleShell:is([data-mode=run],[data-mode=ready]) .bbTouch {
+    position:relative;height:37cqw;inset:auto;margin:2cqw 0 0;
+  }
+  .bbStick {bottom:7%;width:31cqw;left:5%}
+  .bbStick .bbDir {font-size:8cqw}
+  .bbPad .bbDrop {width:24cqw;bottom:16%;right:7%;border-width:.7cqw}
+  .bbDrop i {font-size:11cqw}
+  .bubbleShell[data-duel=true] .bbStick {width:25cqw;bottom:14%}
+  .bubbleShell[data-duel=true] .bbP0 .bbStick {left:1%}
+  .bubbleShell[data-duel=true] .bbDrop {width:18cqw}
+  .bubbleShell[data-duel=true] .bbDrop i {font-size:8cqw}
+  .bubbleShell[data-duel=true] .bbP0 .bbDrop {left:28%;bottom:25%}
+  .bubbleShell[data-duel=true] .bbP1 .bbDrop {right:28%;bottom:25%}
+  .bubbleShell[data-mode=help] .bbPanel {width:96%}
+  .bbRules {font-size:2.58cqw}
+  .bbRules p {line-height:1.33}
+  .bbPanel {width:75%;font-size:3.4cqw}
+  .bbPanel h2 {font-size:5.5cqw}
+  .bbActions button:is(.bbGold,.bbBlue,.bbLight){font-size:3.65cqw;height:8cqw}
+}
+@media (prefers-reduced-motion:reduce) {
+  .bubbleShell button{transition:none}
+}
+
+.samples .bubbleDemo {background:#e1fbff;color:#005f9a;border-color:#60d9ed;font-weight:750}
+.samples:has(.bubbleDemo) {flex-wrap:wrap}
+
+@media (max-aspect-ratio:11/10) {
+  .bubbleSolo .bubbleShell:is([data-mode=title],[data-mode=help]) .bbArea {width:min(100%,56.31dvh)}
+  .bubbleSolo .bubbleShell:is([data-mode=title],[data-mode=help]) .bbScene {aspect-ratio:750/1332}
+  .bubbleSolo .bbTitle .bbMenu {width:58%;left:21%;top:61%;gap:3.65cqw}
+  .bubbleSolo .bbMenu button:is(.bbGold,.bbBlue) {font-size:6cqw;height:13cqw;gap:2.3cqw;border-width:.62cqw;border-radius:9cqw;box-shadow:0 1cqw #0c529b,0 1.8cqw 2cqw #0d519585,inset 0 -.95cqw #0001}
+  .bubbleSolo .bbMenu .bbMap {font-size:4.6cqw}
+  .bubbleSolo .bbMap b {gap:1.4cqw;padding:0 1.5cqw}
+  .bubbleSolo .bbMap button {width:10.5cqw;height:10.5cqw}
+  .bubbleSolo .bubbleShell[data-mode=title] .bbTool {width:10cqw;height:10cqw;font-size:5.65cqw}
+  .bubbleSolo .bubbleShell[data-mode=title] .bbBrand {font-size:4.8cqw}
+  .bubbleSolo .bubbleShell[data-mode=title] .bbTools {right:4%;gap:2.4cqw}
+  .bubbleSolo .bubbleShell[data-mode=help] .bbPanel {width:92%;padding:4cqw 5cqw 6cqw}
+  .bubbleSolo .bbRules {font-size:4cqw}
+  .bubbleSolo .bbRules p {margin:2.7cqw 0;line-height:1.55}
+  .bubbleSolo .bubbleShell[data-mode=help] h2 {font-size:7cqw}
+  .bubbleSolo .bubbleShell[data-mode=help] .bbGold {height:11cqw;font-size:5cqw}
+  .bubbleShell:not([data-mode=title]) .bbTool {width:5.45cqw;height:5.45cqw;font-size:3.25cqw}
+  .bubbleShell:not([data-mode=title]) .bbTools {top:1%;right:.75%;gap:.7cqw}
+  .bubbleShell:not([data-mode=title]) .bbTool[data-bubble=full] {right:90cqw}
+}

@@ -21,6 +21,7 @@ impl Arcade {
             Mode::Fish => Self::Fish(Reef::new(speed, rng)),
             Mode::Mole => Self::Mole(Mole::new(speed, rng)),
             Mode::Chop
+            | Mode::Bubble
             | Mode::Collect
             | Mode::Tap
             | Mode::Avoid

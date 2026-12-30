@@ -40,14 +40,25 @@ function fishBadge(c){
  }
  return `<img src="${fishPosters.get(c.theme)}" alt="" width="640" height="360" class="fishPoster">`
 }
+let bubblePoster
 function badgeArt(c){
  if(arcadeInfo[c.mode])return ''
+ if(c.mode==='bubble'){
+  if(!bubblePoster){
+   const canvas=document.createElement('canvas')
+   canvas.width=640;canvas.height=400
+   bubbleArt.paint(canvas,c)(null,false,1)
+   bubblePoster=canvas.toDataURL('image/webp',.92)
+  }
+  return '<img class="fishPoster" src="'+bubblePoster+'" alt="">'
+ }
  if(c.mode==='chop')return fishBadge(c)
  if(isPlatform(c.mode))return platformBadge(c)
  if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
+ if(c.mode==='bubble')return bubbleBoard(c)
  if(c.mode==='chop')return fishBoard(c)
  const platform=isPlatform(c.mode)
  return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
@@ -84,6 +95,12 @@ function simulationClock(){
  }
 }
 function mountGame(c,title,ui,onStart,onInput){
+ if(c.mode==='bubble'){
+  const match=mountBubble(c,onStart,onInput)
+  game={...match,enter(){},expand:match.toggleFull,exit:match.blur,settings:match.pause,
+   setDesign(){},previewIntro:match.restart}
+  return
+ }
  if(c.mode==='chop'){
   const fish=mountFish(c,onStart,onInput)
   game={...fish,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,

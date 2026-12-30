@@ -13,6 +13,9 @@ const ACTIONS: &[&str] = &[
 fn has_trigger(clause: &str, selected: Mode) -> bool {
     // A duration per game is an initial setting. A duration per hit is a rule.
     clause.split('每').skip(1).any(|tail| {
+        if selected == Mode::Bubble && tail.starts_with('人') {
+            return false;
+        }
         if selected == Mode::Jump
             && ["关收集", "关搜集", "关拾取"]
                 .iter()
@@ -59,13 +62,14 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
         (&["钥匙", "开门", "扇门", "大门", "密室"][..], "钥匙与开门"),
         (&["灯塔", "救援船", "救生船"], "点亮灯塔或召唤救援船"),
         (
-            if selected == Mode::Duo
-                && !contains(
-                    q,
-                    &[
-                        "收集", "拾取", "搜集", "躲避", "寻宝", "飞行", "点击", "点选",
-                    ],
-                )
+            if selected == Mode::Bubble
+                || selected == Mode::Duo
+                    && !contains(
+                        q,
+                        &[
+                            "收集", "拾取", "搜集", "躲避", "寻宝", "飞行", "点击", "点选",
+                        ],
+                    )
             {
                 &["组队", "多人"][..]
             } else {
