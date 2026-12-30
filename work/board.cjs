@@ -1,4 +1,4 @@
-const fs=require('fs'),path=require('path'),pw=require('playwright'),{pathToFileURL}=require('url'),sharp=require('sharp')
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),sharp=require('sharp')
 const mark=fs.readFileSync(path.join(__dirname,'src/core.js'),'utf8').split('const mark=`')[1].split('`')[0]
 const base=pathToFileURL(__dirname+path.sep).href
 const items=[
@@ -9,7 +9,7 @@ const items=[
 ]
 let b
 ;(async()=>{
- b=await pw.chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||undefined})
+ b=await require('./browser.cjs')()
  const p=await b.newPage({viewport:{width:2200,height:1776}})
  const file=path.join(__dirname,'ui.html')
  fs.writeFileSync(file,`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>

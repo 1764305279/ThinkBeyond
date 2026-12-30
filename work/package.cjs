@@ -1,35 +1,88 @@
-const fs=require('node:fs'),path=require('node:path'),Zip=require('jszip'),{execFileSync}=require('node:child_process'),sharp=require('sharp')
-;(async()=>{
-const zip=new Zip(),root='work/',z='outputs/WeftArc-Source.zip'
-zip.file('README.md',fs.readFileSync(root+'README.md'))
-zip.folder('outputs')
-const files=['build.cjs','board.cjs','book.cjs','check.cjs','edge.cjs','layout.cjs','normalize.py','review.html']
-for(const d of ['src','art','shots','print-images']){
- for(const f of fs.readdirSync(root+d)){
-  if(d==='shots'&&(!f.endsWith('.png')||f.endsWith('-sm.png')))continue
-  files.push(d+'/'+f)
- }
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const os = require('node:os')
+const {execFileSync} = require('node:child_process')
+const Zip = require('jszip')
+
+const root = path.resolve(__dirname, '..')
+const read = file => fs.readFileSync(path.join(root, file))
+const zip = new Zip()
+
+// Package source inputs, never local databases, browser state or exported gifts.
+function add(file) {
+  const source = read(file)
+  if (/\.(js|cjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
+      /(?:[A-Z]:[\\/]Users|\.codex[\\/]|generated_images)/i.test(source.toString('utf8'))) {
+    throw new Error('Unexpected machine-specific path in ' + file)
+  }
+  zip.file(file, source)
 }
-const mark=fs.readFileSync(root+'src/core.js','utf8').split('const mark=`')[1].split('`')[0].replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
-zip.file('work/art/WeftArc.svg',mark)
-for(const f of files){
- const buf=fs.readFileSync(root+f)
- if(/\.(js|cjs|py|md|html|css)$/.test(f)&&/(?:[A-Z]:[\\/]Users|\.codex[\\/]|generated_images)/i.test(buf.toString()))throw Error('unexpected path '+f)
- zip.file(root+f,buf)
+function addFiles(dir, pattern) {
+  for (const file of fs.readdirSync(path.join(root, dir), {withFileTypes: true})) {
+    if (file.isFile() && pattern.test(file.name)) add(dir + '/' + file.name)
+  }
 }
-const data=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:6}})
-fs.writeFileSync(z,data)
-const test=await Zip.loadAsync(fs.readFileSync(z),{checkCRC32:true})
-const extract=path.resolve('work','verified-unpack')
-for(const [k,obj] of Object.entries(test.files)){
- const dest=path.resolve(extract,k)
- if(!dest.startsWith(extract+path.sep))throw Error('unexpected folder')
- if(obj.dir){fs.mkdirSync(dest,{recursive:true});continue}
- fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,await obj.async('nodebuffer'))
+
+async function buildArchive() {
+  const files = [
+    'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
+    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
+    'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
+    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
+    'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+  ]
+  for (const file of files) add(file)
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
+    const dir = 'crates/' + name
+    add(dir + '/Cargo.toml')
+    addFiles(dir + '/src', /^[\w-]+\.rs$/)
+    if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
+  }
+  addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
+  const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
+  zip.file('work/art/WeftArc.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
+  const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
+  if (fs.existsSync(path.join(root, 'work/shots'))) {
+    for (const file of fs.readdirSync(path.join(root, 'work/shots'))) {
+      if (file.endsWith('.png') && shots.test(path.basename(file, '.png'))) add('work/shots/' + file)
+    }
+  }
+  if (['work/review.html', 'work/print-images'].every(f => fs.existsSync(path.join(root, f)))) {
+    add('work/review.html')
+    for (const file of fs.readdirSync(path.join(root, 'work/print-images'))) {
+      if (file.endsWith('.jpg') && shots.test(path.basename(file, '.jpg'))) add('work/print-images/' + file)
+    }
+  }
+  return zip.generateAsync({type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: {level: 6}})
 }
-execFileSync(process.execPath,['work/build.cjs','outputs/WeftArc.html'],{cwd:extract})
-const rebuilt=fs.readFileSync(path.join(extract,'outputs','WeftArc.html'))
-if(!rebuilt.equals(fs.readFileSync('outputs/WeftArc.html')))throw Error('rebuild difference')
-console.log('Verified archive checksums and byte-identical rebuilt HTML',data.length,'bytes',files.length,'source files')
-const meta=await sharp('outputs/WeftArc-UI.png').metadata();console.log('Interface overview',meta.width,meta.height)
-})().catch(e=>{console.log(e.message.slice(0,180));process.exitCode=1})
+
+async function verify(data) {
+  const files = await Zip.loadAsync(data, {checkCRC32: true})
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'weftarc-rebuild-'))
+  try {
+    for (const [name, file] of Object.entries(files.files)) {
+      if (file.dir) continue
+      const dest = path.resolve(temp, name)
+      if (!dest.startsWith(temp + path.sep)) throw new Error('Unexpected archive path')
+      fs.mkdirSync(path.dirname(dest), {recursive: true})
+      fs.writeFileSync(dest, await file.async('nodebuffer'))
+    }
+    execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
+    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'WeftArc.html'))
+    if (!read('outputs/WeftArc.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
+  } finally {
+    fs.rmSync(temp, {recursive: true, force: true})
+  }
+}
+
+;(async () => {
+  const data = await buildArchive()
+  await verify(data)
+  fs.writeFileSync(path.join(root, 'outputs', 'WeftArc-Source.zip'), data)
+})().catch(error => {
+  console.error('Packaging failed:', error.message.slice(0, 180))
+  process.exitCode = 1
+})

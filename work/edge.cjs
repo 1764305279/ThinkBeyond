@@ -1,7 +1,7 @@
-const {chromium}=require('playwright'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('node:assert/strict')
+const path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('node:assert/strict')
 let b
 ;(async()=>{
- b=await chromium.launch({executablePath:process.env.EDGE_PATH,headless:true})
+ b=await require('./browser.cjs')()
  const p=await b.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  await p.context().setOffline(true)
  const faults=[];p.on('pageerror',e=>faults.push(e.message))

@@ -1,7 +1,7 @@
-const {chromium}=require('playwright'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url')
+const path=require('path'),fs=require('fs'),{pathToFileURL}=require('url')
 let b
 ;(async()=>{
- b=await chromium.launch({executablePath:process.env.EDGE_PATH,headless:true})
+ b=await require('./browser.cjs')()
  const p=await b.newPage({locale:'zh-CN'});await p.goto(pathToFileURL(path.resolve('outputs/WeftArc.html')).href)
  let flags=[]
  for(const [w,h] of [[320,568],[360,780],[375,812],[390,844],[430,932],[501,840],[768,1024],[820,900],[980,640],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080]]){

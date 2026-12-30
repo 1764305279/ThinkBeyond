@@ -1,10 +1,10 @@
-const {chromium}=require('playwright'),sharp=require('sharp'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('assert/strict')
+const sharp=require('sharp'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('assert/strict')
 const url=pathToFileURL(path.resolve('outputs/WeftArc.html')).href
 const errors=[],shots=[]
 fs.mkdirSync('work/shots',{recursive:true})
 let br
 ;(async()=>{
-br=await chromium.launch({executablePath:process.env.EDGE_PATH,headless:true})
+br=await require('./browser.cjs')()
 const ctx=await br.newContext({viewport:{width:1440,height:940},locale:'zh-CN',acceptDownloads:true})
 await ctx.setOffline(true)
 async function page(url){

@@ -1,4 +1,4 @@
-const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright'),sharp=require('sharp')
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),sharp=require('sharp')
 const root=__dirname,src=path.join(root,'src'),read=f=>fs.readFileSync(path.join(src,f),'utf8')
 const mark=read('core.js').split('const mark=`')[1].split('`')[0]
 const pages=[],num=n=>('0'+n).slice(-2)
@@ -28,7 +28,7 @@ let b
  const css=read('paper.css'),html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>境梭 WeftArc ｜产品规划与 UI 设计</title><style>${css}</style></head><body>${pages.join('').replaceAll('XXTOTAL',num(pages.length))}</body></html>`
  const url=path.join(root,'review.html')
  fs.writeFileSync(url,html)
- b=await chromium.launch({executablePath:process.env.EDGE_PATH||undefined,headless:true})
+ b=await require('./browser.cjs')()
  const p=await b.newPage({viewport:{width:1320,height:870},locale:'zh-CN'})
  await p.goto(pathToFileURL(url).href)
  await p.emulateMedia({media:'print'})
