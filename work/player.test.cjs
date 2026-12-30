@@ -504,6 +504,48 @@ test('design-only versions survive publish, offline export and remix independent
   assert.equal(await p.evaluate(()=>project().line[0].author),snap.author)
 })
 
+const fireflyIdea='森林里点击 12 只萤火虫，限时 30 秒'
+
+test('林间微光 fills an editable prompt and creates only the edited rules',async t=>{
+  const p=await player(t,{hasTouch:true,isMobile:true,viewport:{width:375,height:667}})
+  await p.selectOption('#mode','avoid')
+  await p.tap('[data-a=create]')
+  assert.match(await p.innerText('#err'),/想法/)
+  await p.getByRole('button',{name:'林间微光'}).tap()
+  const idea=p.locator('#idea')
+  assert.equal(await idea.inputValue(),fireflyIdea)
+  assert.ok(await idea.isEditable())
+  assert.ok(await idea.evaluate(el=>document.activeElement===el))
+  assert.equal(await p.inputValue('#mode'),'')
+  assert.equal(await p.innerText('#err'),'')
+  assert.equal(await p.evaluate(()=>db.projects.length),0)
+  const edited=fireflyIdea.replace('12','8')
+  await idea.fill(edited)
+  await p.tap('[data-a=create]')
+  const draft=await p.evaluate(()=>project().versions[0])
+  assert.equal(draft.q,edited)
+  assert.deepEqual(draft.cfg,{theme:'wood',mode:'tap',time:30,target:8,lives:3,speed:2,item:'light'})
+})
+
+// Aim at a visible firefly pixel on the live canvas. Only Rust decides if the tap scores.
+async function hitVisibleFirefly(p,touch){
+  const point=await p.locator('#surface').evaluate(canvas=>{
+    const rect=canvas.getBoundingClientRect()
+    const {width,height}=canvas
+    const {data}=canvas.getContext('2d').getImageData(0,0,width,height)
+    const light=parseInt(palettes.light[2].slice(1),16)
+    for(let i=0;i<data.length;i+=4){
+      if((data[i]<<16|data[i+1]<<8|data[i+2])!==light)continue
+      const x=rect.left+(i/4%width+.5)*rect.width/width
+      const y=rect.top+(Math.floor(i/4/width)+.5)*rect.height/height
+      if(document.elementFromPoint(x,y)===canvas)return {x,y}
+    }
+  })
+  assert.ok(point,'expected a visible firefly')
+  if(touch)await p.touchscreen.tap(point.x,point.y)
+  else await p.mouse.click(point.x,point.y)
+}
+
 test('separately reopened offline releases keep 12 and 8 fireflies and the original credit',async t=>{
   const author=await player(t,{reducedMotion:'reduce'})
   const browser=author.context().browser()
@@ -530,13 +572,17 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
     await download.saveAs(file)
     return pathToFileURL(file).href
   }
-  const idea='在森林中点击12只萤火虫，限时30秒'
   const edit='目标改为8只萤火虫'
-  await author.fill('#idea',idea)
+  await author.getByRole('button',{name:'林间微光'}).click()
+  assert.equal(await author.inputValue('#idea'),fireflyIdea)
   await click(author,'create')
+  assert.deepEqual(await author.evaluate(()=>newest(project())),{
+    theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:2,item:'light'
+  })
   await tryGame(author,12)
   const original=await publishFile(author,true)
   const source=await author.evaluate(()=>db.releases[0])
+  assert.equal(source.title,'林间微光')
   const guest=await player(t,touch,original,browser)
   await tryGame(guest,12)
   await click(guest,'remix')
@@ -544,9 +590,14 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
   await guest.click('#fork [type=submit]')
   await tryGame(guest,8)
   const child=await publishFile(guest,false)
+  await author.reload()
+  assert.deepEqual(await author.evaluate(()=>db.releases),[source])
+  await browser.close()
   const credit={id:source.id,title:source.title,v:source.v,author:source.author}
   for(const [file,target] of [[original,12],[child,8]]) {
-    const p=await player(t,touch,file,browser)
+    const mobile=target===8
+    const p=await player(t,mobile?touch:{reducedMotion:'reduce'},file)
+    assert.equal(await p.evaluate(()=>navigator.onLine),false)
     const snap=await p.evaluate(()=>gift)
     assert.equal(await p.evaluate(()=>db.projects.length+db.releases.length),0)
     assert.deepEqual(snap.cfg,{...source.cfg,target})
@@ -556,9 +607,27 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
       assert.notEqual(snap.id,source.id)
       assert.notEqual(snap.author,source.author)
     }
-    const html=await p.content()
-    assert.ok(!html.includes(idea)&&!html.includes(edit))
-    await tryGame(p,target)
+    // The example itself is public. Private edits, drafts and 3D assets stay out.
+    assert.ok(!(await p.content()).includes(edit))
+    assert.equal('q' in snap || 'versions' in snap,false)
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(document.querySelector('#models').textContent)),{})
+    await freezePlayClock(p)
+    await click(p,'run')
+    await p.waitForSelector('#board[data-state=run]')
+    await hitFirstFirefly(p)
+    await click(p,'pause')
+    await p.clock.runFor(1000)
+    assert.equal(await p.innerText('#score'),'1 / '+target)
+    await p.click('#board .curtain [data-a=restart]')
+    assert.equal(await p.innerText('#score'),'0 / '+target)
+    for(let hit=1;hit<=target;hit++){
+      await p.clock.runFor(672)
+      await hitVisibleFirefly(p,mobile)
+      assert.equal(await p.innerText('#score'),hit+' / '+target)
+      assert.equal(await p.getAttribute('#board','data-state'),hit===target?'over':'run')
+    }
+    assert.match(await p.innerText('.result'),/挑战成功/)
+    await click(p,'exitGame')
     const entries=p.locator('[data-a=remix]')
     assert.equal(await entries.count(),snap.allow?2:0)
     if(snap.allow){
@@ -566,9 +635,8 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
         assert.equal(await p.locator(area+' [data-a=remix]').getAttribute('data-id'),snap.id)
       }
     }
+    await p.context().browser().close()
   }
-  await author.reload()
-  assert.deepEqual(await author.evaluate(()=>db.releases),[source])
 })
 
 test('older drafts, invalid preferences, failed decoding and interrupted loads remain playable',async t=>{

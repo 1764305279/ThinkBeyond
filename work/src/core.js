@@ -65,7 +65,14 @@ function guide(c){
  if(isPlatform(c.mode))return '左右移动用 ← → 或 A D，跳跃用 ↑ 或 W'
  return c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
 }
-const hints=['在云海中驾驶纸飞机，45 秒内收集 10 颗星星，有 3 条命。','把场景换成霓虹城市，做一个躲避游戏，坚持 30 秒。','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。','在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。']
+// Named examples also suggest a draft title. Rules always come from the editable prompt.
+const inspirations=[
+ {label:'云海收集',prompt:'在云海中驾驶纸飞机，45 秒内收集 10 颗星星，有 3 条命。'},
+ {label:'霓虹躲避',prompt:'把场景换成霓虹城市，做一个躲避游戏，坚持 30 秒。'},
+ {title:'林间微光',prompt:'森林里点击 12 只萤火虫，限时 30 秒'},
+ {label:'深海探险',prompt:'在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。'}
+]
+const hints=inspirations.map(example=>example.prompt)
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
 const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度'}
