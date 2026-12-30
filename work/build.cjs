@@ -54,9 +54,13 @@ if (require.main === module) {
   const office = solo && overtime.buildOvertime(wasm)
   const capy = require('./capy/build.cjs')
   const beach = solo && capy.buildCapy(wasm)
+  const cloud = require('./cloud/build.cjs')
+  const journey = solo && cloud.buildCloud(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
   if (solo) {
+    fs.writeFileSync(path.join(root, 'outputs', cloud.name), journey)
+    console.log('Built', cloud.name, Buffer.byteLength(journey), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', capy.name), beach)
     console.log('Built', capy.name, Buffer.byteLength(beach), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', overtime.name), office)

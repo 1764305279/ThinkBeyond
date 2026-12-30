@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#102a34">
+<title>西游·破云行 ｜ 思无界 ThinkBeyond</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<main id="game" aria-label="西游·破云行">
+  <canvas id="scene" width="1920" height="1080" aria-label="赤尾持棍闯过三关"></canvas>
+  <header id="tools">
+    <button id="sound" title="音效" aria-label="音效"></button>
+    <button id="full" title="全屏" aria-label="全屏"></button>
+    <button id="pause" hidden title="暂停 Esc" aria-label="暂停"></button>
+  </header>
+  <section id="home">
+    <h1>西游·破云行</h1>
+    <div id="brand"><b>思</b>思无界 <small>ThinkBeyond</small></div>
+    <div id="homeMenu">
+      <p id="chapter"></p>
+      <button id="start" class="major">踏上西行</button>
+      <div class="pair"><button id="select">关卡图卷</button><button id="learn">招式谱</button></div>
+    </div>
+  </section>
+  <nav id="pad" hidden aria-label="战斗操作">
+    <div id="move"><button data-key="1" aria-label="向左"></button><button data-key="2" aria-label="向右"></button></div>
+    <div id="arts"></div>
+  </nav>
+  <div id="shade" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section>
+  </div>
+  <p id="hint" role="status" hidden></p>
+</main>
+<script>/*__SOURCE__*/</script>
+</body>
+</html>
