@@ -119,6 +119,29 @@ label small{font-weight:400}
 label.check{display:flex;align-items:center;font-size:14px;gap:10px}
 input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--brand)}
 .settings{max-width:690px;padding:24px}
+.agentPanel{margin-bottom:20px;overflow-wrap:anywhere}
+.agentPanel .head>div,.agentFields>*,.agentFields label,.agentRow>*{min-width:0}
+#agentSettings{padding:0 22px 22px}
+.agentFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.agentFields label{grid-template-rows:auto 1fr}
+.agentText{resize:vertical;min-width:0;width:100%;padding:11px 13px;border:1px solid #d6dcea;border-radius:8px;font:inherit;font-size:14px;font-weight:400;line-height:1.65;color:inherit}
+.agentRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 18px;border-top:1px solid var(--rule);padding:16px 22px}
+.agentRow p{margin:5px 0 2px}
+.agentRow .tools{gap:18px}
+#agentSettings:not([data-dirty]) [data-do=agent-discard]{display:none}
+.agentRow .text{min-height:38px}
+.agentRow a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.agentPreview dd{white-space:pre-wrap;overflow-wrap:anywhere}
+dialog:has(.agentPreview){width:min(94%,740px)}
+dialog:has(.agentText) h2,dialog:has(.agentPreview) h2{overflow-wrap:anywhere}
+@media(max-width:720px){
+  .agentFields,.agentRow{grid-template-columns:minmax(0,1fr)}
+  #agentSettings{padding:0 16px 16px}
+  .agentRow{padding:14px 16px}
+  .agentRow .tools{gap:24px}
+  .agentRow .text{min-height:44px}
+  .agentPreview dl div{grid-template-columns:minmax(0,1fr)}
+}
 .settings h2{padding-bottom:14px;margin:0 0 20px;border-bottom:1px solid var(--rule)}
 .account button{margin-left:auto;padding:6px;border-radius:6px}
 .account button:hover{background:#ffffff18}

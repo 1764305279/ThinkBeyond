@@ -6,6 +6,7 @@ const {DatabaseSync} = require('node:sqlite')
 const {randomBytes, createHash, scrypt, timingSafeEqual} = require('node:crypto')
 const derive = require('node:util').promisify(scrypt)
 const {check, integer, string, flag, username} = require('./common.cjs')
+const {seedAgents} = require('./agent-catalog.cjs')
 const {modelId} = require('./providers.cjs')
 
 const digest = value => createHash('sha256').update(value).digest('hex')
@@ -145,6 +146,7 @@ function openStore(file, channels, demo) {
       for (const [name, channel, upstream, description, price] of defaults)
         saveModel({name, channel, upstream, description, price, enabled: true})
     }
+    seedAgents(run)
   })
 
   // Only called inside a write transaction. Pending jobs reserve available points
@@ -189,6 +191,90 @@ function openStore(file, channels, demo) {
     check(result.changes, '设置已变更，请刷新。', 409)
     audit(actor, '修改运营设置', '注册' + (values[0] ? '开放' : '关闭') + ' · 赠送 ' + values[1] +
       ' · 每日 ' + values[2] + ' 次 · 生成' + (values[3] ? '开放' : '暂停'))
+  }
+
+  const agentRole = id => one('SELECT * FROM agent_roles WHERE id=?', id)
+  const agentSettings = () => one('SELECT * FROM agent_settings WHERE id=1')
+  const skillColumns = 'id,role_id,name,kind,repo,source_path,source_url,license,pinned_commit,description'
+  function agentConfig() {
+    const settings = agentSettings()
+    const roles = all(`SELECT id,name,kind,description,system,enabled,revision,soul,default_prompt
+      FROM agent_roles ORDER BY system DESC,kind,id`)
+    // The lead has a single editable profile in settings.
+    const lead = roles.find(r => r.id === settings.main_role)
+    lead.soul = settings.soul
+    lead.default_prompt = settings.default_prompt
+    return {settings, roles, skills: all(`SELECT ${skillColumns},enabled,revision FROM agent_skills ORDER BY role_id,id`)}
+  }
+  function publicAgent() {
+    return one(`SELECT r.name,r.description FROM agent_settings s
+      JOIN agent_roles r ON r.id=s.main_role WHERE s.id=1`)
+  }
+  function agentContext(id) {
+    const role = agentRole(string(id, 48))
+    check(role, '找不到此 Agent 职位。', 404)
+    check(role.enabled, '该职位已停用。', 409)
+    const {name, description} = role
+    if (role.system) {
+      const s = agentSettings()
+      return {id:role.id, name, description, soul:s.soul, defaultPrompt:s.default_prompt,
+        questionPolicy:s.question_policy, maxParallel:s.max_parallel, maxAttempts:s.max_attempts,
+        roles:all('SELECT id,name,kind,description FROM agent_roles WHERE system=0 AND enabled=1 ORDER BY id')}
+    }
+    // Only pinned reference metadata, never external instructions or account data.
+    return {id:role.id, name, description, soul:role.soul, defaultPrompt:role.default_prompt,
+      skills:all(`SELECT ${skillColumns} FROM agent_skills WHERE role_id=? AND enabled=1 ORDER BY id`, role.id)}
+  }
+  function saveAgentSettings(actor, body) {
+    const role = agentRole(string(body.mainRole, 48))
+    check(role?.system && role.kind === 'lead' && role.enabled, '主 Agent 必须是启用中的负责人角色。')
+    const values = [role.id, string(body.soul, 12000, 20), string(body.defaultPrompt, 18000, 20),
+      string(body.questionPolicy, 8000, 20), integer(body.maxParallel, 1, 8), integer(body.maxAttempts, 1, 3)]
+    const result = run(`UPDATE agent_settings SET main_role=?,soul=?,default_prompt=?,question_policy=?,
+      max_parallel=?,max_attempts=?,revision=revision+1,updated=? WHERE id=1 AND revision=?`,
+      ...values, Date.now(), integer(body.revision, 1))
+    check(result.changes, '主 Agent 配置已变更，请刷新后再编辑。', 409)
+    audit(actor, '修改主Agent配置', role.name + ' · 并行 ' + values[4] + ' · 最多尝试 ' + values[5])
+  }
+  function saveAgentRole(actor, body) {
+    const id = string(body.id, 48).toLowerCase()
+    check(/^[a-z][a-z0-9-]{1,47}$/.test(id), '职位编号只能使用小写字母、数字和短横线。')
+    const kind = string(body.kind, 12)
+    check(id !== 'lead' && ['specialist','reviewer'].includes(kind), '主要负责人只能在负责人配置中编辑。')
+    const name = string(body.name, 60), description = string(body.description, 240)
+    const soul = string(body.soul, 8000, 20), prompt = string(body.defaultPrompt, 12000, 20)
+    const enabled = flag(body.enabled), old = agentRole(id), now = Date.now()
+    if (old) {
+      check(body.revision != null, '该职位编号已存在。', 409)
+      const result = run(`UPDATE agent_roles SET name=?,kind=?,description=?,soul=?,default_prompt=?,enabled=?,
+        revision=revision+1,updated=? WHERE id=? AND system=0 AND revision=?`,
+        name, kind, description, soul, prompt, enabled, now, id, integer(body.revision, 1))
+      check(result.changes, '该职位已更新，请刷新后再编辑。', 409)
+    } else {
+      check(body.revision == null, '找不到此 Agent 职位。', 404)
+      run(`INSERT INTO agent_roles(id,name,kind,description,soul,default_prompt,system,enabled,revision,created,updated)
+        VALUES(?,?,?,?,?,?,0,?,1,?,?)`, id, name, kind, description, soul, prompt, enabled, now, now)
+    }
+    audit(actor, old ? '编辑Agent职位' : '新增Agent职位', name)
+  }
+  function changeAgentRoleStatus(actor, body) {
+    const id = string(body.id, 48), role = agentRole(id)
+    check(role, '找不到此 Agent 职位。', 404)
+    const enabled = flag(body.enabled)
+    check(!role.system || enabled, '主要负责人不能停用。')
+    const result = run('UPDATE agent_roles SET enabled=?,revision=revision+1,updated=? WHERE id=? AND revision=?',
+      enabled, Date.now(), id, integer(body.revision, 1))
+    check(result.changes, '该职位已变更，请刷新后再编辑。', 409)
+    audit(actor, enabled ? '启用Agent职位' : '停用Agent职位', role.name)
+  }
+  function changeAgentSkillStatus(actor, body) {
+    const id = string(body.id, 80), skill = one('SELECT * FROM agent_skills WHERE id=?', id)
+    check(skill, '找不到此 Agent 技能。', 404)
+    const enabled = flag(body.enabled)
+    const result = run('UPDATE agent_skills SET enabled=?,revision=revision+1,updated=? WHERE id=? AND revision=?',
+      enabled, Date.now(), id, integer(body.revision, 1))
+    check(result.changes, '该技能已变更，请刷新后再编辑。', 409)
+    audit(actor, enabled ? '启用Agent技能' : '停用Agent技能', skill.name)
   }
 
   function insertUser(name, hash, role, gift, actor) {
@@ -244,7 +330,9 @@ function openStore(file, channels, demo) {
   }
   maintenance()
   return {db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
-    needsAdmin, signIn, signOut, current, authenticate, saveModel, importModels, changeUser, adjust, updateSettings, maintenance}
+    needsAdmin, signIn, signOut, current, authenticate, saveModel, importModels, changeUser, adjust, updateSettings,
+    agentConfig, publicAgent, agentContext, saveAgentSettings, saveAgentRole, changeAgentRoleStatus,
+    changeAgentSkillStatus, maintenance}
 }
 
 module.exports = {openStore, ttl, digest, requestId, today, day}

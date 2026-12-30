@@ -49,7 +49,51 @@ const changes = [
    ALTER TABLE calls ADD COLUMN cache_write INTEGER;
    ALTER TABLE calls ADD COLUMN response_model TEXT;
    ALTER TABLE calls ADD COLUMN response_id TEXT;
-   ALTER TABLE calls ADD COLUMN usage_invalid INTEGER;`
+   ALTER TABLE calls ADD COLUMN usage_invalid INTEGER;`,
+  // Agent profiles and skill references are separate from generator jobs.
+  `CREATE TABLE IF NOT EXISTS agent_roles (
+     id TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK(kind IN ('lead','specialist','reviewer')),
+     description TEXT NOT NULL,
+     soul TEXT NOT NULL,
+     default_prompt TEXT NOT NULL,
+     system INTEGER NOT NULL DEFAULT 0 CHECK(system IN (0,1)),
+     enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL DEFAULT 1,
+     created INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE IF NOT EXISTS agent_settings (
+     id INTEGER PRIMARY KEY CHECK(id = 1),
+     main_role TEXT NOT NULL REFERENCES agent_roles(id),
+     soul TEXT NOT NULL,
+     default_prompt TEXT NOT NULL,
+     question_policy TEXT NOT NULL,
+     max_parallel INTEGER NOT NULL DEFAULT 4 CHECK(max_parallel BETWEEN 1 AND 8),
+     max_attempts INTEGER NOT NULL DEFAULT 2 CHECK(max_attempts BETWEEN 1 AND 3),
+     revision INTEGER NOT NULL DEFAULT 1,
+     updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE IF NOT EXISTS agent_skills (
+     id TEXT PRIMARY KEY,
+     role_id TEXT NOT NULL REFERENCES agent_roles(id),
+     name TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK(kind IN ('skill','reference')),
+     repo TEXT NOT NULL,
+     source_path TEXT NOT NULL,
+     source_url TEXT NOT NULL,
+     license TEXT NOT NULL,
+     pinned_commit TEXT NOT NULL,
+     description TEXT NOT NULL,
+     content TEXT,
+     content_hash TEXT,
+     enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL DEFAULT 1,
+     created INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role_id,enabled);`
 ]
 
 function version(db) {
