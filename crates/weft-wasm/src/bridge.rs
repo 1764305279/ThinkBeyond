@@ -6,6 +6,7 @@ use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
 use weft_engine::sausage::{Defense, Order};
 use weft_engine::scene::{self, SceneGame};
+use weft_engine::snack::{Defense as SnackDefense, Input as SnackInput};
 use weft_engine::spatial::{self, Intent, SpatialGame};
 use weft_engine::starfall::{Keys, Starfall};
 use weft_engine::{
@@ -109,6 +110,15 @@ enum Request {
     },
     DefenseSnapshot {
         id: u32,
+    },
+    NewSnackDefense {
+        stage: usize,
+        seed: u32,
+    },
+    Defend {
+        id: u32,
+        dt: f64,
+        input: SnackInput,
     },
     NewFlight {
         players: u8,
@@ -228,6 +238,7 @@ pub struct Bridge {
     games: BTreeMap<u32, Session>,
     starfall: BTreeMap<u32, Starfall>,
     defenses: BTreeMap<u32, Defense>,
+    snack_defenses: BTreeMap<u32, SnackDefense>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -464,6 +475,20 @@ impl Bridge {
                 }
                 encode(game)
             }
+            Request::NewSnackDefense { stage, seed } => {
+                if stage > 2 {
+                    return Err(INVALID_INPUT.into());
+                }
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.snack_defenses
+                    .insert(self.serial, SnackDefense::new(stage, seed));
+                encode(json!({"id":self.serial}))
+            }
+            Request::Defend { id, dt, input } => {
+                let game = self.snack_defenses.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -522,6 +547,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.snack_defenses.remove(&id);
                 self.defenses.remove(&id);
                 self.starfall.remove(&id);
                 self.flights.remove(&id);
@@ -545,6 +571,29 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn independent_snack_defenses() {
+        let b = &mut Bridge::default();
+        let create = |stage| json!({"op":"newSnackDefense","stage":stage,"seed":88});
+        assert!(run(b, create(3))["error"].is_string());
+        let first = run(b, create(0))["id"].clone();
+        let second = run(b, create(1))["id"].clone();
+        let turn = |id| json!({"op":"defend","id":id,"dt":0.01,"input":{"action":0,"dy":-1}});
+        assert_eq!(
+            run(b, turn(first.clone()))["shots"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        for _ in 0..2 {
+            assert!(run(b, json!({"op":"free","id":first})).is_null());
+        }
+        assert!(run(b, turn(first))["error"].is_string());
+        assert_eq!(run(b, turn(second))["stage"], 1);
+        assert_eq!(b.snack_defenses.len(), 1);
     }
 
     #[test]

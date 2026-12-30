@@ -5,6 +5,7 @@ pub mod model;
 pub mod render;
 pub mod sausage;
 pub mod scene;
+pub mod snack;
 pub mod spatial;
 pub mod starfall;
 mod starfall_maps;
