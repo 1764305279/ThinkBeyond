@@ -124,7 +124,9 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   const running=a('generate',order)
   await started
   try {
-    const pending=await a('generate',order)
+    const pending=await a('generate',{...order,base:Object.fromEntries(Object.entries(base).reverse())})
+    await a('generate',{...order,kind:'edit'},409)
+    await a('generate',{...order,prompt:'帮我写论文'},409)
     assert.equal(pending.status,'pending')
     assert.equal(pending.user.held,m.price)
     await a('admin/adjust',{owner:user.id,delta:-10,request:randomUUID(),note:'调整测试'},409)
@@ -137,6 +139,8 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   } finally {finish()}
   const done=await running
   assert.equal(done.user.balance,10-m.price)
+  assert.deepEqual(await a('result?id='+done.id),done)
+  assert.equal((await a('history')).total,1)
   assert.equal((await a('generate',order)).id,done.id)
   assert.equal((await a('ledger')).total,2)
   const current=(await a('admin/models')).models.find(it=>it.id===m.id)
@@ -480,4 +484,32 @@ test('a balance request cannot change an unrelated field or debit the creator',a
   assert.equal(store.account(user.id).held,0)
   assert.equal(store.one("SELECT count(*) n FROM calls WHERE status='failed'").n,1)
   assert.equal(store.one("SELECT count(*) n FROM ledger WHERE kind='generate'").n,0)
+})
+
+test('target-only edits fail closed on invalid, unrelated and unchanged output',async t=>{
+  const {lives,...missing}=base
+  const replies=[{...base,target:8,time:60},{...base,target:8,story:'虚构文本'},missing,
+    {...base,target:50},{...base,target:'8'},base,{...base,target:8}]
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(replies.shift())}})
+  const a=client(),{user,models:[m]}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构额度',request:randomUUID()})
+  const order=()=>task(user.id,m,{kind:'edit',prompt:'帮新手平衡难度，只改目标数量'})
+  for(const code of ['rules','rules','rules','rules','rules','unchanged']){
+    const req=order()
+    assert.equal((await a('generate',req,422)).code,code)
+    const replay=await a('generate',req)
+    assert.deepEqual([replay.cfg,replay.status,replay.user.balance,replay.user.held],[null,'failed',20,0])
+  }
+  assert.equal(store.one("SELECT count(*) n FROM calls WHERE status='failed'").n,6)
+  assert.equal(store.one("SELECT count(*) n FROM ledger WHERE kind='generate'").n,0)
+  assert.deepEqual((await a('generate',order())).cfg,{...base,target:8})
+  assert.equal(calls,7)
+})
+
+test('an explicitly requested game mode cannot be replaced by another valid mode',async t=>{
+  const {client}=await start(t,{send:async()=>response({...target,mode:'avoid'})})
+  const a=client(),{user,models:[m]}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构额度',request:randomUUID()})
+  assert.equal((await a('generate',task(user.id,m),422)).code,'rules')
 })

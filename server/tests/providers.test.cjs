@@ -29,6 +29,8 @@ function chunked(size) {
 }
 
 const cases = [
+  ['multiple completions', ()=>Response.json({choices:[choice,choice]})],
+  ['unexpected tool call', ()=>Response.json({choices:[{...choice,message:{...choice.message,tool_calls:[{}]}}]})],
   ['empty body', ()=>new Response(null,{status:204})],
   ['partial HTTP response', ()=>Response.json({choices:[choice]},{status:206})],
   ['object in place of choices array', ()=>Response.json({choices:{0:choice}})],

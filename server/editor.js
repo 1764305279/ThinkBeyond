@@ -160,6 +160,9 @@ const serviceActions={
   try{
    const result=await service('result?id='+id)
    if(result.user.id!==cloud.user.id||!result.cfg||validate(result.cfg))return toast('无法恢复，请刷新后再试。')
+   // A different tab may have saved a newer workspace while this tab was waiting.
+   if(!volatile)loadDrafts()
+   if(volatile)return toast('无法读取本机草稿，请检查存储后重试。')
    makeProject('从生成记录 #'+id+' 另存',result.cfg,null,receiptText(result)+' · 免费另存')
   }catch(e){toast(e.message)}
  }
@@ -223,9 +226,25 @@ async function submitIdea(prompt,kind,source=null) {
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
  const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const draft=kind==='edit'?project().versions[0]:null
+ const key=dbkey
+ const unchanged=()=>{
+  if(key!==dbkey||cloud.user?.id!==payload.owner)return false
+  if(draft&&(screen!=='studio'||draft!==project()?.versions[0]))return false
+  try{
+   const stored=localStorage.getItem(key)
+   return !volatile&&(stored===null?db.projects.length===0&&db.releases.length===0:
+    JSON.stringify(JSON.parse(stored))===JSON.stringify(db))
+  }catch{return false}
+ }
+ if(!unchanged())return error('本机草稿已变化或无法读取，请刷新后再提交。')
  pending(true)
  try{
   const result=await service('generate',payload)
+  if(!unchanged()){
+   if(result.user?.id===cloud.user?.id){cloud.user=result.user;refreshBars()}
+   return error('草稿已变化，未应用本次结果。请在生成记录中免费另存成功的规则。')
+  }
   if(result.status!=='success' && result.kind===kind)return usageFeedback(result,base,apply)
   if(result.user?.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
    throw new Error('请从生成记录中核对本次结果。')

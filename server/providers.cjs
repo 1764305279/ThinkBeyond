@@ -151,8 +151,9 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       }
       data = await boundedJSON(response)
       recordUsage(usage,data)
-      const choice = Array.isArray(data?.choices) ? data.choices[0] : null
-      check(!choice?.message?.refusal && choice?.finish_reason === 'stop' &&
+      const choice = Array.isArray(data?.choices) && data.choices.length === 1 ? data.choices[0] : null
+      check(!choice?.message?.refusal && !choice?.message?.tool_calls && !choice?.message?.function_call &&
+        choice?.finish_reason === 'stop' &&
         typeof choice.message?.content === 'string', '模型未返回完整规则。', 502, 'format')
       const cfg = JSON.parse(choice.message.content)
       usage.structured = Number(!!cfg && typeof cfg === 'object' && !Array.isArray(cfg))

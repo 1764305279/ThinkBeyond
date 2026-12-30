@@ -19,6 +19,8 @@ pub struct Decision {
     pub reason: &'static str,
     pub fields: Vec<&'static str>,
     pub cfg: Option<GameSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_mode: Option<Mode>,
     pub message: String,
 }
 
@@ -101,6 +103,7 @@ pub fn classify(text: &str, kind: Task, old: Option<GameSpec>, forced: Option<Mo
         message: message.into(),
         fields: vec![],
         cfg: None,
+        required_mode: None,
     };
     let clarify = || {
         stop(
@@ -134,13 +137,19 @@ pub fn classify(text: &str, kind: Task, old: Option<GameSpec>, forced: Option<Mo
     }
     let mut rules = Vec::new();
     let mut balance = false;
+    let mut target_only = false;
     let mut unrelated = false;
     let mut missing = false;
     for clause in q
         .split(['，', '。', '；', '、', ',', ';', '！', '!'])
         .filter(|s| !s.is_empty())
     {
-        if balancing(clause) {
+        if matches!(clause, "只改目标" | "只改目标数量" | "只调整目标数量") {
+            if target_only {
+                return clarify();
+            }
+            target_only = true;
+        } else if balancing(clause) {
             if balance {
                 return clarify();
             }
@@ -178,6 +187,15 @@ pub fn classify(text: &str, kind: Task, old: Option<GameSpec>, forced: Option<Mo
         } else {
             return clarify();
         }
+    }
+    if target_only
+        && (!balance
+            || kind == Task::Create
+            || !rules.is_empty()
+            || base.mode == Mode::Avoid
+            || forced.is_some_and(|m| m != base.mode))
+    {
+        return clarify();
     }
     if balance && (unrelated || missing) {
         return clarify();
@@ -226,7 +244,11 @@ pub fn classify(text: &str, kind: Task, old: Option<GameSpec>, forced: Option<Mo
     if next.mode == Mode::Avoid && (next.target != base.target || next.item != base.item) {
         return clarify();
     }
-    let fields = fields(base, next, balance);
+    let fields = if target_only {
+        vec!["target"]
+    } else {
+        fields(base, next, balance)
+    };
     let (status, reason, message) = if balance {
         ("cloud", "balance", "")
     } else if unrelated || missing {
@@ -251,6 +273,7 @@ pub fn classify(text: &str, kind: Task, old: Option<GameSpec>, forced: Option<Mo
         reason,
         fields,
         cfg: (!balance).then_some(next),
+        required_mode: balance.then_some(next.mode),
         message: message.into(),
     }
 }

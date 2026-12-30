@@ -82,3 +82,31 @@ fn keep_omissions_out_of_previews_and_limit_balancing_to_active_fields() {
     assert_eq!(cloud.status, "cloud");
     assert_eq!(cloud.fields, ["time", "lives", "speed"]);
 }
+
+#[test]
+fn target_only_requires_an_active_target_and_an_explicit_balance_request() {
+    for task in [Task::Edit, Task::Remix] {
+        let decide = |q, mode| {
+            classify(
+                q,
+                task,
+                Some(GameSpec {
+                    mode,
+                    ..GameSpec::default()
+                }),
+                None,
+            )
+        };
+        let q = "只改目标数量，帮新手平衡难度";
+        let result = decide(q, Mode::Tap);
+        assert_eq!(result.status, "cloud");
+        assert_eq!(result.fields, ["target"]);
+        assert_eq!(result.required_mode, Some(Mode::Tap));
+        assert_eq!(decide(q, Mode::Avoid).status, "clarify");
+        assert_eq!(decide("只改目标", Mode::Tap).status, "clarify");
+        assert_eq!(
+            decide("限时60秒，帮新手平衡难度，只改目标", Mode::Tap).status,
+            "clarify"
+        );
+    }
+}
