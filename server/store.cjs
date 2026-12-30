@@ -25,7 +25,7 @@ async function verifier(value, salt = nonce()) {
 
 function openStore(file, channels, demo) {
   const db = new DatabaseSync(file)
-  db.exec(readFileSync(join(__dirname, 'schema.sql'), 'utf8'))
+  require('./migrations.cjs').initialize(db, readFileSync(join(__dirname, 'schema.sql'), 'utf8'), transaction)
   const one = (q, ...args) => db.prepare(q).get(...args)
   const all = (q, ...args) => db.prepare(q).all(...args)
   const run = (q, ...args) => db.prepare(q).run(...args)
@@ -179,8 +179,13 @@ function openStore(file, channels, demo) {
   }
   function maintenance() {
     run('DELETE FROM sessions WHERE expires<=?', Date.now())
-    run("UPDATE jobs SET status='failed',reason='interrupted',duration=?-created WHERE status='pending' AND created<?",
-      Date.now(), Date.now() - 120000)
+    transaction(() => {
+      const now = Date.now()
+      run("UPDATE jobs SET status='failed',reason='interrupted',duration=?-created WHERE status='pending' AND created<?",
+        now, now - 120000)
+      run(`UPDATE calls SET status='failed',reason='interrupted',duration=?-started
+        WHERE status='pending' AND job IN (SELECT id FROM jobs WHERE status='failed' AND reason='interrupted')`, now)
+    })
   }
   maintenance()
   return {db, run, one, all, transaction, audit, post, account, config, insertUser, model, models, catalog,

@@ -47,9 +47,10 @@ function jobService(store, channels, engine, generate) {
     check(count('owner=? AND created>=?', owner, now - 60000) < 10, '请求频繁，请稍候再试。', 429, 'limited')
     check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today()) < settings.daily,
       '已达今日调用上限，明天可继续使用。', 429, 'daily')
-    const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created)
-      VALUES(?,?,?,?,?,?,?,?,?,'pending',?)`, owner, request, fingerprint, input.kind, row.id, row.name,
-      row.channel, row.upstream, price, now).lastInsertRowid
+    const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision)
+      VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)`, owner, request, fingerprint, input.kind, row.id, row.name,
+      row.channel, row.upstream, price, now, row.revision).lastInsertRowid
+    run("INSERT INTO calls(job,attempt,started,status) VALUES(?,1,?,'pending')",id,now)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
     return {id, row, price, now}
   }
@@ -63,6 +64,11 @@ function jobService(store, channels, engine, generate) {
     const {id, replay, row, price, now} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
     const usage = {input: null, output: null}
+    function finishCall(status, reason = null) {
+      run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?
+        WHERE job=? AND attempt=1 AND status='pending'`,
+        status, reason, Date.now() - now, usage.input, usage.output, id)
+    }
     try {
       const cfg = await generate(row, input, usage)
       check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
@@ -74,13 +80,17 @@ function jobService(store, channels, engine, generate) {
         const written = run(`UPDATE jobs SET status='success',result=?,duration=?,input=?,output=?
           WHERE id=? AND status='pending'`, JSON.stringify(cfg), Date.now() - now, usage.input, usage.output, id)
         check(written.changes, '任务已经失效。', 409, 'interrupted')
+        finishCall('success')
         if (!probe) post(owner, -price, 'generate', row.name, owner, {job: id})
       })
       return receipt(owner, id)
     } catch (err) {
       const issue = err instanceof Problem ? err : new Problem(500, '生成未完成。', 'internal')
-      run(`UPDATE jobs SET status='failed',reason=?,duration=?,input=?,output=?
-        WHERE id=? AND status='pending'`, issue.code, Date.now() - now, usage.input, usage.output, id)
+      transaction(() => {
+        run(`UPDATE jobs SET status='failed',reason=?,duration=?,input=?,output=?
+          WHERE id=? AND status='pending'`, issue.code, Date.now() - now, usage.input, usage.output, id)
+        finishCall('failed', issue.code)
+      })
       throw new Problem(issue.status, issue.message + ' 未扣积分。', issue.code)
     }
   }

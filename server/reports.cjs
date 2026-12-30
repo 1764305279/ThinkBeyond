@@ -32,8 +32,9 @@ const lists = {
   jobs: {
     jobKey: 'a.id',
     fields: `a.id,a.owner,u.name username,a.kind,a.model,a.name,a.channel,a.upstream,a.price,
-      a.status,a.reason,a.created,a.duration,a.input,a.output`,
-    from: 'jobs a JOIN accounts u ON u.id=a.owner', search: "u.name||' '||a.name||' #'||a.id", filter: 'a.status'
+      a.status,a.reason,a.created,a.duration,a.input,a.output,a.quote_revision,
+      CASE WHEN c.cost_pico IS NULL THEN 'unknown' ELSE 'known' END cost_status,c.cost_pico,c.currency`,
+    from: 'jobs a JOIN accounts u ON u.id=a.owner LEFT JOIN calls c ON c.job=a.id AND c.attempt=1', search: "u.name||' '||a.name||' #'||a.id", filter: 'a.status'
   },
   ledger: {
     jobKey: 'a.job',
@@ -69,6 +70,10 @@ function list({one, all}, type, params, owner = null) {
     delete row.actor
     delete row.upstream
     delete row.channel
+    delete row.quote_revision
+    delete row.cost_status
+    delete row.cost_pico
+    delete row.currency
     if (row.kind === 'adjust') row.note = '管理员调整'
   }
   return {rows, total, size, page}
