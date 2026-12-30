@@ -33,6 +33,44 @@ test('desktop and offline editors have identical embedded content', () => {
   assert.equal(config.build.frontendDist, 'dist')
 })
 
+test('legacy v1 projects reopen independently and acquire a default design for every version', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({offline:true})
+  page.setDefaultTimeout(5000)
+  const cfg = {theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:1,item:'light'}
+  const legacy = {
+    format:'ThinkBeyond',version:1,title:'旧版森林',
+    line:[{id:'sample-source',title:'原作',author:'虚构作者',v:2}],
+    versions:[{...cfg,target:8},cfg]
+  }
+  await page.addInitScript(file => {
+    window.__TAURI__ = {core:{async invoke(command, args) {
+      if (command === 'open_project') return structuredClone(file)
+      if (command === 'save_project') {
+        window.saved = JSON.parse(args.data)
+        return true
+      }
+      throw new Error('unexpected file command')
+    }}}
+  }, legacy)
+  await page.goto(url)
+  const design = await page.evaluate(() => designDefaults)
+  await page.keyboard.press('Control+o')
+  const original = await page.evaluate(() => db.projects[0])
+  assert.deepEqual(original.versions.map(v => v.ui), [design,design])
+  await page.keyboard.press('Control+o')
+  await page.locator(pick('history')).click()
+  await page.click('[data-a="restore"][data-id="1"]')
+  await page.keyboard.press('Control+s')
+  const [copy,untouched] = await page.evaluate(() => db.projects)
+  assert.notEqual(copy.id, original.id)
+  assert.deepEqual(untouched, original)
+  assert.deepEqual(await page.evaluate(() => window.saved), {
+    ...legacy, versions:[cfg,...legacy.versions], designs:[design,design,design]
+  })
+})
+
 test('offline project picker, independent histories, cancellation and browser isolation', async t => {
   const browser = await launch()
   t.after(() => browser.close())
