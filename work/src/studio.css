@@ -78,6 +78,8 @@ form .lineage{margin:0 0 18px;border:0;background:#1b2030;padding:12px;border-ra
 #notice{position:fixed;bottom:34px;left:50%;transform:translate(-50%,10px);opacity:0;transition:.2s;background:#303852;color:#fff;border:1px solid #465070;box-shadow:0 6px 24px #0003;border-radius:12px;max-width:92%;padding:11px 16px;z-index:50;pointer-events:none;text-align:center;font-size:14px}
 #notice.visible{transform:translate(-50%,0);opacity:1}
 @media(min-width:1800px){.hero{min-height:33vw}.skyArt{background-position:center 54%}}
+@media(min-width:981px){.featured .cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:500px){.featured .card:first-child{grid-column:1/-1}}
 @media(max-width:1180px){
 .wrap{width:91%}.composeArea{width:55%}.tools{gap:9px}.cards{gap:28px 16px}.meta{padding:19px}.gameGrid{gap:18px;grid-template-columns:minmax(0,1fr) 305px}.instructions .push{display:none}.summary{gap:6px}.summary .tag{padding:5px 8px}.gameGrid>section{padding:0 12px}
 }

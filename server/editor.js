@@ -177,6 +177,7 @@ async function submitIdea(prompt,kind,source=null) {
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
  const forced=kind==='create'?$('#mode').value:''
  const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
+ if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(!selectedModel){
   const result=decode(prompt,base,forced)
