@@ -2,6 +2,7 @@
 const shell=document.documentElement.cloneNode(true)
 shell.removeAttribute('data-service')
 function go(dest,id,back=false){
+ const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
  if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
  else if(!back&&dest!=='player')historyStack=[]
  if(dest==='player')chosen=id
@@ -9,6 +10,11 @@ function go(dest,id,back=false){
  if(dest==='discover'&&!back){filter='all';search=''}
  if(dest==='mine'&&!back)library='all'
  screen=dest;render()
+ if(previous?.dbkey===dbkey){
+  $('#idea').value=previous.idea
+  $('#mode').value=previous.mode
+  $('[data-a=aiCreate]').focus({preventScroll:true})
+ }
 }
 function modal(title,body,cls=''){
  game?.blur()
@@ -38,7 +44,29 @@ function change(q,c,note,receipt='',design=project().versions[0].ui){
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
+function submitIdea(prompt,kind,source=null){
+ const base=source?source.cfg:kind==='create'?defaults:newest(project())
+ const forced=kind==='create'?$('#mode').value:''
+ requestGame({kind,prompt,base,forced},(cfg,receipt)=>{
+  if(kind==='edit')change(prompt,cfg,'',receipt)
+  else makeProject(prompt,cfg,source,receipt)
+ })
+}
+function localGame({prompt,base,forced,guided},apply){
+ if(guided&&!prompt)return apply(base,'')
+ // Parse the supplement on its own so a valid preset cannot mask an unknown request.
+ const {cfg,error:problem}=decode(prompt,base,guided?'':forced)
+ if(problem)return error(problem)
+ if(guided&&(cfg.mode!==base.mode||cfg.theme!==base.theme||cfg.item!==base.item)){
+  return error('补充想法与所选分类或风格冲突。请调整选项，或只补充时长、数量等规则。')
+ }
+ if(guided&&cfg.mode==='avoid'&&cfg.target!==base.target){
+  return error('生存玩法没有收集目标，请调整时长、生命数或速度。')
+ }
+ apply(cfg,'')
+}
 function applyPrompt(create){
+ if(create&&screen==='creation')return $('#creation').requestSubmit()
  const t=$(create?'#idea':'#say')
  const q=t.value.trim()
  if(!q){t.focus();return error(create?'写下游戏想法，或点选一个灵感示例。':'请描述想修改的内容。')}
@@ -95,6 +123,12 @@ function versions(){
 const actions={
  ...serviceActions,
  ...projectFiles.actions,
+ aiCreate(){
+  const homeInput={dbkey,idea:$('#idea').value,mode:$('#mode').value}
+  go('creation')
+  $('#creation').homeInput=homeInput
+  $('#idea').value=homeInput.idea
+ },
  home(){go('home')},discover(){go('discover')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
@@ -151,6 +185,7 @@ document.addEventListener('submit',e=>{
  if(generating)return
  let f=e.target,o=new FormData(f)
  if(f.id==='accountForm')return authenticate(f)
+ if(f.id==='creation')return createSelection(f)
  if(f.id==='publishForm')submitRelease(f)
  if(f.id==='design'){
    const ui=readDesign(f)

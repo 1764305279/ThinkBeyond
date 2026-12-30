@@ -7,7 +7,7 @@ const {readFileSync,mkdirSync} = require('node:fs')
 const launchBrowser = require('./browser.cjs')
 
 const url = pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
-async function hitFirstFirefly(page) {
+async function hitFirstTapTarget(page) {
   const box=await page.locator('#surface').boundingBox()
   await page.mouse.click(box.x+290*box.width/960,box.y+280*box.height/540)
   assert.match(await page.innerText('#score'),/^1 /)
@@ -30,6 +30,108 @@ async function player(t, options={}, file=url, browser=null) {
   await p.goto(file)
   return p
 }
+
+test('AI creation offers playable genre and theme combinations and preserves unfinished home input',async t=>{
+  const p=await player(t)
+  await p.fill('#idea','收集 8 颗星星')
+  await p.selectOption('#mode','collect')
+  await p.click('[data-a=aiCreate]')
+  const {genres,styles,cases}=await p.evaluate(async()=>{
+    const choices=name=>Array.from(document.querySelectorAll('#creation input[name='+name+']'),input=>input.value)
+    const genres=choices('genre'),styles=choices('theme'),cases=[]
+    for(const theme of styles){
+      const image=new Image()
+      image.src=art[theme]
+      await image.decode()
+      for(const genre of genres){
+        const cfg=creationPreset(genre,theme)
+        const error=weft.validate(cfg)
+        if(error)throw new Error(genre+'/'+theme+' '+error)
+        const game=weft.newGame(cfg,1)
+        try {
+          const item=isScene(cfg)?sceneTask(cfg)[0].kind:cfg.item
+          cases.push({genre,theme,actual:cfg.theme,mode:cfg.mode,item,outcome:game.snapshot().outcome})
+        } finally {game.free()}
+      }
+    }
+    return {genres,styles,cases}
+  })
+  const expected={
+    shooting:['tap','bullseye'],puzzle:['scene','key'],adventure:['scene','beacon'],
+    flight:['collect','star'],treasure:['tap','gem'],survival:['avoid'],
+    delivery:['collect','mail'],mining:['collect','gem'],casual:['tap','light']
+  }
+  assert.deepEqual(genres.sort(),Object.keys(expected).sort())
+  assert.deepEqual(styles.sort(),['aurora','egypt','gothic','hellas','ink','modern','neon','orbit','palace','sea','sky','wood'])
+  for(const {genre,theme,actual,mode,item,outcome} of cases){
+    const [expectedMode,expectedItem]=expected[genre]
+    assert.deepEqual([actual,mode,outcome],[theme,expectedMode,'running'],genre+'/'+theme)
+    if(expectedItem)assert.equal(item,expectedItem,genre+'/'+theme)
+  }
+  await p.fill('#creation #idea','限时 60 秒')
+  await p.click('[data-a=home]')
+  assert.equal(await p.inputValue('#idea'),'收集 8 颗星星')
+  assert.equal(await p.inputValue('#mode'),'collect')
+  assert.equal(await p.evaluate(()=>db.projects.length),0)
+  // Older releases may have neither the original theme name nor the new one in the title.
+  await p.evaluate(()=>db.releases.push({...lookup('neon'),id:'legacy',pid:'legacy',title:'夜行者',intro:'躲开尖刺'}))
+  await p.click('nav [data-a=discover]')
+  for(const theme of ['霓虹','赛博朋克']){
+    await p.fill('#search',theme)
+    assert.equal(await p.locator('#results [data-id=legacy]').count(),1)
+  }
+})
+
+test('AI creation plays a shooting draft and applies scene choices only after valid input',async t=>{
+  const p=await player(t,{reducedMotion:'reduce',viewport:{width:844,height:390}})
+  const submit=()=>p.click('#creation [type=submit]')
+  const select=(name,value)=>p.click('#creation label:has(input[name='+name+'][value='+value+'])')
+  const cursor=()=>p.locator('#surface').evaluate(canvas=>getComputedStyle(canvas).cursor)
+  await p.click('[data-a=aiCreate]')
+  await p.fill('#creation #idea','目标改为 1 个')
+  await submit()
+  const shooting=await p.evaluate(()=>newest(project()))
+  assert.deepEqual([shooting.mode,shooting.item,shooting.theme,shooting.target],['tap','bullseye','hellas',1])
+  assert.notEqual(await cursor(),'crosshair')
+  await p.click('[data-a=run]')
+  await p.waitForSelector('#board[data-state=run]')
+  assert.equal(await cursor(),'crosshair')
+  await hitFirstTapTarget(p)
+  assert.match(await p.innerText('.result'),/已击中 1 \/ 1/)
+  assert.notEqual(await cursor(),'crosshair')
+  await p.click('[data-a=exitGame]')
+  await p.click('[data-a=home]')
+  await p.click('[data-a=aiCreate]')
+  await select('genre','survival')
+  await p.fill('#creation #idea','目标改为 5 个')
+  await submit()
+  assert.match(await p.innerText('#creation #err'),/生存玩法/)
+  await p.fill('#creation #idea','改成飞行收集')
+  await submit()
+  assert.match(await p.innerText('#creation #err'),/冲突/)
+  await select('genre','puzzle')
+  await select('theme','palace')
+  await p.fill('#creation #idea','换成森林')
+  await submit()
+  assert.match(await p.innerText('#creation #err'),/冲突/)
+  await p.fill('#creation #idea','限时 0 秒')
+  await submit()
+  assert.ok((await p.innerText('#creation #err')).trim())
+  assert.deepEqual(await p.evaluate(()=>db.projects.map(newest)),[shooting])
+  await p.fill('#creation #idea','限时 60 秒')
+  await submit()
+  assert.deepEqual(await p.evaluate(()=>newest(project())),await p.evaluate(()=>scenePreset(false,3,60,'palace')))
+})
+
+test('touch creators can use an adventure preset without a supplement',async t=>{
+  const p=await player(t,{hasTouch:true,viewport:{width:390,height:844}})
+  await p.tap('[data-a=aiCreate]')
+  await p.tap('#creation [value=adventure]')
+  await p.tap('#creation [value=aurora]')
+  assert.match(await p.innerText('.creationPreview'),/极光雪境.*点灯塔求救/)
+  await p.tap('#creation [type=submit]')
+  assert.deepEqual(await p.evaluate(()=>newest(project())),await p.evaluate(()=>scenePreset(true,2,30,'aurora')))
+})
 
 test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
   const author=await player(t)
@@ -385,7 +487,7 @@ test('design-only versions survive publish, offline export and remix independent
   await p.click('#playPrefs [data-a=cancel]')
   await click('run')
   await p.waitForSelector('#board[data-state=run]')
-  await hitFirstFirefly(p)
+  await hitFirstTapTarget(p)
   await click('pause')
   await click('exitGame')
   await click('publish')
@@ -433,7 +535,7 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
     await click(p,'run')
     await p.waitForSelector('#board[data-state=run]')
     assert.equal(await p.innerText('#score'),'0 / '+target)
-    await hitFirstFirefly(p)
+    await hitFirstTapTarget(p)
     await click(p,'pause')
     await click(p,'exitGame')
   }

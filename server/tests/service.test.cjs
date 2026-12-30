@@ -176,6 +176,66 @@ test('invalid, unsupported, unchanged or interrupted jobs do not charge, results
   assert.equal((await a('catalog')).user.held,0)
 })
 
+test('guided creation locks the selected game, releases mismatches and bills a valid result only once',async t=>{
+  const selected={...base,mode:'tap',item:'bullseye',theme:'palace'}
+  const result={...selected,time:60,target:6}
+  const replies=[{...result,theme:'hellas'},{...result,item:'gem'},{...result,mode:'collect'},result]
+  const calls=[]
+  const {client}=await start(t,{send:async(url,init)=>{
+    calls.push(JSON.parse(JSON.parse(init.body).messages[1].content))
+    return response(replies.shift())
+  }})
+  const a=client(), {models,user}=await a('setup',admin)
+  const model=models[0]
+  await a('admin/adjust',{owner:user.id,delta:20,request:randomUUID(),note:'创作选择测试'})
+  const guided=()=>task(user.id,model,{guided:true,prompt:'限时 60 秒，目标改为 6 个',base:selected,forced:'tap'})
+  for(const invalid of [{kind:'edit'},{kind:'remix'},{forced:''},{forced:'collect'},{guided:'true'}]){
+    await a('generate',{...guided(),...invalid},400)
+  }
+  assert.equal((await a('history')).total,0)
+  for(let i=0;i<3;i++){
+    const order=guided()
+    assert.equal((await a('generate',order,422)).code,'rules')
+    const replay=await a('generate',order)
+    assert.deepEqual([replay.status,replay.cfg,replay.user.held,replay.user.balance],['failed',null,0,20])
+    await a('generate',{...order,guided:undefined},409)
+  }
+  const order=guided()
+  const done=await a('generate',order)
+  assert.deepEqual(done.cfg,result)
+  assert.equal((await a('generate',order)).id,done.id)
+  assert.equal((await a('catalog')).user.balance,20-model.price)
+  assert.equal((await a('ledger')).total,2)
+  assert.equal(calls.length,4)
+  assert.deepEqual(calls[0],{kind:'create',prompt:order.prompt,base:selected,forced:'tap',guided:true})
+})
+
+test('the simulated model detects a conflicting mode before the selected mode can hide it',async t=>{
+  const {client}=await start(t,{demo:true})
+  const a=client(), {models,user}=await a('demo',{})
+  const order=task(user.id,models[0],{guided:true,base:target,forced:'tap',prompt:'改成躲避游戏'})
+  assert.equal((await a('generate',order,422)).code,'rules')
+  const current=(await a('catalog')).user
+  assert.equal(current.balance,user.balance)
+  assert.equal(current.held,0)
+})
+
+test('guided survival rejects an inactive target without charging and still accepts time changes',async t=>{
+  const {client}=await start(t,{demo:true})
+  const a=client(), {models,user}=await a('demo',{})
+  const survival={...base,mode:'avoid',time:30}
+  const create=prompt=>task(user.id,models[0],{guided:true,base:survival,forced:'avoid',prompt})
+  const order=create('目标改为 5 个')
+  const rejected=await a('generate',order,422)
+  assert.equal(rejected.code,'rules')
+  assert.match(rejected.error,/生存玩法.*目标.*未扣积分/)
+  const replay=await a('generate',order)
+  assert.deepEqual([replay.status,replay.cfg,replay.user.held,replay.user.balance],['failed',null,0,user.balance])
+  const done=await a('generate',create('坚持 45 秒'))
+  assert.deepEqual(done.cfg,{...survival,time:45})
+  assert.equal(done.user.balance,user.balance-models[0].price)
+})
+
 test('operator settings and routing to each compatible endpoint with no live traffic',async t=>{
   const calls=[]
   const {client}=await start(t,{env:{...env,WEFT_COMPAT_URL:'https://example.invalid/chat/completions',WEFT_COMPAT_KEY:'simulation-only'},

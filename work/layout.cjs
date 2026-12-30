@@ -17,6 +17,9 @@ let b
       if(bad.length||document.body.scrollWidth>innerWidth)findings.push([where,bad.slice(0,6)])
     }
     go('home');check('home')
+    actions.aiCreate();check('AI creation')
+    $('#creation input[value=adventure]').click();check('AI scene preview')
+    actions.home()
     go('discover');check('discover')
     go('player','sky');game.exit();check('play')
     remix(lookup('sky'));check('fork')

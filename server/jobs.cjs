@@ -60,6 +60,12 @@ function jobService(store, channels, engine, generate) {
     check(probe || ['create','edit','remix'].includes(input.kind), '生成类型有误。')
     check(['','tap','collect','avoid'].includes(input.forced), '玩法有误。')
     check(validate(engine, input.base), '请先修正当前草稿。')
+    // Keep the original fingerprint for requests made before guided creation.
+    if (body.guided !== undefined) {
+      check(body.guided === true && input.kind === 'create' && input.forced === input.base.mode,
+        '请在 AI 创作中选择与模板一致的玩法。')
+      input.guided = true
+    }
     const {id, replay, row, price, now} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
     const usage = {input: null, output: null}
@@ -67,6 +73,12 @@ function jobService(store, channels, engine, generate) {
       const cfg = await generate(row, input, usage)
       check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
         '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
+      if (input.guided) {
+        check(cfg.theme === input.base.theme && cfg.item === input.base.item,
+          '生成结果与所选风格或目标物不符，请仅补充数值要求。', 422, 'rules')
+        check(cfg.mode !== 'avoid' || cfg.target === input.base.target,
+          '生存玩法没有收集目标，请调整时长、生命数或速度。', 422, 'rules')
+      }
       check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),
         '没有产生有效改动，请换一种描述。', 422, 'unchanged')
       transaction(() => {

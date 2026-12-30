@@ -35,7 +35,7 @@ const mark=`<img alt="" class="mark" src="${$('#appIcon').href}">`
 const avatar=(color=0)=>`<svg viewBox="0 0 16 16" aria-hidden="true" class="avatar" style="background:${['#939ef7','#f2b781','#cfa3dc','#69c4c1','#9cba79'][color]}"><path fill="#28233f" d="M3 8V4h2v1h2V4h3v1h2V4h2v8h-2v2H5v-2H3Z"/><path fill="#fff1db" d="M4 8h3V7h3v1h3v4h-2v1H6v-1H4z"/><path fill="#252540" d="M6 9h1v2H6zm4 0h1v2h-1z"/><path fill="#ee8868" d="M7 11h3v1H7z"/></svg>`
 const opt=(value,label,current)=>`<option value="${value}" ${String(value)===String(current)?'selected':''}>${label}</option>`
 const themes={
- sky:'云海',neon:'霓虹',wood:'森林',sea:'深海',hellas:'古希腊',modern:'后现代',palace:'古代宫廷',
+ sky:'云海',neon:'赛博朋克',wood:'森林',sea:'深海',hellas:'古希腊',modern:'后现代',palace:'古代宫廷',
  ink:'水墨江湖',orbit:'深空科幻',egypt:'古埃及',aurora:'极光雪境',gothic:'哥特古堡'
 }
 const modes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝'}
@@ -54,8 +54,9 @@ function desc(c){
  if(isScene(c))return sceneDescription(c)
  if(c.mode==='avoid')return `躲开红色尖刺，坚持 ${c.time} 秒`
  const unit={light:'只',mail:'封',bullseye:'个'}[c.item]||'颗'
+ const noun=c.item==='mail'?'信':items[c.item]
  const action=isShooting(c)?'击中':c.mode==='tap'?'点亮':'收集'
- return `${c.time} 秒内${action} ${c.target} ${unit}${items[c.item]}`
+ return `${c.time} 秒内${action} ${c.target} ${unit}${noun}`
 }
 function guide(c){
  if(isScene(c))return '点击光圈中的目标，达标后点击终点'
@@ -63,7 +64,7 @@ function guide(c){
  return c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
 }
 const hints=['在云海中驾驶纸飞机，45 秒内收集 10 颗星星，有 3 条命。','把场景换成霓虹城市，做一个躲避游戏，坚持 30 秒。','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。','在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。']
-const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
+const examples=['改成赛博朋克风格','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
 const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+' 个',time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度'}
 function diff(a,b){

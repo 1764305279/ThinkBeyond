@@ -23,6 +23,7 @@ function routes(env, demo = false) {
 const system = `你是 ThinkBeyond 游戏规则编辑器。只返回一个 JSON 对象，不输出代码或说明。
 输入包含本轮需求 prompt、基线 base、用途 kind（create 新建、edit 修改、remix 二创）和指定玩法 forced。
 只修改需求涉及的属性，未提及的沿用基线。forced 非空时优先遵守。对无法实现的核心诉求或无关输入返回 {"unsupported":true}。
+guided 为 true 时，创作者已选定玩法、风格和目标物。必须保留 base 的 mode、theme 和 item，仅可按需求调整 time、target、lives 和 speed。若需求与选择冲突，或要求调整躲避玩法的目标数量，返回 {"unsupported":true}。
 支持 theme: sky 云海、wood 森林、neon 霓虹或赛博朋克、sea 深海、hellas 古希腊、modern 后现代、palace 古代宫廷、ink 水墨江湖、orbit 深空科幻、egypt 古埃及、aurora 极光雪境、gothic 哥特古堡。
 mode: collect 飞行收集、tap 点选寻宝或点击标靶、avoid 躲避尖刺。item: star 星星、gem 宝石、mail 信封、light 萤火虫、bullseye 标靶。
 speed 为 1 慢、2 标准、3 快。lives 为 1 至 9，time 为 10 至 120 秒，target 为 1 至 50。
@@ -49,7 +50,8 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
     check(channel?.ready, '模型渠道尚未配置。', 503, 'unavailable')
     if (model.channel === 'sandbox') {
       await new Promise(resolve => setTimeout(resolve, 450))
-      const result = engine.decode(input.prompt, input.base, input.forced)
+      // Let the job validator see any conflict with the selected genre.
+      const result = engine.decode(input.prompt, input.base, input.guided ? '' : input.forced)
       check(!result.error, result.error, 422, 'unsupported')
       return result.cfg
     }

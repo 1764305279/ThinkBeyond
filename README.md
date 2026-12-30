@@ -16,6 +16,12 @@
 
 有交付文件时，直接打开 [outputs/ThinkBeyond.html](outputs/ThinkBeyond.html)。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
 
+### AI 创作
+
+在首页点「AI 创作」，从 9 个分类和 12 种风格中各选一项。预览会显示背景、目标和过关条件。选「射击」和「古希腊」，点「生成游戏」就能试玩 30 秒击中 8 个标靶的游戏。也可以先在「补充想法」输入「限时 60 秒，目标改为 6 个」。生成的草稿可以继续编辑、试玩、发布和二创。
+
+离线版使用免费的本地中文模板。服务版可为经典玩法选择已配置的模型，解谜和冒险使用本地互动场景。各分类的具体操作见 [AI 创作示例](work/README.md#ai-创作示例)。
+
 ### 用同一套规则做两款游戏
 
 在首页选择「自动玩法」和「本地规则」，输入下面任一描述，或直接点「钥匙密室」「灯塔救援」示例。
@@ -68,6 +74,7 @@ node work/build.cjs
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
+| `work/src/creation.js`、`creation.css` | AI 创作的分类与风格选择、组合预览和补充要求 |
 | `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
 | `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
 | `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |

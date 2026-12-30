@@ -19,6 +19,7 @@ async function service(path,body) {
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
  cloud=next
+ if(!activeModel()?.ready||!cloud.online)selectedModel=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
  // Public release bylines must never expose an account's login name.
@@ -102,7 +103,11 @@ async function authenticate(f) {
   const ctx=loginContext
   loginContext=null
   useAccount(next)
-  if(ctx?.draft){
+  if(screen==='creation'){
+   // Keep both radio groups and the creator's text in place for price confirmation.
+   $('#dialog').close()
+   refreshBars()
+  }else if(ctx?.draft){
    const p=copy(ctx.draft)
    p.id=uid()
    db.projects.unshift(p)
@@ -129,8 +134,7 @@ async function accountPage(type='history',page=1) {
  try {
   const fresh=await service('catalog')
   if(fresh.user?.id!==cloud.user.id)throw new Error('登录状态已变化，请刷新页面。')
-  cloud=fresh
-  if(!activeModel()?.ready||!cloud.online)selectedModel=''
+  useAccount(fresh)
   refreshBars()
   const {rows,total,size}=await service(type+'?size=6&page='+page)
   const history=type==='history'
@@ -172,22 +176,15 @@ function pending(value) {
  for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
 }
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
-async function submitIdea(prompt,kind,source=null) {
+async function requestGame(input,apply) {
  if(generating)return
- const base=source?source.cfg:kind==='create'?defaults:newest(project())
- const forced=kind==='create'?$('#mode').value:''
- const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
- if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(!selectedModel){
-  const result=decode(prompt,base,forced)
-  if(result.error)return error(result.error)
-  return apply(result.cfg,'')
- }
+ if(!selectedModel)return localGame(input,apply)
+ if(sceneIntent(input.prompt,input.base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
  const model=activeModel()
  if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const payload={...input,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
  pending(true)
  try{
   const result=await service('generate',payload)
@@ -199,8 +196,7 @@ async function submitIdea(prompt,kind,source=null) {
   if(['stale','balance','paused','unavailable'].includes(e.code)){
    const fresh=await service('catalog').catch(()=>null)
    if(fresh?.user?.id===cloud.user.id){
-    cloud=fresh
-    if(!activeModel()?.ready||!cloud.online)selectedModel=''
+    useAccount(fresh)
     refreshBars()
    }
   }
