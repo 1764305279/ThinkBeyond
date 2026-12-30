@@ -119,30 +119,40 @@ test('settings follow the release unless overridden locally, can swap or hide co
  assert.ok(await pad.isVisible())
 })
 
-test('full game and six keys fit the safe area without covering HUD, tools or playfield',async t=>{
+test('controls overlay the unchanged playfield and stay clear of the HUD and toolbars',async t=>{
  const {p,cdp}=await play(t)
- for(const [width,height,left=0,bottom=0] of [[320,568],[390,844],[844,390,44,21],[568,320,44,21],[640,360],[768,1024],[480,360]]){
+ for(const [width,height,left=0,bottom=0] of [[320,568],[390,844],[844,390,44,21],[568,320,44,21],[640,360],[768,1024],[480,360],[740,360],[568,320],[844,390]]){
   await p.setViewportSize({width,height})
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,right:left,bottom,left}})
   const issues=await p.evaluate(()=>{
    const issues=[]
    const rect=s=>document.querySelector(s).getBoundingClientRect()
    const overlap=(a,b)=>a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5
+   const panel=document.querySelector('.touchPad')
    for(const dock of ['tl','tr','bl','br']){
+    playerSettings.padSide='off'
     game.setDesign({dock})
-    const board=rect('#board'),arena=rect('#surface')
-    if(arena.width<115||Math.abs(arena.width/arena.height-16/9)>.01)issues.push([dock,'arena',arena.width,arena.height])
-    const keys=[...document.querySelectorAll('.touchPad button')]
-    if(keys.length!==6)issues.push('missing controls')
-    for(const el of keys){
-     const k=el.getBoundingClientRect()
-     if(k.width<43.9||k.height<43.9||k.left<board.left-.5||k.top<board.top-.5||k.right>board.right+.5||k.bottom>board.bottom+.5||
-      [arena,rect('.gameControls'),rect('.hud')].some(r=>overlap(k,r)))issues.push([dock,el.dataset.key,k.x,k.y])
+    const original=rect('#surface')
+    if(!panel.hidden||!original.width||Math.abs(original.width/original.height-16/9)>.01)issues.push([dock,'arena'])
+    for(const side of ['left','right']){
+     playerSettings.padSide=side
+     game.setDesign({dock})
+     const board=rect('#board'),arena=rect('#surface')
+     if(['x','y','width','height'].some(k=>Math.abs(arena[k]-original[k])>.01))issues.push([dock,side,'shifted'])
+     const keys=[...panel.querySelectorAll('button')]
+     if(keys.length!==6||panel.hidden)issues.push('missing controls')
+     if(document.elementFromPoint(arena.x+arena.width/2,arena.y+arena.height/2)!==document.querySelector('#surface'))issues.push([dock,'blocked center'])
+     for(const el of keys){
+      const k=el.getBoundingClientRect()
+      if(k.width<43.9||k.height<43.9||k.left<board.left-.5||k.top<board.top-.5||k.right>board.right+.5||k.bottom>board.bottom+.5||
+       [rect('.gameControls'),rect('.hud')].some(r=>overlap(k,r))||
+       document.elementFromPoint(k.x+k.width/2,k.y+k.height/2)?.closest('button')!==el)issues.push([dock,side,el.dataset.key,k.x,k.y])
+     }
     }
    }
    return issues
   })
-  assert.deepEqual(issues,[],width+'×'+height+' '+JSON.stringify(issues))
+  assert.deepEqual(issues,[],width+'×'+height+' '+JSON.stringify(issues.slice(0,3)))
  }
 })
 

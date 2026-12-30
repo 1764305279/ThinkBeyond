@@ -4,7 +4,6 @@
  --light:#485d82;--a:var(--ink,#80f5d4);--b:#ffbf85;
  display:flex;align-items:center;justify-content:space-between;user-select:none
 }
-.touchPad{position:absolute;inset:auto max(4cqw,12px) clamp(14px,9cqh,90px);pointer-events:none}
 .touchPad[data-side=right],.padSample[data-side=right]{flex-direction:row-reverse}
 .board:not([data-state=run]) .touchPad,.touchPad[hidden]{display:none}
 .directions,.padActions{position:relative;width:calc(3 * var(--key));height:calc(3 * var(--key))}
@@ -57,33 +56,31 @@
 .touchPad .directions .padKey[aria-pressed=true]{color:var(--a)}
 @media(prefers-reduced-motion:reduce){.touchPad .padKey{transition:none}}
 
-/* Reserve space instead of covering the playable area. In landscape the
-   player sees the whole arena between their thumbs, even with a bottom dock. */
-.board[data-state=run]:has(.touchPad:not([hidden])) :is(.arena,.touchPad){
- --key:clamp(44px,min(14cqw,9cqh),60px);
- --dock-gap:0px;--top-gap:calc(var(--edge) + 48px);--hand-gap:clamp(14px,9cqh,90px)
+/* The pad is an overlay. Changing sides, pressing a key or switching to
+   drag-only must never affect the canvas, its scale or its input coordinates. */
+.touchPad{
+ --gutter:clamp(10px,4cqw,44px);
+ --lift:clamp(14px,8cqh,78px);
+ position:absolute;inset:auto var(--gutter) var(--lift);z-index:1;
+ pointer-events:none
 }
-.board[data-state=run][data-dock^=b]:has(.touchPad:not([hidden])) :is(.arena,.touchPad){
- --dock-gap:calc(var(--edge) + 50px);--hand-gap:max(9cqh,var(--dock-gap))
+.board[data-dock^=b] .touchPad{bottom:max(var(--lift),calc(var(--edge) + 54px))}
+.touchPad .directions:before{opacity:.5}
+.touchPad .padKey,.touchPad .padCenter{opacity:.74}
+.touchPad .padKey[aria-pressed=true],.touchPad .padKey:focus-visible{opacity:1}
+@container (min-aspect-ratio:1){
+ .touchPad{
+  --gutter:clamp(10px,2.6cqw,40px);
+  --lift:clamp(12px,6cqh,48px);
+  --key:clamp(44px,min(6cqw,12cqh),58px)
+ }
+ .touchPad .padKey[aria-pressed=false]:not(:focus-visible),.touchPad .padCenter{opacity:.6}
 }
-.board[data-state=run]:has(.touchPad:not([hidden])) .touchPad{bottom:var(--hand-gap)}
-.board[data-state=run]:has(.touchPad:not([hidden])) .arena{
- --free:calc(100cqh - var(--top-gap) - var(--hand-gap) - 3 * var(--key) - 10px);
- width:min(100cqw,calc(var(--free) * 16 / 9));top:calc(var(--top-gap) + var(--free) / 2);
- bottom:auto;transform:translateY(-50%)
-}
-.gameSlot:has(.board[data-state=run] .touchPad:not([hidden])){height:min(94dvh,760px)}
-@container (min-aspect-ratio:7/5) and (min-width:440px){
- .board[data-state=run]:has(.touchPad:not([hidden])) :is(.arena,.touchPad){
-  --key:clamp(44px,min(6.8cqw,14cqh),62px);--gutter:clamp(10px,2cqw,28px)
- }
- .board[data-state=run]:has(.touchPad:not([hidden])) .touchPad{
-  left:var(--gutter);right:var(--gutter);bottom:max(var(--dock-gap),min(15cqh,100cqh - var(--top-gap) - 3 * var(--key) - 8px))
- }
- .board[data-state=run]:has(.touchPad:not([hidden])) .arena{
-  --free:calc(100cqh - var(--top-gap) - var(--dock-gap) - 6px);
-  width:min(calc(100cqw - 2 * var(--gutter) - 6 * var(--key) - 16px),calc(var(--free) * 16 / 9))
- }
+/* A compact embedded player still needs room for a toolbar and three keys.
+   The slot geometry is identical for drag-only, play and pause. */
+.gameSlot:has(.touchPad){min-height:224px}
+@container (max-height:260px){
+ .touchPad{--key:44px;--lift:12px;--gutter:8px}
 }
 .padSample{
  --key:24px;gap:28px;justify-content:center;border:1px solid #ffffff14;
