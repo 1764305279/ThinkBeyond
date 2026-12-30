@@ -30,21 +30,58 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     let chop = contains(&q, &["剁鱼", "切鱼", "砍鱼", "这鱼会躲", "chop"])
         || (q.contains('鱼') && contains(&q, &["砧板", "菜刀", "躲刀"]));
     let platform_mode = platform::intent(&q);
-    let requested = chop.then_some(Mode::Chop).or(platform_mode).or_else(|| {
-        // An edit such as “收集三封信” changes the jump collectible.
-        // Explicit flight and tap requests can still leave platform mode.
-        mode(&q).filter(|m| {
-            if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"]) {
-                return false;
-            }
-            !(old.mode == Mode::Jump
-                && *m == Mode::Collect
-                && !contains(&q, &["飞行", "飞机", "collect"]))
+    let bubble = contains(&q, &["泡泡", "水球对战", "水球大战", "bubble"]);
+    let requested = bubble.then_some(Mode::Bubble).or_else(|| {
+        chop.then_some(Mode::Chop).or(platform_mode).or_else(|| {
+            // An edit such as “收集三封信” changes the jump collectible.
+            // Explicit flight and tap requests can still leave platform mode.
+            mode(&q).filter(|m| {
+                if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"])
+                {
+                    return false;
+                }
+                !(old.mode == Mode::Jump
+                    && *m == Mode::Collect
+                    && !contains(&q, &["飞行", "飞机", "collect"]))
+            })
         })
     });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
-    if next.mode == Mode::Chop {
+    if next.mode == Mode::Bubble {
+        if chop
+            || items(&q).next().is_some()
+            || contains(
+                &q,
+                &[
+                    "收集",
+                    "寻宝",
+                    "飞行",
+                    "闯关",
+                    "关卡",
+                    "合作",
+                    "机关",
+                    "跳跃",
+                    "联网",
+                    "联机",
+                    "在线",
+                    "复刻",
+                    "照搬",
+                    "原版",
+                    "一模一样",
+                    "自定义地图",
+                    "初始威力",
+                    "无限",
+                    "射程",
+                    "消除",
+                ],
+            )
+        {
+            return Err("泡泡对战使用原创地图，可在开局时选择单人或同屏双人。请调整场景、时长、每人生命或速度，整条要求未应用。".into());
+        }
+    } else if bubble {
+        return Err("请切换到泡泡对战或自动玩法，整条要求未应用。".into());
+    } else if next.mode == Mode::Chop {
         if items(&q).next().is_some()
             || contains(
                 &q,
@@ -75,7 +112,7 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&q) {
+    if unsupported(&q) || (next.mode != Mode::Bubble && q.contains("对战")) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
@@ -106,7 +143,7 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
     }
-    if c.mode == Mode::Avoid {
+    if matches!(c.mode, Mode::Avoid | Mode::Bubble) {
         return Ok(());
     }
     if c.mode.is_platform() {
@@ -244,7 +281,6 @@ fn unsupported(q: &str) -> bool {
             "消除",
             "太空",
             "赛车",
-            "对战",
             "攻击",
             "打怪",
             "音效",

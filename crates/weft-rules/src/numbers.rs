@@ -121,6 +121,15 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             time.explicit = Some(n);
         } else if labelled(before, &["限时", "时间"], &["调为", "设为", "改为", "为"]) {
             time.label.get_or_insert(n);
+        } else if next.mode == Mode::Bubble {
+            if !(n == 2 && starts(rest, &["人", "个人", "位玩家", "d"])
+                || n == 1 && rest.starts_with('人'))
+            {
+                return Err(
+                    "泡泡对战只支持单人或同屏双人。请用秒数和每人生命数设置规则，整条要求未应用。"
+                        .into(),
+                );
+            }
         } else if next.mode.is_platform() {
             if next.mode == Mode::Jump && quantity(rest) && super::items(rest).next().is_some() {
                 if n != 3 {
@@ -158,6 +167,9 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             target.label.get_or_insert(n);
         }
     }
+    if next.mode == Mode::Bubble && old_mode != Mode::Bubble {
+        next.time = 90;
+    }
     if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.time = 30;
     }
@@ -167,7 +179,7 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
     } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.target = 12.min(super::collection_cap(next.mode, next.time));
-    } else if (old_mode.is_platform() || old_mode == Mode::Chop)
+    } else if (old_mode.is_platform() || matches!(old_mode, Mode::Chop | Mode::Bubble))
         && old_mode != next.mode
         && !next.mode.is_platform()
     {

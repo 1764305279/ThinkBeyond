@@ -158,3 +158,26 @@ test('a one-stage template can win, time out and restart without changing its dr
     replay.free()
   }
 })
+
+test('bubble matches replay both inputs, ignore invalid commands and support CPU play', () => {
+  const {cfg} = weft.decode('双人泡泡对战，10 秒，1 条命', weft.defaults())
+  const idle = {dir: 0, drop: false}
+  const run = weft.newGame(cfg, 42)
+  const copy = weft.newGame(cfg, 42)
+  const classic = weft.newGame(weft.defaults(), 42)
+  assert.throws(() => classic.bubbleStep(.05, idle))
+  assert.ok(!('arena' in classic.snapshot()))
+  assert.throws(() => run.bubbleStep(.05, {...idle, dir: 5}))
+  assert.equal(run.snapshot().time, 0)
+  for (let i = 0; i < 42; i++) {
+    const command = {...idle, drop: i === 0}
+    const a = run.bubbleStep(.05, command, idle)
+    assert.deepEqual(copy.bubbleStep(.05, command, idle), a)
+  }
+  assert.equal(run.snapshot().outcome, 'lost')
+  const bot = weft.newGame(cfg, 42)
+  for (let i = 0; i < 40; i++) bot.bubbleStep(.05, idle)
+  assert.ok(bot.snapshot().arena.bubbles.length)
+  for (const game of [run, copy, bot, classic]) game.free()
+  assert.throws(() => copy.bubbleStep(.05, idle))
+})
