@@ -80,6 +80,8 @@ impl Project {
         if bytes.len() > MAX_BYTES {
             return Err(SIZE_ERROR);
         }
+        // Windows text editors may prefix UTF-8 files with a BOM. Count it in the size limit.
+        let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
         let doc: Self =
             serde_json::from_slice(bytes).map_err(|_| "工程文件格式有误或内容不完整。")?;
         if doc.format != "ThinkBeyond" || doc.version != 1 {
@@ -177,6 +179,36 @@ mod tests {
         doc.write(&path).unwrap();
         assert_eq!(doc, read(&path).unwrap());
         assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+    }
+
+    #[test]
+    fn old_windows_project_with_utf8_bom_preserves_history_and_credits() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("旧工程.THINKBEYOND");
+        let legacy = sample();
+        let original = format!("\u{feff}{legacy}");
+        std::fs::write(&path, original.as_bytes()).unwrap();
+        let project = read(&path).unwrap();
+        assert_eq!(serde_json::to_value(&project).unwrap(), legacy);
+        let copy = dir.path().join("副本.thinkbeyond");
+        project.write(&copy).unwrap();
+        assert_eq!(read(&copy).unwrap(), project);
+        assert_eq!(std::fs::read(&path).unwrap(), original.as_bytes());
+    }
+
+    #[test]
+    fn utf8_bom_does_not_bypass_size_or_content_checks() {
+        let mut bytes = format!("\u{feff}{}", sample()).into_bytes();
+        bytes.resize(MAX_BYTES, b' ');
+        assert_eq!(Project::decode(&bytes).unwrap(), decode(&sample()).unwrap());
+        bytes.push(b' ');
+        assert_eq!(Project::decode(&bytes).unwrap_err(), SIZE_ERROR);
+
+        let mut invalid = sample();
+        invalid["versions"][1]["time"] = json!(0);
+        let marked = format!("\u{feff}{invalid}");
+        assert_eq!(Project::decode(marked.as_bytes()), decode(&invalid));
+        assert!(Project::decode(format!("\u{feff}\u{feff}{}", sample()).as_bytes()).is_err());
     }
 
     #[test]
