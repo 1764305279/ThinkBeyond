@@ -40,6 +40,16 @@ git worktree add -b feat/engine .worktrees/engine main
 git worktree add -b feat/browser .worktrees/browser main
 ```
 
+## 主线自动发布
+
+GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。合入主线须事先获得授权。提交信息中不要使用跳过 CI 的指令。
+
+1. Windows 构建任务按锁文件安装依赖，运行 `node --test tools/release.test.cjs`、`pnpm test`、`pnpm run test:browser` 和 `pnpm run package`。源码包必须通过 CRC 检查，并重建出逐字节相同的 HTML。主线包含 `desktop/src-tauri/tauri.conf.json` 时，还运行 `pnpm run test:desktop` 和 `pnpm run desktop:build`，分别收集一个 EXE 和一个 MSI。
+2. 仅发布任务使用仓库写权限和 GitHub 自动提供的短期凭据。它在草稿中上传 `ThinkBeyond.html`、`ThinkBeyond-Source.zip`、适用的安装包和 `SHA256SUMS.txt`，核对大小与 SHA-256 后发布。生成物不提交到 Git。发布规则保存在 [工作流](https://github.com/1764305279/ThinkBeyond/blob/main/.github/workflows/release.yml) 和 [发布脚本](https://github.com/1764305279/ThinkBeyond/blob/main/tools/release.cjs) 中。
+3. 在 [GitHub Releases](https://github.com/1764305279/ThinkBeyond/releases) 核对标签 `main-<提交号前12位>` 与完整提交号。下载后可在 PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\ThinkBeyond.html`，与清单的同名条目比对。较早提交的补发不会把最新正式版回退到旧提交。
+
+构建或校验失败时，先在 Actions 查看失败步骤。临时故障恢复后，在对应运行中选择 **Re-run failed jobs**。构建产物保留 7 天，过期后用 **Re-run all jobs** 重新构建。重跑会续传该提交的未完成草稿，已发布版本只校验。标签冲突时先核对提交与已有发布，不移动标签、不覆盖正式版。若需改代码，按正常流程修复、验证并合入主线。
+
 ## 兼容性检查
 
 - `GameSpec` 保持 `theme`、`mode`、`time`、`target`、`lives`、`speed`、`item` 七个字段。解码失败不修改草稿，启动游戏前和发布时均校验配置。

@@ -1,0 +1,123 @@
+'use strict'
+const {createHash} = require('node:crypto')
+const {readFileSync, existsSync} = require('node:fs')
+const {join} = require('node:path')
+
+const manifest = 'SHA256SUMS.txt'
+const sha256 = data => createHash('sha256').update(data).digest('hex')
+const sums = entries => Buffer.from(entries.map(([name, hash]) => hash + '  ' + name + '\n').join(''))
+
+function collect(directory, desktop) {
+  const names = ['ThinkBeyond.html', 'ThinkBeyond-Source.zip']
+  if (desktop) names.push('ThinkBeyond.exe', 'ThinkBeyond.msi')
+  const files = new Map()
+  for (const name of names) {
+    const data = readFileSync(join(directory, name))
+    if (!data.length) throw Error('Empty release asset: ' + name)
+    files.set(name, data)
+  }
+  files.set(manifest, sums([...files].map(([name, data]) => [name, sha256(data)])))
+  return files
+}
+
+function github(repo, token) {
+  return async (path, method = 'GET', data) => {
+    const upload = Buffer.isBuffer(data)
+    const host = upload ? 'uploads.github.com' : 'api.github.com'
+    const res = await fetch('https://' + host + '/repos/' + repo + path, {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': upload ? 'application/octet-stream' : 'application/json'
+      },
+      body: upload ? data : JSON.stringify(data),
+      signal: AbortSignal.timeout(120000)
+    })
+    if (res.status === 404 && method === 'GET' && path.startsWith('/git/ref/tags/')) return null
+    if (!res.ok) throw Error(method + ' ' + path + ' returned HTTP ' + res.status)
+    if (res.status !== 204) return res.json()
+  }
+}
+
+// GitHub's tag lookup omits unpublished drafts. Resume only our own draft for this commit.
+async function findRelease(api, tag) {
+  for (let page = 1; ; page++) {
+    const batch = await api('/releases?per_page=100&page=' + page)
+    const match = batch.find(item => item.tag_name === tag)
+    if (match || batch.length < 100) return match
+  }
+}
+
+function checkAssets(release, files) {
+  const hashes = []
+  if (release.assets.length !== files.size) throw Error('Unexpected release asset count')
+  for (const name of files.keys()) {
+    const asset = release.assets.find(a => a.name === name)
+    if (asset?.state !== 'uploaded' || !asset.size || !/^sha256:[0-9a-f]{64}$/.test(asset.digest)) {
+      throw Error('Missing or incomplete release asset: ' + name)
+    }
+    const hash = asset.digest.slice(7)
+    // ZIP timestamps can differ on a rerun. Never rewrite published files.
+    if (release.draft && (hash !== sha256(files.get(name)) || asset.size !== files.get(name).length)) {
+      throw Error('Upload mismatch: ' + name)
+    }
+    if (name === manifest) {
+      if (hash !== sha256(sums(hashes))) throw Error('Invalid published checksums')
+    } else hashes.push([name, hash])
+  }
+}
+
+async function publish({api, repo, sha, run, files}) {
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw Error('Invalid commit SHA')
+  const tag = 'main-' + sha.slice(0, 12)
+  const title = '思无界 ThinkBeyond · ' + tag
+  const url = 'https://github.com/' + repo
+  const tagRef = () => api('/git/ref/tags/' + tag)
+  const existing = await tagRef()
+  if (existing && existing.object.sha !== sha) throw Error('Tag belongs to another commit')
+  let release = existing ? await api('/releases/tags/' + tag) : await findRelease(api, tag)
+  if (!release) {
+    const body = [
+      '下载 `ThinkBeyond.html` 后用浏览器打开，即可离线创作和试玩。',
+      files.has('ThinkBeyond.exe') && 'Windows 用户可任选 EXE 或 MSI 安装包。',
+      '源码包 `ThinkBeyond-Source.zip` 已通过解压重建检查。文件校验值见 `SHA256SUMS.txt`。',
+      '[主线提交 ' + sha + '](' + url + '/commit/' + sha + ') · [构建记录](' + url + '/actions/runs/' + run + ')'
+    ].filter(Boolean).join('\n\n')
+    release = await api('/releases', 'POST', {
+      tag_name: tag, name: title, target_commitish: sha, draft: true, body
+    })
+  }
+  if (release.name !== title || release.target_commitish !== sha || release.prerelease) {
+    throw Error('Release metadata conflict')
+  }
+  if (release.draft) {
+    const path = '/releases/' + release.id
+    for (const [name, data] of files) {
+      const old = release.assets.find(asset => asset.name === name)
+      if (old?.state === 'uploaded' && old.digest === 'sha256:' + sha256(data)) continue
+      if (old) await api('/releases/assets/' + old.id, 'DELETE')
+      await api(path + '/assets?name=' + encodeURIComponent(name), 'POST', data)
+    }
+    const draft = await api(path)
+    if (!draft.draft) throw Error('Draft changed during upload')
+    checkAssets(draft, files)
+    const main = await api('/git/ref/heads/main')
+    release = await api(path, 'PATCH', {draft: false, make_latest: String(main.object.sha === sha)})
+  }
+  if (release.draft || release.prerelease || (await tagRef())?.object.sha !== sha) {
+    throw Error('Published tag verification failed')
+  }
+  checkAssets(release, files)
+  return release.html_url
+}
+
+if (require.main === module) {
+  const {GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_RUN_ID: run, GITHUB_REF, GH_TOKEN} = process.env
+  if (!GH_TOKEN || !repo || !run || GITHUB_REF !== 'refs/heads/main') throw Error('Expected a main release run')
+  const files = collect('outputs', existsSync('desktop/src-tauri/tauri.conf.json'))
+  publish({api: github(repo, GH_TOKEN), repo, sha, run, files})
+    .then(url => console.log('Verified release', url))
+    .catch(error => { console.error(error.message); process.exitCode = 1 })
+}
+
+module.exports = {collect, publish}
