@@ -65,11 +65,35 @@ fn actual_shape_moves_and_all_actions_are_visible_at_each_speed() {
                 Action::Head => assert!(r[0].y + 100. < r[16].y),
                 Action::Tail => assert!(r[0].y > r[16].y + 80.),
                 Action::Roll => assert!(f.roll.cos() < -0.98),
-                Action::Jump => assert!(f.lift > 145. && r[9].y < 175.),
+                // The take-off and landing lanes now vary in depth.
+                Action::Jump => assert!(f.lift > 65. && r[9].y < 165.),
             }
             actions.push(f.action);
         }
         assert_eq!(actions.len(), 4);
+    }
+}
+
+#[test]
+fn hitting_the_resting_fish_triggers_a_real_escape_and_keeps_it_in_view() {
+    for seed in 0..24 {
+        let mut g = game(10, 1 + seed as i32 % 3, seed);
+        g.tap(480., 283.);
+        advance(&mut g, 0.16);
+        assert_ne!(g.snapshot().fish.unwrap().action, Action::Rest);
+        for frame in 0..290 {
+            let f = g.snapshot().fish.unwrap();
+            for r in f.ribs {
+                assert!(r.y - r.radius >= 73.99 && r.y + r.radius < 452.);
+            }
+            assert!(f.tail.iter().all(|v| (73.99..452.).contains(&v.y)));
+            if frame % 14 == 0 {
+                g.tap(480., 283.);
+            }
+            g.step(1. / 30., 0, 0, None);
+        }
+        // A static strike pattern must leave room for a player who tracks the fish.
+        assert!(g.snapshot().fish.unwrap().misses >= 4);
     }
 }
 

@@ -86,6 +86,8 @@ pub struct Fish {
     bag: [Action; 4],
     #[serde(skip)]
     remaining: usize,
+    #[serde(skip)]
+    bounce_start: f64,
 }
 
 impl Fish {
@@ -112,6 +114,7 @@ impl Fish {
             duration: rng.range(0.72, 1.05),
             bag: [Action::Head, Action::Tail, Action::Roll, Action::Jump],
             remaining: 0,
+            bounce_start: -1.,
         };
         fish.pose(0.);
         fish
@@ -134,9 +137,24 @@ impl Fish {
         } * [1.26, 1., 0.82][speed as usize - 1];
         let direction = if self.from.x > HOME.x { -1. } else { 1. };
         self.to = Point {
-            x: HOME.x + direction * rng.range(49., 114.),
-            y: rng.range(258., 316.),
+            x: HOME.x + direction * rng.range(72., 114.),
+            y: if self.from.y >= HOME.y {
+                rng.range(180., 208.)
+            } else {
+                rng.range(328., 346.)
+            },
         };
+    }
+
+    fn recoil(&mut self, now: f64, speed: i32, rng: &mut Random) {
+        // Keep the current arc continuous on rapid taps. The moving body is
+        // always targetable, including during recoil and at the apex.
+        if self.action == Action::Rest {
+            self.dodge(now, speed, rng);
+        }
+        if now - self.bounce_start >= 0.52 && self.action != Action::Jump {
+            self.bounce_start = now;
+        }
     }
 
     pub(super) fn chop(&mut self, now: f64, point: Point, speed: i32, rng: &mut Random) {
@@ -187,13 +205,13 @@ impl Fish {
             Action::Head => head = wave.powf(0.85) * 0.89,
             Action::Tail => tail = wave.powf(0.85) * 1.08,
             Action::Jump => {
-                self.lift = 4. * p * (1. - p) * 151.;
+                self.lift = 4. * p * (1. - p) * (centre.y - 140.);
                 centre.y -= self.lift;
                 pitch = 0.28 * (TAU * p).sin();
             }
             Action::Roll => {
                 self.roll = TAU * ease;
-                centre.y -= 93. * wave;
+                centre.y -= (centre.y - 152.) * wave;
             }
             Action::Rest => {}
         }
@@ -204,7 +222,12 @@ impl Fish {
             let f = u * u * (3. - 2. * u);
             pitch + head * (1. - f) - tail * f + (now * 9. - x * 0.018).sin() * (0.025 + 0.12 * f)
         };
-        centre.y -= head * 16. + tail * 17.;
+        let bend = head.max(tail);
+        centre.y += (208. - centre.y) * bend;
+        let phase = ((now - self.bounce_start) / 0.52).clamp(0., 1.);
+        let recoil = 4. * phase * (1. - phase) * (centre.y - 146. - 39. * bend).clamp(0., 132.);
+        centre.y -= recoil;
+        self.lift += recoil;
         let mut pos = centre;
         let mut last = 0.;
         for i in (0..10).rev().chain(10..PROFILE.len()) {
@@ -242,6 +265,25 @@ impl Fish {
             (-11., 13.),
         ]
         .map(|(x, y)| root.offset(x, y * span));
+
+        // Leave the HUD clear even at the end of a whip-like tail flick.
+        // Translate the entire skeleton, so a curled tip never gets flattened.
+        let top = self
+            .ribs
+            .iter()
+            .map(|r| r.y - r.radius)
+            .chain(self.tail.iter().map(|v| v.y))
+            .fold(f64::INFINITY, f64::min);
+        let shift = (74. - top).max(0.);
+        if shift > 0. {
+            for rib in &mut self.ribs {
+                rib.y += shift;
+            }
+            for point in &mut self.tail {
+                point.y += shift;
+            }
+            self.lift = (self.lift - shift).max(0.);
+        }
     }
 
     fn contains(&self, p: Point) -> bool {
@@ -307,6 +349,7 @@ impl Game {
                     self.time = contact;
                     break;
                 }
+                fish.recoil(contact, speed, &mut self.rng);
             }
         }
         if self.time + EPS >= f64::from(self.spec.time) || self.outcome != Outcome::Running {
