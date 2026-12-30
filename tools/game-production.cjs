@@ -70,8 +70,25 @@ function plan(input) {
   } else {
     add('G5', 'publish', 'playOnly', '仅游玩版可开局且无二创入口')
   }
+  // Keep the original header digest so older records get an actionable row error.
   const binding = createHash('sha256').update(JSON.stringify({scope, checks})).digest('hex')
+  for (const [id, item] of Object.entries(checks)) {
+    item.binding = createHash('sha256').update(binding + ':' + id).digest('hex')
+  }
   return {scope, binding, checks}
+}
+
+function issueFor({status, evidence}) {
+  if (status === 'fail') return '退回'
+  if (status === 'pending') return '未测'
+  const text = evidence.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').trim()
+  if (!text) return '缺少证据'
+  // Match only whole placeholder responses. A report may describe untested devices.
+  const label = text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  if (!label || /^(?:未测试?|未验证|未完成|待测(?:试)?|待验证|待补(?:充)?|待定|暂无|无(?:证据)?|不适用|占位|通过|已通过|todo|tbd|na|none|null|pending|pass|ok|untested|nottested)+$/.test(label)) {
+    return '证据为占位内容'
+  }
+  return ''
 }
 
 function review(input, record, through = 'G5') {
@@ -85,6 +102,10 @@ function review(input, record, through = 'G5') {
   const issues = []
   for (const [id, check] of Object.entries(expected.checks)) {
     const item = record.checks[id]
+    if (item?.binding !== check.binding) {
+      const reason = item && Object.hasOwn(item, 'binding') ? '与本次修订或检查项不符' : '缺少逐项绑定'
+      throw new Error(id + ' $' + check.skill + ' ' + reason + '，请用 init 另建记录并复验')
+    }
     requireFields(item, Object.keys(check), id)
     if (['stage', 'skill', 'expect'].some(key => item[key] !== check[key])) {
       throw new Error(id + ' 的阶段、岗位或标准与制作单不符')
@@ -93,8 +114,7 @@ function review(input, record, through = 'G5') {
       throw new Error(id + ' 的结果需要文本证据与 pending、pass 或 fail 状态')
     }
     if (check.stage > through) continue
-    const reason = item.status === 'fail' ? '退回' : item.status === 'pending' ? '未测' :
-      item.evidence.trim() ? '' : '缺少证据'
+    const reason = issueFor(item)
     if (reason) issues.push({id, stage: check.stage, skill: check.skill, reason})
   }
   return issues

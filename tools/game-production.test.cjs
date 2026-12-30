@@ -51,6 +51,58 @@ test('a stage needs all earlier evidence, later failures remain visible at deliv
   assert.throws(() => review(input, record, 'G9'))
 })
 
+test('placeholder-only evidence blocks the responsible role without rejecting concrete reports', () => {
+  const record = completed()
+  const item = record.checks.touch
+  for (const evidence of [
+    '未测', '未测试。', '待补充', '暂无', '（无）', '未验证', '通过', '—', ' ... ',
+    ' TODO ', 'ＴｏＤｏ！', 'tBd', 'N/A', 'pending', 'PASS', '未测 / TODO', 'T\u200bODO'
+  ]) {
+    item.evidence = evidence
+    assert.deepEqual(review(input, record, 'G2'), [])
+    assert.deepEqual(review(input, record, 'G3'), [
+      {id: 'touch', stage: 'G3', skill: 'tb-ux', reason: '证据为占位内容'}
+    ], evidence)
+  }
+  item.evidence = '\u200b\u2060'
+  assert.equal(review(input, record)[0].reason, '缺少证据')
+  item.status = 'fail'
+  assert.equal(review(input, record)[0].reason, '退回')
+  item.status = 'pending'
+  assert.equal(review(input, record)[0].reason, '未测')
+  item.status = 'pass'
+  for (const evidence of [
+    '模拟触控 390×844 命中 1 次，实体手机未测', 'QA-42', 'reports/TODO/触控.png',
+    'rev1 / 种子 42 / 第 12 次命中成功，第 11 次仍在运行'
+  ]) {
+    item.evidence = evidence
+    assert.deepEqual(review(input, record), [])
+  }
+})
+
+test('copied rows cannot reuse evidence under a fresh record binding', () => {
+  const prior = completed()
+  for (const change of [
+    {revision: 2}, {engine: 'next'}, {assets: 'v2'}, {goal: '8 只'},
+    {project: 'other'}, {features: ['story']}, {format: 'scene2d'}, {remix: false}
+  ]) {
+    const next = {...input, ...change}
+    const record = completed(next)
+    record.checks.replay = prior.checks.replay
+    assert.throws(() => review(next, record), /replay.*tb-engine.*复验/)
+  }
+  const next = {...input, revision: 2}
+  assert.throws(() => review(next, {...plan(next), checks: prior.checks}), /scope.*tb-production.*复验/)
+  prior.checks.replay.binding = prior.checks.draft.binding
+  assert.throws(() => review(input, prior), /replay.*tb-engine.*复验/)
+})
+
+test('legacy rows without a binding require a new record and recheck', () => {
+  const legacy = completed()
+  for (const row of Object.values(legacy.checks)) delete row.binding
+  assert.throws(() => review(input, legacy), /缺少.*绑定.*init.*复验/)
+})
+
 test('revision, build, assets, play scope and permission changes invalidate old evidence', () => {
   const record = completed()
   for (const change of [
@@ -98,6 +150,20 @@ test('CLI creates once, refuses overwrite, reports the first blocked role and ac
   fs.writeFileSync(target, JSON.stringify(completed()))
   assert.equal(run('init').status, 2)
   assert.equal(run('check').status, 0)
+  const record = completed()
+  record.checks.replay.evidence = '未测'
+  record.checks.isolation.status = 'fail'
+  fs.writeFileSync(target, JSON.stringify(record))
+  const blocked = run('check')
+  assert.equal(blocked.status, 1)
+  assert.match(blocked.stderr, /G2[\s\S]+占位.*replay.*tb-engine/)
+  assert.doesNotMatch(blocked.stderr, /tb-publish/)
+  delete record.checks.replay.binding
+  fs.writeFileSync(target, JSON.stringify(record))
+  const legacy = run('check')
+  assert.equal(legacy.status, 2)
+  assert.match(legacy.stderr, /replay.*tb-engine.*init.*复验/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), record)
   fs.writeFileSync(source, '{"private-dummy":')
   const error = run('check')
   assert.equal(error.status, 2)
