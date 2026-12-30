@@ -50,6 +50,7 @@ async function buildArchive() {
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
+  addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
   add('work/scene-editor.test.cjs')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {

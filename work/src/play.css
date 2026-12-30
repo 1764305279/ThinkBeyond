@@ -8,40 +8,41 @@
 [data-skin=pixel]{--round:3px;--chip:3px;--shade:#11152bf5;--frost:none}
 [data-skin=clean]{--round:8px;--chip:10px;--shade:#101622e8;--frost:none}
 .gameSlot{width:100%;aspect-ratio:16/9}
-#playWindow{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;overflow:hidden;background:#080b18;border:0;border-radius:0;box-shadow:none}
+/* Fit the whole playfield once, including the HUD and the scene hit area. */
+#playWindow{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);margin:0;overflow:hidden;background:#080b18;border:0;border-radius:0;box-shadow:none}
 #playWindow::backdrop{background:#080b18;backdrop-filter:none}
 .board{width:100%;height:100%;position:relative;isolation:isolate;overflow:hidden;border-radius:12px;container-type:size;background:#0a1124;color:white;user-select:none;--edge:clamp(7px,2cqw,26px)}
 #playWindow .board{border-radius:0}
 #playWindow .board:before{content:"";position:absolute;inset:0;background:var(--scene) center/cover;filter:blur(38px) brightness(.48);transform:scale(1.13)}
 .arena{position:absolute;inset:0;margin:auto;width:min(100cqw,177.7778cqh);aspect-ratio:16/9;background:var(--scene) center/cover}
-/* Legal centers span y=100…470. Including the 44px hit radius, keep y=56…514
-   clear of the HUD and toolbar. Use the remaining margins for letterboxing. */
-.sceneArena{
+/* Classic taps and scenes use y=100…470 with radii of 45 and 44 respectively.
+   Keep y=55…515 clear of both toolbars and share the remaining margins. */
+.sceneArena,:where(#playWindow) .arena{
  --hud-size:clamp(32px,5cqw,44px);
  --control-size:var(--hud-size);
- --top-bar:calc(max(env(safe-area-inset-top),var(--edge)) + var(--control-size));
+ --top-bar:calc(var(--edge) + max(var(--hud-size),var(--control-size)));
  --bottom-bar:0px;
- --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--top-bar)) / 484,
-   (100cqh - var(--bottom-bar)) / 514,(100cqh - var(--top-bar) - var(--bottom-bar)) / 458);
+ --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--top-bar)) / 485,
+   (100cqh - var(--bottom-bar)) / 515,(100cqh - var(--top-bar) - var(--bottom-bar)) / 460);
  width:calc(960 * var(--unit));
- top:clamp(var(--top-bar) - 56 * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bottom-bar) - 514 * var(--unit));
+ top:clamp(var(--top-bar) - 55 * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bottom-bar) - 515 * var(--unit));
  bottom:auto
 }
-#playWindow .sceneArena{--control-size:44px}
-.board[data-dock^=b] .sceneArena{
- --top-bar:calc(max(env(safe-area-inset-top),var(--edge)) + var(--hud-size));
- --bottom-bar:calc(max(env(safe-area-inset-bottom),var(--edge)) + var(--control-size))
+#playWindow .arena{--control-size:44px}
+.board[data-dock^=b] .arena{
+ --top-bar:calc(var(--edge) + var(--hud-size));
+ --bottom-bar:calc(var(--edge) + var(--control-size))
 }
 #surface{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;outline:none!important}
 .board[data-state=run] canvas{cursor:crosshair}
 .board [hidden],.curtain.hidden,.gameSlot .exitGame,.board:is([data-state=new],[data-state=loading]) .hud,.board[data-state=loading] [data-a=settings]{display:none}
 .board .btn,.board .iconBtn,.exitGame,.hud>*{border:1px solid #ffffff29;background:var(--shade);border-radius:var(--chip);backdrop-filter:var(--frost);color:white}
-.gameControls,.hud{position:absolute;z-index:2;display:flex;gap:clamp(4px,1cqw,10px);align-items:center;top:max(env(safe-area-inset-top),var(--edge));font-variant-numeric:tabular-nums}
-.gameControls{right:max(env(safe-area-inset-right),var(--edge))}
-.hud{left:max(env(safe-area-inset-left),var(--edge));pointer-events:none;font-size:clamp(12px,1.8cqw,18px);font-weight:600}
-.board[data-dock$=l] .gameControls{left:max(env(safe-area-inset-left),var(--edge));right:auto;flex-direction:row-reverse}
-.board[data-dock$=l] .hud{left:auto;right:max(env(safe-area-inset-right),var(--edge))}
-.board[data-dock^=b] .gameControls{top:auto;bottom:max(env(safe-area-inset-bottom),var(--edge))}
+.gameControls,.hud{position:absolute;z-index:2;display:flex;gap:clamp(4px,1cqw,10px);align-items:center;top:var(--edge);font-variant-numeric:tabular-nums}
+.gameControls{right:var(--edge)}
+.hud{left:var(--edge);pointer-events:none;font-size:clamp(12px,1.8cqw,18px);font-weight:600}
+.board[data-dock$=l] .gameControls{left:var(--edge);right:auto;flex-direction:row-reverse}
+.board[data-dock$=l] .hud{left:auto;right:var(--edge)}
+.board[data-dock^=b] .gameControls{top:auto;bottom:var(--edge)}
 .gameControls button,.hud>*{height:clamp(32px,5cqw,44px)}
 .gameControls .iconBtn{width:clamp(32px,5cqw,44px)}
 #playWindow .gameControls button{height:44px}
@@ -99,7 +100,12 @@
  .board[data-dock$=l] #fps{right:0}
  .hud>*{gap:3px}
 }
+@container (min-width:391px){
+ #playWindow #fps{position:static}
+}
 @container (max-width:390px){
+ /* The second row adds a 6px gap and a 24px FPS readout to the 32px HUD. */
+ #playWindow .arena:not(.sceneArena):has(+ .hud #fps:not([hidden])){--hud-size:62px}
  .hud{font-size:11px;gap:3px}
  .hud>*{padding:0 5px}
  .time svg{display:none}
@@ -126,7 +132,13 @@
 }
 
 /* The settings sheet follows the creator's controls on roomy screens. */
-.playSettings{width:min(392px,94vw);border-radius:var(--round);background:var(--shade);backdrop-filter:blur(28px);padding:24px;color:#fff;border:1px solid #ffffff29}
+.playSettings{
+  inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width:min(392px,94vw);
+  max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
+  max-height:min(92dvh,100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  overscroll-behavior:contain;
+  border-radius:var(--round);background:var(--shade);backdrop-filter:blur(28px);padding:24px;color:#fff;border:1px solid #ffffff29}
 .playSettings::backdrop{background:#03091468;backdrop-filter:blur(4px)}
 .playSettings .modalHead{margin:0}
 .playSettings .modalHead h2{font-size:22px}
@@ -158,6 +170,29 @@
  #playPrefs h3{margin:10px 0 3px;padding-top:10px}
  #playPrefs label{min-height:40px}
 }
+@media (max-height:590px){
+ .playSettings{padding:10px 16px}
+ #playPrefs h3{margin:6px 0 3px;padding-top:5px}
+ #playPrefs .prefsHint{margin-bottom:8px}
+}
+@media (any-pointer:coarse){
+  #playWindow .curtain .btn,.playSettings .btn,#playPrefs label,#playPrefs select,
+  #playPrefs .volumeRow input,#playPrefs [data-a=resetPrefs]{min-height:44px}
+  .playSettings .iconBtn{width:44px;height:44px}
+}
+@media (min-width:450px) and (max-height:500px){
+  .playSettings{container-type:inline-size;width:min(660px,96vw);padding:8px 16px}
+  /* Keep both groups and the actions visible on short landscape screens. */
+  @container (min-width:380px){
+    #playPrefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:20px}
+    #playPrefs h3{padding-top:5px;margin:0}
+    #playPrefs label{margin:0;gap:6px;min-width:0}
+    #playPrefs select{padding:6px;min-width:0;font-size:13px}
+    #playPrefs .prefsHint{grid-area:4/1;margin:0;align-self:center;line-height:1.45}
+    #playPrefs .row{grid-area:5/1/6/-1}
+  }
+}
+
 
 /* Editor controls preview the same style tokens as the live game. */
 #design{overflow:auto;padding:16px 20px 0;scrollbar-width:thin;scrollbar-color:#363e55 transparent}

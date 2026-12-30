@@ -68,7 +68,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set()
- let session=null,status='new',raf,prev,touch=null
+ let session=null,status='new',raf,prev,drag=null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const pauseButton=board.querySelector('[data-a=pause]')
@@ -165,6 +165,8 @@ function mountGame(c,title,ui,onStart,onInput){
   if(!playWindow.open)board.scrollIntoView({block:'center',behavior:'instant'})
  }
  function resize(){
+  // Rotating during a touch drag invalidates its mapping to the game surface.
+  if(drag?.type==='touch'&&drag.portrait!==(innerHeight>=innerWidth))pause()
   const cssWidth=canvas.getBoundingClientRect().width
   const width=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/16)))
   if(canvas.width!==width){
@@ -182,8 +184,14 @@ function mountGame(c,title,ui,onStart,onInput){
   time:0,inv:0
  }
  let state=coverState
+ function endDrag(){
+  if(!drag)return
+  const {id}=drag
+  drag=null
+  if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
+ }
  function clearInput(){
-  keys.clear();touch=null
+  keys.clear();endDrag()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -268,7 +276,7 @@ function mountGame(c,title,ui,onStart,onInput){
    }
   }
   if(!advance(elapsed,dt=>{
-   present(session.step(dt,dx,dy,touch),dt,false)
+   present(session.step(dt,dx,dy,drag?.target??null),dt,false)
    return status==='run'
   }))return pause()
   if(draw&&status==='run'){refresh();paint()}
@@ -325,10 +333,24 @@ function mountGame(c,title,ui,onStart,onInput){
     }
     present(next)
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e);onInput?.()}
+   else if(!drag){
+    canvas.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target:point(e)}
+    onInput?.()
+   }
  }
- canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
- canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
+ canvas.onpointermove=e=>{
+  if(drag?.id===e.pointerId)drag.target=point(e)
+ }
+ canvas.onpointerup=canvas.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId)endDrag()
+ }
+ canvas.onpointercancel=e=>{
+  // The OS can cancel a drag before resize arrives during rotation.
+  if(drag?.id!==e.pointerId)return
+  if(drag.type==='touch')pause()
+  else endDrag()
+ }
  const down=e=>{
   if($('#dialog').open)return
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
@@ -339,7 +361,7 @@ function mountGame(c,title,ui,onStart,onInput){
    return
   }
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
-   e.preventDefault();keys.add(e.key);touch=null
+   e.preventDefault();keys.add(e.key);endDrag()
    if(!tap)onInput?.()
   }
  }
@@ -355,6 +377,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  window.addEventListener('keydown',down);window.addEventListener('keyup',up)
  window.addEventListener('blur',blur)
+ window.addEventListener('pagehide',blur)
  window.addEventListener('resize',resize)
  document.addEventListener('visibilitychange',blur)
  const observer=new ResizeObserver(resize)
@@ -373,10 +396,11 @@ function mountGame(c,title,ui,onStart,onInput){
    sound.close();observer.disconnect()
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
-   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)
+   window.removeEventListener('pagehide',blur)
    window.removeEventListener('resize',resize)
    document.removeEventListener('visibilitychange',blur)
   }
