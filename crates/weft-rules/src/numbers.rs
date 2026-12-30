@@ -28,6 +28,7 @@ fn target_label(before: &str, mode: Mode) -> bool {
     // Accept the editor's own field names without changing another game's goal.
     let local: &[&str] = match mode {
         Mode::Mole => &["命中数", "鼹鼠数", "命中"],
+        Mode::Memory => &["配对数", "对数"],
         _ => &[],
     };
     let verbs = &["改为", "改成", "设为", "变成", "为"];

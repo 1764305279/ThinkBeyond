@@ -71,7 +71,8 @@ const inspirations=[
  {title:'深海穿流',prompt:'深海躲避挑战，30 秒，3 条命'},
  {title:'林间微光',prompt:'森林里点击 12 只萤火虫，限时 30 秒'},
  {label:'深海探险',prompt:'在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。'},
- {title:arcadeInfo.mole.title,prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠'}
+ {title:arcadeInfo.mole.title,prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠'},
+ {title:arcadeInfo.memory.title,prompt:'深海翻牌配对，配成 6 对，6 条命，速度慢一点'}
 ]
 const hints=inspirations.map(example=>example.prompt)
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']

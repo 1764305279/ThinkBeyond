@@ -293,10 +293,34 @@ async function playMole(p,cfg,trial){
     assert.equal(await p.getAttribute('#board','data-state'),n===cfg.target?'over':'run')
   }
 }
+async function playMemory(p,cfg,trial){
+  const {cards}=await board(p)
+  assert.equal(cards.length,2*cfg.target)
+  const a=cards[0],b=cards.find(c=>c.face!==a.face)
+  const twin=cards.find(c=>c!==a&&c.face===a.face)
+  await advance(p,3600)
+  assert.ok((await board(p)).cards.every(c=>c.face===null))
+  await hit(p,a);await hit(p,b);await hit(p,twin)
+  assert.equal((await board(p)).cards.filter(c=>c.face!==null).length,2)
+  assert.equal(await p.innerText('#life'),String(cfg.lives-1))
+  await advance(p,800)
+  assert.ok((await board(p)).cards.every(c=>c.face===null))
+  let pairs=0
+  for(const face of new Set(cards.map(c=>c.face))){
+    const pair=cards.filter(c=>c.face===face)
+    for(const tile of pair)await hit(p,tile)
+    if(++pairs===1)for(const tile of pair)await hit(p,tile)
+    assert.equal(await score(p),pairs+' / '+cfg.target)
+    if(trial)return
+  }
+}
 const recipes=[
   {title:'云田鼹鼠',prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠',play:playMole,
     cfg:{mode:'mole',theme:'sky',target:16,time:25,speed:2,lives:3,item:'star'},
-    edit:'命中数改为 8，限时 20 秒',patch:{target:8,time:20}}
+    edit:'命中数改为 8，限时 20 秒',patch:{target:8,time:20}},
+  {title:'潮汐图鉴',prompt:'深海翻牌配对，配成 6 对，6 条命，速度慢一点',play:playMemory,
+    cfg:{mode:'memory',theme:'sea',target:6,time:45,speed:1,lives:6,item:'star'},
+    edit:'配对数改为 4，给我 5 条命',patch:{target:4,lives:5}}
 ]
 async function exportRevision(p,cfg,play,allow){
   await observe(p)
@@ -362,7 +386,8 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
     await p.locator('#board .curtain [data-a=restart]').click()
     assert.equal(await score(p),'0 / '+rules.target)
     assert.equal(await p.innerText('#life'),String(rules.lives))
-    assert.equal(await p.innerText('#time'),rules.time+'s')
+    const preview=(await board(p)).preview
+    assert.equal(await p.innerText('#time'),preview?'记牌 '+Math.ceil(preview)+'s':rules.time+'s')
     await play(p,rules,false)
     assert.match(await p.innerText('.result'),/挑战成功/)
     await p.context().close()

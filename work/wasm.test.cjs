@@ -186,6 +186,33 @@ test('云田鼹鼠 counts each hole once and freezes hits at the deadline',t=>{
   }
 })
 
+test('潮汐图鉴 locks the third card until the miss clears and never rescores a pair',t=>{
+  const game=arcadeReplay(t,'深海翻牌配对，配成 2 对，2 条命')
+  const {cards}=game.read().arcade
+  const [a,b]=cards.filter(c=>c.face===cards[0].face)
+  const [c,d]=cards.filter(c=>c.face!==a.face)
+  game.step(52)
+  game.tap(a)
+  assert.equal(game.tap(c).hp,1)
+  game.step(14)
+  const locked=game.read()
+  assert.deepEqual(game.tap(b),locked)
+  assert.ok(game.step(1).arcade.cards.every(card=>card.face===null))
+  game.tap(a)
+  assert.equal(game.tap(b).count,1)
+  game.tap(a)
+  const repeated=game.tap(b)
+  assert.deepEqual([repeated.count,repeated.hp,repeated.outcome],[1,1,'running'])
+  game.tap(c)
+  const win=game.tap(d)
+  assert.deepEqual([win.count,win.outcome],[2,'won'])
+  assert.deepEqual(game.tap(d),{...win,events:[]})
+  const lastLife=arcadeReplay(t,'深海翻牌配对，配成 2 对，1 条命')
+  lastLife.step(52)
+  lastLife.tap(a)
+  assert.equal(lastLife.tap(c).outcome,'lost')
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

@@ -20,6 +20,24 @@ fn mole_hit_count_and_time_are_edited_together() {
 }
 
 #[test]
+fn memory_pairs_and_lives_are_independent() {
+    let recipe = decode(
+        "深海翻牌配对，配成 6 对，6 条命，速度慢一点",
+        &GameSpec::default(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        (recipe.mode, recipe.target, recipe.lives, recipe.speed),
+        (Mode::Memory, 6, 6, 1)
+    );
+    let copy = decode("配对数改为 4，给我 5 条命", &recipe, None).unwrap();
+    assert_eq!((copy.mode, copy.target, copy.lives), (Mode::Memory, 4, 5));
+    assert!(decode("对数设为 0，给我 5 条命", &recipe, None).is_err());
+    assert!(decode("配对数改为 4", &GameSpec::default(), None).is_err());
+}
+
+#[test]
 fn arcade_names_override_generic_verbs_and_accept_specific_units() {
     for (description, mode, target) in [
         ("做一个森林贪吃蛇，收集八颗星星", Mode::Snake, 8),
