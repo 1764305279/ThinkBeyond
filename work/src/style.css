@@ -83,6 +83,11 @@ option{background:#181c30}
 .error{color:#ffb5ae;font-size:13px;line-height:1.65;white-space:normal}
 .error:not(:empty){margin:10px 0}
 .featured{margin-top:9px}
+.featured+.featured{margin-top:clamp(32px,3.2vw,56px)}
+@media(max-width:500px){
+ .card.classicMark .titleRow small{display:inline;font-size:10px}
+ .card.classicMark .titleRow{gap:3px}
+}
 .sectionHead{justify-content:space-between;margin-bottom:21px}
 .more{font-size:14px;color:#b1bad1;gap:4px}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px clamp(15px,1.55vw,26px)}

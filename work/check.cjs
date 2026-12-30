@@ -10,7 +10,8 @@ await ctx.setOffline(true)
 async function page(url){
  let p=await ctx.newPage();p.setDefaultTimeout(3000)
  p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message.slice(0,200))})
- await p.goto(url);await p.evaluate(()=>document.fonts.ready)
+ // Loading the single-file editor or a gift also initializes the embedded WASM.
+ await p.goto(url,{timeout:15000});await p.evaluate(()=>document.fonts.ready)
  assert.equal(await p.evaluate(()=>typeof weft?.newGame),'function')
  return p
 }

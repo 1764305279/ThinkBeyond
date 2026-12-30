@@ -23,14 +23,15 @@ function sprite(k){
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
 function badgeArt(c){
+ if(arcadeInfo[c.mode])return ''
  if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
- return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
- <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
+ return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
+ <div class="arena${isScene(c)||arcadeInfo[c.mode]?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
-  <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):arcadeInfo[c.mode]&&c.mode!=='snake'?icon('game',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">${arcadeInfo[c.mode]?'0 / '+c.target:'0'}</b></span>
   ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   <span id="fps" hidden></span>
@@ -63,12 +64,13 @@ function mountGame(c,title,ui,onStart,onInput){
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
- const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
+ const scene=isScene(c),arcade=arcadeInfo[c.mode],avoid=c.mode==='avoid'
+ const tap=scene||['tap','memory','mole','snake'].includes(c.mode)
  const target=scene?sceneGoal(c).value:c.target
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
- const keys=new Set()
+ const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,touch=null
  const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run'):null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
@@ -186,7 +188,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  let state=coverState
  function clearInput(){
-  keys.clear();touch=null
+  keys.clear();pressed.clear();touch=null
   spatial?.reset()
  }
  function release(){
@@ -215,18 +217,20 @@ function mountGame(c,title,ui,onStart,onInput){
    return
   }
   const {player:p,objects,time:t,inv}=state
+  if(arcade&&!state.arcade){x.clearRect(0,0,960,540);return}
   if(texture)x.drawImage(texture,0,0,960,540)
   else x.clearRect(0,0,960,540)
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(scene)paintScene(x,c,state,reduce)
-  if(!tap){
+  else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite)
+  else if(!tap){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  if(!scene)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(!scene&&!arcade)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
@@ -234,7 +238,8 @@ function mountGame(c,title,ui,onStart,onInput){
   const {time:t,count,hp}=state
   score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
   if(life)life.textContent=hp
-  time.textContent=Math.max(0,Math.ceil(c.time-t))+'s'
+  const preview=state.arcade?.preview
+  time.textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'
  }
  function present(snapshot,dt=0,draw=true){
   state=snapshot
@@ -255,15 +260,13 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
- const held=(a,b)=>keys.has(a)||keys.has(b)
+ const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
   if(status!=='run')return
   const elapsed=(now-prev)/1000
   prev=now
-  const dx=held('ArrowRight','d')-held('ArrowLeft','a')
-  const dy=held('ArrowDown','s')-held('ArrowUp','w')
   const draw=!prefs.fps||now>=nextDraw-.5
   if(draw){
    if(prefs.fps){
@@ -282,6 +285,9 @@ function mountGame(c,title,ui,onStart,onInput){
    if(next.count>state.count){onInput?.();sound.play('pickup')}
    present(next,elapsed,false)
   }else if(!advance(elapsed,dt=>{
+   const dx=held('ArrowRight','d')-held('ArrowLeft','a')
+   const dy=held('ArrowDown','s')-held('ArrowUp','w')
+   pressed.clear()
    present(session.step(dt,dx,dy,touch),dt,false)
    return status==='run'
   }))return pause()
@@ -341,13 +347,16 @@ function mountGame(c,title,ui,onStart,onInput){
    if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
-    if(next.count>state.count){
+    if(next.count>state.count||c.mode==='snake'){
      onInput?.()
      if(scene)next.events=[{x,y,bad:false}]
     }
     present(next)
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e);onInput?.()}
+   else{
+    canvas.setPointerCapture(e.pointerId);touch=point(e);onInput?.()
+    if(c.mode==='bricks')present(session.tap(touch.x,touch.y))
+   }
  }
  canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
  canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
@@ -367,7 +376,8 @@ function mountGame(c,title,ui,onStart,onInput){
   }
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);touch=null
-   if(!tap)onInput?.()
+   if(c.mode==='snake'||c.mode==='bricks')pressed.add(e.key)
+   if(c.mode==='snake'||(!tap&&(c.mode!=='bricks'||['a','d','ArrowLeft','ArrowRight'].includes(e.key))))onInput?.()
   }
  }
  const up=e=>keys.delete(e.key)

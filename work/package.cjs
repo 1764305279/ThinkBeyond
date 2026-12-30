@@ -35,7 +35,7 @@ async function buildArchive() {
     'desktop/src-tauri/capabilities/default.json',
     'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/wasm.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
@@ -49,7 +49,7 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
-  addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole))\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/spatial.test.cjs')

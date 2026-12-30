@@ -20,7 +20,7 @@ function compile() {
 
 function build(wasm) {
   const art = {}
-  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea']) {
+  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
     art[k] = 'data:image/webp;base64,' + image.toString('base64')
   }
@@ -29,7 +29,7 @@ function build(wasm) {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['core.js', 'scenes.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['arcade.js', 'core.js', 'scenes.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'arcade-art.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
