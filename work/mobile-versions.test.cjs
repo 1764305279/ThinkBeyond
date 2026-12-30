@@ -7,7 +7,7 @@ const {join,resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
 const launchBrowser = require('./browser.cjs')
 
-test('offline phones can publish, remix and replay separate 12 and 8 firefly releases',async t=>{
+test('offline PC touch clients can publish, remix and replay separate 12 and 8 firefly releases',async t=>{
   const browser=await launchBrowser()
   const dir=mkdtempSync(join(tmpdir(),'thinkbeyond-mobile-'))
   const originalIntro='林间试炼，寻找发光的小精灵。'
@@ -23,9 +23,9 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
       locale:'zh-CN',reducedMotion:'reduce',offline:true,acceptDownloads:true})
     p.setDefaultTimeout(6000)
     p.on('pageerror',error=>faults.push(error.message))
-    await p.goto(pathToFileURL(file).href)
+    await require('./test-clients.cjs').openPC(p,pathToFileURL(file).href)
     assert.deepEqual(await p.evaluate(()=>[db.projects.length,db.releases.length]),[0,0])
-    assert.equal(await p.locator('script#gift').count(),1)
+    assert.equal(await p.evaluate(()=>!!gift),!file.endsWith('index.html'))
     return p
   }
   async function play(p,target){
@@ -55,7 +55,7 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
     return file
   }
 
-  const author=await open(resolve('outputs/ThinkBeyond.html'))
+  const author=await open(resolve('desktop/src-tauri/dist/index.html'))
   await author.fill('#idea','做一个森林寻宝游戏，限时 30 秒，点击十二只萤火虫。')
   await author.tap('[data-a=create]')
   await play(author,12)

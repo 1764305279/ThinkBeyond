@@ -1,8 +1,6 @@
 'use strict'
 
-// Prepare the already-built offline game for the desktop shell. Keeping this
-// step separate means the same HTML can still be opened directly for QA while
-// the packaged app uses an embedded asset directory.
+// Build distinct web and client assets before packaging the Windows icon.
 const fs = require('node:fs')
 const path = require('node:path')
 const {execFileSync} = require('node:child_process')
@@ -42,7 +40,6 @@ async function main() {
   ], {cwd: root, stdio: 'inherit'})
 
   fs.mkdirSync(dist, {recursive: true})
-  fs.copyFileSync(output, index)
   await prepareIcon()
   console.log('Prepared desktop assets', path.relative(root, index))
 }

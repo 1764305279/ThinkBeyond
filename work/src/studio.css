@@ -98,3 +98,16 @@ nav{gap:10px}nav button{font-size:12px}.composer .btn{padding:0 10px;font-size:1
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
+
+/* Make room for both project and release pickers on compact PC windows. */
+@media(max-width:1023px){
+ .wrap.bar .tools .history span,.wrap.bar .tools .demo{display:none}
+ .wrap.bar .tools .history{min-width:28px;padding:5px}
+ .wrap.bar .tools{gap:3px}
+}
+@media(max-width:540px){
+ .studio header .bar .projectName{min-width:0;padding:0 2px;gap:3px}
+ .studio header .bar .projectName .ico{display:none}
+ .studio header .bar .projectName strong{font-size:12px}
+ .wrap.bar .tools .user{display:none}
+}

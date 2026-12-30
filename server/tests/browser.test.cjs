@@ -7,6 +7,11 @@ const {join} = require('node:path')
 const {createApp} = require('../main.cjs')
 const launch = require('../../work/browser.cjs')
 const out = join(__dirname,'../../outputs')
+async function openServiceWindow(p,url){
+  // Same initialization script as the PC shell, substituting only the test port.
+  const script=readFileSync(join(__dirname,'../../desktop/src-tauri/dist/service-init.js'),'utf8')
+  await p.addInitScript({content:script.replace('417[34]',new URL(url).port)})
+}
 const capture = !!process.env.WEFT_SCREENSHOTS
 const click = (p,action) => p.locator('[data-do="'+action+'"]').first().click()
 const press = (p,action) => p.locator('[data-a="'+action+'"]').first().click()
@@ -153,6 +158,7 @@ test('admin cannot export or page through old rows while a filter is loading', a
 test('creator chooses model through login, updates and remixes with server prices, gets a clean export',async t=>{
   const {ctx,url,store}=await setup(t,{demo:true})
   const p=await ctx.newPage()
+  await openServiceWindow(p,url)
   await p.goto(url)
   await p.waitForSelector('.modelSelector')
   for(const w of [320,360,390,430,501,768,980,1440])await layout(p,'guest',w)
@@ -237,6 +243,7 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await p.waitForSelector('#toast:has-text("运营设置已更新")')
   await click(p,'logout')
   await p.waitForSelector('#access')
+  await openServiceWindow(p,url)
   await p.goto(url)
   await press(p,'account')
   await press(p,'register')

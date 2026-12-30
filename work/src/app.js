@@ -1,6 +1,6 @@
-const gift=JSON.parse($('#gift').textContent)
-const guestKey='weftarc.ui.2'+(gift?'.guest.'+gift.id:'')
-let dbkey=guestKey,me=gift?'访客小梭':'星野'
+let gift=null
+const guestKey='weftarc.ui.2'
+let dbkey=guestKey,me='星野'
 const empty=()=>({projects:[],releases:[],stats:{}})
 let db=empty(),volatile=false
 function loadDrafts(){
@@ -8,24 +8,30 @@ function loadDrafts(){
  try{db=JSON.parse(localStorage.getItem(dbkey))||empty()}catch{volatile=true}
 }
 loadDrafts()
-let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
+let screen='home',chosen,pid='',tab='chat',filter='all',library='all',search='',dice=0,err='',lastInput='',historyStack=[]
 const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatile=true;toast('当前无法写入本地存储，离开页面后可能丢失修改。')}}
 // A revision object only lives in one loaded draft. Edits, restores and imports get fresh objects.
 const playtested=new WeakSet()
 const project=()=>db.projects.find(p=>p.id===pid)
 const newest=p=>p.versions[0].cfg
-const allReleases=()=>[...db.releases,...(gift?[gift]:[]),...seeds]
+const allReleases=()=>[...(gift?[gift]:[]),...db.releases,...seeds]
 const showList=()=>allReleases().filter((r,i,a)=>a.findIndex(x=>x.pid===r.pid)===i)
 const lookup=id=>allReleases().find(r=>r.id===id)
 const current=p=>db.releases.find(r=>r.pid===p.id)
 const stat=(r,k)=>(r[k]||0)+(db.stats[r.id]?.[k]||0)
 function countUp(r,k){let s=db.stats[r.id]??={};s[k]=(s[k]||0)+1;save()}
-function toast(s){let n=$('#notice');n.textContent=s;n.classList.add('visible');clearTimeout(noteTimer);noteTimer=setTimeout(()=>n.classList.remove('visible'),3200)}
-const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" data-a="${a}" ${id?`data-id="${esc(id)}"`:''} ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${t}</button>`
-const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','ThinkBeyond 首页')
-const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${projectFiles.tools()}${accountTools()}</div></div></header>`
+const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${gift?btn('leaveRelease','返回本机','history'):!cloud?openReleaseButton():''}${projectFiles.tools()}${accountTools()}</div></div></header>`
+function openPublished(r){
+ gift=r
+ document.title=r.title+' · ThinkBeyond'
+ dbkey=guestKey+'.guest.'+r.id
+ me='访客小梭'
+ loadDrafts()
+ historyStack=[]
+ go('player',r.id,true)
+}
 const minor=()=>`<footer class="wrap"><span>ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}作品保存在本机 · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
@@ -89,7 +95,7 @@ function player(){
  <div class="numbers"><span>${icon('play',15)}${number(stat(r,'plays'))} 次游玩</span><span>${icon('branch',15)}${stat(r,'forks')} 次二创</span></div>
  ${r.allow?btn('remix',icon('branch')+'二创这个版本','btn primary wide',r.id):`<div class="locked">${icon('lock',16)}作者设置为仅游玩</div>`}
  ${r.allow?'<small class="footnote">保留原作署名，在独立副本中修改</small>':''}
- ${db.releases.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+'导出游玩页','btn',r.id)}${btn('open','编辑草稿','btn',r.pid)}</div>`:''}
+ ${db.releases.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+'导出作品详情','btn',r.id)}${btn('open','编辑草稿','btn',r.pid)}</div>`:''}
  ${lineage(r)}</aside></div>
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }

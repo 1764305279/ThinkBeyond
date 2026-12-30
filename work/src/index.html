@@ -8,14 +8,23 @@
 <style>/*__STYLE__*/</style>
 </head>
 <body>
-<div id="app"><p role="status" style="padding:2rem">正在加载 ThinkBeyond 引擎。如果页面未打开，请使用支持 JavaScript 和 WebAssembly 的浏览器。</p></div>
+<div id="app"><p role="status" style="padding:2rem">请在思无界客户端中打开。</p></div>
 <dialog id="playWindow" aria-label="全屏游玩"></dialog>
 <dialog id="dialog"></dialog>
 <div id="notice" aria-live="polite"></div>
-<script type="application/json" id="gift">null</script>
-<script>
+
+<script type="text/plain" id="bundle">
 'use strict';
 const art = /*__ART__*/{};
 /*__SOURCE__*/
+</script>
+<script>
+if (/*__NATIVE__*/false) {
+ const bundle=document.getElementById('bundle')
+ const script=document.createElement('script')
+ script.textContent=bundle.textContent
+ bundle.remove()
+ document.body.append(script)
+}
 </script>
 </body></html>

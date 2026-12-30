@@ -7,7 +7,32 @@ mod project;
 mod files {
     use super::project::{self, Project};
     use rfd::AsyncFileDialog;
-    use tauri::WebviewWindow;
+    use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+    // Keep the optional model UI inside a dedicated PC window. The public
+    // server never distributes this script or a playable page.
+    #[tauri::command]
+    pub async fn open_service(window: WebviewWindow, demo: bool) -> Result<(), &'static str> {
+        let (label, origin) = if demo {
+            ("demo", "http://127.0.0.1:4174/")
+        } else {
+            ("service", "http://127.0.0.1:4173/")
+        };
+        if let Some(existing) = window.get_webview_window(label) {
+            return existing.set_focus().map_err(|_| "无法切换到服务窗口。");
+        }
+        WebviewWindowBuilder::new(
+            window.app_handle(),
+            label,
+            WebviewUrl::External(origin.parse().expect("fixed local origin")),
+        )
+        .title("思无界 · 服务创作台")
+        .inner_size(1280.0, 860.0)
+        .initialization_script(include_str!("../dist/service-init.js"))
+        .build()
+        .map(|_| ())
+        .map_err(|_| "无法打开本机服务，请确认服务已启动。")
+    }
 
     fn dialog(window: &WebviewWindow) -> AsyncFileDialog {
         AsyncFileDialog::new()
@@ -48,6 +73,7 @@ fn main() {
     let app = tauri::Builder::default();
     #[cfg(windows)]
     let app = app.invoke_handler(tauri::generate_handler![
+        files::open_service,
         files::open_project,
         files::save_project
     ]);

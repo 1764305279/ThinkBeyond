@@ -16,36 +16,6 @@ function gameDesign(value){
  }
  return design
 }
-function designForm(design){
- const selected=gameDesign(design)
- function group(name,label){
-  return `<fieldset class="pickGroup"><legend>${label}</legend><div>${Object.entries(designOptions[name]).map(([k,v])=>
-   `<label title="${v}"><input type="radio" name="${name}" value="${k}" ${selected[name]===k?'checked':''}>
-   ${name==='tone'?`<span data-tone="${k}"><i>${icon('check',15)}</i><span>${v}</span></span>`:`<span>${v}</span>`}</label>`
-  ).join('')}</div></fieldset>`
- }
- return `<form id="design">
-  <div class="row designTop"><b>游戏界面</b><div class="push"></div>${btn('resetDesign',icon('reset',15)+'恢复默认')}</div>
-  ${group('skin','界面风格') }${group('tone','主题色')}
-  ${group('dock','设置与暂停按钮位置') }${group('align','标题、加载与开始按钮位置')}
-  ${group('loader','加载动画') }${group('display','进入游戏时')}
-  <p>玩家的音量和画质设置只保存在本机。</p>
-  <div class="designBottom">
-  <small id="designState" role="status">当前界面已应用到草稿</small>
-  <div class="error" id="err" role="alert"></div>
-  <div class="row">${btn('previewIntro',icon('play',15)+'预览开场','btn')}<button class="btn primary" type="submit">应用到草稿</button></div>
-  </div>
- </form>`
-}
-const readDesign=form=>gameDesign(Object.fromEntries(new FormData(form)))
-function previewDesign(form){
- const design=readDesign(form),saved=gameDesign(project().versions[0].ui)
- const dirty=Object.keys(design).some(k=>design[k]!==saved[k])
- const status=$('#designState')
- status.textContent=dirty?'预览中，应用到草稿后才会随作品发布':'当前界面已应用到草稿'
- status.classList.toggle('pending',dirty)
- game.setDesign(design)
-}
 function applyDesign(node,design){
  for(const key of Object.keys(designDefaults))node.dataset[key]=design[key]
 }

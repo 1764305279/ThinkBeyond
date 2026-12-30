@@ -1,20 +1,16 @@
 # 思无界 ThinkBeyond
 
-思无界，造万物
+**思无界，造万物**
 
-在浏览器里用中文描述一局游戏，试玩、调整并导出可二创的离线 HTML。Rust 负责规则与模拟，JavaScript 负责编辑器、输入和 Canvas 绘制。短语识别使用本地模板，所有发布与草稿都保存在当前浏览器。
+网页只展示目录和作品详情。玩家下载作品后在 Windows 或安卓客户端中游玩。创作、编辑、发布和二创都在 Windows 客户端完成。详见[三端使用与验收](docs/CLIENTS.md)。
 
 ## AI 算力与管理后台
 
-使用 Node.js 24 和下方的 Rust 构建环境，运行 `pnpm demo`，打开[演示后台](http://127.0.0.1:4174/admin)或[演示创作台](http://127.0.0.1:4174/)。本机演示使用模拟数据，不产生费用。运行 `pnpm start` 后，在[正式后台](http://127.0.0.1:4173/admin)初始化管理员。模型、账号、积分与生成记录由服务端管理，游戏继续在本机运行。
-
-[接入算力、配置上游模型、调价及对账](server/README.md) · [创作台](http://127.0.0.1:4173/) · 服务回归命令 `pnpm run test:service`
+运行 `pnpm demo` 或 `pnpm start` 后，从 PC 首页「选择云端模型」打开对应的服务创作台。网页首页仍为作品目录。管理员可打开[演示后台](http://127.0.0.1:4174/admin)或[本机后台](http://127.0.0.1:4173/admin)。详见[服务说明](server/README.md)。
 
 ## 运行
 
-新版本沿用原有的浏览器草稿存储键。部分浏览器会按本地 HTML 文件路径隔离数据。如果新页面中没有旧草稿，请在同一浏览器中从原路径打开旧文件。
-
-有交付文件时，直接打开 [outputs/ThinkBeyond.html](outputs/ThinkBeyond.html)。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
+网页打开 `outputs/ThinkBeyond.html`。Windows 启动思无界，可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。安卓安装测试 APK 后可选择内置游戏，或点「打开作品」导入详情文件。
 
 ### 用同一套规则做两款游戏
 
@@ -36,17 +32,15 @@
 - 点齿轮可静音、调节音效音量、切换渲染分辨率和帧率上限、显示实时帧率。打开设置会暂停当局，关闭后点「继续游戏」。按空格可以暂停或继续，按 Esc 可依次关闭设置、暂停或退出全屏。触屏点返回箭头可回到作品详情或创作台。
 - 创作者在「界面设计」中选择风格、主题色、控制按钮位置、开场对齐、加载动画和打开方式。点「预览开场」查看效果，再点「应用到草稿」。发布、导出和二创保留该版本的设计。玩家的个人偏好只在本机保存。
 
-### 手机浏览器试玩
+### 安卓游玩
 
-在「发现游戏」打开「萤火森语」可试玩 30 秒点亮 12 只萤火虫。「星屿邮差」由先按住画面的手指控制，另一根手指松开不会中断拖动。旋转手机或系统打断正在进行的拖动时，游戏会自动暂停。切到后台或离开页面也会暂停，回来后点「继续游戏」再操作。
-
-用 `pnpm run test:mobile` 构建并复测触控、横竖屏、暂停与离线二创。自动化使用 Chromium 触屏模拟。Android 和 iPhone 的复验步骤见[手机试玩与真机复验](work/README.md#手机试玩与真机复验)。
+触控、旋转、暂停和恢复沿用 Rust/WASM 播放器。运行 `pnpm run android:build` 生成测试 APK，依赖与真机复验步骤见[三端使用与验收](docs/CLIENTS.md)。
 
 ### 桌面软件版
 
 思无界现在也提供 Windows 桌面版。桌面版把离线界面、场景资源和 Rust/WASM 游戏引擎一起打包进应用，启动后不需要打开浏览器、访问网站或运行本地服务器。桌面工程位于 `desktop/src-tauri`，详细说明见 [desktop/README.md](desktop/README.md)。
 
-创作台按 `Ctrl+S` 保存可编辑的 `.thinkbeyond` 工程，按 `Ctrl+O` 打开为独立草稿。工程保留版本、界面设计和来源署名。给玩家分享时，使用发布后的「导出游玩页」。桌面回归命令为 `pnpm run test:desktop`。
+创作台按 `Ctrl+S` 保存可编辑的 `.thinkbeyond` 工程，按 `Ctrl+O` 打开为独立草稿。工程保留版本、界面设计和来源署名。给玩家分享时，使用发布后的「导出作品详情」。桌面回归命令为 `pnpm run test:desktop`。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -62,7 +56,7 @@ rustup target add wasm32-unknown-unknown
 node work/build.cjs
 ```
 
-脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本和五张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。核心构建仅使用 Node.js 内置模块。
+构建脚本创建独立的 Web 目录、PC 客户端资源和安卓播放器。网页不含引擎。可传入第一个参数指定网页输出路径。
 
 ## 代码与测试
 
@@ -73,9 +67,9 @@ node work/build.cjs
 | `crates/weft-engine` | 输入、移动、生成、碰撞、计时、经典玩法与互动场景的规则执行 |
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
-| `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
-| `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
-| `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
+| `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和详情文件导出 |
+| `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 场景展示、对象绘制、属性修改与撤销 |
+| `work/src/experience.js`、`work/src/play.css` | 开场展示、本机偏好、音效与开场样式 |
 | `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |
 
 本地核心验证不需要浏览器。在新工作树或刚解压的源码目录中，先安装依赖并准备桌面资源。Windows 上 Tauri 编译时需要由品牌 SVG 生成的图标，该图标不随源码分发。
