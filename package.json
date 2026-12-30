@@ -8,7 +8,7 @@
     "demo": "node work/build.cjs && node server/main.cjs --demo",
     "test:service": "node work/build.cjs && node --test server/tests/*.test.cjs",
     "test": "node work/desktop.cjs && cargo test --workspace --locked && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/player.test.cjs",
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/player.test.cjs work/scene-editor.test.cjs",
     "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
     "package": "node work/build.cjs && node work/package.cjs",
     "desktop:prepare": "node work/desktop.cjs",

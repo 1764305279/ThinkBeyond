@@ -7,6 +7,11 @@ const {readFileSync,mkdirSync} = require('node:fs')
 const launchBrowser = require('./browser.cjs')
 
 const url = pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
+async function hitFirstFirefly(page) {
+  const box=await page.locator('#surface').boundingBox()
+  await page.mouse.click(box.x+290*box.width/960,box.y+280*box.height/540)
+  assert.match(await page.innerText('#score'),/^1 /)
+}
 const shot = async (page,name)=>{
   mkdirSync('work/shots',{recursive:true})
   await page.screenshot({path:'work/shots/'+name+'.png'})
@@ -25,6 +30,256 @@ async function player(t, options={}, file=url, browser=null) {
   await p.goto(file)
   return p
 }
+
+test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
+  const author=await player(t)
+  const browser=author.context().browser()
+  const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
+  const run=async p=>{
+    await click(p,'run')
+    await p.waitForSelector('#board[data-state=run]')
+  }
+  async function solve(p,cfg,touch=false){
+    const goal=cfg.rules.find(r=>r.event==='count')
+    const exit=cfg.entities.find(e=>e.id===goal.target)
+    const targets=cfg.entities.filter(e=>e!==exit).slice(0,goal.value)
+    const box=await p.locator('#surface').boundingBox()
+    const tap=({x,y})=>(touch?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse))(
+      box.x+x*box.width/960,box.y+y*box.height/540)
+    await tap(exit)
+    assert.equal(await p.innerText('#score'),'0 / '+targets.length)
+    for(const obj of targets){await tap(obj);await tap(obj)}
+    assert.match(await p.innerText('#score'),/点击/)
+    await tap(exit)
+    assert.match(await p.innerText('.result'),/挑战成功/)
+    await click(p,'exitGame')
+  }
+  async function publish(p,allow,name){
+    await click(p,'publish')
+    await p.setChecked('#publishForm [name=allow]',allow)
+    await p.check('#publishForm [name=confirm]')
+    await p.click('#publishForm [type=submit]')
+    const [dl]=await Promise.all([p.waitForEvent('download'),click(p,'export')])
+    const file=resolve('work/shots',name+'.html')
+    await dl.saveAs(file)
+    const snapshot=JSON.parse(readFileSync(file,'utf8').match(/<script[^>]*id="gift"[^>]*>(.*?)<\/script>/s)[1])
+    assert.equal('versions' in snapshot,false)
+    assert.equal('q' in snapshot,false)
+    return pathToFileURL(file).href
+  }
+  await author.fill('#idea','集齐三把钥匙开门，限时45秒')
+  await click(author,'create')
+  await click(author,'publish')
+  assert.equal(await author.locator('#publishForm').count(),0)
+  await click(author,'tryRevision')
+  await author.waitForSelector('#board[data-state=run]')
+  // Starting a game, missing the target or touching the locked exit is insufficient.
+  await author.locator('#surface').click({position:{x:15,y:75}})
+  const board=await author.locator('#surface').boundingBox()
+  await author.mouse.click(board.x+803*board.width/960,board.y+282*board.height/540)
+  await click(author,'exitGame')
+  await click(author,'publish')
+  assert.equal(await author.locator('#publishForm').count(),0)
+  await click(author,'cancel')
+  await run(author)
+  const initial=await author.evaluate(()=>newest(project()))
+  await solve(author,initial)
+  await author.fill('#say','限时 15 秒，再加一只怪物')
+  await click(author,'send')
+  assert.match(await author.innerText('#err'),/未应用/)
+  assert.deepEqual(await author.evaluate(()=>project().versions.map(v=>v.cfg)),[initial])
+  await click(author,'sceneEdit')
+  await author.fill('#sceneEditor [name=x]','250')
+  await author.fill('#sceneEditor [name=target]','2')
+  await shot(author,'scene-editor')
+  await author.click('#sceneEditor button[type=submit]')
+  const revisions=await author.evaluate(()=>project().versions.map(v=>v.cfg))
+  assert.deepEqual(revisions[1],initial)
+  assert.equal(revisions[0].entities[0].x,250)
+  await click(author,'publish')
+  assert.equal(await author.locator('#publishForm').count(),0)
+  await click(author,'cancel')
+  await run(author)
+  await shot(author,'scene-play')
+  await solve(author,revisions[0])
+  const original=await publish(author,true,'room')
+  const mobile={hasTouch:true,viewport:{width:844,height:390}}
+  const guest=await player(t,mobile,original,browser)
+  await run(guest)
+  await solve(guest,revisions[0],true)
+  await click(guest,'remix')
+  await guest.fill('#forkidea','目标改为 1 个')
+  await guest.click('#fork [type=submit]')
+  const edited=await guest.evaluate(()=>newest(project()))
+  await run(guest)
+  await solve(guest,edited,true)
+  const child=await publish(guest,false,'room-child')
+  const first=await player(t,mobile,original,browser)
+  const second=await player(t,mobile,child,browser)
+  assert.deepEqual(await first.evaluate(()=>gift.cfg),revisions[0])
+  assert.equal(await second.evaluate(()=>sceneGoal(gift.cfg).value),1)
+  assert.equal(await second.evaluate(()=>gift.line[0].id),await first.evaluate(()=>gift.id))
+  assert.equal(await second.evaluate(()=>gift.line[0].author),await first.evaluate(()=>gift.author))
+  await run(second)
+  await solve(second,edited,true)
+  const island=await player(t,mobile,url,browser)
+  await island.click('[data-a=sceneHint][data-id="1"]')
+  await click(island,'create')
+  const rescue=await island.evaluate(()=>newest(project()))
+  assert.equal(rescue.entities.at(-1).visible,false)
+  await run(island)
+  await solve(island,rescue,true)
+  await run(island)
+  assert.equal(await island.innerText('#score'),'0 / 2')
+  await solve(island,rescue,true)
+  const rescueFile=await publish(island,true,'rescue')
+  const savedIsland=await player(t,mobile,rescueFile,browser)
+  assert.deepEqual(await savedIsland.evaluate(()=>gift.cfg),rescue)
+  await run(savedIsland)
+  await solve(savedIsland,rescue,true)
+})
+
+test('editing the room into a rescue game preserves IDs, playability and the original revision',async t=>{
+  const p=await player(t,{reducedMotion:'reduce'})
+  await p.fill('#idea','集齐三把钥匙开门')
+  await p.click('[data-a=create]')
+  const room=await p.evaluate(()=>newest(project()))
+  await p.click('[data-a=sceneEdit]')
+  const select=id=>p.click('[data-select="'+id+'"]')
+  const choose=(name,value)=>p.selectOption('#sceneEditor [name='+name+']',value)
+  await choose('theme','sea')
+  await select('key-3')
+  await p.click('[data-scene=remove]')
+  for(const id of ['key-1','key-2']){
+    await select(id)
+    await choose('kind','beacon')
+    await choose('action','light')
+  }
+  await select('door')
+  await choose('kind','boat')
+  await choose('visibility','hidden')
+  await p.click('#sceneEditor [type=submit]')
+  const [rescue,original]=await p.evaluate(()=>project().versions.map(v=>v.cfg))
+  assert.deepEqual(original,room)
+  assert.deepEqual(rescue.entities.map(e=>[e.id,e.kind,e.visible]),[
+    ['key-1','beacon',true],['key-2','beacon',true],['door','boat',false]
+  ])
+  assert.match(await p.innerText('.goal'),/点亮 2 座灯塔，再点击救援船/)
+  await p.click('[data-a=run]')
+  await p.waitForSelector('#board[data-state=run]')
+  const b=await p.locator('#surface').boundingBox()
+  const tap=({x,y})=>p.mouse.click(b.x+x*b.width/960,b.y+y*b.height/540)
+  const [first,second,exit]=rescue.entities
+  await tap(exit)
+  await tap(first)
+  await tap(first)
+  assert.equal(await p.innerText('#score'),'1 / 2')
+  await tap(second)
+  assert.equal(await p.innerText('#score'),'点击救援船')
+  await tap(exit)
+  assert.match(await p.innerText('.result'),/挑战成功/)
+  await p.click('[data-a=exitGame]')
+  await p.click('[data-a=history]')
+  await p.click('[data-a=restore][data-id="1"]')
+  assert.deepEqual(await p.evaluate(()=>newest(project())),room)
+  assert.match(await p.innerText('.goal'),/收集 3 把钥匙，再点击大门/)
+  await p.click('[data-a=publish]')
+  await p.waitForSelector('[data-a=tryRevision]')
+})
+
+test('scene timeout, pause and restart restore the original objects and leave the draft untouched',async t=>{
+  const p=await player(t,{reducedMotion:'reduce'})
+  // Keep browser startup and input latency out of the simulated frame intervals.
+  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await p.fill('#idea','点亮两座灯塔后出现救援船，限时10秒')
+  await p.click('[data-a=create]')
+  const before=await p.evaluate(()=>project())
+  const run=async()=>{
+    await p.click('[data-a=run]')
+    await p.clock.runFor(32)
+    await p.waitForSelector('#board[data-state=run]')
+  }
+  await run()
+  const light=async()=>{
+    const b=await p.locator('#surface').boundingBox()
+    await p.mouse.click(b.x+238*b.width/960,b.y+310*b.height/540)
+    assert.equal(await p.innerText('#score'),'1 / 2')
+  }
+  await light()
+  await p.click('[data-a=pause]')
+  const time=await p.innerText('#time')
+  await p.clock.runFor(11000)
+  assert.equal(await p.innerText('#time'),time)
+  assert.equal(await p.getAttribute('#board','data-state'),'pause')
+  await run()
+  await p.clock.runFor(10500)
+  assert.match(await p.innerText('.result'),/时间到/)
+  await run()
+  assert.equal(await p.innerText('#score'),'0 / 2')
+  await light()
+  await p.clock.fastForward(1100)
+  assert.equal(await p.getAttribute('#board','data-state'),'pause')
+  assert.equal(await p.innerText('#score'),'1 / 2')
+  assert.equal(await p.innerText('#time'),'10s')
+  await p.click('[data-a=exitGame]')
+  assert.deepEqual(await p.evaluate(()=>project()),before)
+})
+
+test('classic mixed prompts keep the entire draft and invalid scene edits do not replace it',async t=>{
+  const p=await player(t)
+  await p.fill('#idea','森林里点击 8 只萤火虫，限时 30 秒')
+  await p.click('[data-a=create]')
+  const before=await p.evaluate(()=>project())
+  for(const q of ['改成深海，加入双人联机','森林里点击萤火虫，每点击一次加时 2 秒','集齐三把钥匙开门并增加怪物']){
+    await p.fill('#say',q)
+    await p.click('[data-a=send]')
+    assert.match(await p.innerText('#err'),/未应用/,q)
+    assert.deepEqual(await p.evaluate(()=>project()),before)
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem(dbkey)).projects[0]),before)
+  }
+})
+
+test('scene controls and FPS stay clear of legal hit areas, including real corner taps',async t=>{
+  const p=await player(t,{viewport:{width:568,height:320},hasTouch:true,reducedMotion:'reduce'})
+  const corners=[[60,470],[60,100],[900,100],[900,470]]
+  await p.evaluate(points=>{
+    playerSettings.showFps=true
+    const {cfg}=decode('集齐三把钥匙开门')
+    cfg.entities.forEach((e,i)=>{[e.x,e.y]=points[i]})
+    makeProject('四角触控',cfg)
+  },corners)
+  await p.click('[data-a=run]')
+  await p.waitForSelector('#board[data-state=run]')
+  const blocked=[]
+  for(const [width,height] of [[320,180],[320,568],[667,375],[844,390],[1280,720],[568,320]]){
+    await p.setViewportSize({width,height})
+    const failures=await p.evaluate(()=>{
+      const misses=[]
+      for(const dock of ['tl','tr','bl','br']){
+        game.setDesign({...designDefaults,dock})
+        const surface=$('#surface'),b=surface.getBoundingClientRect()
+        if(!b.width||Math.abs(b.width/b.height-16/9)>.005)misses.push([dock,'aspect ratio'])
+        const upper=b.y+56*b.height/540,lower=b.y+514*b.height/540
+        for(const selector of ['.gameControls','.hud','#fps']){
+          const r=$(selector).getBoundingClientRect()
+          if(r.bottom>upper+.1&&r.top<lower-.1)misses.push([dock,selector])
+        }
+      }
+      return misses
+    })
+    if(failures.length)blocked.push({width,failures})
+  }
+  assert.deepEqual(blocked,[])
+  for(const [i,dock] of ['bl','tl','tr','br'].entries()){
+    await p.evaluate(dock=>game.setDesign({...designDefaults,dock}),dock)
+    const b=await p.locator('#surface').boundingBox()
+    const [x,y]=corners[i]
+    await p.touchscreen.tap(b.x+x*b.width/960,b.y+y*b.height/540)
+    if(i<3)assert.equal(await p.innerText('#score'),i<2?(i+1)+' / 3':'点击大门')
+  }
+  assert.match(await p.innerText('.result'),/挑战成功/)
+})
 
 test('opening a game fills the app, loads without starting the timer and returns to details', async t=>{
   const p=await player(t)
@@ -128,6 +383,11 @@ test('design-only versions survive publish, offline export and remix independent
   await p.check('[name=muted]')
   await shot(p,'settings')
   await p.click('#playPrefs [data-a=cancel]')
+  await click('run')
+  await p.waitForSelector('#board[data-state=run]')
+  await hitFirstFirefly(p)
+  await click('pause')
+  await click('exitGame')
   await click('publish')
   await p.check('[name=allow]')
   await p.check('[name=confirm]')
@@ -173,6 +433,7 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
     await click(p,'run')
     await p.waitForSelector('#board[data-state=run]')
     assert.equal(await p.innerText('#score'),'0 / '+target)
+    await hitFirstFirefly(p)
     await click(p,'pause')
     await click(p,'exitGame')
   }

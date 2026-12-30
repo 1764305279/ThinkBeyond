@@ -23,14 +23,15 @@ function sprite(k){
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
 function badgeArt(c){
+ if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
  return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
- <div class="arena"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
+ <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
-  <span class="score">${sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
-  <span class="health">${icon('heart',17)}<b id="life">${c.lives}</b></span>
+  <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   <span id="fps" hidden></span>
  </div>
@@ -43,12 +44,27 @@ function board(c,studio=false){
  </div></div>`
 }
 let game=null
-function mountGame(c,title,ui,onStart){
+// Keep elapsed time between frames. Draw once even if the simulation catches up in several ticks.
+function simulationClock(){
+ let remainder=0
+ return function advance(elapsed,step){
+  if(!Number.isFinite(elapsed)||elapsed>.5)return false
+  remainder+=Math.max(0,elapsed)*60
+  while(remainder>=1-1e-9){
+   remainder-=1
+   if(step(1/60)===false)break
+  }
+  return true
+ }
+}
+function mountGame(c,title,ui,onStart,onInput){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
- const tap=c.mode==='tap',avoid=c.mode==='avoid'
+ const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
+ const target=scene?sceneGoal(c).value:c.target
+ let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set()
@@ -64,7 +80,7 @@ function mountGame(c,title,ui,onStart){
  function ready(){
   setStatus('new')
   curtain.className='curtain intro'
-  curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modes[c.mode]}</span>
+  curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
    <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
    <p class="playGuide">${guide(c)}</p>`
@@ -195,24 +211,26 @@ function mountGame(c,title,ui,onStart){
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
+  if(scene)paintScene(x,c,state,reduce)
   if(!tap){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(!scene)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
  function refresh(){
   const {time:t,count,hp}=state
-  score.textContent=avoid?Math.floor(t)+'s':`${count} / ${c.target}`
-  life.textContent=hp;time.textContent=Math.max(0,Math.ceil(c.time-t))+'s'
+  score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?'点击'+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  if(life)life.textContent=hp
+  time.textContent=Math.max(0,Math.ceil(c.time-t))+'s'
  }
  function present(snapshot,dt=0,draw=true){
   state=snapshot
   shake=Math.max(0,shake-dt)
-  for(const o of state.events){
+  for(const o of state.events||[]){
    sound.play(o.bad?'hit':'pickup')
    if(reduce)continue
    if(o.bad)shake=.2
@@ -228,13 +246,12 @@ function mountGame(c,title,ui,onStart){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${tap?'点亮':'收集'} ${count} / ${c.target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
  function frame(now){
   if(status!=='run')return
-  // Cap drawing only. Rust still receives every input frame with the original step bound.
-  const dt=Math.max(0,Math.min((now-prev)/1000,.06))
+  const elapsed=(now-prev)/1000
   prev=now
   const dx=held('ArrowRight','d')-held('ArrowLeft','a')
   const dy=held('ArrowDown','s')-held('ArrowUp','w')
@@ -250,7 +267,11 @@ function mountGame(c,title,ui,onStart){
     measureFrom=now;drawn=0
    }
   }
-  present(session.step(dt,dx,dy,touch),dt,draw)
+  if(!advance(elapsed,dt=>{
+   present(session.step(dt,dx,dy,touch),dt,false)
+   return status==='run'
+  }))return pause()
+  if(draw&&status==='run'){refresh();paint()}
   if(status==='run')raf=requestAnimationFrame(frame)
  }
  function startSession(){
@@ -260,6 +281,7 @@ function mountGame(c,title,ui,onStart){
    particles=[];shake=0
    const problem=validate(c)
    if(problem){toast(problem);return}
+   advance=simulationClock()
    session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
    present(session.snapshot())
    if(!session)return
@@ -296,10 +318,14 @@ function mountGame(c,title,ui,onStart){
    if(status!=='run')return
    if(tap){
     const {x,y}=point(e)
-    present(session.tap(x,y),0,false)
-    refresh()
+    const next=session.tap(x,y)
+    if(next.count>state.count){
+     onInput?.()
+     if(scene)next.events=[{x,y,bad:false}]
+    }
+    present(next)
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e)}
+   else{canvas.setPointerCapture(e.pointerId);touch=point(e);onInput?.()}
  }
  canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
  canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
@@ -314,6 +340,7 @@ function mountGame(c,title,ui,onStart){
   }
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);touch=null
+   if(!tap)onInput?.()
   }
  }
  const up=e=>keys.delete(e.key)

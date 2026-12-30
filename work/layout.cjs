@@ -24,8 +24,12 @@ let b
     let stage=$('.board').getBoundingClientRect()
     let bg=$('.stage').getBoundingClientRect()
     if(stage.top<bg.top-1)findings.push(['clippedTop',Math.round(bg.top-stage.top)])
-    publish();check('publish')
+    publish();check('playtest required')
+    actions.cancel();playtested.add(project().versions[0]);publish();check('publish')
     actions.cancel();actions.params();check('params');actions.design();check('design');go('mine');check('mine')
+    makeProject(sceneExamples[1],decode(sceneExamples[1]).cfg);check('scene studio')
+    actions.sceneEdit();check('scene editor')
+    actions.cancel();go('mine');check('scene cards')
     return findings
   })
   if(res.length)flags.push([w,res])
