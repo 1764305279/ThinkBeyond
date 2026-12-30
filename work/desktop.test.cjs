@@ -173,6 +173,8 @@ test('offline project picker, independent histories, cancellation and browser is
       window.calls.push(command)
       if (window.cancelPicker) return null
       if (window.failPicker) throw '测试文件格式有误'
+      if (command === 'save_game') {window.published=JSON.parse(args.data);return true}
+      if (command === 'open_game') return structuredClone(window.published)
       if (command === 'save_project') {
         window.saved = JSON.parse(args.data)
         return true
@@ -244,13 +246,42 @@ test('offline project picker, independent histories, cancellation and browser is
   await press('publish')
   await page.check('input[name=confirm]')
   await page.click('#publishForm button[type=submit]')
-  const [download] = await Promise.all([page.waitForEvent('download'), press('export')])
-  const exported = (await download.path()) + '.html'
-  await download.saveAs(exported)
-  t.after(() => fs.rmSync(exported, {force:true}))
-  assert.equal(fs.readFileSync(exported,'utf8').includes(prompt), false)
-  await page.goto(pathToFileURL(exported).href)
-  await page.locator('.gameGrid').waitFor()
-  assert.equal(await page.locator(pick('openProject')).count(), 0)
+  await press('export')
+  const pack=await page.evaluate(()=>window.published)
+  assert.equal(pack.format,'ThinkBeyond.Game')
+  assert.equal(pack.version,1)
+  assert.equal(pack.release.cfg.target,12)
+  assert.equal(pack.release.allow,false)
+  assert.deepEqual(pack.release.line,original.line)
+  assert.deepEqual(Object.keys(pack.release).sort(),['allow','author','cfg','id','intro','line','title','ui','v'])
+  assert.equal(JSON.stringify(pack).includes(prompt),false)
+  await press('cancel')
+  await press('mine')
+  await press('openGame')
+  assert.equal(await page.evaluate(()=>db.imports?.length||0),0)
+  await press('exitGame')
+  assert.equal(await page.locator(pick('remix')).count(),0)
+  const receiver=await browser.newPage({offline:true})
+  receiver.setDefaultTimeout(8000)
+  await receiver.addInitScript(file=>{
+    window.received=file
+    window.__TAURI__={core:{async invoke(command){
+      if(command==='open_game')return structuredClone(window.received)
+      throw new Error('unexpected operation')
+    }}}
+  },pack)
+  await receiver.goto(url)
+  await receiver.click(pick('openGame'))
+  await receiver.waitForSelector('.gameGrid')
+  await receiver.click(pick('exitGame'))
+  assert.equal(await receiver.locator(pick('remix')).count(),0)
+  assert.equal(await receiver.locator(pick('open')).count(),0)
+  await receiver.reload()
+  await receiver.click(pick('openGame'))
+  await receiver.click(pick('exitGame'))
+  await receiver.evaluate(()=>{window.received.release.cfg.target=8})
+  await receiver.click(pick('openGame'))
+  await receiver.getByText(/标识冲突/).waitFor()
+  assert.deepEqual(await receiver.evaluate(()=>[db.projects.length,db.releases.length,db.imports.map(x=>x.cfg.target)]),[0,0,[12]])
   assert.deepEqual(errors, [])
 })

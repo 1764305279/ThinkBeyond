@@ -133,6 +133,20 @@ dialog::backdrop{background:#10193365;backdrop-filter:blur(3px)}
 dialog h2{font-size:19px}
 dialog>.head{margin-bottom:22px}
 dialog p{margin-bottom:16px;overflow-wrap:anywhere}
+dialog label{overflow-wrap:anywhere;min-width:0}
+dialog fieldset{padding:0;border:0;margin:0;min-width:0}
+dialog fieldset:not([hidden]){display:grid;gap:12px}
+#candidates{max-height:24dvh;overflow:auto}
+#candidates label{padding:7px 4px}
+#candidates label:hover{background:#eeefff}
+dialog .trial{margin:16px 0}
+.snapshot,.complaint{margin-bottom:16px;padding:12px;background:#f6f7fc;border-radius:10px;overflow-wrap:anywhere}
+.snapshot summary{cursor:pointer;font-size:13px;color:var(--brand)}
+.snapshot pre{max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px}
+.complaint p{margin:8px 0;white-space:pre-wrap}
+#reviewReason[hidden]{display:none}
+#reviewReason textarea{font:inherit;color:inherit;resize:vertical;width:100%;padding:10px;border:1px solid var(--rule);border-radius:9px}
+dialog .btn{max-width:100%}
 .foot{gap:12px;justify-content:flex-end;margin-top:20px}
 dl{margin:0}
 dl div{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid #f1f3f7}
@@ -170,3 +184,6 @@ header .text{font-size:12px}.plot{margin:0 15px 16px;height:194px}.ranking{min-h
 }
 @media(max-width:380px){header .text svg{display:none}.metric{padding:10px}.metric small{font-size:11px}.title p{max-width:270px}.symbol{display:none}.metric strong{font-size:22px}.gate .panel{padding:22px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;font-size:13px}
+.channel code,.channel h2{overflow-wrap:anywhere}

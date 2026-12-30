@@ -6,6 +6,7 @@ const num = n => n == null ? '—' : n.toLocaleString('zh-CN')
 const date = t => new Date(t + 28800000).toISOString().slice(5,16).replace('T',' ')
 const when = t => new Date(t + 28800000).toISOString().slice(0,19).replace('T',' ')
 const paths = {
+  reviews:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6',
   overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
   models:'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
   channels:'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4',
@@ -25,7 +26,10 @@ const paths = {
 const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 const titles = {overview:'运营概览',jobs:'生成记录',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
+titles.reviews='作品审核'
+const reviewStates={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
 const sub = {
+  reviews:'核对公开内容、来源署名和玩法。只有通过审核的版本可通过链接游玩。',
   overview:'按北京时间统计创作请求，渠道测试不计入概览。',
   jobs:'查看每次生成的模型、计费结果与上游用量。',users:'管理创作者账号、访问状态与积分余额。',
   models:'按成功生成次数计价。新价格仅对后续提交生效。',channels:'检查服务端配置和最近一次调用结果。',
@@ -86,7 +90,7 @@ function mount() {
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
-    <aside>${logo}<nav>${group('运营中心',['overview','jobs'])}${group('模型服务',['models','channels'])}
+    <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs'])}${group('模型服务',['models','channels'])}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings'])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -127,7 +131,7 @@ async function load() {
     let ops = ''
     if (page==='overview') ops = `<div class="tabs">${[7,14,30].map(n=>btn('period','近 '+n+' 天',n,'tab'+(period===n?' active':''))).join('')}</div>`
     if (page==='users') ops = btn('create-user',icon('add',16)+'创建账号','','btn primary')
-    if (page==='models') ops = btn('model',icon('add',16)+'新增模型','','btn primary')
+    if (page==='models') ops = btn('importModels','批量导入','','btn')+btn('model',icon('add',16)+'新增模型','','btn primary')
     if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
@@ -194,12 +198,14 @@ const charge = r => r.status==='pending' ? '预留 '+num(r.price) : r.status==='
 const delta = n => (n>0?'+':'')+num(n)
 const cellName = s => `<span title="${safe(s)}" class="ellipsis">${safe(s)}</span>`
 const columns = {
+  reviews:['审核号','作品 / 版本','账号','状态','举报','提交时间'],
   jobs:['任务号','账号','模型','类型','状态','积分','耗时','提交时间'],
   users:['账号','角色','状态','可用积分','预留','调用次数','创建时间'],
   ledger:['流水号','账号','类型','变动','入账后余额','备注','关联任务','操作人','时间'],
   audit:['操作人','动作','变更内容','时间']
 }
 function cells(k,r) {
+  if(k==='reviews')return ['#'+r.id,r.snapshot.title,r.username,reviewStates[r.status],r.reports,when(r.created)]
   if (k==='jobs') return ['#'+r.id,r.username,r.name,kinds[r.kind],
     {pending:'生成中',success:'成功',failed:'失败'}[r.status],charge(r),duration(r.duration),when(r.created)]
   if (k==='users') return [r.name,r.role==='admin'?'管理员':'创作者',r.enabled?'正常':'停用',num(r.balance-r.held),num(r.held),num(r.calls),when(r.created)]
@@ -208,13 +214,19 @@ function cells(k,r) {
 }
 function table(k, rows, compact=false) {
   const heads = [...columns[k]]
-  if (['users','jobs'].includes(k)) heads.push('操作')
+  if (['users','jobs','reviews'].includes(k)) heads.push('操作')
   if (compact) heads.splice(3,1)
   return `<div class="scroll"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r=>{
       const values = cells(k,r).map(safe)
       values[values.length-1] = date(r.created)
-      if (k==='jobs') {
+      if (k==='reviews') {
+        values[1]=`<b>${cellName(r.snapshot.title)}</b><small>v${r.snapshot.v} · ${r.snapshot.line.length?'二创':'原创'}</small>`
+        values[2]=cellName(r.username)+(r.enabled?'':pill('停用','bad'))
+        values[3]=pill(reviewStates[r.status],({approved:'ok',pending:'wait',removed:'bad',rejected:'bad'})[r.status])
+        values[4]=r.reports?btn('reports',r.reports+' 条待处理',r.id,'text red'):'—'
+        values.push(btn('review',r.status==='pending'?'审核':'详情',r.id))
+      } else if (k==='jobs') {
         values[1]=cellName(r.username)
         values[2]=cellName(r.name)
         values[4]=status(r.status)
@@ -230,8 +242,8 @@ function table(k, rows, compact=false) {
     </tbody></table></div>`
 }
 function records() {
-  const opts = {users:{'':'全部状态',1:'正常',0:'停用'},jobs:{'':'全部状态',success:'成功',failed:'失败',pending:'生成中'},ledger:{'':'全部类型',gift:'赠送',adjust:'调整',generate:'扣费'}}[page]
-  const placeholder = {users:'搜索账号',ledger:'账号、备注或任务号',audit:'操作人、动作或变更内容',jobs:'账号、模型或任务号'}[page]
+  const opts = {reviews:{'':'全部状态',...reviewStates,reported:'有待处理举报'},users:{'':'全部状态',1:'正常',0:'停用'},jobs:{'':'全部状态',success:'成功',failed:'失败',pending:'生成中'},ledger:{'':'全部类型',gift:'赠送',adjust:'调整',generate:'扣费'}}[page]
+  const placeholder = {reviews:'作品名、账号或 #审核号',users:'搜索账号',ledger:'账号、备注或任务号',audit:'操作人、动作或变更内容',jobs:'账号、模型或任务号'}[page]
   const pages = Math.max(1,Math.ceil(data.total/data.size))
   return `<section class="panel"><form class="tools" id="search">
   <input type="search" name="q" value="${safe(query.q)}" aria-label="搜索" maxlength="80" placeholder="${placeholder}">
@@ -246,19 +258,31 @@ function models() {
   return `<section class="panel"><div class="head"><h2>模型目录 <small>　${data.models.length} 个</small></h2><a class="text" href="#channels">检查渠道${icon('right',14)}</a></div>
   <div class="scroll"><table><thead><tr><th>模型 / 上游 ID</th><th>算力渠道</th><th>单次价格</th><th>可用状态</th><th>操作</th></tr></thead>
   <tbody>${data.models.map(m=>{
-    const c=data.channels.find(c=>c.id===m.channel)
+    const c=data.channels.find(c=>c.id===m.channel) || {name:'渠道已移除',configured:false,ready:false}
     return `<tr><td><b>${cellName(m.name)}</b><small>${cellName(m.upstream)}</small></td>
-    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分</td><td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill('缺少配置','wait')}</td>
-    <td>${btn('probe','测试',m.id,'text',!c.ready)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
+    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分
+    ${btn('purchase',m.purchase?'采购价 #'+m.purchase.id+' · '+safe(m.purchase.terms.currency):'设置采购价',m.id)}</td>
+    <td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill(c.configured?'已停用':'缺少配置','wait')}</td>
+    <td>${btn('probe','测试',m.id,'text',!c.configured)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
   }).join('')}</tbody></table></div></section>
   <p style="margin:16px 2px">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
+}
+function diagnostics(c) {
+  if(!c.last) return ''
+  const labels = {connected:'连接',structured:'结构化输出',validated:'规则校验',metered:'用量回传'}
+  return '<div class="diagnostics">'+Object.entries(labels).map(([field,label])=>{
+    const v=c.last[field]
+    return '<span>'+label+' '+(v==null?'—':v?'通过':field==='metered'?'缺失':'未通过')+'</span>'
+  }).join('')+'</div>'
 }
 function channels() {
   return `<div class="channels">${data.channels.map(c=>{
     const rows = data.models.filter(m=>m.channel===c.id)
-    return `<section class="panel channel"><div class="head"><h2>${safe(c.name)}</h2>${c.ready?pill(info.demo?'模拟':'已配置','ok'):pill('待配置','wait')}</div>
-    <div><small>${info.demo?'模式':'服务端配置项'}</small><br><code>${safe(c.hint)}</code></div>
+    return `<section class="panel channel"><div class="head"><h2>${safe(c.name)}</h2>${c.ready?pill(info.demo?'模拟':'已配置','ok'):pill(c.configured?'已停用':'待配置','wait')}</div>
+    <div><small>协议 · ${safe(c.protocol)}　${info.demo?'模式':'服务端配置项'}</small><br><code>${safe(c.hint)}</code></div>
     <div><small>最近调用</small><div class="flex">${c.last?status(c.last.status)+' '+date(c.last.created):'暂无调用'}</div></div>
+    ${diagnostics(c)}
+    <div>${btn('channel-state',c.enabled?'停用渠道':'启用渠道',data.channels.indexOf(c),'btn',!c.configured&&!c.enabled)}</div>
     <div class="foot">${rows.filter(m=>m.enabled).length} / ${rows.length} 已上架<div class="grow"></div><a href="#models" class="text">管理模型 ${icon('right',14)}</a></div>
     </section>`
   }).join('')}</div><div class="callout">${info.demo?'演示仅在本地解析中文规则，两个档位用于体验不同的扣费流程。正式服务支持 OpenAI、DeepSeek 和自定义兼容接口。':'在服务端配置对应的环境变量后重启服务。自定义渠道需提供完整的 HTTPS Chat Completions 地址。配置状态仅表示参数已设置，可到模型目录发起一次测试验证连通性。'}</div>`
@@ -296,6 +320,7 @@ function modal(title, content, label, submit, danger=false) {
     if (!submit) return
     handle(form, async body=>{
       const result = await submit(body)
+      if (!form.isConnected) return
       dialog.close()
       toast(result || '已保存')
       await load()
@@ -314,18 +339,115 @@ async function handle(form, fn) {
     else toast(e.message)
   } finally {form.inert=false}
 }
+function importModels() {
+  const channels = Object.fromEntries(data.channels.map(c=>[c.id,c.name+' · '+c.id]))
+  const chosen = new Set()
+  let ids = []
+  modal('批量导入模型',
+    '<label>算力渠道'+select('channel',channels,'','算力渠道')+'</label>'+
+    btn('read-directory','读取渠道目录','','btn')+
+    input('filter','筛选候选模型','','type="search"')+
+    '<small id="catalog-note" role="status"></small><div id="candidates"></div>'+
+    input('manual','也可手填模型 ID，多个用逗号分隔','','maxlength="5100"'),
+    '预览导入',async b=>{
+      const items = [...chosen,...b.manual.split(/[,，\s]+/).filter(Boolean)].map(upstream=>({upstream}))
+      const channel = b.channel
+      const {rows} = await api('admin/preview-import',{channel,items})
+      if (!form.isConnected) return
+      const fresh = rows.filter(r=>!r.skip)
+      modal('确认导入 · '+channels[channel],
+        '<p>新增 '+fresh.length+' 个，跳过 '+(rows.length-fresh.length)+' 个。新增模型默认下架，成功单价暂设为 1 积分，可在上架前编辑。</p>'+
+        rows.map((r,i)=>r.skip?'<p>已存在或重复，跳过 '+safe(r.upstream)+'</p>':
+          input('name'+i,'展示名 · '+safe(r.upstream),r.name,'required maxlength="32"')).join(''),
+        fresh.length?'确认导入':'',async names=>{
+          const items = rows.flatMap((r,i)=>r.skip?[]:[{upstream:r.upstream,name:names['name'+i]}])
+          const result = await api('admin/import',{channel,items})
+          return '已新增 '+result.rows.filter(r=>!r.skip).length+' 个下架模型'
+        })
+    })
+  const form = dialog.querySelector('form')
+  const {filter,channel,manual} = form.elements
+  const list = $('#candidates'), note = $('#catalog-note')
+  function render() {
+    const visible = ids.filter(id=>id.toLowerCase().includes(filter.value.toLowerCase().trim()))
+    note.textContent = '匹配 '+visible.length+' 个，已选 '+chosen.size+' 个。每批最多 50 个。'
+    list.innerHTML = visible.map(id=>check('candidate',safe(id),chosen.has(id))).join('')
+    list.onchange = e=>{
+      const id = visible[Array.from(list.children).indexOf(e.target.parentElement)]
+      if (e.target.checked) chosen.add(id)
+      else chosen.delete(id)
+      note.textContent = '匹配 '+visible.length+' 个，已选 '+chosen.size+' 个。每批最多 50 个。'
+    }
+  }
+  channel.onchange = ()=>{
+    ids=[]; chosen.clear(); manual.value=''; filter.value=''; render()
+    form.querySelector('.warn').textContent=''
+  }
+  filter.oninput = render
+  form.querySelector('[data-do="read-directory"]').onclick = e=>{
+    e.stopPropagation()
+    handle(form,async b=>{
+      ids = (await api('admin/directory',{channel:b.channel})).ids
+      render()
+    })
+  }
+}
+function purchaseEdit(m) {
+  const t = m.purchase?.terms || {}
+  const rate = (key,label,optional=false)=>input(key,label,t[key]??'',
+    'inputmode="decimal" maxlength="16" '+(optional?'':'required'))
+  modal('采购价 · '+m.name,
+    '<p>'+safe(m.channel)+' / '+safe(m.upstream)+' · '+(m.purchase?'现行 #'+m.purchase.id:'尚未定价')+
+    '。创作者仍按成功一次 '+num(m.price)+' 积分结算。</p>'+
+    input('billing','合同计价模型 ID',t.billing || m.upstream,'required maxlength="100"')+
+    input('currency','币种',t.currency || 'CNY','required maxlength="3" pattern="[A-Z]{3}"')+
+    '<label>计价单位'+select('unit',{million:'每百万 Token',call:'按次'},t.unit,'计价单位')+'</label>'+
+    '<fieldset id="per-token">'+rate('input','普通输入')+rate('output','输出')+
+    rate('read','缓存读取（选填）',true)+rate('write','缓存写入（选填）',true)+
+    '<small>缓存已含在总输入内。留空按普通输入价计算，填 0 表示免费。</small></fieldset>'+
+    '<fieldset id="per-call">'+rate('perCall','每次单价')+
+    '<label>计费条件'+select('event',{response:'收到完整响应，含规则失败',success:'仅规则生成成功'},t.event,'计费条件')+'</label></fieldset>'+
+    input('note','调价原因','','required minlength="2" maxlength="80"'),
+    '预览调价',async b=>{
+      const body = {...b,model:m.id,revision:m.revision,previous:m.purchase?.id??null}
+      const {before,after} = await api('admin/preview-price',body)
+      if (!form.isConnected) return
+      const money = (q,key)=>q?q[key]+' '+q.currency:'未定价'
+      const compare = key=>money(before,key)+' → '+money(after,key)
+      modal('确认采购价 · '+m.name,
+        '<p>示例输入 4,000，含缓存读取 3,000、写入 0，输出 600。假设每次均收到完整响应。</p>'+
+        details([['合同模型',body.billing],['成功一次',compare('success')],['规则失败一次',compare('failed')],
+          ['成功一千次',compare('thousand')],['调价原因',body.note]])+
+        '<p>仅影响后续调用，已提交的任务保留原采购价。</p>',
+        '确认调价',async()=>{await api('admin/purchase',body)})
+    })
+  const form = dialog.querySelector('form')
+  const unit = form.elements.unit
+  unit.onchange = ()=>{
+    for (const [id,value] of [['#per-token','million'],['#per-call','call']]) {
+      const group = $(id)
+      group.hidden = group.disabled = unit.value !== value
+    }
+  }
+  unit.onchange()
+}
 function modelEdit(m) {
-  const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':' · 待配置')]))
+  const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':c.configured?' · 已停用':' · 待配置')]))
   modal(m?'编辑模型':'新增模型',
     input('name','用户看到的名称',m?.name,'required maxlength="32"')+
     `<label>算力渠道${select('channel',items,m?.channel,'算力渠道')}</label>`+
     input('upstream','上游模型 ID',m?.upstream,'required maxlength="100"')+
     input('description','用途说明',m?.description,'maxlength="100"')+
     number('price','成功一次消耗的积分（0 为免费）',m?.price ?? 1,0,100000)+
+    (m?'<p id="price-change" aria-live="polite"></p>':'')+
     check('enabled','在创作台上架',m?.enabled),
     '保存模型', async b => {
       await api('admin/models',{id:m?.id,revision:m?.revision,...b,price:+b.price,enabled:!!b.enabled})
     })
+  if (m) {
+    const price = dialog.querySelector('[name=price]')
+    price.oninput = ()=>$('#price-change').textContent = '成功一次 '+m.price+' → '+price.value+' 积分，失败不扣分。'
+  }
 }
 function detail(r) {
   modal('生成详情 #'+r.id,details([
@@ -336,7 +458,65 @@ function detail(r) {
     ['耗时',duration(r.duration)],['输入 Token',num(r.input)],['输出 Token',num(r.output)]
   ]))
 }
+function review(id){
+  const r=data.rows.find(row=>row.id===id),s=r.snapshot
+  const pending=r.status==='pending', live=r.status==='approved'
+  const content=details([
+    ['作品',s.title+' · v'+s.v],['提交账号',r.username],['公开署名',s.author],['玩法简介',s.intro],
+    ['二创许可',s.allow?'允许二创':'仅游玩'],
+    ['来源',s.line.map(x=>x.title+' v'+x.v+' · '+x.author).join(' → ')||'原创'],
+    ['审核状态',reviewStates[r.status]],
+    ...(r.decided?[['处理人',r.actor],['处理时间',when(r.decided)]]:[]),
+    ...(r.reason?[['原因',r.reason]]:[])
+  ])+`<a class="text trial" target="_blank" rel="noopener" href="/admin/preview/${id}">试玩送审版本 ${icon('link',15)}</a>
+    <details class="snapshot"><summary>查看规则和界面配置</summary><pre>${safe(JSON.stringify({cfg:s.cfg,ui:s.ui},null,2))}</pre></details>`
+  if(!pending&&!live)return modal('审核详情 #'+id,content)
+  const choice=pending?`<label>审核决定${select('action',{'':'请选择审核决定',approve:'通过并开放链接',reject:'退回修改'},'','审核决定')}</label>`:
+    '<p class="callout">下架会关闭该版本的在线链接，同时结束所有待处理举报。</p>'
+  modal('作品审核 #'+id,content+choice+
+    `<label id="reviewReason">${pending?'退回':'下架'}原因（作者可见）<textarea name="reason" rows="3" minlength="2" maxlength="240" required placeholder="指出具体问题，方便作者修改"></textarea></label>`,
+    pending?'提交决定':'确认下架',async body=>{
+      const action=pending?body.action:'remove'
+      await api('admin/reviews',{id,action,reason:body.reason})
+      return {approve:'审核通过',reject:'已退回修改',remove:'作品已下架'}[action]
+    },live)
+  if(pending){
+    const choice=dialog.querySelector('[name=action]')
+    choice.required=true
+    choice.onchange=()=>{
+      const hide=choice.value!=='reject'
+      $('#reviewReason').hidden=hide
+      $('#reviewReason textarea').disabled=hide
+    }
+    choice.onchange()
+  }
+}
+async function reports(id,n=1){
+  const t=ticket
+  const result=await api('admin/reports?id='+id+'&page='+n)
+  if(t!==ticket||page!=='reviews')return
+  modal('待处理举报 · 作品 #'+id,
+    result.rows.map(row=>`<section class="complaint"><small>#${row.id} · ${when(row.created)}</small><p>${safe(row.reason)}</p>
+      ${btn('dismiss','驳回此举报',row.id)}</section>`).join('')+
+    (result.more?btn('moreReports','下一页',n+1):'')+btn('review','查看作品与下架',id,'btn'))
+  dialog.dataset.review=id
+}
 const commands = {
+  importModels,
+  purchase(id){purchaseEdit(data.models.find(m=>m.id===id))},
+  'channel-state'(index) {
+    const c = data.channels[index]
+    const action = c.enabled?'停用渠道':'启用渠道'
+    modal(action,`<p>${safe(c.name)} · ${c.enabled?'停止接收新的创作请求，正在生成的任务按原报价结算。管理员仍可主动测试。':'已上架模型将可供创作者使用。'}</p>`,action,
+      async()=>{await api('admin/channels',{id:c.id,revision:c.revision,enabled:!c.enabled})},c.enabled)
+  },
+  review,reports,
+  moreReports(n){return reports(+dialog.dataset.review,n)},
+  dismiss(report){
+    const id=+dialog.dataset.review
+    modal('驳回举报 #'+report,'<p>确认已核实这条举报并保留该版本的分享链接？</p>','确认驳回',
+      async()=>{await api('admin/reviews',{id,action:'dismiss',report});return '已驳回举报'})
+  },
   refresh:load, close:()=>dialog.close(), menu:()=>$('.frame').classList.toggle('open'),
   async logout(){info=await api('logout',{});gate()},
   period(id){period=id;load()},page(id){query.page=id;load()},reset:navigate,csv,

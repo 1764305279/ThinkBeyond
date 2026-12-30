@@ -2,8 +2,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::model::{self, Model};
+use weft_engine::render::Frame;
 use weft_engine::scene::{self, SceneGame};
+use weft_engine::spatial::{self, Intent, SpatialGame};
+use weft_spec::Scene3dSpec;
 use weft_spec::{GameSpec, Mode, SceneSpec};
+use weft_spec::{ModelRef, ModelView};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -18,6 +23,37 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    Decode3d {
+        text: String,
+        old: Option<Scene3dSpec>,
+    },
+    Validate3d {
+        cfg: Scene3dSpec,
+    },
+    New3d {
+        cfg: Scene3dSpec,
+    },
+    Advance3d {
+        id: u32,
+        dt: f64,
+        input: Intent,
+    },
+    Pause3d {
+        id: u32,
+    },
+    NewView {
+        cfg: ModelView,
+    },
+    LoadModel {
+        id: u32,
+        key: ModelRef,
+    },
+    Draw {
+        id: u32,
+        width: usize,
+        height: usize,
+        yaw: f32,
+    },
     Defaults,
     Validate {
         cfg: GameSpec,
@@ -66,6 +102,8 @@ enum Request {
 }
 
 enum Session {
+    Spatial(Box<SpatialGame>),
+    View(ModelView, Option<Model>),
     Classic(Box<Game>),
     Scene(SceneGame),
 }
@@ -73,6 +111,8 @@ enum Session {
 impl Session {
     fn snapshot(&self) -> Reply {
         match self {
+            Self::Spatial(game) => encode(game.snapshot()),
+            Self::View(..) => Err("模型预览不支持游戏操作。".into()),
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
         }
@@ -81,6 +121,8 @@ impl Session {
 
 #[derive(Default)]
 pub struct Bridge {
+    binary: Vec<u8>,
+    frame: Frame,
     games: BTreeMap<u32, Session>,
     serial: u32,
 }
@@ -92,6 +134,20 @@ fn encode(value: impl Serialize) -> Reply {
 }
 
 impl Bridge {
+    /// Independent staging area. Consume a supplied file exactly once.
+    pub fn prepare_model(&mut self, len: usize) -> Option<&mut [u8]> {
+        self.binary.clear();
+        if !(1..=model::MAX_MODEL).contains(&len) {
+            return None;
+        }
+        self.binary.resize(len, 0);
+        Some(&mut self.binary)
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        self.frame.pixels()
+    }
+
     pub fn call(&mut self, bytes: &[u8]) -> String {
         let result = if bytes.len() > MAX_INPUT {
             Err("输入过长，请缩短描述。".into())
@@ -117,6 +173,71 @@ impl Bridge {
 
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::Decode3d { text, old } => {
+                let cfg = weft_rules::spatial::decode(&text, old.as_ref())?;
+                spatial::validate(&cfg)?;
+                encode(json!({"cfg":cfg,"error":""}))
+            }
+            Request::Validate3d { cfg } => {
+                spatial::validate(&cfg)?;
+                encode(json!({"error":""}))
+            }
+            Request::New3d { cfg } => {
+                self.insert(Session::Spatial(Box::new(SpatialGame::new(cfg)?)))
+            }
+            Request::Advance3d { id, dt, input } => {
+                let Session::Spatial(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.advance(dt, input)?;
+                encode(game.snapshot())
+            }
+            Request::Pause3d { id } => {
+                let Session::Spatial(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.pause();
+                encode(())
+            }
+            Request::NewView { cfg } => {
+                model::validate_view(&cfg)?;
+                self.insert(Session::View(cfg, None))
+            }
+            Request::LoadModel { id, key } => {
+                let bytes = std::mem::take(&mut self.binary);
+                let asset = Model::load(&key, &bytes)?;
+                match self.game(id)? {
+                    Session::Spatial(game) => game.install(&key, asset)?,
+                    Session::View(cfg, slot) if cfg.model == key => *slot = Some(asset),
+                    _ => return Err(format!("资源 {} 与此场景不匹配。", key.id)),
+                }
+                encode(())
+            }
+            Request::Draw {
+                id,
+                width,
+                height,
+                yaw,
+            } => {
+                if !yaw.is_finite() {
+                    return Err("视角无效。".into());
+                }
+                match self.games.get(&id).ok_or(GAME_MISSING)? {
+                    Session::Spatial(game) => {
+                        self.frame.begin(width, height)?;
+                        game.draw(&mut self.frame)?;
+                    }
+                    Session::View(_, Some(model)) => {
+                        self.frame.begin(width, height)?;
+                        self.frame.preview(model, yaw);
+                    }
+                    Session::View(cfg, None) => {
+                        return Err(format!("资源 {} 尚未加载。", cfg.model.id));
+                    }
+                    _ => return Err("此场景不支持三维绘制。".into()),
+                }
+                encode(())
+            }
             Request::Defaults => encode(GameSpec::default()),
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
@@ -147,6 +268,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
                     Session::Scene(g) => g.step(dt),
+                    _ => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }
@@ -172,11 +294,16 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.tap(x, y),
                     Session::Scene(g) => g.tap(x, y),
+                    _ => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                if self.games.is_empty() {
+                    self.frame = Frame::default();
+                    self.binary = Vec::new();
+                }
                 encode(())
             }
         }

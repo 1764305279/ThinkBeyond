@@ -4,13 +4,25 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{GameSpec, SceneSpec};
+use weft_spec::{GameSpec, Scene3dSpec, SceneSpec};
 
-#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
-enum Revision {
+pub(crate) enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
+    Spatial(Scene3dSpec),
+}
+
+impl Revision {
+    pub(crate) fn validate(&self) -> Result<()> {
+        let valid = match self {
+            Self::Legacy(spec) => weft_rules::validate(spec).is_ok(),
+            Self::Scene(spec) => weft_engine::scene::validate(spec).is_ok(),
+            Self::Spatial(spec) => weft_engine::spatial::validate(spec).is_ok(),
+        };
+        valid.then_some(()).ok_or("游戏规则、场景或资源版本无效。")
+    }
 }
 
 pub const EXT: &str = "thinkbeyond";
@@ -22,17 +34,23 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-struct Credit {
+pub(crate) struct Credit {
     id: String,
     title: String,
     author: String,
     v: u32,
 }
 
+impl Credit {
+    pub(crate) fn is_valid(&self) -> bool {
+        label(&self.id, 128) && label(&self.title, 24) && label(&self.author, 128) && self.v > 0
+    }
+}
+
 // Device preferences (audio, resolution and frame rate) are local to the player.
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-struct Design {
+pub(crate) struct Design {
     skin: String,
     tone: String,
     dock: String,
@@ -42,7 +60,7 @@ struct Design {
 }
 
 impl Design {
-    fn is_valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         matches!(self.skin.as_str(), "glass" | "pixel" | "clean")
             && matches!(
                 self.tone.as_str(),
@@ -69,7 +87,7 @@ pub struct Project {
     designs: Option<Vec<Design>>,
 }
 
-fn label(value: &str, max: usize) -> bool {
+pub(crate) fn label(value: &str, max: usize) -> bool {
     !value.trim().is_empty()
         && value.encode_utf16().count() <= max
         && !value.chars().any(char::is_control)
@@ -97,20 +115,13 @@ impl Project {
         if !label(&doc.title, 24) {
             return Err("请将工程名称设为 1 至 24 个字符。");
         }
-        if doc.line.len() > 128
-            || doc.line.iter().any(|c| {
-                !label(&c.id, 128) || !label(&c.title, 24) || !label(&c.author, 128) || c.v == 0
-            })
-        {
+        if doc.line.len() > 128 || doc.line.iter().any(|c| !c.is_valid()) {
             return Err("工程的来源或署名无效。");
         }
         if !(1..=1000).contains(&doc.versions.len()) {
             return Err("工程需包含 1 至 1000 个草稿版本。");
         }
-        if doc.versions.iter().any(|cfg| match cfg {
-            Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
-            Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
-        }) {
+        if doc.versions.iter().any(|cfg| cfg.validate().is_err()) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
         if let Some(designs) = &doc.designs
@@ -134,14 +145,17 @@ impl Project {
         if data.len() > MAX_BYTES {
             return Err(SIZE_ERROR);
         }
-        // Never truncate a known-good file if a write or flush fails.
-        let parent = path.parent().ok_or(WRITE_ERROR)?;
-        let mut temp = NamedTempFile::new_in(parent).map_err(|_| WRITE_ERROR)?;
-        temp.write_all(&data).map_err(|_| WRITE_ERROR)?;
-        temp.as_file().sync_all().map_err(|_| WRITE_ERROR)?;
-        temp.persist(path).map_err(|_| WRITE_ERROR)?;
-        Ok(())
+        replace(path, &data).map_err(|_| WRITE_ERROR)
     }
+}
+
+// Never truncate a known-good file if a write or flush fails.
+pub(crate) fn replace(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    let mut temp = NamedTempFile::new_in(path.parent().ok_or(std::io::ErrorKind::InvalidInput)?)?;
+    temp.write_all(data)?;
+    temp.as_file().sync_all()?;
+    temp.persist(path)?;
+    Ok(())
 }
 
 pub fn read(path: &Path) -> Result<Project> {
@@ -186,6 +200,21 @@ mod tests {
         doc["versions"][1]["target"] = json!(3);
         doc["versions"][1]["time"] = json!(29);
         assert!(decode(&doc).is_err());
+    }
+
+    #[test]
+    fn spatial_versions_survive_mixed_history_and_reject_unknown_assets() {
+        let mut doc = sample();
+        doc["versions"][1] = json!(weft_rules::spatial::preset(false));
+        let parsed = decode(&doc).unwrap();
+        assert_eq!(
+            serde_json::to_value(&parsed).unwrap()["versions"],
+            doc["versions"]
+        );
+        doc["versions"][1]["entities"][0]["model"]["version"] = json!(999);
+        assert!(decode(&doc).is_err());
+        doc["versions"][1] = json!(weft_rules::spatial::preset(true));
+        assert!(decode(&doc).is_ok());
     }
 
     #[test]

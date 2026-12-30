@@ -21,7 +21,13 @@ wire_enum!(Mode {
     Tap,
     Jump,
     Traps,
-    Duo
+    Duo,
+    Snake,
+    Bricks,
+    Memory,
+    Mole,
+    Fish,
+    Chop
 });
 impl Mode {
     /// Platform games share the seven-field format. Their target is a stage count.
@@ -50,6 +56,59 @@ wire_enum!(EntityKind {
 });
 wire_enum!(TapAction { Take, Light, Win });
 wire_enum!(CountAction { Activate });
+
+// The first 3D revision uses a fixed diorama layout in metres. Object placements
+// are on a decimetre grid to make repeated editor operations lossless.
+wire_enum!(SpatialMode { Scene3d });
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialEntity {
+    pub id: String,
+    pub kind: EntityKind,
+    pub model: ModelRef,
+    pub x: i32,
+    pub z: i32,
+    pub visible: bool,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scene3dSpec {
+    pub version: u8,
+    pub mode: SpatialMode,
+    pub theme: Theme,
+    pub time: i32,
+    pub stage: ModelRef,
+    pub actor: ModelRef,
+    pub marker: ModelRef,
+    pub entities: Vec<SpatialEntity>,
+    pub rules: Vec<SceneRule>,
+}
+
+impl Scene3dSpec {
+    pub fn resources(&self) -> impl Iterator<Item = &ModelRef> {
+        [&self.stage, &self.actor, &self.marker]
+            .into_iter()
+            .chain(self.entities.iter().map(|e| &e.model))
+    }
+}
+
+/// Resource identity is independent from the IDs of its placed instances.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRef {
+    pub id: String,
+    pub version: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelView {
+    pub version: u8,
+    pub model: ModelRef,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

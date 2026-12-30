@@ -30,10 +30,14 @@ fn seconds(unit: &str) -> bool {
 }
 
 fn quantity(unit: &str) -> bool {
-    starts(unit, &["颗", "只", "枚", "封", "星", "宝石", "水晶"])
-        || unit
-            .strip_prefix('个')
-            .is_some_and(|tail| !starts(tail, &["游戏", "玩法", "场景", "世界"]))
+    starts(
+        unit,
+        &[
+            "颗", "只", "枚", "封", "星", "宝石", "水晶", "对", "块", "组",
+        ],
+    ) || unit
+        .strip_prefix('个')
+        .is_some_and(|tail| !starts(tail, &["游戏", "玩法", "场景", "世界"]))
 }
 
 #[derive(Default)]
@@ -112,8 +116,14 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
         } else if seconds(rest) {
             time.explicit = Some(n);
-        } else if !next.mode.is_platform() && quantity(rest) {
-            super::coverage::check_object(rest)?;
+        } else if next.mode != Mode::Chop
+            && !next.mode.is_platform()
+            && (quantity(rest)
+                || (next.mode == Mode::Fish
+                    && rest.starts_with('条')
+                    && !starts(rest, &["条命", "条生命"])))
+        {
+            super::coverage::check_object(rest, super::arcade_mode(q).unwrap_or(next.mode))?;
             target.explicit = Some(n);
         } else if labelled(
             before,
@@ -125,7 +135,7 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             time.label.get_or_insert(n);
         } else if next.mode.is_platform() {
             if next.mode == Mode::Jump && quantity(rest) && super::items(rest).next().is_some() {
-                super::coverage::check_object(rest)?;
+                super::coverage::check_object(rest, super::arcade_mode(q).unwrap_or(next.mode))?;
                 if n != 3 {
                     return Err(platform::FIXED_ITEMS.into());
                 }
@@ -136,6 +146,19 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             {
                 return Err(platform::FIXED_MAP.into());
             }
+        } else if next.mode == Mode::Chop {
+            // "一条鱼，点击一次剁一刀" describes the control, not the goal.
+            if (rest.starts_with('刀') && !(n == 1 && ends(before, &["剁", "砍", "切", "落"])))
+                || labelled(
+                    before,
+                    &["命中", "剁中", "目标", "刀数", "击中"],
+                    &["改为", "改成", "设为", "变成", "为"],
+                )
+            {
+                target.explicit = Some(n);
+            } else if starts(rest, &["条鱼", "只鱼"]) && n != 1 {
+                return Err("砧板上只有一条鱼，请用“命中 8 刀”设置目标。".into());
+            }
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
                 before,
@@ -143,15 +166,23 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
                 &["改为", "改成", "设为", "变成", "为"],
             )
         {
-            super::coverage::check_noun(rest)?;
+            super::coverage::check_noun(rest, next.mode)?;
             target.label.get_or_insert(n);
         }
+    }
+    if next.mode == Mode::Chop && old_mode != Mode::Chop {
+        next.time = 30;
     }
     let changed = lives.assign(&mut next.lives) | time.assign(&mut next.time);
     if next.mode.is_platform() && !old_mode.is_platform() {
         // A legacy target of 10 stars must not turn into 10 stages.
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
-    } else if old_mode.is_platform() && !next.mode.is_platform() {
+    } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
+        next.target = 12.min(super::collection_cap(next.mode, next.time));
+    } else if (old_mode.is_platform() || old_mode == Mode::Chop)
+        && old_mode != next.mode
+        && !next.mode.is_platform()
+    {
         next.target = GameSpec::default()
             .target
             .min(super::collection_cap(next.mode, next.time));

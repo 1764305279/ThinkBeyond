@@ -215,3 +215,154 @@ test('network timeout, missing channel and no simulated accounts in live mode',a
   }),20)
   await assert.rejects(()=>adapter({channel:'openai',upstream:'mock'},{},{}),e=>e.code==='timeout')
 })
+
+test('locked wholesale versions, cache accounting and independent retail confirmation',async t=>{
+  let release, started, hold=true, bad=false
+  const waiting=new Promise(r=>{started=r}), pending=new Promise(r=>{release=r})
+  let usage={prompt_tokens:4000,completion_tokens:600,prompt_tokens_details:{cached_tokens:0}}
+  const {client,store}=await start(t,{send:async()=>{
+    if(hold){started();await pending}
+    return Response.json({id:'sample-request',model:'sample-response',usage,
+      choices:[{finish_reason:'stop',message:{content:JSON.stringify(bad?{...target,time:0}:target)}}]})
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models:[m]}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:30,request:randomUUID(),note:'模拟额度'})
+  const price={model:m.id,revision:m.revision,previous:null,billing:'example',currency:'CNY',unit:'million',
+    input:'10',output:'40',read:'2',note:'模拟计价'}
+  await u('admin/purchase',price,403)
+  for (const input of ['-1','0.1234567','1e8',null]) await a('admin/purchase',{...price,input},400)
+  const preview=await a('admin/preview-price',price)
+  assert.deepEqual(preview,{before:null,after:{success:'0.04',failed:'0.04',thousand:'40',currency:'CNY'}})
+  const v1=await a('admin/purchase',price)
+  await a('admin/purchase',price,409)
+  const order=task(user.id,m)
+  const first=u('generate',order)
+  await waiting
+  let v2
+  try {v2=await a('admin/purchase',{...price,previous:v1.id,write:'1'})}
+  finally {hold=false;release()}
+  assert.equal((await first).price,2)
+  await u('generate',order)
+  const last=()=>store.one('SELECT * FROM calls ORDER BY id DESC LIMIT 1')
+  assert.deepEqual([last().purchase,last().cost_pico,last().response_model,last().response_id],
+    [v1.id,'64000000000','sample-response','sample-request'])
+  usage.prompt_tokens_details={cached_tokens:3000,cache_write_tokens:0}
+  await u('generate',task(user.id,m))
+  assert.deepEqual([last().purchase,last().cost_pico],[v2.id,'40000000000'])
+  bad=true
+  await u('generate',task(user.id,m),422)
+  assert.equal(last().cost_pico,'40000000000')
+  bad=false
+  await a('admin/probe',{model:m.id,revision:m.revision,request:randomUUID()})
+  assert.equal(last().cost_pico,'40000000000')
+  assert.equal(store.account(user.id).balance,26)
+  usage.prompt_tokens_details.cache_write_tokens=100
+  await u('generate',task(user.id,m))
+  assert.equal(last().cost_pico,'39100000000')
+  for (const invalid of [{...usage,total_tokens:10},{...usage,prompt_cache_hit_tokens:-1},
+    {...usage,prompt_tokens_details:{cached_tokens:3999,cache_write_tokens:2}},undefined]){
+    usage=invalid
+    await u('generate',task(user.id,m))
+    assert.equal(last().cost_pico,null)
+  }
+  const call={...price,unit:'call',event:'response',perCall:'0.000001',currency:'USD',previous:v2.id}
+  await a('admin/purchase',call)
+  bad=true
+  await u('generate',task(user.id,m),422)
+  assert.deepEqual([last().cost_pico,last().currency],['1000000','USD'])
+  assert.equal(store.model(m.id).revision,m.revision)
+  const old=store.model(m.id)
+  await a('admin/models',{...old,price:5,enabled:true})
+  assert.deepEqual(store.all('SELECT price FROM retail_quotes WHERE model=? ORDER BY revision',m.id).map(r=>r.price),[2,5])
+  await u('generate',task(user.id,m),409)
+  assert.doesNotMatch(JSON.stringify(await u('history')),/cost_pico|purchase|currency|sample-response/)
+})
+
+test('channel directory, safe import preview and non-destructive retry',async t=>{
+  const config={...env,WEFT_COMPAT_KEY:'fictional-catalog',WEFT_COMPAT_URL:'https://example.invalid/v1/chat/completions',
+    WEFT_COMPAT_MODELS_URL:'https://example.invalid/v1/models'}
+  for(const url of ['http://example.invalid/models','https://other.invalid/models','https://example.invalid/models?q=x']){
+    assert.throws(()=>routes({...config,WEFT_COMPAT_MODELS_URL:url}))
+  }
+  let reads=0
+  const {client,store}=await start(t,{env:config,send:async(url,opts)=>{
+    assert.equal(url,config.WEFT_COMPAT_MODELS_URL)
+    assert.deepEqual([opts.method,opts.redirect],['GET','error'])
+    return reads++?new Response('fictional-detail',{status:503}):Response.json({
+      data:[{id:'sample',owner:'fictional-detail'},{id:'sample'},{id:'bad id'},null,{id:'story/v2'}]})
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  await u('register',creator)
+  const batch={channel:'compatible',items:[{upstream:'sample',name:'故事'},{upstream:'sample'},{upstream:'story/v2'}]}
+  for(const path of ['directory','preview-import','import']) await u('admin/'+path,batch,403)
+  assert.deepEqual(await a('admin/directory',batch),{ids:['sample','story/v2']})
+  const before=store.models()
+  const preview=await a('admin/preview-import',batch)
+  assert.deepEqual(preview.rows.map(r=>r.skip),[false,true,false])
+  await a('admin/import',{...batch,items:[...batch.items,{upstream:'?'}]},400)
+  assert.deepEqual(store.models(),before)
+  assert.deepEqual(await a('admin/import',batch),preview)
+  const m=store.models().find(m=>m.name==='故事')
+  assert.deepEqual([m.price,m.enabled],[1,0])
+  assert.ok(!(await u('catalog')).models.some(row=>row.id===m.id))
+  await a('admin/models',{...m,enabled:true,price:18})
+  const edited=store.models()
+  assert.ok((await a('admin/import',batch)).rows.every(r=>r.skip))
+  assert.doesNotMatch(JSON.stringify(await a('admin/directory',batch,502)),/fictional|invalid/)
+  assert.deepEqual(store.models(),edited)
+  const other=await a('admin/import',{...batch,channel:'openai'})
+  assert.match(other.rows[0].name,/openai/)
+  assert.equal(store.model(m.id).price,18)
+})
+
+test('independent compatible channels, probe diagnostics, isolation and in-flight settlement',async t=>{
+  const environment={...env,WEFT_CHANNELS:'east,west'}
+  for(const id of ['EAST','WEST']){
+    const p='WEFT_CHANNEL_'+id
+    environment[p+'_URL']='https://'+id.toLowerCase()+'.invalid/v1/chat/completions'
+    environment[p+'_KEY']='fictional-'+id
+  }
+  let unblock,started
+  const waiting = new Promise(resolve=>{started=resolve})
+  const pending = new Promise(resolve=>{unblock=resolve})
+  let hold=false
+  const calls=[]
+  const {client}=await start(t,{env:environment,send:async url=>{
+    calls.push(new URL(url).hostname)
+    if(hold){started();await pending}
+    return response(target)
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:20,request:randomUUID(),note:'模拟额度'})
+  const get=()=>a('admin/models')
+  const chan=async id=>(await get()).channels.find(c=>c.id===id)
+  const toggle=async id=>{const c=await chan(id);await a('admin/channels',{...c,enabled:!c.enabled})}
+  for(const channel of ['east','west']){
+    await a('admin/models',{name:'模拟 '+channel,channel,upstream:'sample',price:2,description:'',enabled:true})
+    const c=await chan(channel)
+    assert.ok(!c.ready && c.configured)
+    await u('admin/channels',{...c,enabled:true},403)
+    await toggle(channel)
+    await a('admin/channels',{...c,enabled:true},409)
+  }
+  const catalog=await get()
+  assert.doesNotMatch(JSON.stringify(catalog),/fictional-|\.invalid/)
+  const [east,west]=['east','west'].map(id=>catalog.models.find(m=>m.channel===id))
+  hold=true
+  const first=u('generate',task(user.id,east))
+  await waiting
+  try {await toggle('east')} finally {hold=false;unblock()}
+  assert.equal((await first).price,2)
+  await u('generate',task(user.id,east),409)
+  await u('generate',task(user.id,west))
+  await a('admin/probe',{model:east.id,revision:east.revision,request:randomUUID()})
+  const {last}=await chan('east')
+  assert.deepEqual([last.connected,last.structured,last.validated,last.metered],[1,1,1,1])
+  assert.deepEqual(calls,['east.invalid','west.invalid','east.invalid'])
+  assert.equal((await u('catalog')).user.balance,16)
+})

@@ -11,6 +11,33 @@ assert.ok(payload, 'The offline file must include a WebAssembly engine')
 const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
+
+test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  for(const name of ['3D 密室','3D 灯塔救援']){
+    const {cfg,error}=weft.decode3d(name)
+    assert.equal(error,'')
+    assert.equal(weft.validate(cfg),'')
+    assert.throws(()=>weft.spatial(cfg,{...assets,'stage-v1':''}),/stage/)
+    const game=weft.spatial(cfg,assets)
+    const initial=Buffer.from(game.pixels(640,360))
+    assert.equal(initial.length,640*360*4)
+    assert(new Set(initial).size>140)
+    assert(initial.equals(Buffer.from(game.pixels(640,360))))
+    assert.equal(game.pixels(960,540).length,960*540*4)
+    assert(initial.equals(Buffer.from(game.pixels(640,360))))
+    for(let i=0;i<3;i++)game.advance(.5,{dx:0,dz:-1,interact:false})
+    const one=game.advance(1/60,{dx:0,dz:0,interact:true})
+    assert.equal(one.count,1)
+    assert(!initial.equals(Buffer.from(game.pixels(640,360))))
+    game.pause()
+    assert.deepEqual(game.snapshot(),one)
+    game.free()
+    assert.throws(()=>game.pixels(640,360),/结束/)
+    assert.throws(()=>game.snapshot(),/结束/)
+  }
+})
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
 const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
 
@@ -87,6 +114,38 @@ test('scene requests validate references, preserve edits and execute the same ta
   for(const text of ['集齐12把钥匙开门','集齐2.5把钥匙开门','集齐三把钥匙开门并联机'])assert.ok(parseScene(text,base).error)
 })
 
+test('arcade snapshots, inputs and replay work in the embedded module', () => {
+  for (const [mode, label] of Object.entries({snake:'贪吃蛇',bricks:'打砖块',memory:'翻牌配对',mole:'打地鼠',fish:'大鱼吃小鱼'})) {
+    const {cfg,error} = weft.decode(label+'，目标改为1', weft.defaults())
+    assert.equal(error, '')
+    assert.equal(cfg.mode, mode)
+    const one = weft.newGame(cfg, 123), two = weft.newGame(cfg, 123)
+    for (const game of [one,two]) {
+      const start = game.snapshot().arcade
+      assert.equal(start.kind,mode)
+      if (mode === 'fish') {
+        assert.equal(cfg.theme, 'sea')
+        assert.ok(start.school.some(f => f.danger))
+        const food = start.school.find(f => !f.danger)
+        game.tap(food.x,food.y)
+        for (let i=0;i<18;i++) game.step(0.05,0,0,null)
+        assert.ok(game.snapshot().arcade.size > start.size)
+      } else if (mode === 'mole') {
+        const h = start.holes.find(h => h.open && !h.bad)
+        game.tap(h.x,h.y)
+      } else {
+        for (let i=0;i<65;i++) game.step(0.05,0,0,null)
+        if (mode === 'memory') for (const c of start.cards) game.tap(c.x,c.y)
+      }
+      assert.equal(game.snapshot().outcome,'won',mode)
+      assert.equal(game.snapshot().count,1)
+    }
+    assert.deepEqual(one.snapshot(),two.snapshot())
+    one.free()
+    two.free()
+  }
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])
@@ -94,6 +153,30 @@ test('single file with a self-contained module and compatible game fields', () =
   assert.deepEqual(weft.defaults(), {
     theme: 'sky', mode: 'collect', time: 45, target: 10, lives: 3, speed: 2, item: 'star'
   })
+})
+
+test('both offline builds use the same fish simulation, each tap queues one blade', () => {
+  const solo = readFileSync(join(__dirname, '..', 'outputs', 'ThinkBeyond-Fish.html'), 'utf8')
+  assert.ok(solo.includes(bridge))
+  assert.doesNotMatch(solo, /<script\b[^>]*\bsrc=|localStorage|weftarc|__SOURCE__/i)
+  const {cfg} = weft.decode('剁鱼，30 秒命中十二刀', weft.defaults())
+  const g = weft.newGame(cfg, 28)
+  const other = weft.newGame(weft.defaults(), 28)
+  assert.ok(!('fish' in other.snapshot()))
+  assert.equal(g.snapshot().fish.ribs.length, 17)
+  const first = g.tap(480, 283)
+  assert.equal(first.fish.blades.length, 1)
+  assert.equal(g.tap(40, 46).fish.blades.length, 2)
+  g.step(.06, 0, 0, null)
+  assert.equal(g.step(.06, 0, 0, null).count, 0)
+  const s = g.step(.06, 0, 0, null)
+  assert.deepEqual(s.events.map(e => e.bad), [false, true])
+  assert.deepEqual([s.count, s.fish.combo, s.fish.misses, s.fish.best], [1, 0, 1, 1])
+  const actions = new Set()
+  for (let i = 0; i < 180; i++) actions.add(g.step(.06, 0, 0, null).fish.action)
+  assert.deepEqual([...actions].sort(), ['head', 'jump', 'rest', 'roll', 'tail'])
+  g.free()
+  other.free()
 })
 
 test('UTF-8 edits honor existing versions, explicit modes and error recovery', () => {

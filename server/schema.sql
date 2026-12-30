@@ -79,3 +79,31 @@ CREATE TABLE IF NOT EXISTS audit (
   detail TEXT NOT NULL,
   created INTEGER NOT NULL
 ) STRICT;
+
+-- The submitted snapshot is immutable. A decision only changes its visibility.
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY,
+  owner INTEGER NOT NULL REFERENCES accounts(id),
+  release TEXT NOT NULL,
+  public_id TEXT NOT NULL UNIQUE,
+  snapshot TEXT NOT NULL CHECK(json_valid(snapshot)),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK(status IN ('pending','approved','rejected','removed','withdrawn')),
+  reason TEXT NOT NULL DEFAULT '',
+  actor INTEGER REFERENCES accounts(id),
+  created INTEGER NOT NULL,
+  decided INTEGER,
+  UNIQUE(owner, release)
+) STRICT;
+CREATE INDEX IF NOT EXISTS reviews_queue ON reviews(status,id);
+CREATE INDEX IF NOT EXISTS reviews_owner ON reviews(owner,id);
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY,
+  review INTEGER NOT NULL REFERENCES reviews(id),
+  reporter INTEGER NOT NULL REFERENCES accounts(id),
+  reason TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  resolved INTEGER REFERENCES accounts(id),
+  UNIQUE(review,reporter)
+) STRICT;
+CREATE INDEX IF NOT EXISTS open_reports ON reports(review,id) WHERE resolved IS NULL;

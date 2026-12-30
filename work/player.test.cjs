@@ -242,6 +242,10 @@ test('classic mixed prompts keep the entire draft and invalid scene edits do not
 
 test('scene controls and FPS stay clear of legal hit areas, including real corner taps',async t=>{
   const p=await player(t,{viewport:{width:568,height:320},hasTouch:true,reducedMotion:'reduce'})
+  // Viewport changes may stall a busy host long enough to trigger auto-pause.
+  // This test exercises hit geometry. Long frames are covered by the clock tests.
+  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
   const corners=[[60,470],[60,100],[900,100],[900,470]]
   await p.evaluate(points=>{
     playerSettings.showFps=true
@@ -250,6 +254,7 @@ test('scene controls and FPS stay clear of legal hit areas, including real corne
     makeProject('四角触控',cfg)
   },corners)
   await p.click('[data-a=run]')
+  await p.clock.runFor(32)
   await p.waitForSelector('#board[data-state=run]')
   const blocked=[]
   for(const [width,height] of [[320,180],[320,568],[667,375],[844,390],[1280,720],[568,320]]){
@@ -293,8 +298,76 @@ test('opening a game fills the app, loads without starting the timer and returns
   assert.deepEqual(await p.locator('#playWindow').boundingBox(),{x:0,y:0,...p.viewportSize()})
   assert.equal(await p.evaluate(()=>stat(lookup('wood'),'plays')),8149)
   await p.click('[data-a=exitGame]')
-  await p.click('[data-a=remix]')
+  await p.click('.meta [data-a=remix]')
   assert.equal(await p.locator('#fork').isVisible(),true)
+})
+
+test('cards offer one-step access to the right version without starting a game',async t=>{
+  const p=await player(t,{hasTouch:true,viewport:{width:320,height:568}})
+  for(const page of ['.featured','#results']){
+    if(page==='#results')await p.tap('nav [data-a=discover]')
+    const cards=p.locator(page)
+    const expected=await cards.locator('.gameCard [data-a=play]:not([data-id=sea])').evaluateAll(nodes=>nodes.map(el=>el.dataset.id).sort())
+    assert.ok(['sky','neon','wood'].every(id=>expected.includes(id)))
+    assert.deepEqual(await cards.locator('[data-a=remix]').evaluateAll(nodes=>nodes.map(el=>el.dataset.id).sort()),expected)
+    assert.equal(await cards.locator('[data-a=remix][data-id=sea]').count(),0)
+    await cards.locator('[data-a=remix][data-id=wood]').tap()
+    assert.equal(await p.getAttribute('#fork','data-id'),'wood')
+    assert.equal(await p.locator('#board').count(),0)
+    await p.tap('#dialog [data-a=cancel]')
+  }
+  assert.deepEqual(await p.evaluate(()=>[db.projects.length,db.stats]),[0,{}])
+  await p.evaluate(()=>{lookup('neon').ui={display:'inline'}})
+  await p.tap('[data-a=play][data-id=neon]')
+  const inline=p.locator('.boardBar [data-a=remix]')
+  await inline.tap()
+  assert.equal(await p.getAttribute('#fork','data-id'),'neon')
+  await p.tap('#dialog [data-a=cancel]')
+  await p.tap('[data-a=full]')
+  await p.tap('#playWindow [data-a=remix]')
+  assert.equal(await p.getAttribute('#fork','data-id'),'neon')
+  await p.tap('#dialog [data-a=cancel]')
+  await p.tap('[data-a=exitGame]')
+  assert.equal(await inline.count(),1)
+  await p.tap('[data-a=back]')
+  await p.tap('[data-a=play][data-id=sea]')
+  assert.equal(await p.locator('#playWindow .remixEntry').innerText(),'仅游玩')
+  assert.equal(await p.locator('[data-a=remix]').count(),0)
+  await p.tap('[data-a=exitGame]')
+  assert.equal(await p.locator('.boardBar .remixEntry').innerText(),'仅游玩')
+})
+
+test('remixing from full screen pauses play, preserves progress on cancel and retains attribution',async t=>{
+  const p=await player(t,{reducedMotion:'reduce',hasTouch:true,viewport:{width:390,height:844}})
+  await p.clock.install()
+  await p.tap('[data-a=play][data-id=wood]')
+  await p.waitForSelector('.intro')
+  const shortcut=p.locator('#playWindow [data-a=remix]')
+  assert.equal(await shortcut.count(),1)
+  const atStart=await shortcut.boundingBox()
+  await p.tap('[data-a=run]')
+  const canvas=await p.locator('canvas').boundingBox()
+  await p.touchscreen.tap(canvas.x+canvas.width*290/960,canvas.y+canvas.height*280/540)
+  await shortcut.tap()
+  assert.equal(await p.getAttribute('#board','data-state'),'pause')
+  assert.equal(await p.getAttribute('#fork','data-id'),'wood')
+  const time=await p.innerText('#time')
+  await p.clock.runFor(2000)
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('#dialog').isVisible(),false)
+  assert.deepEqual(await shortcut.boundingBox(),atStart)
+  assert.equal(await p.innerText('#time'),time)
+  assert.equal(await p.innerText('#score'),'1 / 12')
+  assert.equal(await p.evaluate(()=>db.projects.length),0)
+  await p.tap('[data-a=run]')
+  assert.equal(await p.innerText('#score'),'1 / 12')
+  await shortcut.tap()
+  await p.fill('#forkidea','目标改成8只萤火虫')
+  await p.tap('#fork [type=submit]')
+  await p.waitForSelector('.studio')
+  assert.equal(await p.locator('dialog[open],.remixEntry').count(),0)
+  assert.deepEqual(await p.evaluate(()=>[newest(project()).target,lookup('wood').cfg.target,project().line,db.stats.wood]),
+    [8,12,[{id:'wood',title:'萤火森语',v:1,author:'青栗'}],{plays:1,forks:1}])
 })
 
 test('device settings affect sound, pixels and draw rate without changing simulation or hit testing',async t=>{
@@ -406,8 +479,7 @@ test('design-only versions survive publish, offline export and remix independent
   const controls=await p.locator('.gameControls').boundingBox()
   assert.ok(controls.x<60&&controls.y>600)
   assert.equal(await p.getAttribute('#board','data-tone'),'gold')
-  await click('exitGame')
-  await click('remix')
+  await p.click('#playWindow [data-a=remix]')
   await p.click('#fork button[type=submit]')
   assert.deepEqual(await p.evaluate(()=>project().versions[0].ui),ui)
   await click('design')
@@ -425,9 +497,9 @@ test('design-only versions survive publish, offline export and remix independent
 })
 
 test('separately reopened offline releases keep 12 and 8 fireflies and the original credit',async t=>{
-  const author=await player(t)
+  const author=await player(t,{reducedMotion:'reduce'})
   const browser=author.context().browser()
-  const touch={hasTouch:true,viewport:{width:844,height:390}}
+  const touch={hasTouch:true,viewport:{width:844,height:390},reducedMotion:'reduce'}
   const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
   const tryGame=async (p,target)=>{
     await click(p,'run')
@@ -477,7 +549,13 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
     const html=await p.content()
     assert.ok(!html.includes(idea)&&!html.includes(edit))
     await tryGame(p,target)
-    assert.equal(await p.locator('[data-a=remix]').count(),target===12?1:0)
+    const entries=p.locator('[data-a=remix]')
+    assert.equal(await entries.count(),snap.allow?2:0)
+    if(snap.allow){
+      for(const area of ['.boardBar','.meta']){
+        assert.equal(await p.locator(area+' [data-a=remix]').getAttribute('data-id'),snap.id)
+      }
+    }
   }
   await author.reload()
   assert.deepEqual(await author.evaluate(()=>db.releases),[source])
@@ -543,16 +621,39 @@ test('small portrait and landscape windows keep the controls, title and play sur
       for(const dock of Object.keys(designOptions.dock)){
         for(const align of Object.keys(designOptions.align)){
           game.setDesign({dock,align})
-          const controls=rect('.gameControls')
+          const controls=rect('.gameControls'),shortcut=rect('#playWindow .remixEntry')
+          if(shortcut.height<44||shortcut.width<44||shortcut.right>innerWidth||shortcut.top<0||
+             innerWidth-shortcut.right>27||shortcut.top>27||intersects(controls,shortcut))problems.push(['shortcut',dock])
           for(const el of ['.introText h2','.playGuide','.playPrimary','.gameMode','.introText p']){
             const r=rect(el)
-            if(r.width&&(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||intersects(r,controls)))problems.push([el,dock,align])
+            if(r.width&&(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||intersects(r,controls)||intersects(r,shortcut)))problems.push([el,dock,align])
           }
         }
       }
       game.settings()
       if($('#playPrefs').scrollWidth>$('#playPrefs').clientWidth+1)problems.push('preferences')
       $('#dialog').close()
+      return problems
+    })
+    assert.deepEqual(issues,[],width+' × '+height)
+  }
+  await p.evaluate(()=>{playerSettings.showFps=true;game.start()})
+  for(const [width,height] of [[320,568],[390,844],[481,320],[568,320],[741,375],[844,390],[1280,720]]){
+    await p.setViewportSize({width,height})
+    const issues=await p.evaluate(()=>{
+      const problems=[]
+      $('#score').textContent='49 / 50';$('#time').textContent='120s';$('#fps').textContent='144 FPS'
+      for(const dock of Object.keys(designOptions.dock)){
+        game.setDesign({dock})
+        const items=['.remixEntry','.gameControls','.hud','#fps'].map(s=>$('#board').querySelector(s).getBoundingClientRect())
+        for(const [i,a] of items.entries()){
+          if(!a.width||a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)problems.push([dock,i,'outside'])
+          if(i>1)continue // The frame rate readout belongs to the HUD.
+          for(const b of items.slice(i+1)){
+            if(a.right>b.left&&b.right>a.left&&a.bottom>b.top&&b.bottom>a.top)problems.push([dock,i,'overlap'])
+          }
+        }
+      }
       return problems
     })
     assert.deepEqual(issues,[],width+' × '+height)

@@ -21,7 +21,7 @@ function accountTools(){
 
 function modelBar(place){
  if(gift || place==='remix')return ''
- return place==='home'?`<div class="offlineModels">${icon('star',15)}本地规则 · 免费<div class="push"></div>${btn('onlineGuide','选择云端模型'+icon('right',14))}</div>`:
+ return place==='home'?homeModelPicker('onlineGuide'):
   btn('onlineGuide','本地规则 · 免费'+icon('down',13),'hint')+'<div class="push"></div>'
 }
 
