@@ -8,6 +8,7 @@ const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
 const modes=['snake','bricks','memory','mole','fish']
+const homeIds=['duel','spring','badminton','jump','traps','duo','sky','neon','wood','sea',...modes.map(mode=>'classic-'+mode)].sort()
 const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼']
 const errors=[]
 const touchPages=new WeakSet()
@@ -52,7 +53,7 @@ async function mobileGames(browser){
   const p=await pageFor(browser,true)
   await observe(p)
   assert.deepEqual((await p.locator('.card').evaluateAll(cards=>cards.map(c=>c.dataset.id))).sort(),
-    ['badminton','spring','duel','jump','traps','duo','sky','neon','wood','sea',...modes.map(mode=>'classic-'+mode)].sort())
+    homeIds)
   await button(p,'classics').tap()
   assert.equal(await p.locator('.card').count(),modes.length)
   for(const [i,mode] of modes.entries()){
@@ -124,7 +125,7 @@ async function saveClassic(p,browser,mode){
   await download.saveAs(file)
   const guest=await pageFor(browser,true,url(file))
   assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow,showList().map(r=>r.id).sort()]),
-    [mode,'思无界',true,['chop','bubble','badminton','spring','duel','jump','traps','duo','sky','neon','wood','sea',...modes.map(id=>'classic-'+id)].sort()])
+    [mode,'思无界',true,['chop','bubble',...homeIds].sort()])
   await start(guest)
   assert.ok(await guest.locator('#playWindow [data-a=remix]').isVisible())
   await guest.context().close()

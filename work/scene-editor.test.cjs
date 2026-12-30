@@ -40,7 +40,7 @@ async function editor(t,mobile=false){
  await p.setContent(`<!DOCTYPE html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1">
   <link id="appIcon" rel="icon" href="data:,"><style>${css}</style><dialog id="dialog"></dialog>
   <script>
-   const weft={defaults:()=>({}),decodeWater:()=>null,decode:()=>({cfg:{mode:'chop'}}),validate:()=>window.problem||''}
+   const weft={defaults:()=>({}),decode:()=>({cfg:{mode:'chop'}}),decodeWater:()=>null,validate:()=>window.problem||''}
    const art={wood:'data:,wood',sea:'data:,sea',sky:'data:,sky',neon:'data:,neon'}
    ${read('catalog.js')}
    ${read('arcade.js')}
