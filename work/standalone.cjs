@@ -4,4 +4,5 @@ module.exports = [
   {dir: 'overtime', ...require('./overtime/build.cjs'), build: require('./overtime/build.cjs').buildOvertime},
   {dir: 'capy', ...require('./capy/build.cjs'), build: require('./capy/build.cjs').buildCapy},
   {dir: 'cloud', ...require('./cloud/build.cjs'), build: require('./cloud/build.cjs').buildCloud},
+  {dir: 'starfall', ...require('./starfall/build.cjs'), build: require('./starfall/build.cjs').buildStarfall},
 ]

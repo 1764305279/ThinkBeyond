@@ -5,6 +5,8 @@ pub mod model;
 pub mod render;
 pub mod scene;
 pub mod spatial;
+pub mod starfall;
+mod starfall_maps;
 
 pub mod capy;
 mod capy_physics;

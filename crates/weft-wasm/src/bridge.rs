@@ -6,6 +6,7 @@ use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
 use weft_engine::scene::{self, SceneGame};
 use weft_engine::spatial::{self, Intent, SpatialGame};
+use weft_engine::starfall::{Keys, Starfall};
 use weft_engine::{
     capy::{Capy, aim},
     cloudstride::Cloudstride,
@@ -78,6 +79,20 @@ enum Request {
     NewGame {
         cfg: GameSpec,
         seed: u32,
+    },
+    NewStarfall {
+        level: u8,
+    },
+    StarfallStep {
+        id: u32,
+        dt: f64,
+        input: Keys,
+    },
+    StarfallRevive {
+        id: u32,
+    },
+    StarfallSnapshot {
+        id: u32,
     },
     NewFlight {
         players: u8,
@@ -195,6 +210,7 @@ pub struct Bridge {
     binary: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
+    starfall: BTreeMap<u32, Starfall>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -393,6 +409,25 @@ impl Bridge {
                 encode(game)
             }
             Request::OvertimeSnapshot { id } => encode(self.overtime.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewStarfall { level } => {
+                let game = Starfall::new(level).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.starfall.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::StarfallStep { id, dt, input } => {
+                let game = self.starfall.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::StarfallRevive { id } => {
+                let game = self.starfall.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.revive() {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
+            Request::StarfallSnapshot { id } => encode(self.starfall.get(&id).ok_or(GAME_MISSING)?),
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -451,6 +486,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.starfall.remove(&id);
                 self.flights.remove(&id);
                 self.overtime.remove(&id);
                 self.capy.remove(&id);

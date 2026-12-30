@@ -56,6 +56,15 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    newStarfall(level) {
+      const {id} = checked({op: 'newStarfall', level})
+      return {
+        snapshot: () => checked({op: 'starfallSnapshot', id}),
+        step: (dt, input = {}) => checked({op: 'starfallStep', id, dt, input}),
+        revive: () => checked({op: 'starfallRevive', id}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newCloud(level, ordeal, seed) {
       const {id} = checked({op: 'newCloud', level, ordeal, seed: seed >>> 0})
       return {
