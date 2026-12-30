@@ -56,7 +56,7 @@ impl Amount {
 
 /// The last explicit quantity takes precedence over a unitless field label.
 /// All deltas are relative to the original draft, never an intermediate edit.
-pub(super) fn apply(q: &str, next: &mut GameSpec) -> bool {
+pub(super) fn apply(q: &str, next: &mut GameSpec) -> Result<bool, String> {
     let mut lives = Amount::default();
     let mut time = Amount::default();
     let mut target = Amount::default();
@@ -69,20 +69,15 @@ pub(super) fn apply(q: &str, next: &mut GameSpec) -> bool {
         let raw = &q[before.len()..q.len() - rest.len()];
         // Never allow a very large value to wrap back into the accepted range.
         let n = raw.parse::<i32>().unwrap_or(i32::MAX);
+        // Bind an explicit unit once. For example, “收集 30s” sets the timer
+        // and must not also use 30 as the target via the preceding verb.
         if starts(rest, &["条命", "条生命", "点生命", "命", "次机会"]) {
             lives.explicit = Some(n);
             if !rest.starts_with("次机会") {
                 lives.increase |= ends(prefix, &["加", "额外给", "多给", "再给"]);
                 lives.decrease |= ends(prefix, &["减", "减少", "扣掉"]);
             }
-        } else if labelled(
-            before,
-            &["生命值", "生命", "血量", "命数"],
-            &["增加到", "调为", "为", "改成", "改为", "设为", "设成", "到"],
-        ) {
-            lives.label.get_or_insert(n);
-        }
-        if starts(rest, &["秒", "分钟"]) {
+        } else if starts(rest, &["秒", "分钟"]) {
             let delta = if rest.starts_with("分钟") {
                 n.saturating_mul(60)
             } else {
@@ -93,11 +88,17 @@ pub(super) fn apply(q: &str, next: &mut GameSpec) -> bool {
             time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
         } else if seconds(rest) {
             time.explicit = Some(n);
+        } else if quantity(rest) {
+            super::coverage::check_object(rest)?;
+            target.explicit = Some(n);
+        } else if labelled(
+            before,
+            &["生命值", "生命", "血量", "命数"],
+            &["增加到", "调为", "为", "改成", "改为", "设为", "设成", "到"],
+        ) {
+            lives.label.get_or_insert(n);
         } else if labelled(before, &["限时", "时间"], &["调为", "设为", "改为", "为"]) {
             time.label.get_or_insert(n);
-        }
-        if quantity(rest) {
-            target.explicit = Some(n);
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
                 before,
@@ -105,8 +106,11 @@ pub(super) fn apply(q: &str, next: &mut GameSpec) -> bool {
                 &["改为", "改成", "设为", "变成", "为"],
             )
         {
+            super::coverage::check_noun(rest)?;
             target.label.get_or_insert(n);
         }
     }
-    lives.assign(&mut next.lives) | time.assign(&mut next.time) | target.assign(&mut next.target)
+    Ok(lives.assign(&mut next.lives)
+        | time.assign(&mut next.time)
+        | target.assign(&mut next.target))
 }
