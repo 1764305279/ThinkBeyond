@@ -77,7 +77,7 @@ function publish(){
  <button class="btn primary wide" type="submit">${icon('publish',17)}提交到发现页</button><small class="footnote">离线模拟发布 · 仅在本机可见</small>
  </form>`)
 }
-function submitRelease(f){
+function submitRelease(f,exportOnly=false){
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
@@ -86,7 +86,16 @@ function submitRelease(f){
  const v=(current(p)?.v||0)+1
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  r.ui=gameDesign(p.versions[0].ui)
- p.title=title;db.releases.unshift(r);save()
+ if(exportOnly)return exportGame(r)
+ const projects=db.projects.map(item=>item===p?{...p,title}:item)
+ if(!save({...db,projects,releases:[r,...db.releases]})){
+  if(!f.elements.exportOnly){
+   const label=projectFiles.enabled?'仅导出游戏包':'仅导出游玩页'
+   f.insertAdjacentHTML('beforeend',`<button class="btn wide" name="exportOnly">${icon('download',16)}${label}</button>`)
+  }
+  return error('未发布。'+storageIssue+' 可以重试，或仅导出当前版本。')
+ }
+ $('.projectName strong').textContent=title
  modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(cfg)})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
  <p class="disclaimer">作品已保存为独立快照。${projectFiles.enabled?'把 .tbgame 游戏包发给朋友，在思无界中导入即可游玩':'导出单文件后，他人可离线游玩'}${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>
  ${cloud?btn('review',icon('cloud')+'提交在线审核','btn wide primary',r.id)+'<small class="footnote">审核通过后可获得在线分享链接</small>':''}
@@ -259,7 +268,7 @@ document.addEventListener('submit',e=>{
  if(generating)return
  let f=e.target,o=new FormData(f)
  if(f.id==='accountForm')return authenticate(f)
- if(f.id==='publishForm')submitRelease(f)
+ if(f.id==='publishForm')submitRelease(f,e.submitter?.name==='exportOnly')
  if(f.id==='design'){
    const ui=readDesign(f)
    change('调整游戏界面',newest(project()),'已应用'+designOptions.skin[ui.skin]+'风格，操作按钮位于'+designOptions.dock[ui.dock]+'。','',ui)

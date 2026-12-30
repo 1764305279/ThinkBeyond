@@ -6,14 +6,98 @@ const spring={id:'spring',pid:'spring',title:waterTitle,author:'思无界',avata
 const guestKey='weftarc.ui.2'+(gift&&document.documentElement.dataset.service!=='yes'?'.guest.'+gift.id:'')
 let dbkey=guestKey,me=gift?'访客小梭':'星野'
 const empty=()=>({projects:[],releases:[],stats:{}})
-let db=empty(),volatile=false
+let db=empty(),volatile=false,storedDrafts,storageIssue=''
+const unreadable='本机作品记录无法完整读取，原数据未覆盖。'
+const changedElsewhere='其他页面已更改本机作品，为保留新版，本页未覆盖。'
+const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+const validStats=stats=>record(stats)&&Object.values(stats).every(s=>record(s)&&
+ ['plays','forks'].every(k=>!Object.hasOwn(s,k)||Number.isSafeInteger(s[k])&&s[k]>=0))
+function readLibrary(raw){
+ const source=JSON.parse(raw)
+ if(!record(source))throw new Error(unreadable)
+ const validItem=r=>typeof r?.id==='string'&&typeof r.title==='string'&&
+  Array.isArray(r.line)&&r.line.every(a=>typeof a?.id==='string'&&Number.isInteger(a.v))
+ const validRelease=r=>validItem(r)&&Number.isInteger(r.v)&&!validate(r.cfg)
+ const validProject=p=>validItem(p)&&Array.isArray(p.versions)&&p.versions.length>0&&
+  p.versions.every(v=>v?.cfg&&!validate(v.cfg))
+ // Keep usable records in memory. Never persist a filtered copy over the source.
+ const result={...source}
+ for(const [key,check] of [['projects',validProject],['releases',validRelease],['imports',validRelease]]){
+  if(key==='imports'&&!Object.hasOwn(source,key))continue
+  const rows=source[key]
+  result[key]=Array.isArray(rows)?rows.filter(check):[]
+  if(!Array.isArray(rows)||rows.length!==result[key].length)storageIssue=unreadable
+ }
+ if(!validStats(source.stats)){
+  result.stats={}
+  if(Object.hasOwn(source,'stats'))storageIssue=unreadable
+ }
+ return result
+}
 function loadDrafts(){
- db=empty();volatile=false
- try{db=JSON.parse(localStorage.getItem(dbkey))||empty()}catch{volatile=true}
+ db=empty();storedDrafts=undefined;storageIssue=''
+ try{
+  const raw=localStorage.getItem(dbkey)
+  if(raw!==null)db=readLibrary(raw)
+  if(!storageIssue)storedDrafts=raw
+ }catch{storageIssue=unreadable}
+ volatile=!!storageIssue
 }
 loadDrafts()
 let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
-const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatile=true;toast('当前无法写入本地存储，离开页面后可能丢失修改。')}}
+// A second player may have incremented counters without editing any work.
+function mergedStats(raw,stats){
+ if(raw===null)return null
+ const before=storedDrafts===null?empty():JSON.parse(storedDrafts),latest=JSON.parse(raw)
+ if(!validStats(latest?.stats)||
+    JSON.stringify({...before,stats:null})!==JSON.stringify({...latest,stats:null}))return null
+ for(const [id,counts] of Object.entries(stats)){
+  for(const k of ['plays','forks']){
+   const delta=(counts[k]||0)-(before.stats?.[id]?.[k]||0)
+   if(delta<=0)continue
+   if(!Object.hasOwn(latest.stats,id))latest.stats[id]={}
+   const entry=latest.stats[id]
+   entry[k]=(entry[k]||0)+delta
+  }
+ }
+ return latest.stats
+}
+function save(next=db){
+ try{
+  if(storedDrafts!==undefined){
+   const raw=localStorage.getItem(dbkey)
+   const stats=raw===storedDrafts?next.stats:mergedStats(raw,next.stats)
+   if(stats){
+    const updated=JSON.stringify({...next,stats})
+    localStorage.setItem(dbkey,updated)
+    storedDrafts=updated
+    db=next;db.stats=stats
+    volatile=false;storageIssue=''
+    updateStorageStatus()
+    return true
+   }
+   storageIssue=changedElsewhere
+  }
+ }catch{storageIssue='无法保存到本机，请检查存储权限和剩余空间。'}
+ volatile=true
+ updateStorageStatus()
+ toast(storageIssue+' 本页的修改可能丢失。')
+ return false
+}
+function storageWarning(){
+ return volatile?`<div role="alert" class="storageWarning">${storageIssue} 修改仅在本页有效，请在离开前${projectFiles.enabled?'另存工程':'试玩后导出游玩页'}。</div>`:''
+}
+function savedLabel(){
+ if(volatile)return '仅本次会话'
+ return icon(projectFiles.enabled?'check':'cloud',16)+(projectFiles.enabled?'草稿保存在本机':'已保存到本机')
+}
+function updateStorageStatus(){
+ const label=$('.studio .saved')
+ if(!label)return
+ label.innerHTML=savedLabel()
+ $('.studio .storageWarning')?.remove()
+ if(volatile)$('.studio header').insertAdjacentHTML('afterend',storageWarning())
+}
 // A revision object only lives in one loaded draft. Edits, restores and imports get fresh objects.
 const playtested=new WeakSet()
 const project=()=>db.projects.find(p=>p.id===pid)
@@ -30,7 +114,7 @@ const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','思无界 ThinkBeyond 首页')
 const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${desktopUpdates.button()}${projectFiles.tools()}${accountTools()}</div></div></header>`
-const minor=()=>`<footer class="wrap"><span>思无界 ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}作品保存在本机 · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
+const minor=()=>`<footer class="wrap"><span>思无界 ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}${volatile?'修改仅在本页有效':'作品保存在本机'} · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
 const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
@@ -192,9 +276,9 @@ function studio(){
  const p=project(),c=newest(p),n=p.versions.length
  const detail=isWater(c)?'第 '+c.level+' 关起':isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
- ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
+ ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${savedLabel()}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
- <div class="workbench"><aside class="assistant">
+ ${storageWarning()}<div class="workbench"><aside class="assistant">
  <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
@@ -206,6 +290,7 @@ function render(top=true){
  game?.destroy();game=null
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()
+ if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(screen==='studio'){
   const p=project()
   const revision=p.versions[0]
