@@ -31,7 +31,7 @@
 1. **定范围。** 以用户最新要求为准，用当前源码、构建脚本和复验结果核对现状。安排迭代时优先解决数据丢失、旧作品打不开、无法试玩或发布等问题。
 2. **拆任务。** 每项写清用户场景、负责模块、依赖、验收用例和不改的范围。跨模块改动先约定数据格式和兼容测试，再分别实现。新增依赖要说明用途，核对相应锁文件。
 3. **跟进度。** 多步任务按待办、进行中、待验证、已完成跟踪。遇到阻塞说明原因和影响。修复缺陷先复现并补回归用例。小改动直接在当前会话完成。
-4. **交付。** 同步更新受影响的使用说明，按第 4 节逐步提交并核对 GitHub 同步结果。交付时报告分支、提交短哈希、远端状态、改动摘要、验证结果和遗留风险。长期规划放在 `docs/`，需要跨会话接续时按交接规则更新本机 `HANDOFF.md`。
+4. **交付。** 同步更新受影响的使用说明，按第 4 节逐步提交并核对 GitHub 同步结果。交付时报告分支、提交版本号、提交哈希前 12 位、远端状态、改动摘要、验证结果和遗留风险。长期规划放在 `docs/`，需要跨会话接续时按交接规则更新本机 `HANDOFF.md`。
 
 ## 3. 在哪里改，哪些行为要保留
 
@@ -55,8 +55,35 @@
 - 本机已授权向 `origin` 对应的私有仓库 `https://github.com/1764305279/ThinkBeyond.git` 同步当前分支，无需逐次询问。限于收发地址均唯一且匹配、`git config --bool --get thinkbeyond.autoPush` 为 `true` 的工作树。其他仓库或已关闭同步时只做本地提交。若用户指定仅本地提交，使用 `git -c thinkbeyond.autoPush=false commit` 并提示后续推送会包含该提交。
 - 本机 `post-commit` 和 `post-merge` 钩子负责推送。每步核对 `git rev-parse HEAD` 和 `git ls-remote --refs origin refs/heads/<当前分支>` 的提交号。若网络或登录临时失败，恢复后用 `git hook run post-commit` 重试。遇到敏感文件、远端变化或分叉，保留本地提交并报告，禁止绕过检查、强推或改写历史。
 - 自动同步不授权自行合入主线、添加其他远端或改变仓库可见性。合入 `main` 仍需用户明确授权。
-- **仅 GitHub 上的 `main` 每次更新后自动编译并发布正式版。** 包括直接推送和分支合并，每次推送以最终提交为准。由 [主线工作流](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 测试、编译和上传，其他分支只同步代码。不要手动重复建版或提交生成物。
-- 主线更新后，跟进工作流直到结束，核对 [Releases](https://github.com/1764305279/ThinkBeyond/releases) 中 `main-<提交号前12位>` 的标签指向、HTML、源码包和 SHA-256 校验清单。主线含桌面工程时还须核对 EXE 和 MSI。交付时报告发布链接和验证结果。失败时排查原因并重试，未验证成功须说明阻塞。
+
+### 版本号和更新机制
+
+| 要确认的事 | 使用的标识 | 判断方法 |
+| --- | --- | --- |
+| 哪次提交较新 | `分支 · rN · 哈希前12位` | 同一分支沿历史前进时按数字比较，`r10` 比 `r9` 新。用完整哈希定位提交。 |
+| 哪个版本已正式发布 | `main-<提交哈希前12位>` | 只在已发布的主线版本间比较 `rN`。标签用于追溯，下载入口为[最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)。 |
+| Windows 安装包能否升级 | `主版本.次版本.构建号` | 逐段按数字比较，`0.2.10` 高于 `0.2.9`。安装包构建号与提交号分别计算。 |
+
+#### GitHub 提交编号
+
+新提交标题统一为 `类型(范围): [rN] 摘要`，范围可省略，例如 `fix(engine): [r42] handle timeout at the final frame`。文档、合并和回退提交同样编号。保留历史标签（如 `v0.1.0`），不要为每次提交修改包版本、工程格式或玩家作品的版本号。
+
+1. **取号。** `N` 是该提交及全部祖先去重后的总数，写成无前导零的十进制正整数。先确认 `git rev-parse --is-shallow-repository` 返回 `false`。历史不全或计数失败时先补全再算，不猜号。
+2. **提交前。** 普通提交取 `git rev-list --count HEAD` 的结果加 1。合并提交取 `git rev-list --count HEAD feat/engine` 的结果加 1，将示例分支换成实际合入的分支。合并允许跳号。父提交有变就重算，快进、重推和重跑构建沿用原号。
+3. **提交后。** 用 `git rev-list --count HEAD` 复算，与 `git log -1 --format=%s` 中的编号比对，再按上文核对远端完整哈希。历史提交缺号或错号时以 `git rev-list --count <提交哈希>` 为准。报告差异，不改写历史。
+4. **跨分支。** 并行分支可能同号。用 `git merge-base --is-ancestor A B` 核对，返回 0 表示 B 包含 A。互非祖先时说明版本已分叉，不按编号、时间或哈希大小排先后。
+
+#### 主线发布与客户端更新
+
+1. **发布。** 仅 GitHub 上的 `main` 每次更新后自动发布。直接推送或合并都由[主线工作流](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml)对本次推送的最终提交测试、编译和上传。其他分支只同步代码。不得提前打正式标签、重复建版或提交生成物。
+2. **验收。** 跟进工作流至结束，在 [Releases](https://github.com/1764305279/ThinkBeyond/releases) 核对标签指向的完整哈希、HTML、源码包和 SHA-256 清单。含桌面工程时还须核对 EXE、MSI 和安装包版本。只有当前主线提交发布成功后才能成为最新正式版，补发旧提交不得覆盖新版。交付时列出提交编号、标签、发布链接和验证结果。
+3. **失败与回退。** 构建中或失败时保留上一份可用正式版。临时故障重跑原工作流，标签冲突先查明原因，不移动标签。需要修复或回退时提交新改动，按原授权和验收流程发布更高版本。未验证成功须说明阻塞。
+
+采用[桌面更新方案](https://github.com/1764305279/ThinkBeyond/blob/feat/desktop-updates/desktop/README.md#检查更新)的分支还要遵守以下约定。
+
+- **Windows 编号。** 源码保留 `X.Y.0`（初始为 `0.2.0`）。不兼容变更提升主版本并将次版本归零，兼容功能升级提升次版本，同步桌面 Cargo、Tauri 配置和锁文件。日常修复只变更构建号。正式构建用 `GITHUB_RUN_NUMBER` 替换末位并写入主线提交哈希，重跑同一次工作流沿用原号。
+- **检查更新。** 启动时检查一次，之后每 10 分钟检查，用户也可手动检查。优先通过已授权的 GitHub CLI 核对最新正式版、标签、安装包和校验清单。备用 Git 检查要求主线与正式标签指向同一提交。离线、无权限或发布未就绪时稍后重试，不能影响创作和试玩。
+- **提示与安装。** 仅对确认较新的正式版提示升级。标签相同表示已是该版，标签不同不能单独证明版本更高。本地构建只展示可查看的正式版。提醒用户保存工程、下载同格式安装包、退出后安装。禁止静默下载安装。网页版和导出的作品不检查软件更新。
 
 ### 开工检查
 
@@ -88,8 +115,8 @@ git diff --cached --stat
 ### 提交与集成
 
 1. 通过相关测试后运行 `git diff --check`。用 `git add -p -- crates/weft-engine/src/lib.rs` 逐块选择本次修改，新增文件按确切路径添加。用 `git diff --cached --stat` 和 `git diff --cached --check` 核对范围与格式。
-2. 一次提交只做一件事。确认暂存区只含本次改动后，沿用仓库的提交格式，例如 `git commit -m "fix(engine): handle timeout at the final frame"`。若有他人的暂存内容，保持原状并隔离本次改动。提交后用 `git log -1 --oneline --stat` 和 `git status --short --branch` 核对提交内容与剩余差异。
-3. 集成时从最新 `main` 建立独立分支，例如 `git worktree add -b integration/gameplay .worktrees/integration-gameplay main`。进入该目录，先合入共享协议，再逐个合入已验证的模块分支，例如 `git merge --no-ff feat/engine`。
+2. 一次提交只做一件事。确认暂存区只含本次改动后，按上方规则计算版本号并填写提交标题。若有他人的暂存内容，保持原状并隔离本次改动。提交后用 `git log -1 --oneline --stat` 和 `git status --short --branch` 核对版本号、提交内容与剩余差异。
+3. 集成时从最新 `main` 建立独立分支，例如 `git worktree add -b integration/gameplay .worktrees/integration-gameplay main`。进入该目录，先合入共享协议，再逐个合入已验证的模块分支。每次创建合并提交前重新取号，例如算得 47 时用 `git merge --no-ff -m "merge: [r47] integrate engine changes" feat/engine`。
 4. 全量验证通过后，回到干净的 `main` 工作树执行 `git merge --ff-only integration/gameplay`。若主线已前进，先在集成分支合入新主线并重新验证。需要推送时用 `git remote` 确认远端名称，不假设存在 `origin`，不擅自添加远端、强推或改写共享历史。
 
 ## 5. 如何验证完成
@@ -103,4 +130,5 @@ git diff --cached --stat
 | 3D 模型与引擎 | 从 Three.js 源码重建模型，重新导入文件并用 Rust 实际加载。按[实施计划](docs/3D-ENGINE-PLAN.md)核对遮挡、碰撞、回放、离线导出与二创，复测旧 2D 草稿和发布版。分别记录已测平台、实机结果和未测项。 |
 | 编辑器、WASM 与离线交付 | 先运行 `pnpm test` 构建并测试真实内嵌引擎，再运行 `pnpm run test:browser`。确认桌面和触屏能完成创作、试玩、导出、离线打开、二创与再发布。 |
 | 服务端或桌面端 | 有对应脚本时，服务端运行 `pnpm run test:service`。桌面端运行 `pnpm run test:desktop`，涉及安装包时运行 `pnpm run desktop:build`，分别说明构建和实际启动结果。 |
+| 发布或更新逻辑 | 在含发布脚本的分支运行 `node --test tools/release.test.cjs`。用模拟数据覆盖同版、新版、旧版补发、缺少安装包、离线和无权限。只有新版可用时才提示升级，重试不得重复发布。 |
 | 源码包与发布 | 运行 `pnpm run package` 检查解压重建。核对 `outputs/ThinkBeyond.html` 和 `outputs/ThinkBeyond-Source.zip`，确认交付范围与本次要求一致。 |
