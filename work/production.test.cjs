@@ -10,6 +10,7 @@ const launch = require('./browser.cjs')
 const original = {theme: 'wood', mode: 'tap', time: 30, target: 12, lives: 3, speed: 2, item: 'light'}
 const fork = {...original, target: 8}
 const privateNotes = ['QA_NOTE_ORIGINAL', 'QA_NOTE_REMIX']
+const localNotes = ['QA_LOCAL_RELEASE', 'QA_LOCAL_CONFIG', 'QA_LOCAL_SOURCE']
 const action = (page, name) => page.locator('[data-a="' + name + '"]').first().click()
 
 async function play(page, cfg, touch) {
@@ -31,12 +32,22 @@ async function publish(page, allow, file) {
   await page.locator('[name="allow"]').setChecked(allow)
   await page.locator('[name="confirm"]').check()
   await page.locator('#publishForm button[type=submit]').click()
+  const release = await page.evaluate(() => db.releases[0])
+  assert.equal(release.allow, allow)
+  // Simulate a local record with additional editor metadata at each level.
+  const local = await page.evaluate(notes => {
+    const selected = db.releases[0]
+    selected.note = notes[0]
+    selected.cfg.note = notes[1]
+    if (selected.line.length) selected.line[0].note = notes[2]
+    return selected
+  }, localNotes)
   const [download] = await Promise.all([page.waitForEvent('download'), action(page, 'export')])
   await download.saveAs(file)
   const html = fs.readFileSync(file, 'utf8')
-  for (const note of privateNotes) assert.ok(!html.includes(note), 'private note leaked into player file')
-  const release = await page.evaluate(() => db.releases[0])
-  assert.equal(release.allow, allow)
+  const leaked = [...privateNotes, ...localNotes].filter(note => html.includes(note))
+  assert.deepEqual(leaked, [], 'private note leaked into player file')
+  assert.deepEqual(await page.evaluate(() => db.releases[0]), local)
   return release
 }
 

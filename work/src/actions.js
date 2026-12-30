@@ -73,9 +73,16 @@ function submitRelease(f){
  modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
  <p class="disclaimer">作品已保存为独立快照。导出单文件后，他人可离线游玩${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+'导出游玩页','btn wide',r.id)}`)
 }
+// Keep editor-only fields out of the shared file, including nested metadata.
+function publicRelease({id,pid,v,rev,author,avatar,title,intro,cfg,allow,line,plays,forks}){
+ const {theme,mode,time,target,lives,speed,item}=cfg
+ return {id,pid,v,rev,author,avatar,title,intro,
+  cfg:{theme,mode,time,target,lives,speed,item},allow,
+  line:line.map(({id,title,v,author})=>({id,title,v,author})),plays,forks}
+}
 function exportGame(r){
  const documentCopy=shell.cloneNode(true)
- documentCopy.querySelector('#gift').textContent=JSON.stringify(r).replace(/</g,'\\u003c')
+ documentCopy.querySelector('#gift').textContent=JSON.stringify(publicRelease(r)).replace(/</g,'\\u003c')
  documentCopy.querySelector('title').textContent=r.title+' · 思无界 ThinkBeyond'
  const blob=new Blob(['<!DOCTYPE html>\n'+documentCopy.outerHTML],{type:'text/html;charset=utf-8'})
  const a=document.createElement('a')
