@@ -3033,6 +3033,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tempfile",
+ "weft-engine",
  "weft-rules",
  "weft-spec",
 ]

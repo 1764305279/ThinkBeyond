@@ -4,7 +4,14 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::GameSpec;
+use weft_spec::{GameSpec, SceneSpec};
+
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[serde(untagged)]
+enum Revision {
+    Legacy(GameSpec),
+    Scene(SceneSpec),
+}
 
 pub const EXT: &str = "thinkbeyond";
 const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -56,7 +63,7 @@ pub struct Project {
     title: String,
     line: Vec<Credit>,
     // Matches the editor's newest-first ordering. No prompts, receipts, or sessions.
-    versions: Vec<GameSpec>,
+    versions: Vec<Revision>,
     // Early v1 files have only rule snapshots. The editor fills in default visuals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     designs: Option<Vec<Design>>,
@@ -100,11 +107,10 @@ impl Project {
         if !(1..=1000).contains(&doc.versions.len()) {
             return Err("工程需包含 1 至 1000 个草稿版本。");
         }
-        if doc
-            .versions
-            .iter()
-            .any(|cfg| weft_rules::validate(cfg).is_err())
-        {
+        if doc.versions.iter().any(|cfg| match cfg {
+            Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
+            Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
+        }) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
         if let Some(designs) = &doc.designs
@@ -165,6 +171,26 @@ mod tests {
 
     fn decode(doc: &Value) -> Result<Project> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn scenes_preserve_object_identity_and_validate_the_entire_history() {
+        let mut doc = sample();
+        doc["versions"][1] = json!({
+            "version":2,"mode":"scene","theme":"sea","time":45,
+            "entities":[
+                {"id":"island","kind":"beacon","x":190,"y":135,"visible":true,"enabled":true},
+                {"id":"ship","kind":"boat","x":540,"y":310,"visible":false,"enabled":false}
+            ],
+            "rules":[
+                {"event":"tap","source":"island","action":"light"},
+                {"event":"count","value":1,"target":"ship","action":"activate"},
+                {"event":"tap","source":"ship","action":"win"}
+            ]
+        });
+        assert_eq!(json!(decode(&doc).unwrap()), doc);
+        doc["versions"][1]["rules"][1]["target"] = json!("missing");
+        assert!(decode(&doc).is_err());
     }
 
     #[test]

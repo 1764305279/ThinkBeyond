@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
-use weft_spec::{GameSpec, Mode};
+use weft_engine::scene::{self, SceneGame};
+use weft_spec::{GameSpec, Mode, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -20,6 +21,12 @@ enum Request {
     Defaults,
     Validate {
         cfg: GameSpec,
+    },
+    ValidateScene {
+        cfg: SceneSpec,
+    },
+    NewScene {
+        cfg: SceneSpec,
     },
     Decode {
         text: String,
@@ -50,9 +57,23 @@ enum Request {
     },
 }
 
+enum Session {
+    Classic(Game),
+    Scene(SceneGame),
+}
+
+impl Session {
+    fn snapshot(&self) -> Reply {
+        match self {
+            Self::Classic(game) => encode(game.snapshot()),
+            Self::Scene(game) => encode(game.snapshot()),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Bridge {
-    games: BTreeMap<u32, Game>,
+    games: BTreeMap<u32, Session>,
     serial: u32,
 }
 
@@ -74,10 +95,16 @@ impl Bridge {
         result.unwrap_or_else(|error| json!({ "error": error }).to_string())
     }
 
-    fn game(&mut self, id: u32) -> Result<&mut Game, String> {
+    fn game(&mut self, id: u32) -> Result<&mut Session, String> {
         self.games
             .get_mut(&id)
             .ok_or_else(|| GAME_MISSING.to_owned())
+    }
+
+    fn insert(&mut self, session: Session) -> Reply {
+        self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+        self.games.insert(self.serial, session);
+        encode(json!({ "id": self.serial }))
     }
 
     fn handle(&mut self, req: Request) -> Reply {
@@ -87,17 +114,20 @@ impl Bridge {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))
             }
+            Request::ValidateScene { cfg } => {
+                scene::validate(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
             Request::NewGame { cfg, seed } => {
                 weft_rules::validate(&cfg)?;
-                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
-                self.games.insert(self.serial, Game::new(cfg, seed));
-                encode(json!({ "id": self.serial }))
+                self.insert(Session::Classic(Game::new(cfg, seed)))
             }
-            Request::Snapshot { id } => encode(self.game(id)?.snapshot()),
+            Request::Snapshot { id } => self.game(id)?.snapshot(),
             Request::Step {
                 id,
                 dt,
@@ -106,13 +136,19 @@ impl Bridge {
                 touch,
             } => {
                 let game = self.game(id)?;
-                game.step(dt, dx, dy, touch.map(|p| (p.x, p.y)));
-                encode(game.snapshot())
+                match game {
+                    Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
+                    Session::Scene(g) => g.step(dt),
+                }
+                game.snapshot()
             }
             Request::Tap { id, x, y } => {
                 let game = self.game(id)?;
-                game.tap(x, y);
-                encode(game.snapshot())
+                match game {
+                    Session::Classic(g) => g.tap(x, y),
+                    Session::Scene(g) => g.tap(x, y),
+                }
+                game.snapshot()
             }
             Request::Free { id } => {
                 self.games.remove(&id);

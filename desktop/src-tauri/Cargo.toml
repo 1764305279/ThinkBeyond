@@ -12,6 +12,7 @@ tauri = { version = "2.13.1", features = ["wry"] }
 serde.workspace = true
 serde_json.workspace = true
 weft-spec.workspace = true
+weft-engine.workspace = true
 weft-rules.workspace = true
 tempfile = "3"
 
