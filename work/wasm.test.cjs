@@ -14,6 +14,32 @@ const weft = new Function(bridge + '\nreturn weft')()
 const client = ['scenes.js','authoring.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
 const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
 
+test('mobile controls reach Rust, replay in both orientations and preserve old step requests',()=>{
+  for(const portrait of [false,true]){
+    const spawn=()=>weft.newGame({...weft.defaults(),mode:'collect'},73,portrait)
+    const original=spawn(), game=spawn(), replay=spawn()
+    try{
+      const {x,y}=game.snapshot().player
+      const move=(pad,dx=0,dy=0,touch=null)=>{
+        const args=[.05,dx,dy,touch,pad]
+        const state=game.step(...args)
+        assert.deepEqual(state,replay.step(...args))
+        return state.player
+      }
+      assert.deepEqual(move({right:true,up:true}),original.step(.05,1,-1,null).player)
+      assert.deepEqual(move({left:true,right:true,down:true,boost:true}),{x:x+22,y:y+11})
+      assert.deepEqual(move({precision:true,boost:true,left:true},0,-1),{x:x+11,y})
+      assert.deepEqual(move({left:true},1),{x:x+11,y})
+      assert.deepEqual(move(),{x:x+11,y})
+      const drag=move({precision:true},0,0,{x:x+111,y})
+      assert.ok(drag.x>x+11&&drag.x<x+50)
+      assert.throws(()=>game.step(.05,0,0,null,{up:1}))
+      assert.throws(()=>game.step(.05,0,0,null,{speed:99}))
+      assert.deepEqual(game.snapshot(),replay.snapshot())
+    }finally{original.free();game.free();replay.free()}
+  }
+})
+
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{
   let replay
   for (const hz of [5,10,15,30,60,90,120,144]) {

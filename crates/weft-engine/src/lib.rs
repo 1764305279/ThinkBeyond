@@ -3,8 +3,37 @@
 
 pub mod scene;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use weft_spec::{GameSpec, Mode};
+
+/// Digital controls sampled for this simulation tick. An empty pad reproduces
+/// legacy keyboard and drag input exactly. The host never supplies a speed.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PadInput {
+    pub left: bool,
+    pub right: bool,
+    pub up: bool,
+    pub down: bool,
+    pub boost: bool,
+    pub precision: bool,
+}
+
+impl PadInput {
+    fn axis(key: i32, negative: bool, positive: bool) -> f64 {
+        f64::from(i32::from(positive || key > 0) - i32::from(negative || key < 0))
+    }
+
+    fn rate(self) -> f64 {
+        if self.precision {
+            0.5
+        } else if self.boost {
+            1.5
+        } else {
+            1.0
+        }
+    }
+}
 
 const MAX_STEP: f64 = 0.06;
 const INVINCIBILITY: f64 = 1.1;
@@ -163,6 +192,18 @@ impl Game {
     /// Advances one browser frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
+        self.step_with_pad(dt, dx, dy, touch, PadInput::default());
+    }
+
+    /// The modifiers affect steering only, never the game clock or object motion.
+    pub fn step_with_pad(
+        &mut self,
+        dt: f64,
+        dx: i32,
+        dy: i32,
+        touch: Option<(f64, f64)>,
+        pad: PadInput,
+    ) {
         self.events.clear();
         if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0.0 {
             return;
@@ -175,7 +216,12 @@ impl Game {
             self.inv = 0.0;
         }
         if self.spec.mode != Mode::Tap {
-            self.move_player(dt, dx, dy, touch);
+            self.move_player(
+                dt * pad.rate(),
+                PadInput::axis(dx, pad.left, pad.right),
+                PadInput::axis(dy, pad.up, pad.down),
+                touch,
+            );
         }
         self.spawn_due();
         self.advance_objects(dt);
@@ -216,7 +262,7 @@ impl Game {
         }
     }
 
-    fn move_player(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
+    fn move_player(&mut self, dt: f64, dx: f64, dy: f64, touch: Option<(f64, f64)>) {
         let p = &mut self.player;
         if let Some((x, y)) = touch.filter(|(x, y)| x.is_finite() && y.is_finite()) {
             let follow = 1.0 - (-14.0 * dt).exp();
@@ -228,8 +274,8 @@ impl Game {
         } else {
             ((45., 915.), (57., 505.))
         };
-        p.x = (p.x + 440.0 * dt * f64::from(dx.clamp(-1, 1))).clamp(left, right);
-        p.y = (p.y + 440.0 * dt * f64::from(dy.clamp(-1, 1))).clamp(top, bottom);
+        p.x = (p.x + 440.0 * dt * dx).clamp(left, right);
+        p.y = (p.y + 440.0 * dt * dy).clamp(top, bottom);
     }
 
     fn object(&mut self, x: f64, y: f64, bad: bool) -> Object {

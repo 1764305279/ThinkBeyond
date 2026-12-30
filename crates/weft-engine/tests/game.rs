@@ -1,5 +1,5 @@
 use serde_json::json;
-use weft_engine::{Game, Outcome, Point};
+use weft_engine::{Game, Outcome, PadInput, Point};
 use weft_spec::{GameSpec, Mode};
 
 fn spec(mode: Mode) -> GameSpec {
@@ -15,6 +15,29 @@ fn tick(game: &mut Game, n: usize) {
     for _ in 0..n {
         game.step(1. / 60., 0, 0, None);
     }
+}
+
+#[test]
+fn pad_changes_only_player_steering_and_respects_bounds() {
+    let mut fast = Game::new(spec(Mode::Avoid), 9);
+    let mut regular = Game::new(spec(Mode::Avoid), 9);
+    let pad = PadInput {
+        left: true,
+        up: true,
+        boost: true,
+        ..PadInput::default()
+    };
+    for _ in 0..10 {
+        fast.step_with_pad(0.06, i32::MIN, 0, None, pad);
+        regular.step(0.06, 0, 0, None);
+    }
+    assert_eq!(fast.snapshot().player, Point { x: 45., y: 57. });
+    assert_eq!(fast.snapshot().time, regular.snapshot().time);
+    assert_eq!(fast.snapshot().objects, regular.snapshot().objects);
+    let mut taps = Game::new(spec(Mode::Tap), 9);
+    let start = taps.snapshot().player;
+    taps.step_with_pad(0.06, 0, 0, None, pad);
+    assert_eq!(taps.snapshot().player, start);
 }
 
 #[test]

@@ -25,7 +25,7 @@ function createWeft(base64) {
       const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0, portrait})
       return {
         snapshot: () => checked({op: 'snapshot', id}),
-        step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
+        step: (dt, dx, dy, touch, pad) => checked({op: 'step', id, dt, dx, dy, touch, pad}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         free: () => checked({op: 'free', id})
       }
