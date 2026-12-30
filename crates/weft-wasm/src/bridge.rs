@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
-use weft_spec::{GameSpec, Mode};
+use weft_engine::scene::{self, SceneGame};
+use weft_spec::{GameSpec, Mode, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -20,6 +21,12 @@ enum Request {
     Defaults,
     Validate {
         cfg: GameSpec,
+    },
+    ValidateScene {
+        cfg: SceneSpec,
+    },
+    NewScene {
+        cfg: SceneSpec,
     },
     Decode {
         text: String,
@@ -40,6 +47,14 @@ enum Request {
         dy: i32,
         touch: Option<Point>,
     },
+    PlatformStep {
+        id: u32,
+        dt: f64,
+        dx: i32,
+        jump: bool,
+        dx2: i32,
+        jump2: bool,
+    },
     Tap {
         id: u32,
         x: f64,
@@ -50,9 +65,23 @@ enum Request {
     },
 }
 
+enum Session {
+    Classic(Box<Game>),
+    Scene(SceneGame),
+}
+
+impl Session {
+    fn snapshot(&self) -> Reply {
+        match self {
+            Self::Classic(game) => encode(game.snapshot()),
+            Self::Scene(game) => encode(game.snapshot()),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Bridge {
-    games: BTreeMap<u32, Game>,
+    games: BTreeMap<u32, Session>,
     serial: u32,
 }
 
@@ -74,10 +103,16 @@ impl Bridge {
         result.unwrap_or_else(|error| json!({ "error": error }).to_string())
     }
 
-    fn game(&mut self, id: u32) -> Result<&mut Game, String> {
+    fn game(&mut self, id: u32) -> Result<&mut Session, String> {
         self.games
             .get_mut(&id)
             .ok_or_else(|| GAME_MISSING.to_owned())
+    }
+
+    fn insert(&mut self, session: Session) -> Reply {
+        self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+        self.games.insert(self.serial, session);
+        encode(json!({ "id": self.serial }))
     }
 
     fn handle(&mut self, req: Request) -> Reply {
@@ -87,17 +122,20 @@ impl Bridge {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))
             }
+            Request::ValidateScene { cfg } => {
+                scene::validate(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
             Request::NewGame { cfg, seed } => {
                 weft_rules::validate(&cfg)?;
-                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
-                self.games.insert(self.serial, Game::new(cfg, seed));
-                encode(json!({ "id": self.serial }))
+                self.insert(Session::Classic(Box::new(Game::new(cfg, seed))))
             }
-            Request::Snapshot { id } => encode(self.game(id)?.snapshot()),
+            Request::Snapshot { id } => self.game(id)?.snapshot(),
             Request::Step {
                 id,
                 dt,
@@ -106,13 +144,36 @@ impl Bridge {
                 touch,
             } => {
                 let game = self.game(id)?;
-                game.step(dt, dx, dy, touch.map(|p| (p.x, p.y)));
+                match game {
+                    Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
+                    Session::Scene(g) => g.step(dt),
+                }
+                game.snapshot()
+            }
+            Request::PlatformStep {
+                id,
+                dt,
+                dx,
+                jump,
+                dx2,
+                jump2,
+            } => {
+                let Session::Classic(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                if game.snapshot().stage.is_none() {
+                    return Err(INVALID_INPUT.into());
+                }
+                game.step_platform(dt, dx, jump, dx2, jump2);
                 encode(game.snapshot())
             }
             Request::Tap { id, x, y } => {
                 let game = self.game(id)?;
-                game.tap(x, y);
-                encode(game.snapshot())
+                match game {
+                    Session::Classic(g) => g.tap(x, y),
+                    Session::Scene(g) => g.tap(x, y),
+                }
+                game.snapshot()
             }
             Request::Free { id } => {
                 self.games.remove(&id);
@@ -155,6 +216,43 @@ mod tests {
         let stale = run(b, json!({"op":"snapshot","id":first}));
         assert_eq!(stale["error"], GAME_MISSING);
         assert_eq!(b.games.len(), 1);
+    }
+
+    #[test]
+    fn platform_input_is_atomic_and_does_not_advance_old_sessions() {
+        let b = &mut Bridge::default();
+        let old = run(
+            b,
+            json!({"op":"newGame","cfg":GameSpec::default(),"seed":5}),
+        );
+        let mut input = json!({
+            "op":"platformStep","id":old["id"],"dt":0.04,
+            "dx":1,"jump":true,"dx2":-1,"jump2":true
+        });
+        assert_eq!(run(b, input.clone())["error"], INVALID_INPUT);
+        let classic = run(b, json!({"op":"snapshot","id":old["id"]}));
+        assert!(classic.get("stage").is_none());
+        assert_eq!(classic["time"], 0.);
+
+        let cfg = GameSpec {
+            mode: Mode::Duo,
+            target: 3,
+            ..GameSpec::default()
+        };
+        let duo = run(b, json!({"op":"newGame","cfg":cfg,"seed":1}));
+        input["id"] = duo["id"].clone();
+        let mut invalid = input.clone();
+        invalid["jump2"] = json!(1);
+        assert_eq!(run(b, invalid)["error"], INVALID_INPUT);
+        let frame = run(b, input.clone());
+        assert_eq!(frame["time"], 0.04);
+        let players = &frame["stage"]["actors"];
+        assert_eq!(players.as_array().unwrap().len(), 2);
+        for actor in players.as_array().unwrap() {
+            assert!(actor["vy"].as_f64().unwrap() < 0.);
+        }
+        run(b, json!({"op":"free","id":duo["id"]}));
+        assert_eq!(run(b, input)["error"], GAME_MISSING);
     }
 
     #[test]

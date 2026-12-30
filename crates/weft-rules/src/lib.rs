@@ -1,5 +1,7 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
+mod coverage;
 mod numbers;
+mod platform;
 mod text;
 
 use weft_spec::{GameSpec, Item, Mode, Theme};
@@ -13,33 +15,60 @@ const UNSUPPORTED: &str =
 /// A template selector can override the mode, but it cannot make an empty
 /// description count as a recognized edit.
 pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSpec, String> {
-    let q = text::normalize(text);
+    let folded = text::fold(text);
+    let q = text::normalize(&folded);
     let mut next = *old;
     let mut recognized = false;
     if let Some(theme) = theme(&q) {
         next.theme = theme;
         recognized = true;
     }
-    if let Some(item) = item(&q) {
+    if let Some(item) = items(&q).next() {
         next.item = item;
         recognized = true;
     }
-    let requested = mode(&q);
+    let platform_mode = platform::intent(&q);
+    let requested = platform_mode.or_else(|| {
+        // An edit such as “收集三封信” changes the jump collectible.
+        // Explicit flight and tap requests can still leave platform mode.
+        mode(&q).filter(|m| {
+            !(old.mode == Mode::Jump
+                && *m == Mode::Collect
+                && !contains(&q, &["飞行", "飞机", "collect"]))
+        })
+    });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
+    coverage::check(&folded, next.mode)?;
+    if next.mode.is_platform() || platform_mode.is_some() {
+        platform::check(&q, next.mode, platform_mode)?;
+    } else if contains(&q, &["闯关", "关卡", "关数"]) {
+        return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
+    }
     if let Some(speed) = speed(&q, old.speed) {
         next.speed = speed;
         recognized = true;
     }
-    recognized |= numbers::apply(&q, &mut next);
+    recognized |= numbers::apply(&q, old.mode, &mut next)?;
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&q) {
+    if unsupported(&folded) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
     Ok(next)
+}
+
+// This limit is used both to validate explicit goals and to select a playable
+// starting quantity when the previous target measured stages instead.
+fn collection_cap(mode: Mode, time: i32) -> i32 {
+    let available = time.clamp(10, 120) - 3;
+    match mode {
+        Mode::Tap => available * 13 / 10,
+        Mode::Collect => available * 3 / 4,
+        _ => 50,
+    }
 }
 
 /// Check the draft before play and publication. Survival has no collection
@@ -54,14 +83,16 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
     }
-    let cap = match c.mode {
-        Mode::Avoid => return Ok(()),
-        Mode::Tap => (c.time - 3) * 13 / 10,
-        Mode::Collect => (c.time - 3) * 3 / 4,
-    };
+    if c.mode == Mode::Avoid {
+        return Ok(());
+    }
+    if c.mode.is_platform() {
+        return platform::validate(c);
+    }
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
     }
+    let cap = collection_cap(c.mode, c.time);
     if c.target > cap {
         return Err(format!("时间太短。请增加时长，或将目标降至 {cap} 个以内。"));
     }
@@ -94,25 +125,22 @@ fn theme(q: &str) -> Option<Theme> {
         &["森林", "树林", "林间", "丛林", "草地", "萤火", "forest"],
     ) {
         Some(Theme::Wood)
-    } else if contains(q, &["云", "天空", "天际", "飞岛", "灯塔", "白天", "sky"]) {
+    } else if contains(q, &["云", "天空", "天际", "飞岛", "白天", "sky"]) {
         Some(Theme::Sky)
     } else {
         None
     }
 }
 
-fn item(q: &str) -> Option<Item> {
-    if contains(q, &["萤火", "萤光"]) {
-        Some(Item::Light)
-    } else if contains(q, &["钻石", "宝石", "水晶"]) {
-        Some(Item::Gem)
-    } else if contains(q, &["信封", "封信", "邮件", "信件"]) {
-        Some(Item::Mail)
-    } else if contains(q, &["星", "star"]) {
-        Some(Item::Star)
-    } else {
-        None
-    }
+fn items(q: &str) -> impl Iterator<Item = Item> + '_ {
+    [
+        (Item::Light, &["萤火", "萤光"][..]),
+        (Item::Gem, &["钻石", "宝石", "水晶"]),
+        (Item::Mail, &["信封", "封信", "邮件", "信件"]),
+        (Item::Star, &["星", "star"]),
+    ]
+    .into_iter()
+    .filter_map(move |(kind, words)| contains(q, words).then_some(kind))
 }
 
 fn mode(q: &str) -> Option<Mode> {
@@ -182,9 +210,6 @@ fn unsupported(q: &str) -> bool {
             "角色扮演",
             "益智",
             "消除",
-            "跳跃",
-            "跳台",
-            "闯关",
             "太空",
             "赛车",
             "对战",
@@ -198,7 +223,6 @@ fn unsupported(q: &str) -> bool {
             "小猫",
             "小狗",
             "皮肤",
-            "关卡",
             "boss",
             "鼠标速度",
             "无敌",

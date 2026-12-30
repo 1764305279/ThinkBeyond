@@ -1,0 +1,256 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const {pathToFileURL} = require('node:url')
+const assert = require('node:assert/strict')
+const {test} = require('node:test')
+const launch = require('./browser.cjs')
+
+const index = path.resolve(__dirname, '../desktop/src-tauri/dist/index.html')
+const url = pathToFileURL(index).href
+const pick = action => '[data-a="' + action + '"]'
+
+test('Windows icon has valid small and large PNG frames', async()=>{
+  const sharp=require('sharp')
+  const ico=fs.readFileSync(path.resolve(__dirname,'../desktop/src-tauri/icons/icon.ico'))
+  const sizes=[16,24,32,48,64,128,256]
+  assert.equal(ico.readUInt16LE(4),sizes.length)
+  for(const [i,size] of sizes.entries()){
+    const entry=6+16*i,start=ico.readUInt32LE(entry+12),length=ico.readUInt32LE(entry+8)
+    const png=ico.subarray(start,start+length)
+    const image=await sharp(png).metadata()
+    assert.deepEqual([image.format,image.width,image.height],['png',size,size])
+    const original=await sharp(path.resolve(__dirname,'art/ThinkBeyond.svg')).resize(size).png().toBuffer()
+    assert.ok(png.equals(original))
+  }
+})
+
+test('desktop and offline editors have identical embedded content', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
+  assert.ok(fs.readFileSync(index).equals(html))
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../desktop/src-tauri/tauri.conf.json')))
+  assert.equal(config.app.withGlobalTauri, true)
+  assert.equal(config.build.frontendDist, 'dist')
+})
+
+test('legacy v1 projects reopen independently and acquire a default design for every version', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({offline:true})
+  page.setDefaultTimeout(5000)
+  const cfg = {theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:1,item:'light'}
+  const legacy = {
+    format:'ThinkBeyond',version:1,title:'旧版森林',
+    line:[{id:'sample-source',title:'原作',author:'虚构作者',v:2}],
+    versions:[{...cfg,target:8},cfg]
+  }
+  await page.addInitScript(file => {
+    window.__TAURI__ = {core:{async invoke(command, args) {
+      if (command === 'open_project') return structuredClone(file)
+      if (command === 'save_project') {
+        window.saved = JSON.parse(args.data)
+        return true
+      }
+      throw new Error('unexpected file command')
+    }}}
+  }, legacy)
+  await page.goto(url)
+  const design = await page.evaluate(() => designDefaults)
+  await page.keyboard.press('Control+o')
+  const original = await page.evaluate(() => db.projects[0])
+  assert.deepEqual(original.versions.map(v => v.ui), [design,design])
+  await page.keyboard.press('Control+o')
+  await page.locator(pick('history')).click()
+  await page.click('[data-a="restore"][data-id="1"]')
+  await page.keyboard.press('Control+s')
+  const [copy,untouched] = await page.evaluate(() => db.projects)
+  assert.notEqual(copy.id, original.id)
+  assert.deepEqual(untouched, original)
+  assert.deepEqual(await page.evaluate(() => window.saved), {
+    ...legacy, versions:[cfg,...legacy.versions], designs:[design,design,design]
+  })
+})
+
+test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true})
+  page.setDefaultTimeout(5000)
+  await page.addInitScript(()=>{
+    window.__TAURI__={core:{async invoke(command,args){
+      if(command==='save_project'){window.saved=JSON.parse(args.data);return true}
+      if(command==='open_project')return structuredClone(window.saved)
+      throw new Error('unexpected file command')
+    }}}
+  })
+  await page.goto(url)
+  const press=action=>page.locator(pick(action)).first().click()
+  await page.click('[data-a=play][data-id=duo]')
+  await press('remix')
+  await page.click('#fork button[type=submit]')
+  for(const prompt of ['只玩一关','换成横版跳跃，闯两关','改成躲机关','集齐三把钥匙开门']){
+    await page.fill('#say',prompt)
+    await press('send')
+  }
+  await page.keyboard.press('Control+s')
+  const saved=await page.evaluate(()=>window.saved)
+  assert.deepEqual(saved.versions.map(v=>[v.mode,v.target??null]),
+    [['scene',null],['traps',2],['jump',2],['duo',1],['duo',3]])
+  assert.deepEqual(saved.line,[{id:'duo',title:'双灯渡桥',author:'思无界',v:1}])
+  assert.equal(saved.designs[4].skin,'pixel')
+  assert.ok(!JSON.stringify(saved).includes('只玩一关'))
+  await page.keyboard.press('Control+o')
+  await press('history')
+  await page.click('[data-a=restore][data-id="3"]')
+  assert.deepEqual(await page.evaluate(()=>newest(project())),saved.versions[3])
+  assert.deepEqual(await page.evaluate(()=>project().line),saved.line)
+  assert.equal(await page.locator('[data-control]').count(),6)
+  await press('run')
+  await page.waitForSelector('#board[data-state=run]')
+  await page.keyboard.press('w')
+  await page.waitForFunction(()=>playtested.has(project().versions[0]))
+  assert.equal(await page.innerText('#score'),'第 1/1 关')
+  assert.deepEqual(await page.evaluate(()=>db.projects[1].versions.map(v=>v.cfg)),saved.versions)
+  assert.deepEqual(await page.evaluate(()=>window.saved),saved)
+})
+
+test('mixed scene and classic revisions reopen as an editable independent desktop project', async t => {
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true})
+  page.setDefaultTimeout(5000)
+  await page.addInitScript(()=>{
+    window.__TAURI__={core:{async invoke(command,args){
+      if(command==='save_project'){window.saved=JSON.parse(args.data);return true}
+      if(command==='open_project')return structuredClone(window.saved)
+      throw new Error('unexpected file command')
+    }}}
+  })
+  await page.goto(url)
+  const press=action=>page.locator(pick(action)).first().click()
+  await page.fill('#idea','30秒内点击12只萤火虫')
+  await press('create')
+  await page.fill('#say','点亮两座灯塔后出现救援船')
+  await press('send')
+  await press('sceneEdit')
+  await page.fill('#sceneEditor [name=x]','303')
+  await page.click('#sceneEditor [type=submit]')
+  await page.keyboard.press('Control+s')
+  const saved=await page.evaluate(()=>window.saved)
+  assert.deepEqual(saved.versions.map(v=>v.mode),['scene','scene','tap'])
+  assert.equal(saved.versions[0].entities[0].x,303)
+  assert.equal(saved.versions[1].entities[0].x,238)
+  assert.ok(!JSON.stringify(saved).includes('点亮两座灯塔'))
+  await page.keyboard.press('Control+o')
+  assert.deepEqual(await page.evaluate(()=>project().versions.map(v=>v.cfg)),saved.versions)
+  await press('publish')
+  await page.waitForSelector('[data-a=tryRevision]')
+  await press('cancel')
+  await press('history')
+  await page.click('[data-a=restore][data-id="2"]')
+  await page.waitForSelector('[data-a=params]')
+  assert.deepEqual(await page.evaluate(()=>newest(project())),saved.versions[2])
+  assert.deepEqual(await page.evaluate(()=>db.projects[1].versions.map(v=>v.cfg)),saved.versions)
+  assert.deepEqual(await page.evaluate(()=>window.saved),saved)
+})
+
+test('offline project picker, independent histories, cancellation and browser isolation', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const ctx = await browser.newContext({viewport:{width:1024,height:700},offline:true})
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', err => errors.push(err.name))
+  const press = action => page.locator(pick(action)).first().click()
+  const projects = () => page.evaluate(() => db.projects)
+  await page.goto(url)
+  assert.equal(await page.locator(pick('openProject')).count(), 0)
+  await page.addInitScript(() => {
+    window.saved = null
+    window.calls = []
+    window.__TAURI__ = {core:{async invoke(command, args) {
+      window.calls.push(command)
+      if (window.cancelPicker) return null
+      if (window.failPicker) throw '测试文件格式有误'
+      if (command === 'save_project') {
+        window.saved = JSON.parse(args.data)
+        return true
+      }
+      if (command === 'open_project') return structuredClone(window.saved)
+      throw new Error('unexpected file command')
+    }}}
+  })
+  await page.reload()
+  await page.locator(pick('openProject')).waitFor()
+  await page.click('[data-a="play"][data-id="wood"]')
+  await press('exitGame')
+  await press('remix')
+  await page.locator('#fork button[type=submit]').click()
+  const prompt = '把数量改成 8 只萤火虫。'
+  await page.fill('#say', prompt)
+  await press('send')
+  await press('design')
+  await page.locator('#design input[name="tone"][value="blue"]').evaluate(input => input.click())
+  await page.locator('#design').evaluate(form => form.requestSubmit())
+  await press('rename')
+  await page.fill('#rename input', '测试森林 · 这是一份有很长标题的二创工程')
+  await page.locator('#rename .btn').click()
+  const [original] = await projects()
+  assert.deepEqual(original.versions.map(v => v.cfg.target), [8,8,12])
+  assert.equal(original.versions[0].ui.tone, 'blue')
+  assert.equal(original.line.length, 1)
+  assert.equal(await page.evaluate(() => document.querySelector('.studio header .bar').scrollWidth <= innerWidth), true)
+  await page.keyboard.press('Control+s')
+  const file = await page.evaluate(() => window.saved)
+  assert.deepEqual(file, {
+    format:'ThinkBeyond',version:1,title:original.title,line:original.line,
+    versions:original.versions.map(v => v.cfg),
+    designs:original.versions.map(v => v.ui)
+  })
+  assert.equal(JSON.stringify(file).includes(prompt), false)
+  await page.evaluate(() => {window.cancelPicker = true})
+  await press('openProject')
+  await press('saveProject')
+  assert.deepEqual(await projects(), [original])
+  await page.evaluate(() => {window.cancelPicker = false; window.failPicker = true})
+  await press('openProject')
+  assert.match(await page.locator('#notice').innerText(), /格式有误/)
+  assert.deepEqual(await projects(), [original])
+  await page.evaluate(() => {window.failPicker = false})
+  await page.keyboard.press('Control+o')
+  const [reopened, untouched] = await projects()
+  assert.equal(reopened.title, original.title)
+  assert.notEqual(reopened.id, original.id)
+  assert.deepEqual(reopened.line, original.line)
+  assert.deepEqual(reopened.versions.map(v => v.cfg), file.versions)
+  assert.deepEqual(reopened.versions.map(v => v.ui), file.designs)
+  assert.deepEqual(untouched, original)
+  await press('history')
+  await page.keyboard.press('Control+o')
+  assert.equal((await projects()).length, 2)
+  await page.click('[data-a="restore"][data-id="2"]')
+  await press('saveProject')
+  assert.deepEqual(await page.evaluate(() => window.saved.versions.map(c => c.target)), [12,8,8,12])
+  assert.deepEqual(await page.evaluate(() => window.saved.designs[0]), file.designs[2])
+  assert.deepEqual((await projects())[1], original)
+  await press('run')
+  await page.waitForSelector('#board[data-state=run]')
+  const surface=await page.locator('#surface').boundingBox()
+  await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
+  assert.equal(await page.innerText('#score'),'1 / 12')
+  await press('pause')
+  await press('exitGame')
+  await press('publish')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  const [download] = await Promise.all([page.waitForEvent('download'), press('export')])
+  const exported = (await download.path()) + '.html'
+  await download.saveAs(exported)
+  t.after(() => fs.rmSync(exported, {force:true}))
+  assert.equal(fs.readFileSync(exported,'utf8').includes(prompt), false)
+  await page.goto(pathToFileURL(exported).href)
+  await page.locator('.gameGrid').waitFor()
+  assert.equal(await page.locator(pick('openProject')).count(), 0)
+  assert.deepEqual(errors, [])
+})
