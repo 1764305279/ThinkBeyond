@@ -160,3 +160,63 @@ test('offline project picker, independent histories, cancellation and browser is
   assert.equal(await page.locator(pick('openProject')).count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('only desktop subscribes, shows update details and preserves edits across background checks',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true,viewport:{width:1024,height:700}})
+  page.setDefaultTimeout(15000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(url)
+  assert.equal(await page.locator(pick('updates')).count(),0)
+  await page.addInitScript(()=>{
+    window.calls=[]
+    window.subscriptions=0
+    window.initial={phase:'current',version:'0.2.1',current:'main-111111111111',latest:'main-111111111111'}
+    window.__TAURI__={
+      event:{async listen(event,cb){
+        if(event!=='update-status')throw Error('wrong event')
+        window.subscriptions++
+        window.notify=changes=>cb({payload:{...window.initial,...changes}})
+      }},
+      core:{async invoke(name,args){
+        window.calls.push([name,args])
+        if(name==='open_release_page')return
+        if(name!=='update_status')throw Error('unexpected command')
+        return {...window.initial,phase:args.refresh?'checking':'current'}
+      }}
+    }
+  })
+  await page.reload()
+  const press=action=>page.locator(pick(action)).first().click()
+  const available={phase:'available',latest:'main-222222222222'}
+  await page.fill('#idea','森林里找到 12 只萤火虫')
+  await page.evaluate(change=>window.notify(change),available)
+  assert.equal(await page.locator(pick('updates')).innerText(),'有新版本')
+  assert.equal(await page.locator('#idea').inputValue(),'森林里找到 12 只萤火虫')
+  assert.equal(await page.locator('dialog[open]').count(),0)
+  await press('updates')
+  const info=page.locator('#updateInfo')
+  assert.match(await info.innerText(),/每 10 分钟/)
+  assert.match(await info.innerText(),/main-222222222222/)
+  await press('refreshUpdate')
+  assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
+  for(const [phase,pattern] of [['missingClient',/未找到/],['pending',/尚未就绪/],['unreachable',/网络/],['current',/已是最新/],['local',/本地构建/]]){
+    await page.evaluate(phase=>window.notify({phase}),phase)
+    assert.match(await info.innerText(),pattern)
+  }
+  await press('releasePage')
+  assert.deepEqual(await page.evaluate(()=>window.calls),[
+    ['update_status',{refresh:false}],['update_status',{refresh:true}],['open_release_page',undefined]
+  ])
+  await press('cancel')
+  await press('create')
+  await page.locator(pick('history')).waitFor()
+  await page.fill('#say','保留未提交的编辑')
+  await page.evaluate(change=>window.notify(change),available)
+  assert.equal(await page.locator('#say').inputValue(),'保留未提交的编辑')
+  assert.equal(await page.evaluate(()=>window.subscriptions),1)
+  assert.ok(await page.evaluate(()=>document.querySelector('.studio header .bar').scrollWidth<=innerWidth))
+  assert.deepEqual(errors,[])
+})

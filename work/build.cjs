@@ -27,7 +27,7 @@ function build(wasm) {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...['core.js', 'game.js', 'app.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['core.js', 'game.js', 'app.js', 'desktop.js', 'updates.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css'))

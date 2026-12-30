@@ -4,7 +4,7 @@
 
 用中文描述一局游戏，在电脑上改规则、试玩，再把一个 HTML 文件发给朋友。朋友可以在手机浏览器里玩，也可以在你允许时从这个版本继续创作。基础玩法离线可用，无需账号或模型服务。
 
-**[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
+**[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟检查一次更新，需要已授权的 GitHub CLI 或 Git，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
 ## 项目进度
 
