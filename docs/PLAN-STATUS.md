@@ -17,8 +17,11 @@
 
 ## 尚在规划的创作流程
 
+新增计划列在下表，实施状态与上方历史核对结果分开记录。
+
 | 计划 | 下一项可独立验收的工作 |
 | --- | --- |
+| [默认只开发手机端，发布时按需适配 PC](AI-ENGINE-PLAN.md#手机端开发与-pc-端发布)（待实施） | 先补新旧发布快照和显式平台要求的测试。用森林寻宝验证未勾选时不生成键位，再用横版闯关验证勾选、试按、取消、双端发布和二创隔离。 |
 | [创作台改进](https://github.com/1764305279/ThinkBeyond/blob/docs/studio-ui-plan/docs/STUDIO-UI-PLAN.md) `b25eb40` | 先验证切面板保留输入、工具打开后可暂停续玩、停止后无残留实例。再做常驻试玩控制、属性编辑、视口选取和跨端验收。 |
 | [引导式创作](https://github.com/1764305279/ThinkBeyond/blob/docs/guided-creation/docs/GUIDED-CREATION-PLAN.md) `f4affa8` | 为「森林」和「森林，45 秒」加 Rust 对照测试。区分用户明确指定和系统推荐，随后接入 WASM、问题卡和确认后创建草稿。 |
 
