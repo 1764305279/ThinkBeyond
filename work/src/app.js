@@ -46,12 +46,50 @@ function home(){
  <main class="wrap hero"><div class="composeArea">
  <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
  <h1>思无界，造万物</h1>
- <div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
+ <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
+ <div class="composeTools">
+ <label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label>
  ${modelBar('home')}
- <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
- <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}</div><div class="error" id="err" role="alert"></div></div>
+ ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
+ <span class="generationState" role="status"></span></div>
+ <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(seeds)}</section>${minor()}`
+}
+// Both adapters use the same picker. The offline adapter supplies no catalog.
+function homeModelPicker(infoAction,current,balance){
+ const local={id:'',name:'本地规则',description:'免费离线创作，无需登录'}
+ const selected=current||local
+ const price=m=>m===local?'免费':m.price+' 积分/次'
+ const status=!cloud?'本机离线':!cloud.online?'服务暂停':cloud.user?`可用 ${balance} 积分`:cloud.demo?'模拟体验':'云端需登录'
+ const hint=current?(!cloud.user?'登录使用':balance<current.price?'积分不足':''):''
+ const models=cloud?.models||[]
+ const option=m=>{
+  const active=m===selected
+  const reason=m===local?'':!cloud.online?'服务暂停':!m.ready?'待配置':''
+  const detail=[m.provider,m.description].filter(Boolean).join(' · ')
+  return `<button type="button" role="menuitemradio" tabindex="-1" data-model="${esc(m.id)}" aria-checked="${active}" ${reason?'disabled':''}>
+   <span class="modelIcon">${icon(m===local?'monitor':'star',18)}</span>
+   <span class="modelInfo"><strong>${esc(m.name)}</strong><small>${esc(detail)}</small></span>
+   <span class="modelCost">${price(m)}${reason?`<small>${reason}</small>`:''}</span>
+   ${active?icon('check',16):''}</button>`
+ }
+ return `<div class="modelBar home">
+  <button type="button" class="modelTrigger" aria-haspopup="menu" aria-controls="homeModels" aria-expanded="false"
+   aria-label="选择创作模型，当前${esc(selected.name)}，${price(selected)}${hint?'，'+hint:''}" title="${esc(selected.name)}">
+   ${icon(current?'star':'monitor',17)}<span class="modelName">${esc(selected.name)}</span>
+   <span class="modelNote">${price(selected)}</span>${icon('down',14)}</button>
+  ${hint?btn('account',hint,'modelAccount'):''}
+  <div class="modelPopup" hidden>
+   <div class="modelHeading"><b>选择创作模型</b><span>${status}</span></div>
+   ${models.length>5?'<input type="search" aria-label="搜索模型" placeholder="搜索模型或提供方" autocomplete="off"><span class="noModels" role="status">没有匹配的模型</span>':''}
+   <div id="homeModels" role="menu" aria-label="创作模型">
+    ${option(local)}${models.map(option).join('')}
+    <button type="button" data-a="${infoAction}" class="modelGuide" role="menuitem" tabindex="-1">
+     ${icon('help',16)}${cloud?'模型与计费说明':'选择云端模型'}${icon('right',14)}</button>
+   </div>
+  </div>
+ </div>`
 }
 function results(){
  const arr=showList().filter(r=>(filter==='all'||filter===r.cfg.mode||filter==='remix'&&r.allow||filter==='branch'&&r.line.length)&&(r.title+r.author+r.intro+themes[r.cfg.theme]).toLowerCase().includes(search.trim().toLowerCase()))

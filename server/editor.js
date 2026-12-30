@@ -40,6 +40,7 @@ function accountTools() {
 }
 function modelBar(place) {
  const m=activeModel()
+ if(place==='home')return homeModelPicker('modelsInfo',m,available())
  const options=(cloud?.models||[]).map(row=>{
   const disabled=!row.ready||!cloud.online
   return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
@@ -150,6 +151,11 @@ async function accountPage(type='history',page=1) {
  }catch(e){toast(e.message)}
 }
 const serviceActions={
+ chooseModel(id){
+  if(id&&(!cloud?.online||!cloud.models.some(m=>String(m.id)===id&&m.ready)))return
+  selectedModel=id
+  refreshBars()
+ },
  modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
  historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
  async logout(){

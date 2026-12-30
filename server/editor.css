@@ -1,5 +1,4 @@
 .modelBar{min-width:0;font-size:12px;color:#acb8d5}
-.modelBar.home{margin:0 0 10px;padding-bottom:11px;border-bottom:1px solid #a4b9f221}
 .modelBar.editor{flex:auto}
 .modelBar.remix{padding:8px 0 0}
 .modelLine,.modelPick,.accountBtn,.accountLinks{display:flex;align-items:center;gap:8px;min-width:0}
@@ -10,7 +9,7 @@
 .modelPick svg{position:absolute;left:8px;pointer-events:none;color:var(--accent)}
 .modelPick svg:last-child{left:auto;right:7px}
 .modelHint{color:#bdc9ea;flex-shrink:0;font-size:12px}
-.modelNote,.generationState:not(:empty){display:block;padding:6px 0 1px;overflow-wrap:anywhere}
+.modelBar:not(.home) .modelNote,.generationState:not(:empty){display:block;padding:6px 0 1px;overflow-wrap:anywhere}
 .modelNote b{color:#ffbaae}
 .generationState{color:#94edce}
 .say .row{margin-top:5px;align-items:flex-start;gap:9px}
@@ -29,6 +28,6 @@
 dialog a.btn{text-decoration:none}
 #accountForm .btn+.btn{margin-top:10px}
 @media(max-width:1100px){.adminLink{display:none}}
-@media(max-width:760px){.accountBtn{font-size:12px;padding:5px 8px}.accountBtn .avatar{width:19px}.modelBar.home{margin-bottom:8px;padding-bottom:8px}.say .modelLine{flex-wrap:nowrap}.modelPick select{font-size:12px}}
+@media(max-width:760px){.accountBtn{font-size:12px;padding:5px 8px}.accountBtn .avatar{width:19px}.say .modelLine{flex-wrap:nowrap}.modelPick select{font-size:12px}}
 @media(max-width:540px){.accountBtn:has(svg) span{display:none}.accountBtn:has(svg){padding:2px}.accountBtn .avatar{width:25px}}
 @media(max-width:380px){.modelHint{font-size:11px}.accountBtn{font-size:11px;padding:4px 6px}.say .modelLine{flex-wrap:wrap}}

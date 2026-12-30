@@ -114,13 +114,68 @@ const actions={
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
  cancel(){$('#dialog').close()}
 }
+function positionModels(){
+ const popup=$('.modelPopup:not([hidden])')
+ if(!popup)return
+ const {top,bottom}=popup.parentElement.getBoundingClientRect()
+ const above=top-20,below=innerHeight-bottom-20
+ popup.classList.toggle('above',below<Math.min(360,popup.scrollHeight)&&above>below)
+ popup.style.maxHeight=Math.max(120,Math.min(420,popup.classList.contains('above')?above:below))+'px'
+}
+function toggleModels(open,restore=false){
+ const popup=$('.modelPopup'),trigger=$('.modelTrigger')
+ if(!popup)return
+ popup.hidden=!open
+ trigger.setAttribute('aria-expanded',String(open))
+ if(open){
+  const search=popup.querySelector('input')
+  if(search)search.value=''
+  for(const item of $$('[data-model]'))item.hidden=false
+  positionModels()
+  const initial=search||popup.querySelector('[aria-checked=true]')
+  initial.focus()
+ }else if(restore)trigger.focus()
+}
+window.addEventListener('resize',positionModels)
+for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+ if(!e.target.closest('.modelBar.home')&&$('.modelPopup:not([hidden])'))toggleModels(false)
+})
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||!e.target.closest('.modelBar.home'))return
+ const open=$('.modelTrigger').getAttribute('aria-expanded')==='true'
+ if(e.key==='Escape'&&open){e.preventDefault();toggleModels(false,true);return}
+ const input=e.target.matches('input')
+ if(!['ArrowDown','ArrowUp'].includes(e.key)&&(input||!open||!['Home','End'].includes(e.key)))return
+ e.preventDefault()
+ if(!open){toggleModels(true);return}
+ const items=$$('#homeModels button:not(:disabled):not([hidden])')
+ const i=items.indexOf(e.target)
+ if(i===0&&e.key==='ArrowUp'&&$('.modelPopup input'))return $('.modelPopup input').focus()
+ const next={Home:0,End:-1,ArrowUp:i<1?-1:i-1,ArrowDown:(i+1)%items.length}
+ items.at(next[e.key]).focus()
+})
 document.addEventListener('click',e=>{
  if(generating)return
+ if(e.target.closest('.modelTrigger'))return toggleModels($('.modelPopup').hidden)
+ const item=e.target.closest('#homeModels button')
+ if(item){
+  toggleModels(false,true)
+  if(item.hasAttribute('data-model')){
+   serviceActions.chooseModel?.(item.dataset.model)
+   $('.modelTrigger').focus()
+   return
+  }
+ }
  const b=e.target.closest('[data-a]')
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
 document.addEventListener('input',e=>{
+ if(e.target.matches('.modelPopup input')){
+  const q=e.target.value.trim().toLowerCase()
+  for(const item of $$('[data-model]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
+  positionModels()
+ }
  if(e.target.id==='search'){search=e.target.value;$('#results').innerHTML=results()}
  if(e.target.id==='say')game?.blur()
  if(e.target.form?.id==='design')previewDesign(e.target.form)
