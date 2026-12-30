@@ -82,6 +82,8 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
         let raw = &q[before.len()..q.len() - rest.len()];
         // Never allow a very large value to wrap back into the accepted range.
         let n = raw.parse::<i32>().unwrap_or(i32::MAX);
+        // Bind an explicit unit once. For example, “收集 30s” sets the timer
+        // and must not also use 30 as the target via the preceding verb.
         if starts(rest, &["关", "个关卡"]) || stage_label(before) {
             if !next.mode.is_platform() {
                 return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
@@ -103,16 +105,7 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
                 lives.increase |= ends(prefix, &["加", "额外给", "多给", "再给"]);
                 lives.decrease |= ends(prefix, &["减", "减少", "扣掉"]);
             }
-            continue;
-        } else if labelled(
-            before,
-            &["生命值", "生命", "血量", "命数"],
-            &["增加到", "调为", "为", "改成", "改为", "设为", "设成", "到"],
-        ) {
-            lives.label.get_or_insert(n);
-            continue;
-        }
-        if starts(rest, &["秒", "分钟"]) {
+        } else if starts(rest, &["秒", "分钟"]) {
             let delta = if rest.starts_with("分钟") {
                 n.saturating_mul(60)
             } else {
@@ -123,6 +116,16 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
         } else if seconds(rest) {
             time.explicit = Some(n);
+        } else if !next.mode.is_platform() && quantity(rest) {
+            let noun_mode = super::arcade_mode(q).unwrap_or(next.mode);
+            super::coverage::check_object(rest, noun_mode)?;
+            target.explicit = Some(n);
+        } else if labelled(
+            before,
+            &["生命值", "生命", "血量", "命数"],
+            &["增加到", "调为", "为", "改成", "改为", "设为", "设成", "到"],
+        ) {
+            lives.label.get_or_insert(n);
         } else if labelled(before, &["限时", "时间"], &["调为", "设为", "改为", "为"]) {
             time.label.get_or_insert(n);
         } else if next.mode.is_platform() {
@@ -137,8 +140,6 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             {
                 return Err(platform::FIXED_MAP.into());
             }
-        } else if quantity(rest) {
-            target.explicit = Some(n);
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
                 before,
@@ -146,6 +147,7 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
                 &["改为", "改成", "设为", "变成", "为"],
             )
         {
+            super::coverage::check_noun(rest, next.mode)?;
             target.label.get_or_insert(n);
         }
     }

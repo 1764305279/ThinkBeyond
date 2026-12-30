@@ -2,7 +2,11 @@
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
 mod levels;
+pub mod model;
 pub mod platform;
+pub mod render;
+pub mod scene;
+pub mod spatial;
 
 use platform::Stage;
 use serde::Serialize;

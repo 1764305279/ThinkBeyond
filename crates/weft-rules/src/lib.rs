@@ -1,6 +1,8 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
+mod coverage;
 mod numbers;
 mod platform;
+pub mod spatial;
 mod text;
 
 use weft_spec::{GameSpec, Item, Mode, Theme};
@@ -14,7 +16,8 @@ const UNSUPPORTED: &str =
 /// A template selector can override the mode, but it cannot make an empty
 /// description count as a recognized edit.
 pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSpec, String> {
-    let q = text::normalize(text);
+    let folded = text::fold(text);
+    let q = text::normalize(&folded);
     let mut next = *old;
     let mut recognized = false;
     if let Some(theme) = theme(&q) {
@@ -37,6 +40,7 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
+    coverage::check(&folded, next.mode)?;
     if next.mode.is_platform() || platform_mode.is_some() {
         if arcade_mode(&q).is_some() {
             return Err("请在横版闯关和街机游戏中选择一种玩法，整条要求未应用。".into());
@@ -53,7 +57,7 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&q, next.mode) {
+    if unsupported(&folded, next.mode) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
@@ -116,7 +120,7 @@ fn theme(q: &str) -> Option<Theme> {
         &["森林", "树林", "林间", "丛林", "草地", "萤火", "forest"],
     ) {
         Some(Theme::Wood)
-    } else if contains(q, &["云", "天空", "天际", "飞岛", "灯塔", "白天", "sky"]) {
+    } else if contains(q, &["云", "天空", "天际", "飞岛", "白天", "sky"]) {
         Some(Theme::Sky)
     } else {
         None

@@ -1,0 +1,405 @@
+'use strict'
+
+const $ = q => document.querySelector(q)
+const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const num = n => n == null ? '—' : n.toLocaleString('zh-CN')
+const date = t => new Date(t + 28800000).toISOString().slice(5,16).replace('T',' ')
+const when = t => new Date(t + 28800000).toISOString().slice(0,19).replace('T',' ')
+const paths = {
+  overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
+  models:'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  channels:'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4',
+  users:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12.5 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4a4 4 0 0 1 0 7.5m2 3a5 5 0 0 1 4 5V21',
+  jobs:'M4 6h3m4 0h10M4 12h3m4 0h10M4 18h3m4 0h10',
+  audit:'M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6M9 17h4',
+  ledger:'M3 8V6q0-2 2-2h13v4M4 8h17v13H5q-2 0-2-2V8zM21 12h-5q-3 2 0 5h5',
+  settings:'M3 6h10m4 0h4M3 12h4m4 0h10M3 18h11m4 0h3M13 4v4M7 10v4m7 2v4',
+  arrow:'M4 12h16m-6-6 6 6-6 6', right:'M9 6l6 6-6 6', back:'M15 6l-6 6 6 6',
+  logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5', close:'M6 6l12 12M18 6 6 18',
+  add:'M12 4v16M4 12h16',refresh:'M20 10a8 8 0 1 0-.5 6M20 4v6h-6',
+  success:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM8 12l3 3 5-6',
+  spark:'M11 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v5m-2.5-2.5h5',
+  link:'M14 3h7v7M21 3 10 14m0-10H4v16h16v-6', export:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  empty:'M3 5h7l2 3h9v12H3zM3 11h18', menu:'M4 6h16M4 12h16M4 18h16'
+}
+const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
+const titles = {overview:'运营概览',jobs:'生成记录',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
+const sub = {
+  overview:'按北京时间统计创作请求，渠道测试不计入概览。',
+  jobs:'查看每次生成的模型、计费结果与上游用量。',users:'管理创作者账号、访问状态与积分余额。',
+  models:'按成功生成次数计价。新价格仅对后续提交生效。',channels:'检查服务端配置和最近一次调用结果。',
+  ledger:'按入账时间排列，已预留的积分暂不计入流水。',audit:'查看管理员操作与账号创建记录。',settings:'配置新用户权益和全站生成限制。'
+}
+const kinds = {probe:'渠道测试',create:'新建',edit:'修改',remix:'二创',gift:'开户赠送',adjust:'人工调整',generate:'生成扣费'}
+const reasons = {format:'响应格式错误',network:'无法连接上游',upstream:'上游服务异常',timeout:'上游超时',limited:'上游繁忙',
+  unsupported:'超出支持范围',auth:'渠道授权失败',rules:'规则校验未通过',unchanged:'无有效改动',disabled:'账号已停用',interrupted:'任务中断',internal:'服务异常'}
+const pill = (label, cls='') => `<span class="pill ${cls}">${label}</span>`
+const status = s => s === 'success' ? pill('成功','ok') : s === 'pending' ? pill('生成中','wait') : pill('失败','bad')
+const btn = (action, label, id='', cls='text', disabled=false) => `<button type="button" data-do="${action}" data-id="${id}" class="${cls}" ${disabled?'disabled':''}>${label}</button>`
+const empty = (label='暂无记录') => `<div class="empty">${icon('empty',30)}${label}</div>`
+const input = (name,label,value='',attr='') => `<label>${label}<input name="${name}" value="${safe(value)}" ${attr}></label>`
+const number = (name,label,value,min,max) => input(name,label,value,`type="number" min="${min}" max="${max}" required step="1"`)
+const check = (name,label,value) => `<label class="check"><input name="${name}" type="checkbox" ${value?'checked':''}>${label}</label>`
+const select = (name,labels,val,aria) => `<select name="${name}" aria-label="${aria}">${Object.entries(labels).map(([k,v])=>`<option value="${safe(k)}" ${String(val)===k?'selected':''}>${safe(v)}</option>`).join('')}</select>`
+const loginFields = create => input('name','账号','','required minlength="2" maxlength="24" autocomplete="username"') +
+  input('password', create?'密码（至少 10 位）':'密码','',`type="password" required minlength="10" maxlength="128" autocomplete="${create?'new':'current'}-password"`)
+const warn = '<div class="warn" role="alert"></div>'
+const details = pairs => '<dl>'+pairs.map(([k,v])=>`<div><dt>${k}</dt><dd>${safe(v)}</dd></div>`).join('')+'</dl>'
+const el = $('#root'), dialog = $('#dialog')
+let info, page, data, query, period = 7, chart, ticket = 0, timer
+function toast(message) {
+  clearTimeout(timer)
+  $('#toast').textContent = message
+  timer = setTimeout(() => $('#toast').textContent = '', 3500)
+}
+async function api(path, body) {
+  const res = await fetch('/api/'+path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
+    .catch(()=>{throw new Error('无法连接服务，请检查网络后重试。')})
+  const json = await res.json()
+  if (!res.ok) {
+    if (res.status === 401 && page && path.startsWith('admin/')) {
+      info.user = null
+      gate()
+    }
+    throw new Error(json.error || '请求失败，请重试。')
+  }
+  return json
+}
+function gate() {
+  ticket++
+  page = null
+  dialog.close()
+  const setup = info.setup, denied = info.user && info.user.role !== 'admin'
+  const title = setup ? '初始化管理员' : denied ? '需要管理员权限' : '登录管理后台'
+  const message = setup ? '首次启动，请在本机设置管理员账号。完成后将关闭初始化入口。' :
+    denied ? '当前登录的是创作者账号。请退出后使用管理员账号登录。' :
+    info.demo ? '这是独立的本机演示。所有数据均为模拟，重启后重置，不产生真实费用。' : '使用管理员账号管理模型、账号与积分。'
+  el.innerHTML = `<div class="gate">${logo}<section class="panel"><h1>${title}</h1><p>${message}</p>
+    <form id="access">${denied || info.demo ? '' : loginFields(setup)}${warn}
+    <button class="btn primary">${denied?'退出当前账号':setup?'创建管理员':info.demo?'以演示管理员进入':'登录后台'}${icon('arrow',16)}</button></form>
+    </section><a href="/" class="return">返回创作台</a></div>`
+}
+const go = () => Object.hasOwn(titles,location.hash.slice(1)) ? location.hash.slice(1) : 'overview'
+function mount() {
+  if (info.user?.role !== 'admin') return gate()
+  const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
+  el.innerHTML = `<div class="frame">
+    <button class="shade" data-do="menu" aria-label="收起菜单"></button>
+    <aside>${logo}<nav>${group('运营中心',['overview','jobs'])}${group('模型服务',['models','channels'])}
+    ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings'])}</nav><div class="grow"></div>
+    <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
+    <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
+    <div><header><button class="menu" data-do="menu" aria-label="导航菜单">${icon('menu')}</button>
+    <span class="muted">管理后台</span>${icon('right',14)}<b id="crumb"></b><div class="grow"></div>
+    ${info.demo?pill('模拟环境','wait'):pill('正式环境','info')}<a class="text" href="/">创作台${icon('link',15)}</a></header>
+    <main></main></div></div>`
+  navigate()
+}
+function navigate() {
+  if (!$('.frame')) return
+  dialog.close()
+  $('.frame').classList.remove('open')
+  page = go()
+  query = {q:'',filter:'',days:'',page:1}
+  document.title = titles[page]+' · ThinkBeyond 管理后台'
+  $('#crumb').textContent = titles[page]
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page))
+  $('main').innerHTML = '<p role="status">正在读取…</p>'
+  scrollTo(0,0)
+  load()
+}
+async function load() {
+  const t = ++ticket
+  const main = $('main')
+  if (!main) return
+  main.setAttribute('aria-busy','true')
+  // The old rows remain visible until the response replaces them. Keep navigation available.
+  if (main.querySelector('#search')) {
+    main.querySelectorAll('button,input,select').forEach(control=>control.disabled=true)
+  }
+  try {
+    const fetchPage = k=>api('admin/'+k)
+    const result = page === 'overview' ? await Promise.all([fetchPage('overview?days='+period),fetchPage('jobs?size=6'),fetchPage('models'),fetchPage('settings')]) :
+      await fetchPage(page==='channels'?'models':page+'?'+new URLSearchParams(query))
+    if (t !== ticket || !page) return
+    data = result
+    let ops = ''
+    if (page==='overview') ops = `<div class="tabs">${[7,14,30].map(n=>btn('period','近 '+n+' 天',n,'tab'+(period===n?' active':''))).join('')}</div>`
+    if (page==='users') ops = btn('create-user',icon('add',16)+'创建账号','','btn primary')
+    if (page==='models') ops = btn('model',icon('add',16)+'新增模型','','btn primary')
+    if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
+    const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
+      <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
+    chart = null
+    main.innerHTML = title + ({overview, models, channels, settings}[page] || records)()
+    if (chart) draw()
+  } catch(e) {
+    if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
+  } finally {
+    if (t === ticket) main.removeAttribute('aria-busy')
+  }
+}
+function overview() {
+  const [{totals:m,users,trend,ranking},recent,catalog,settings] = data
+  const metric = (key,label,value,note,accent='#514ed5',wash='#eeefff') =>
+    `<div class="metric" style="--accent:${accent};--wash:${wash}"><div class="metricHead">${label}<span class="symbol">${icon(key,19)}</span></div><strong>${value}</strong><small>${note}</small></div>`
+  const complete = m.success + m.failed
+  const ready = catalog.models.some(m=>m.enabled && catalog.channels.find(c=>c.id===m.channel)?.ready)
+  chart = trend
+  return `${!settings.online || !ready ? `<div class="callout">${settings.online?'暂无可用的云端模型，请检查渠道配置和上架状态。':'云端生成已暂停，本地规则仍可使用。'}　<a class="text" href="${settings.online?'#channels':'#settings'}">前往设置 ${icon('arrow',15)}</a></div>`:''}
+  <div class="metrics">
+  ${metric('spark','生成请求',num(m.calls),`<b>${num(m.active)}</b> 个调用账号`)}
+  ${metric('success','生成成功率',complete?(m.success*100/complete).toFixed(1)+'%':'—',`<b>${num(m.success)} 成功</b> · ${num(m.failed)} 失败`,'#09816c','#e5f7f1')}
+  ${metric('ledger','消耗积分',num(m.points),`按成功任务结算`,'#b56918','#fff3e1')}
+  ${metric('users','账号总数',num(users.total),`期间新增 <b>+${num(users.fresh)}</b>`,'#3574d6','#eaf3ff')}
+  </div><div class="split">
+  <section class="panel"><div class="head"><h2>生成趋势</h2><div class="legend"><span><i></i>总请求</span><span><i class="teal"></i>成功</span></div></div>
+  <div class="plot"></div></section>
+  <section class="panel"><div class="head"><h2>模型调用排行</h2><a class="text" href="#models">管理${icon('right',14)}</a></div>
+  <div class="ranking">${ranking.length?ranking.map(r=>`<div class="rank"><div class="head"><span class="ellipsis">${safe(r.name)}</span><b>${num(r.calls)} 次　<small>${Math.round(r.calls*100/m.calls)}%</small></b></div><span class="track"><i style="width:${100*r.calls/m.calls}%"></i></span></div>`).join(''):empty('暂无模型用量')}</div>
+  <div class="spend"><div><small>输入 Token</small><b>${num(m.input)}</b></div><div><small>输出 Token</small><b>${num(m.output)}</b></div><div><small>平均耗时</small><b>${duration(m.duration)}</b></div></div></section>
+  </div><section class="panel"><div class="head"><h2>最近生成</h2><a class="text" href="#jobs">全部记录${icon('right',14)}</a></div>
+  ${table('jobs',recent.rows,true)}</section>`
+}
+function draw() {
+  const plot = $('.plot')
+  if (!plot || !chart) return
+  const w = plot.clientWidth, h = plot.clientHeight, top = 10, bottom = h-27
+  const max = Math.ceil(Math.max(4,...chart.map(r=>r.calls))/4)*4
+  const left = 15+String(max).length*7, dx = (w-left-18)/(chart.length-1)
+  const x = i => left+i*dx, y = n=>bottom-n/max*(bottom-top)
+  const poly = key=>chart.map((r,i)=>x(i)+','+y(r[key])).join(' ')
+  const every = Math.ceil(45/dx)
+  plot.innerHTML = `<svg role="img" aria-label="每日总请求和成功量" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="fog" x2="0" y2="1"><stop stop-color="#7871f6" stop-opacity=".2"/><stop offset="1" stop-color="#7871f6" stop-opacity=".01"/></linearGradient></defs>
+    ${[0,1,2,3,4].map(i=>`<text x="0" y="${y(i*max/4)+4}">${i*max/4}</text><path d="M${left} ${y(i*max/4)}H${w-12}" stroke="#e5eaf3" stroke-dasharray="4 4"/>`).join('')}
+    <polygon points="${left},${bottom} ${poly('calls')} ${x(chart.length-1)},${bottom}" fill="url(#fog)"/>
+    ${['calls','success'].map((k,j)=>`<polyline points="${poly(k)}" stroke="${j?'#1eaa95':'#5b57dc'}" stroke-width="${j?2:2.7}" fill="none" stroke-linejoin="round"/>`).join('')}
+    ${chart.map((r,i)=>`${i%every===0?`<text x="${x(i)}" y="${h-4}" text-anchor="middle">${date(r.date).slice(0,5).replace('-','/')}</text>`:''}
+    ${chart.length<15?`<circle cx="${x(i)}" cy="${y(r.calls)}" r="3" fill="#fff" stroke="#5b57dc" stroke-width="2"/>`:''}
+    <rect x="${x(i)-(i?dx/2:10)}" y="0" width="${i===0||i===chart.length-1?dx/2+10:dx}" height="${bottom}" data-day="${i}" fill="transparent"/>`).join('')}</svg><div id="tip" hidden></div>`
+  plot.onpointermove = e => {
+    const r = chart[e.target.dataset.day], tip = $('#tip')
+    tip.hidden = !r
+    if (!r) return
+    tip.innerHTML = `${date(r.date).slice(0,5)}<br>请求 ${r.calls} · 成功 ${r.success}<br>失败 ${r.failed} · ${r.points} 积分`
+    tip.style.left = Math.max(0,Math.min(w-tip.offsetWidth,x(+e.target.dataset.day)+10))+'px'
+  }
+  plot.onpointerleave = () => $('#tip').hidden = true
+}
+
+const duration = n => n == null ? '—' : (n/1000).toFixed(2)+' s'
+const charge = r => r.status==='pending' ? '预留 '+num(r.price) : r.status==='failed' ? '未扣费' : num(r.price)
+const delta = n => (n>0?'+':'')+num(n)
+const cellName = s => `<span title="${safe(s)}" class="ellipsis">${safe(s)}</span>`
+const columns = {
+  jobs:['任务号','账号','模型','类型','状态','积分','耗时','提交时间'],
+  users:['账号','角色','状态','可用积分','预留','调用次数','创建时间'],
+  ledger:['流水号','账号','类型','变动','入账后余额','备注','关联任务','操作人','时间'],
+  audit:['操作人','动作','变更内容','时间']
+}
+function cells(k,r) {
+  if (k==='jobs') return ['#'+r.id,r.username,r.name,kinds[r.kind],
+    {pending:'生成中',success:'成功',failed:'失败'}[r.status],charge(r),duration(r.duration),when(r.created)]
+  if (k==='users') return [r.name,r.role==='admin'?'管理员':'创作者',r.enabled?'正常':'停用',num(r.balance-r.held),num(r.held),num(r.calls),when(r.created)]
+  if (k==='ledger') return ['#'+r.id,r.username,kinds[r.kind],delta(r.delta),num(r.balance),r.note,r.job?'#'+r.job:'—',r.actor,when(r.created)]
+  return [r.actor,r.action,r.detail,when(r.created)]
+}
+function table(k, rows, compact=false) {
+  const heads = [...columns[k]]
+  if (['users','jobs'].includes(k)) heads.push('操作')
+  if (compact) heads.splice(3,1)
+  return `<div class="scroll"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r=>{
+      const values = cells(k,r).map(safe)
+      values[values.length-1] = date(r.created)
+      if (k==='jobs') {
+        values[1]=cellName(r.username)
+        values[2]=cellName(r.name)
+        values[4]=status(r.status)
+        values.push(btn('detail','详情',r.id))
+        if (compact) values.splice(3,1)
+      } else if (k==='users') {
+        values[0]=`<div class="flex"><span class="sqr">${safe(r.name[0])}</span><b>${cellName(r.name)}</b></div>`
+        values[2]=r.enabled?pill('正常','ok'):pill('停用','bad')
+        values.push(btn('adjust','调积分',r.id)+(r.role==='admin'?'':btn('status',r.enabled?'停用':'启用',r.id,r.enabled?'text red':'text')))
+      } else if (k==='ledger') values[3]=`<b class="${r.delta<0?'minus':'plus'}">${delta(r.delta)}</b>`
+      return `<tr>${values.map((v,i)=>`<td ${(k==='audit'&&i===2)||(k==='ledger'&&i===5)?'class="wrap"':''}>${v}</td>`).join('')}</tr>`
+    }).join('') || `<tr><td colspan="${heads.length}">${empty('没有符合条件的记录')}</td></tr>`}
+    </tbody></table></div>`
+}
+function records() {
+  const opts = {users:{'':'全部状态',1:'正常',0:'停用'},jobs:{'':'全部状态',success:'成功',failed:'失败',pending:'生成中'},ledger:{'':'全部类型',gift:'赠送',adjust:'调整',generate:'扣费'}}[page]
+  const placeholder = {users:'搜索账号',ledger:'账号、备注或任务号',audit:'操作人、动作或变更内容',jobs:'账号、模型或任务号'}[page]
+  const pages = Math.max(1,Math.ceil(data.total/data.size))
+  return `<section class="panel"><form class="tools" id="search">
+  <input type="search" name="q" value="${safe(query.q)}" aria-label="搜索" maxlength="80" placeholder="${placeholder}">
+  ${opts?select('filter',opts,query.filter,'筛选状态或类型'):''}
+  ${select('days',{'':'全部时间',1:'今天',7:'近 7 天',30:'近 30 天'},query.days,'时间范围')}
+  <button class="btn primary">查询</button>${btn('reset','重置')}</form>${table(page,data.rows)}
+  <div class="pager"><span>共 ${num(data.total)} 条</span><div class="flex">
+  ${btn('page','上一页',data.page-1,'btn',data.page<=1)}${data.page} / ${pages}${btn('page','下一页',data.page+1,'btn',data.page>=pages)}
+  </div></div></section>`
+}
+function models() {
+  return `<section class="panel"><div class="head"><h2>模型目录 <small>　${data.models.length} 个</small></h2><a class="text" href="#channels">检查渠道${icon('right',14)}</a></div>
+  <div class="scroll"><table><thead><tr><th>模型 / 上游 ID</th><th>算力渠道</th><th>单次价格</th><th>可用状态</th><th>操作</th></tr></thead>
+  <tbody>${data.models.map(m=>{
+    const c=data.channels.find(c=>c.id===m.channel)
+    return `<tr><td><b>${cellName(m.name)}</b><small>${cellName(m.upstream)}</small></td>
+    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分</td><td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill('缺少配置','wait')}</td>
+    <td>${btn('probe','测试',m.id,'text',!c.ready)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
+  }).join('')}</tbody></table></div></section>
+  <p style="margin:16px 2px">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
+}
+function channels() {
+  return `<div class="channels">${data.channels.map(c=>{
+    const rows = data.models.filter(m=>m.channel===c.id)
+    return `<section class="panel channel"><div class="head"><h2>${safe(c.name)}</h2>${c.ready?pill(info.demo?'模拟':'已配置','ok'):pill('待配置','wait')}</div>
+    <div><small>${info.demo?'模式':'服务端配置项'}</small><br><code>${safe(c.hint)}</code></div>
+    <div><small>最近调用</small><div class="flex">${c.last?status(c.last.status)+' '+date(c.last.created):'暂无调用'}</div></div>
+    <div class="foot">${rows.filter(m=>m.enabled).length} / ${rows.length} 已上架<div class="grow"></div><a href="#models" class="text">管理模型 ${icon('right',14)}</a></div>
+    </section>`
+  }).join('')}</div><div class="callout">${info.demo?'演示仅在本地解析中文规则，两个档位用于体验不同的扣费流程。正式服务支持 OpenAI、DeepSeek 和自定义兼容接口。':'在服务端配置对应的环境变量后重启服务。自定义渠道需提供完整的 HTTPS Chat Completions 地址。配置状态仅表示参数已设置，可到模型目录发起一次测试验证连通性。'}</div>`
+}
+function settings() {
+  return `<form class="settings panel" id="settings"><h2>创作服务</h2>
+  ${check('online','允许使用服务端模型',data.online)}
+  ${number('daily','每个账号每日最多调用次数（含失败，不含渠道测试）',data.daily,1,10000)}
+  <h2>注册与积分</h2>${check('registration','开放创作者注册',data.registration)}
+  ${number('gift','新注册账号赠送积分',data.gift,0,10000)}
+  <p class="callout">按北京时间每日零点重置次数。暂停后，已提交的生成任务继续结算。注册赠送只对新账号生效，开放注册前请评估赠送成本。</p>
+  ${warn}<button class="btn primary">保存设置</button></form>`
+}
+function csv() {
+  const quote = x => {
+    const s = String(x)
+    return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'
+  }
+  const text = [columns[page],...data.rows.map(r=>cells(page,r))].map(row=>row.map(quote).join(',')).join('\r\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/csv;charset=utf-8'}))
+  a.download = titles[page]+'-'+data.page+'.csv'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+
+function modal(title, content, label, submit, danger=false) {
+  dialog.innerHTML = `<div class="head"><h2 id="dialog-title">${safe(title)}</h2><button aria-label="关闭" data-do="close">${icon('close',20)}</button></div>
+    <form>${content}${warn}<div class="foot">${btn('close',label?'取消':'关闭','','btn')}
+    ${label?`<button class="btn ${danger?'danger':'primary'}">${label}</button>`:''}</div></form>`
+  dialog.showModal()
+  const form = dialog.querySelector('form')
+  form.onsubmit = e => {
+    e.preventDefault()
+    if (!submit) return
+    handle(form, async body=>{
+      const result = await submit(body)
+      dialog.close()
+      toast(result || '已保存')
+      await load()
+    })
+  }
+}
+async function handle(form, fn) {
+  if (form.inert) return
+  const body = Object.fromEntries(new FormData(form))
+  const error = form.querySelector('.warn')
+  if (error) error.textContent=''
+  form.inert = true
+  try { await fn(body) }
+  catch (e) {
+    if (error) error.textContent=e.message
+    else toast(e.message)
+  } finally {form.inert=false}
+}
+function modelEdit(m) {
+  const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':' · 待配置')]))
+  modal(m?'编辑模型':'新增模型',
+    input('name','用户看到的名称',m?.name,'required maxlength="32"')+
+    `<label>算力渠道${select('channel',items,m?.channel,'算力渠道')}</label>`+
+    input('upstream','上游模型 ID',m?.upstream,'required maxlength="100"')+
+    input('description','用途说明',m?.description,'maxlength="100"')+
+    number('price','成功一次消耗的积分（0 为免费）',m?.price ?? 1,0,100000)+
+    check('enabled','在创作台上架',m?.enabled),
+    '保存模型', async b => {
+      await api('admin/models',{id:m?.id,revision:m?.revision,...b,price:+b.price,enabled:!!b.enabled})
+    })
+}
+function detail(r) {
+  modal('生成详情 #'+r.id,details([
+    ['账号',r.username],['任务类型',kinds[r.kind]],['提交时间',when(r.created)],['模型',r.name],
+    ['渠道',r.channel],['上游模型',r.upstream],['下单单价',num(r.price)+' 积分'],
+    ['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
+    ['结果',r.status==='success'?'成功':r.status==='pending'?'生成中':reasons[r.reason]||'失败'],
+    ['耗时',duration(r.duration)],['输入 Token',num(r.input)],['输出 Token',num(r.output)]
+  ]))
+}
+const commands = {
+  refresh:load, close:()=>dialog.close(), menu:()=>$('.frame').classList.toggle('open'),
+  async logout(){info=await api('logout',{});gate()},
+  period(id){period=id;load()},page(id){query.page=id;load()},reset:navigate,csv,
+  detail(id){detail((page==='overview'?data[1]:data).rows.find(r=>r.id===id))},
+  model(id){modelEdit(data.models.find(m=>m.id===id))},
+  toggle(id) {
+    const row = data.models.find(m=>m.id===id)
+    const word = row.enabled?'下架':'上架'
+    modal(word+'模型',`<p>确认${word}「${safe(row.name)}」？已提交的任务仍按原价结算。</p>`,
+      '确认'+word,async()=>{await api('admin/models',{...row,enabled:!row.enabled})},!!row.enabled)
+  },
+  probe(id) {
+    const row = data.models.find(m=>m.id===id)
+    modal('测试模型',`<p>使用「${safe(row.name)}」生成一组森林寻宝规则并校验。${info.demo?'仅使用本地模拟。':'将发起一次真实调用，可能产生供应商费用。'}不会扣除账号积分。</p>`,'开始测试',async()=>{
+      const result=await api('admin/probe',{model:id,revision:row.revision,request:crypto.randomUUID()})
+      if(result.status!=='success') throw new Error('测试未通过，请在生成记录中查看。')
+      return '测试成功，规则已通过校验'
+    })
+  },
+  'create-user'(){
+    modal('创建创作者账号',loginFields(true)+number('gift','初始积分',0,0,10000),'创建账号',
+      async b=>{await api('admin/create-user',{...b,gift:+b.gift})})
+  },
+  adjust(id) {
+    const r=data.rows.find(u=>u.id===id),request=crypto.randomUUID()
+    modal('调整积分',`<p>${safe(r.name)} · 当前可用 ${num(r.balance-r.held)} 积分</p>`+
+      number('delta','调整数量（正数增加，负数扣减）','',-1000000,1000000)+
+      input('note','调整原因','','required minlength="2" maxlength="80" placeholder="例如，创作活动奖励"')+
+      '<p id="expected" aria-live="polite"></p>','确认调整',
+      async b=>{await api('admin/adjust',{owner:id,request,delta:+b.delta,note:b.note})})
+    const field = dialog.querySelector('[name="delta"]')
+    field.oninput = ()=>$('#expected').textContent = '调整后可用 '+num(r.balance-r.held+Number(field.value))+' 积分'
+  },
+  status(id){
+    const r=data.rows.find(u=>u.id===id),word=r.enabled?'停用':'启用'
+    modal(word+'账号',`<p>确认${word}「${safe(r.name)}」？${r.enabled?'现有登录会话将立即失效。':''}</p>`,'确认'+word,
+      async()=>{await api('admin/status',{owner:id,enabled:!r.enabled})},!!r.enabled)
+  }
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-do]')
+  if(!b || b.disabled) return
+  try{await commands[b.dataset.do](Number(b.dataset.id))}
+  catch(err){toast(err.message)}
+})
+el.addEventListener('submit',e=>{
+  e.preventDefault()
+  const form=e.target
+  handle(form,async b=>{
+    if (form.id==='access') {
+      info=await api(info.user?'logout':info.demo?'demo':info.setup?'setup':'login',b)
+      mount()
+    } else if (form.id==='search') {
+      query={...b,page:1}
+      await load()
+    } else if (form.id==='settings') {
+      await api('admin/settings',{revision:data.revision,daily:+b.daily,gift:+b.gift,registration:!!b.registration,online:!!b.online})
+      toast('运营设置已更新')
+      await load()
+    }
+  })
+})
+window.addEventListener('hashchange',navigate)
+window.addEventListener('resize',draw)
+window.addEventListener('keydown',e=>{if(e.key==='Escape')$('.frame')?.classList.remove('open')})
+api('catalog').then(result=>{info=result;mount()}).catch(()=>{el.innerHTML='<div class="empty">服务暂不可用，请刷新页面。</div>'})

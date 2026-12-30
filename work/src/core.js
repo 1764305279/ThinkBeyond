@@ -14,6 +14,9 @@ const pathData={
   branch:'M7 7v10m0-3c0-5 10 0 10-7M9.5 4.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM9.5 19.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM19.5 4.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
   publish:'M12 15V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4',
   download:'M12 3v12m-5-5 5 5 5-5M4 15v3q0 3 3 3h10q3 0 3-3v-3',
+  settings:'M9 4l.6-2h4.8l.6 2 2 1.2 2-.4 2.4 4.1-1.4 1.6v3l1.4 1.6-2.4 4.1-2-.4-2 1.2-.6 2H9.6L9 20l-2-1.2-2 .4-2.4-4.1L4 13.5v-3L2.6 8.9 5 4.8l2 .4L9 4ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+  sound:'M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8m3-11q6 7 0 14',
+  palette:'M12 3a9 9 0 1 0 0 18c3 0 0-5 3-5h2a4 4 0 0 0 4-4 9 9 0 0 0-9-9ZM7 12v.2m2-4v.2m5-1v.2m3 3v.2',
   full:'M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5',
   check:'M4 13l5 5L20 6',
   help:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM9 9c0-4 7-4 6 0-.2 2-3 2-3 4m0 4v.2',
@@ -28,32 +31,41 @@ const pathData={
   tag:'M3 4v8l9 9 9-9-9-9H4ZM8 8h.01'
 }
 const icon=(key,size=18)=>`<svg aria-hidden="true" class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${key==='play'?'currentColor':'none'}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${key==='dice'?2.5:1.8}"><path d="${pathData[key]}"/></svg>`
-const mark=`<svg aria-hidden="true" viewBox="0 0 42 36" class="mark"><path fill="#e3e9ff" d="M1 8h8l7 17-4 9z"/><path fill="#8396ff" d="M12 34 24 3h-8l-8 20z"/><path fill="#cbd6ff" d="M16 3h8l7 19-4 11z"/><path fill="#8c9fff" d="M23 23 31 4h9L27 33Z"/><path fill="#fff" d="M35 19q0 5-5 6 5 0 5 6 1-6 6-6-5-1-6-6"/></svg>`
+const mark=`<img alt="" class="mark" src="${$('#appIcon').href}">`
 const avatar=(color=0)=>`<svg viewBox="0 0 16 16" aria-hidden="true" class="avatar" style="background:${['#939ef7','#f2b781','#cfa3dc','#69c4c1','#9cba79'][color]}"><path fill="#28233f" d="M3 8V4h2v1h2V4h3v1h2V4h2v8h-2v2H5v-2H3Z"/><path fill="#fff1db" d="M4 8h3V7h3v1h3v4h-2v1H6v-1H4z"/><path fill="#252540" d="M6 9h1v2H6zm4 0h1v2h-1z"/><path fill="#ee8868" d="M7 11h3v1H7z"/></svg>`
 const opt=(value,label,current)=>`<option value="${value}" ${String(value)===String(current)?'selected':''}>${label}</option>`
 const themes={sky:'云海',neon:'霓虹',wood:'森林',sea:'深海'}
 const modes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝'}
+const modeName=c=>isSpatial(c)?'3D 场景':isScene(c)?'互动场景':modes[c.mode]
 const items={star:'星星',gem:'宝石',light:'萤火虫',mail:'信封'}
 const names={sky:'云端信使',neon:'霓虹疾驰',wood:'萤火小径',sea:'深蓝回声'}
 const speeds=['','舒缓','标准','快速']
 const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
-const desc=c=> c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
-const guide=c=>c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
+const desc=c=>isScene(c)?sceneDescription(c):c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
+const guide=c=>isSpatial(c)?'方向键、WASD 或屏幕箭头移动，靠近后按 E 或点交互':isScene(c)?'点击光圈中的目标，达标后点击终点':c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
 const hints=['在云海中驾驶纸飞机，45 秒内收集 10 颗星星，有 3 条命。','把场景换成霓虹城市，做一个躲避游戏，坚持 30 秒。','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。','在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。']
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
 const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+' 个',time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度'}
 function diff(a,b){
+  if(isScene(a)||isScene(b))return JSON.stringify(a)===JSON.stringify(b)?[]:['mode']
   return Object.keys(labels).filter(k=>a[k]!==b[k]&&(b.mode!=='avoid'||!['item','target'].includes(k)))
 }
 function explain(c,old){
+ if(isScene(c))return themes[c.theme]+' · 互动场景，'+desc(c)+'。点击“编辑场景”移动对象或修改规则。'
+ if(isScene(old))old=null
  let d=old?diff(old,c):[]
  if(!old||d.length>3)return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
  return d.map(k=>labels[k]+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
 }
 function decode(text,old=defaults,forced=''){
+ if(isSpatial(old)||/3d|三维/i.test(text.normalize('NFKC'))){
+  if(forced||(!isSpatial(old)&&old!==defaults))return {error:'请用自动玩法新建 3D 密室或 3D 灯塔救援，原稿未修改。'}
+  return weft.decode3d(text.normalize('NFKC'),isSpatial(old)?old:null)
+ }
+ if(sceneIntent(text,old))return parseScene(text,old,forced)
  return weft.decode(text,old,forced)
 }
 function validate(c){

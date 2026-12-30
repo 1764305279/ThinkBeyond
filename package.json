@@ -3,14 +3,25 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "models": "node work/models/build.mjs",
+    "test:models": "pnpm run models && node work/build.cjs && node --test work/model.test.cjs",
     "build": "node work/build.cjs",
-    "test": "cargo test --workspace --locked && node work/build.cjs && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs",
-    "package": "node work/package.cjs"
+    "start": "node work/build.cjs && node server/main.cjs",
+    "demo": "node work/build.cjs && node server/main.cjs --demo",
+    "test:service": "node work/build.cjs && node --test server/tests/*.test.cjs",
+    "test": "node work/desktop.cjs && cargo test --workspace --locked && node --test work/wasm.test.cjs",
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test --test-concurrency=1 work/player.test.cjs work/scene-editor.test.cjs work/model.test.cjs work/spatial.test.cjs",
+    "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
+    "package": "node work/build.cjs && node work/package.cjs",
+    "desktop:prepare": "node work/desktop.cjs",
+    "desktop:dev": "pnpm run desktop:prepare && pnpm exec tauri dev --config desktop/src-tauri/tauri.conf.json",
+    "desktop:build": "pnpm run desktop:prepare && pnpm exec tauri build --config desktop/src-tauri/tauri.conf.json"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "jszip": "3.10.1",
     "playwright": "1.62.1",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "three": "0.180.0"
   }
 }

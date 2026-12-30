@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日轮钥匙 · 思无界</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;color:#ffeaca;background:#0a1525;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif}
+main{width:min(100%,720px);padding:20px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+small{color:#8edfd2;letter-spacing:.13em}h1{font-size:clamp(24px,5vw,36px);margin:0}
+canvas{display:block;width:min(100%,60svh);margin:16px auto;touch-action:none;cursor:grab;border-radius:24px}
+canvas:active{cursor:grabbing}button{font:inherit;padding:8px 15px;background:#183349;color:#ffeaca;border:1px solid #365469;border-radius:24px;cursor:pointer}
+button:hover,button:focus-visible{background:#265768}input{accent-color:#ffcb67;width:100%;min-width:60px;flex:1}p{text-align:center;color:#adc6d5;margin:12px 0 0}
+</style>
+<main>
+<header><div><small>思无界　/　模型预览</small><h1>日轮钥匙</h1></div><small>GLB　01</small></header>
+<canvas width="640" height="640" aria-label="日轮钥匙三维模型，可左右拖动"></canvas>
+<nav><button id="front">正面</button><input type="range" min="-180" max="180" value="-24" aria-label="观察角度"><button id="back">背面</button></nav>
+<p role="status">左右拖动旋转，或用滑块调整角度</p>
+</main>
+<script>
+'use strict'
+/*__BRIDGE__*/
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+const angle=document.querySelector('input'), info=document.querySelector('p')
+const key={id:'key',version:1}
+const view=weft.view(key)
+function show(degrees){
+  angle.value=degrees
+  ctx.putImageData(new ImageData(view.pixels(640,640,Number(angle.value)*Math.PI/180),640,640),0,0)
+}
+try {
+  view.load(key,Uint8Array.from(atob('/*__KEY__*/'),c=>c.charCodeAt(0)))
+  show(angle.value)
+  angle.oninput=()=>show(angle.value)
+  document.querySelector('#front').onclick=()=>show(0)
+  document.querySelector('#back').onclick=()=>show(180)
+  let start
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);start=e.clientX-Number(angle.value)}
+  canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))show((e.clientX-start+900)%360-180)}
+} catch(err) { info.textContent=err.message;info.setAttribute('role','alert') }
+window.addEventListener('pagehide',e=>{if(!e.persisted)view.free()})
+</script>
+</html>

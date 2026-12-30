@@ -1,0 +1,66 @@
+// The standalone browser page, shared games and hosted editor stay independent
+// of the native picker. Only a packaged, local editor gets file actions.
+const projectFiles=(()=>{
+ const native=!gift&&!document.documentElement.hasAttribute('data-service')&&window.__TAURI__?.core
+ if(!native?.invoke)return {tools:()=>'',actions:{}}
+ let busy=false
+ function tools(studio=false){
+  const open=btn('openProject',icon('folder',17)+'<span>打开工程</span>','history openFile','','打开工程 (Ctrl+O)')
+  if(!studio)return open
+  return open+btn('saveProject',icon('download',17)+'<span>保存工程</span>','history saveFile','','保存工程 (Ctrl+S)')
+ }
+ async function choose(action){
+  if(busy||generating||$('dialog[open]'))return
+  busy=true
+  game?.blur()
+  try{await action()}
+  catch(err){toast(typeof err==='string'?err:'工程操作失败，原有草稿已保留。')}
+  finally{busy=false}
+ }
+ function saveProject(){
+  if(screen!=='studio')return toast('请先进入要保存的创作台。')
+  return choose(async()=>{
+   const p=project()
+   const data=JSON.stringify({
+    format:'ThinkBeyond',version:1,title:p.title,
+    line:p.line.map(({id,title,author,v})=>({id,title,author,v})),
+    versions:p.versions.map(v=>v.cfg),
+    designs:p.versions.map(v=>gameDesign(v.ui))
+   })
+   if(await native.invoke('save_project',{data}))toast('已保存工程文件，包含全部草稿版本和来源署名。')
+  })
+ }
+ function openProject(){
+  return choose(async()=>{
+   const file=await native.invoke('open_project')
+   if(!file)return
+   const checked=new Set()
+   for(const cfg of file.versions){
+    if(cfg.mode!=='scene3d')continue
+    const refs=[...modelRefs(cfg).keys()].sort().join(',')
+    if(checked.has(refs))continue
+    const problem=verifySpatial(cfg)
+    if(problem)return toast(problem)
+    checked.add(refs)
+   }
+   // The Rust reader checks the entire document before any draft is created.
+   const versions=file.versions.map((cfg,i)=>({
+    cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg)
+   }))
+   const p={id:uid(),title:file.title,avatar:0,line:file.line,versions}
+   db.projects.unshift(p)
+   save()
+   go('studio',p.id)
+   toast(volatile?'工程仅在本次会话打开，请另存文件保留修改。':'工程已作为独立草稿打开，原文件保持不变。')
+  })
+ }
+ document.addEventListener('keydown',event=>{
+  if(!event.ctrlKey||event.shiftKey||event.altKey||event.isComposing)return
+  const key=event.key.toLowerCase()
+  if(key!=='o'&&key!=='s')return
+  event.preventDefault()
+  event.stopPropagation()
+  if(!event.repeat)(key==='o'?openProject:saveProject)()
+ },true)
+ return {tools,actions:{openProject,saveProject},enabled:true}
+})()

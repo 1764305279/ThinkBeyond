@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),sharp=require('sharp')
 const root=__dirname,src=path.join(root,'src'),read=f=>fs.readFileSync(path.join(src,f),'utf8')
-const mark=read('core.js').split('const mark=`')[1].split('`')[0]
+const mark=fs.readFileSync(path.join(root,'art/ThinkBeyond.svg'),'utf8')
 const pages=[],num=n=>('0'+n).slice(-2)
 const brand=`<div class="brand">${mark}思无界 <b>ThinkBeyond</b></div>`
 const pic=(file,cls='')=>`<img class="${cls}" src="${file.startsWith('art/')?file:'print-images/'+file+'.jpg'}" alt="">`
@@ -8,7 +8,7 @@ const page=(section,title,desc,html,cls='')=>{
  const n=pages.length+1
  pages.push(`<section class="page ${cls}"><header>${brand}<div>${section}</div></header>
  <div class="heading"><h1>${title}</h1><p>${desc}</p></div><main>${html}</main>
- <footer><span>THINKBEYOND &nbsp; / &nbsp; 产品与交互设计 &nbsp; · &nbsp; V1.0</span><span>${num(n)} &nbsp; / &nbsp; XXTOTAL</span></footer></section>`)
+ <footer><span>ThinkBeyond &nbsp; / &nbsp; 产品与交互设计 &nbsp; · &nbsp; V1.0</span><span>${num(n)} &nbsp; / &nbsp; XXTOTAL</span></footer></section>`)
 }
 const grid=(...arr)=>`<div class="grid" style="--cols:${arr.length}">${arr.join('')}</div>`
 const block=(tag,title,p,cls='')=>`<article class="block ${cls}"><small>${tag}</small><h3>${title}</h3><p>${p}</p></article>`
