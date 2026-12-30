@@ -40,6 +40,12 @@ if (require.main === module) {
   const wasm = compile()
   const html = build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
+  if (!process.argv[2]) {
+    const {name, buildHotpot} = require('./hotpot/build.cjs')
+    const hotpot = buildHotpot(wasm)
+    fs.writeFileSync(path.join(root, 'outputs', name), hotpot)
+    console.log('Built', name, Buffer.byteLength(hotpot), 'bytes')
+  }
   fs.writeFileSync(out, html)
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }

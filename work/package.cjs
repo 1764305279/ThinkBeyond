@@ -71,8 +71,10 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
-    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const name of ['ThinkBeyond.html', 'ThinkBeyond-Hotpot.html']) {
+      const rebuilt = fs.readFileSync(path.join(temp, 'outputs', name))
+      if (!read('outputs/' + name).equals(rebuilt)) throw new Error('HTML rebuild mismatch ' + name)
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

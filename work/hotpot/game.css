@@ -1,0 +1,35 @@
+* {box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:none}
+:root {color-scheme:dark; --ink:#241733; --paper:#fff4ce; --gold:#ffcd2f}
+body {margin:0; overflow:hidden; user-select:none; -webkit-user-select:none; font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; background:#13102a}
+main {width:100vw; height:100vh; height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(ellipse,#392750 0%,transparent 76%),radial-gradient(#292240 1px,transparent 1px) 0 0/14px 14px; --bar:0px; padding:0 max(env(safe-area-inset-left),env(safe-area-inset-right))}
+#stage {position:relative; container-type:inline-size; aspect-ratio:16/9; width:min(100%,calc((100vh - var(--bar)) * 16 / 9)); width:min(100%,calc((100dvh - var(--bar)) * 16 / 9)); box-shadow:0 0 60px #0008}
+canvas,nav {position:absolute; inset:0; width:100%; height:100%}
+nav {pointer-events:none}
+button {color:var(--ink); white-space:nowrap; cursor:pointer; font-family:inherit; font-weight:1000; display:flex; justify-content:center; align-items:center; border:solid .34cqw var(--ink); background:linear-gradient(#fffef0 0%,var(--paper) 65%,#ffdd92); border-radius:1.35cqw; box-shadow:inset 0 .24cqw #fff8,0 .46cqw #cd8760,0 .79cqw var(--ink),.22cqw 1.04cqw #130f2e55; padding:0; gap:.73cqw}
+nav button {position:absolute; pointer-events:auto; transform:translate(-50%,-50%) rotate(var(--tilt,0deg)); transition:filter .12s,margin-top .12s}
+button svg {width:1.17em; height:1.17em; fill:currentColor; flex:none}
+button.primary {background:linear-gradient(#fff06b,#ffc41f 86%);box-shadow:inset 0 .35cqw #fff9b6,0 .51cqw #f3671a,0 .85cqw var(--ink),.22cqw 1.1cqw #130f2e77; text-shadow:0 .15cqw #ffeb82; letter-spacing:.18cqw; -webkit-text-stroke:.065cqw}
+button.round {border-radius:50%; border-width:.26cqw; box-shadow:inset 0 .2cqw #fff9,0 .32cqw #ca8364,0 .58cqw var(--ink)}
+button.small {background:#2c2046; color:var(--paper); border-color:var(--paper); border-radius:3cqw; border-width:.23cqw; box-shadow:0 .4cqw var(--ink),0 0 0 .23cqw var(--ink)}
+button.tile {flex-direction:column; gap:.12cqw}
+.tile span {display:flex; gap:.3cqw; font-size:1.65cqw}
+.tile b {font-size:1.45cqw; color:#a43035}
+.tile svg {color:#ffb20e; stroke:#47203b; stroke-width:1.65}
+.tile svg.off {color:#b9a39b}
+button:focus-visible {outline:.35cqw solid #36fff6;outline-offset:.45cqw}
+@media(hover:hover){nav button:hover{filter:brightness(1.095);margin-top:-.29cqw}}
+nav button:active {margin-top:.36cqw; filter:brightness(.93)}
+#status {position:absolute; clip-path:inset(100%); width:1px; height:1px; overflow:hidden}
+#rotate, #touch {display:none}
+main.touching {--bar:clamp(56px,17dvh,94px)}
+.touching #touch {height:var(--bar); width:min(100%,1100px); display:flex; align-items:center; justify-content:space-between; gap:2vw; padding:3px 2vw max(6px,env(safe-area-inset-bottom))}
+#touch button {width:min(12vw,94px); height:89%; background:#ff7054; border:2px solid #ffb278; border-radius:14px; box-shadow:0 4px #af3661; font-size:clamp(16px,3vw,26px)}
+#touch button.blue {background:#68eafa; border-color:#c7ffff; box-shadow:0 4px #4175c8}
+#touch button.down {filter:brightness(1.4);transform:translateY(3px)}
+#touch button:nth-child(3):not(:last-child) {margin-right:auto}
+#touch button.switch {width:min(32vw,230px); margin:auto; font-size:clamp(13px,2.4vw,22px)}
+@media(orientation:portrait) and (pointer:coarse) {
+  #rotate {display:block; position:absolute; bottom:4dvh; color:#ffedbb; font-size:14px; margin:0}
+  .touching #touch {margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce) {nav button{transition:none}}
