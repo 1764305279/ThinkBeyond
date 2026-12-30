@@ -124,11 +124,6 @@ pub struct EntityState {
     pub visible: bool,
     pub enabled: bool,
     pub active: bool,
-    // The host already owns static geometry and rules.
-    #[serde(skip)]
-    x: f64,
-    #[serde(skip)]
-    y: f64,
     #[serde(skip)]
     action: TapAction,
 }
@@ -142,6 +137,17 @@ pub struct SceneSnapshot<'a> {
 }
 
 pub struct SceneGame {
+    areas: Vec<HitArea>,
+    state: RuleState,
+}
+
+struct HitArea {
+    id: String,
+    x: f64,
+    y: f64,
+}
+
+struct RuleState {
     entities: Vec<EntityState>,
     deadline: f64,
     threshold: i32,
@@ -158,6 +164,15 @@ impl SceneGame {
             threshold,
             exit,
         } = compile(&spec)?;
+        let areas = spec
+            .entities
+            .iter()
+            .map(|e| HitArea {
+                id: e.id.clone(),
+                x: e.x.into(),
+                y: e.y.into(),
+            })
+            .collect();
         let entities = spec
             .entities
             .into_iter()
@@ -167,23 +182,48 @@ impl SceneGame {
                 visible: e.visible,
                 enabled: e.enabled,
                 active: false,
-                x: e.x.into(),
-                y: e.y.into(),
                 action,
             })
             .collect();
         Ok(Self {
-            entities,
-            deadline: spec.time.into(),
-            threshold,
-            exit,
-            time: 0.,
-            count: 0,
-            outcome: Outcome::Running,
+            areas,
+            state: RuleState {
+                entities,
+                deadline: spec.time.into(),
+                threshold,
+                exit,
+                time: 0.,
+                count: 0,
+                outcome: Outcome::Running,
+            },
         })
     }
 
     pub fn snapshot(&self) -> SceneSnapshot<'_> {
+        self.state.snapshot()
+    }
+
+    pub fn step(&mut self, dt: f64) {
+        self.state.step(dt);
+    }
+
+    pub fn tap(&mut self, x: f64, y: f64) {
+        if !x.is_finite() || !y.is_finite() {
+            return;
+        }
+        // Validated circles have disjoint interiors, even when their edges touch.
+        if let Some(area) = self.areas.iter().find(|area| {
+            let dx = area.x - x;
+            let dy = area.y - y;
+            dx * dx + dy * dy < f64::from(RADIUS * RADIUS)
+        }) {
+            self.state.interact(&area.id);
+        }
+    }
+}
+
+impl RuleState {
+    fn snapshot(&self) -> SceneSnapshot<'_> {
         SceneSnapshot {
             entities: &self.entities,
             time: self.time,
@@ -194,7 +234,7 @@ impl SceneGame {
 
     /// Resolve inputs for a tick before advancing the clock. This scene has
     /// no motion to substep, so consume the entire elapsed interval.
-    pub fn step(&mut self, dt: f64) {
+    fn step(&mut self, dt: f64) {
         if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0. {
             return;
         }
@@ -205,15 +245,16 @@ impl SceneGame {
         }
     }
 
-    pub fn tap(&mut self, x: f64, y: f64) {
-        if self.outcome != Outcome::Running || !x.is_finite() || !y.is_finite() {
+    /// Only engine-side hit tests may select the target of an interaction.
+    fn interact(&mut self, id: &str) {
+        if self.outcome != Outcome::Running {
             return;
         }
-        let Some(entity) = self.entities.iter_mut().find(|e| {
-            let dx = e.x - x;
-            let dy = e.y - y;
-            e.visible && e.enabled && dx * dx + dy * dy < f64::from(RADIUS * RADIUS)
-        }) else {
+        let Some(entity) = self
+            .entities
+            .iter_mut()
+            .find(|e| e.id == id && e.visible && e.enabled)
+        else {
             return;
         };
         match entity.action {
@@ -231,6 +272,106 @@ impl SceneGame {
             exit.visible = true;
             exit.enabled = true;
             exit.active = true;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use weft_spec::{EntityKind, SceneMode, Theme};
+
+    fn fixture(action: TapAction, count: i32) -> SceneSpec {
+        let mut spec = SceneSpec {
+            version: 2,
+            mode: SceneMode::Scene,
+            time: 10,
+            theme: Theme::Wood,
+            entities: vec![],
+            rules: vec![SceneRule::Count {
+                target: "exit".into(),
+                value: count,
+                action: CountAction::Activate,
+            }],
+        };
+        for i in 0..=count {
+            let id = if i == 0 {
+                "exit".into()
+            } else {
+                format!("item-{i}")
+            };
+            spec.entities.push(SceneEntity {
+                id: id.clone(),
+                kind: EntityKind::Gem,
+                x: 100 + 100 * i,
+                y: 150,
+                visible: i != 0 || action == TapAction::Take,
+                enabled: i != 0,
+            });
+            spec.rules.push(SceneRule::Tap {
+                source: id,
+                action: if i == 0 { TapAction::Win } else { action },
+            });
+        }
+        spec.rules.reverse();
+        spec
+    }
+
+    fn interact_both(a: &mut SceneGame, b: &mut SceneGame, e: &SceneEntity) {
+        a.tap(e.x.into(), e.y.into());
+        b.state.interact(&e.id);
+        assert_eq!(a.snapshot(), b.snapshot(), "interaction with {}", e.id);
+    }
+
+    #[test]
+    fn clicks_and_resolved_ids_agree_before_at_and_after_deadline() {
+        for spec in [fixture(TapAction::Take, 3), fixture(TapAction::Light, 2)] {
+            let new = || SceneGame::new(spec.clone()).unwrap();
+            let exit = &spec.entities[0];
+            for late in [false, true] {
+                let (mut a, mut b) = (new(), new());
+                b.state.interact("missing");
+                assert_eq!(a.snapshot(), b.snapshot());
+                interact_both(&mut a, &mut b, exit);
+                assert_eq!(b.snapshot(), new().snapshot());
+                for item in spec.entities[1..].iter().rev() {
+                    interact_both(&mut a, &mut b, item);
+                    interact_both(&mut a, &mut b, item);
+                }
+                assert!(b.snapshot().entities[0].active);
+                for _ in 0..if late { 600 } else { 599 } {
+                    a.step(1. / 60.);
+                    b.state.step(1. / 60.);
+                    assert_eq!(a.snapshot(), b.snapshot());
+                }
+                interact_both(&mut a, &mut b, exit);
+                let end = serde_json::json!(b.snapshot());
+                a.step(1. / 60.);
+                b.state.step(1. / 60.);
+                interact_both(&mut a, &mut b, exit);
+                assert_eq!(serde_json::json!(b.snapshot()), end);
+                assert_eq!(
+                    a.snapshot().outcome,
+                    if late { Outcome::Lost } else { Outcome::Won }
+                );
+                let restarted = new();
+                assert_eq!(restarted.snapshot().count, 0);
+                assert_eq!(restarted.snapshot().time, 0.);
+                assert_eq!(restarted.snapshot().outcome, Outcome::Running);
+                assert!(restarted.snapshot().entities[1].enabled);
+            }
+        }
+    }
+
+    #[test]
+    fn visibility_and_enabled_are_independent_guards() {
+        for (visible, enabled) in [(false, true), (true, false)] {
+            let mut game = SceneGame::new(fixture(TapAction::Take, 1)).unwrap();
+            game.state.entities[1].visible = visible;
+            game.state.entities[1].enabled = enabled;
+            let before = serde_json::json!(game.snapshot());
+            game.state.interact("item-1");
+            assert_eq!(serde_json::json!(game.snapshot()), before);
         }
     }
 }
