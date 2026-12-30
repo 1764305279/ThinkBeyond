@@ -13,6 +13,16 @@ rustup target add wasm32-unknown-unknown
 node work/build.cjs
 ```
 
+## 剁鱼挑战
+
+打开 `outputs/ThinkBeyond-Fish.html` 就能离线玩《这鱼会躲！》。点鱼身落刀，或点下方按钮朝砧板中央挥出第一刀。倒计时从第一刀起算，30 秒内命中 12 刀即获胜。每次按下只挥一刀，长按和拖动不会自动连砍。用键盘也能玩，方向键移动准星，回车落刀，空格暂停或继续。
+
+刀从举起到碰到砧板约需 0.16 秒。鱼翘尾时试试鱼头，翘头时换到尾巴。翻滚时鱼身会变窄，蹦跳时可预判落点。落空会中断连击。点右上角暂停后可以重新开始，扬声器按钮控制音效。
+
+要做自己的版本，请打开 `outputs/ThinkBeyond.html`，点首页「这鱼会躲！」或在发现游戏中选择「剁鱼挑战」。选择「用此模板创作」建立新草稿，也可以输入「剁鱼，20 秒内命中 8 刀」。限时 10 至 120 秒，目标 1 至 50 刀，刀数不超过限时秒数。速度影响鱼的动作节奏，场景改变厨房配色。
+
+只想发给朋友玩，可以直接分享 `ThinkBeyond-Fish.html`。希望对方能继续创作时，在创作台发布时允许二创，再导出游玩页。接收者选择「二创这个版本」，输入「改成命中 8 刀」，确认新草稿显示 8 刀并保留署名，原版仍为 12 刀。
+
 ## 横版闯关
 
 在「横版闯关」中点封面，再点「开始游戏」。游玩页可以直接「导出游玩页」，把一个 HTML 文件发给朋友。点「用此模板创作」会建立新草稿，点「二创这个版本」会在副本里保留原作和署名。
@@ -53,6 +63,7 @@ node work/build.cjs
 | crates/weft-spec、weft-rules、weft-engine | 配置协议、中文解析、规则校验、碰撞和结算 |
 | crates/weft-wasm、work/src/bridge.js | Rust 与浏览器的同步接口 |
 | work/src/core.js、game.js | 虚构样例、Canvas 绘制、键盘与触摸输入 |
+| work/src/fish-kitchen.js、fish-art.js、fish-ui.js、fish.css、fish.html | 厨房插画、鱼身和落刀动画、输入、音效与独立页面 |
 | work/src/platform-art.js、platform-ui.js、platform.css | 原创角色和关卡绘制、双人输入、音效与全屏布局 |
 | work/src/app.js、actions.js | 页面、交互、版本与发布快照、独立游玩页导出 |
 | work/art/ | hero、sky、neon、wood、sea 共五张 WebP 场景及打包时生成的品牌矢量文件 |

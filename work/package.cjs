@@ -30,7 +30,7 @@ async function buildArchive() {
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
     'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
@@ -70,8 +70,10 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
-    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html']) {
+      const rebuilt = fs.readFileSync(path.join(temp, 'outputs', html))
+      if (!read('outputs/' + html).equals(rebuilt)) throw new Error(html + ' rebuild mismatch')
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

@@ -22,11 +22,31 @@ function sprite(k){
  return `<svg viewBox="0 0 ${w} ${a.length}" shape-rendering="crispEdges" class="sprite ${k}" aria-hidden="true">${palettes[k].map((color,i)=>`<path fill="${color}" d="${a.map((row,y)=>[...row].map((c,x)=>+c===i+1?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/>`).join('')}</svg>`
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
+const fishPosters=new Map()
+function fishBadge(c){
+ if(!fishPosters.has(c.theme)){
+  const poster=document.createElement('canvas')
+  poster.width=640;poster.height=360
+  const ctx=poster.getContext('2d')
+  ctx.scale(2/3,2/3)
+  fishKitchen(ctx,{w:960,h:540},c.theme)
+  const session=weft.newGame({...fishEdition.cfg,theme:c.theme},0)
+  try{
+   ctx.translate(480,283);ctx.scale(1.32,1.32);ctx.translate(-480,-283)
+   drawFish(ctx,session.snapshot().fish,0,{x:623,y:188})
+   fishCleaver(ctx,623,188,-.23,1,0)
+   fishPosters.set(c.theme,poster.toDataURL('image/webp',.88))
+  }finally{session.free()}
+ }
+ return `<img src="${fishPosters.get(c.theme)}" alt="" width="640" height="360" class="fishPoster">`
+}
 function badgeArt(c){
+ if(c.mode==='chop')return fishBadge(c)
  if(isPlatform(c.mode))return platformBadge(c)
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
+ if(c.mode==='chop')return fishBoard(c)
  if(isPlatform(c.mode))return platformBoard(c,studio)
  return `<div class="board" id="board" style="background-image:url(${art[c.theme]})">
  <canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas>
@@ -41,6 +61,7 @@ function board(c,studio=false){
 }
 let game=null
 function mountGame(c,onStart){
+ if(c.mode==='chop'){game=mountFish(c,onStart);return}
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const tap=c.mode==='tap',avoid=c.mode==='avoid'
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches

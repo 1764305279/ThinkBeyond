@@ -18,19 +18,27 @@ function compile() {
   return fs.readFileSync(file)
 }
 
-function build(wasm) {
+const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
+function build(wasm, solo = false) {
+  const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
+  if (solo) {
+    const source = [bridge, ...fishScripts.map(read)].join('\n')
+    new Function(source)
+    return read('fish.html')
+      .replace('/*__STYLE__*/', () => read('fish.css'))
+      .replace('/*__SOURCE__*/', () => source)
+  }
   const art = {}
   for (const k of ['hero', 'sky', 'wood', 'neon', 'sea']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
     art[k] = 'data:image/webp;base64,' + image.toString('base64')
   }
-  const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...['core.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...[...fishScripts, 'core.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('platform.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('platform.css') + read('fish.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
@@ -39,7 +47,12 @@ if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
+  const solo = !process.argv[2] && build(wasm, true)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
+  if (solo) {
+    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
+    console.log('Built ThinkBeyond-Fish.html', Buffer.byteLength(solo), 'bytes')
+  }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }

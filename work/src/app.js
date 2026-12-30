@@ -8,7 +8,7 @@ let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',l
 const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatile=true;toast('当前无法写入本地存储，离开页面后可能丢失修改。')}}
 const project=()=>db.projects.find(p=>p.id===pid)
 const newest=p=>p.versions[0].cfg
-const allReleases=()=>[...db.releases,...(gift?[gift]:[]),...arcade,...seeds]
+const allReleases=()=>[...db.releases,...(gift?[gift]:[]),fishEdition,...arcade,...seeds]
 const showList=()=>allReleases().filter((r,i,a)=>a.findIndex(x=>x.pid===r.pid)===i)
 const lookup=id=>allReleases().find(r=>r.id===id)
 const current=p=>db.releases.find(r=>r.pid===p.id)
@@ -56,7 +56,7 @@ function home(){
  <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
- <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}</div><div class="error" id="err" role="alert"></div></div>
+ <div class="samples">${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${arcadeShelf()}
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(seeds)}</section>${minor()}`
@@ -82,7 +82,7 @@ function lineage(r){
  if(!r.line.length)return ''
  return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
 }
-const configTable=c=>`<div class="summary">${[['game',modes[c.mode]],['clock',c.time+' 秒'],['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]].map(([i,s])=>tag(s,i)).join('')}</div>`
+const configTable=c=>`<div class="summary">${[['game',modes[c.mode]],['clock',c.time+' 秒'],c.mode==='chop'?['star',c.target+' 刀']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]].map(([i,s])=>tag(s,i)).join('')}</div>`
 function player(){
  const r=lookup(chosen),c=r.cfg
  const own=db.releases.includes(r)
@@ -96,22 +96,23 @@ function player(){
  <div class="numbers"><span>${icon('play',15)}${number(stat(r,'plays'))} 次游玩</span><span>${icon('branch',15)}${stat(r,'forks')} 次二创</span></div>
  ${r.allow?btn('remix',icon('branch')+'二创这个版本','btn primary wide',r.id):`<div class="locked">${icon('lock',16)}作者设置为仅游玩</div>`}
  ${r.allow?'<small class="footnote">保留原作署名，在独立副本中修改</small>':''}
- ${own||arcade.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+'导出游玩页','btn',r.id)}${own?btn('open','编辑草稿','btn',r.pid):''}</div>`:''}
+ ${own||arcade.includes(r)||r===fishEdition?`<div class="moreBtns">${btn('export',icon('download',16)+'导出游玩页','btn',r.id)}${own?btn('open','编辑草稿','btn',r.pid):''}${r===fishEdition?btn('template','用此模板创作','btn',r.id):''}</div>`:''}
  ${lineage(r)}</aside></div>
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }
 function params(c){
  const stages=isPlatform(c.mode)
  const select=(key,opts)=>`<label>${labels[key]}<select name="${key}" ${key==='item'&&!usesItem(c.mode)?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel">${stages?'关数':labels.target}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${key==='target'&&c.mode==='avoid'?'disabled':''}></label>`
+ const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel">${stages?'关数':c.mode==='chop'?'命中刀数':labels.target}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&c.mode==='avoid')||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
  return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',modes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,stages?3:50)}${select('item',items)}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
+ <p id="chopNote" class="footnote" ${c.mode==='chop'?'':'hidden'}>场景决定厨房配色。剁鱼不扣生命，目标最多 50 刀且不能超过限时秒数。</p>
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
 }
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}思无界助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
- const arr=isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:examples.filter(t=>!t.includes(themes[c.theme])).slice(0,2)
+ const arr=c.mode==='chop'?fishEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:examples.filter(t=>!t.includes(themes[c.theme])).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
  <div class="chatBox"><div class="suggest">${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
