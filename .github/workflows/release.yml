@@ -1,0 +1,81 @@
+name: ThinkBeyond Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.25.0
+      - run: rustup target add wasm32-unknown-unknown
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tools/release.test.cjs
+      - run: pnpm test
+      - run: pnpm run test:browser
+      - run: pnpm run package
+      - name: Build Windows installers when the desktop project is present
+        if: hashFiles('desktop/src-tauri/tauri.conf.json') != ''
+        run: |
+          pnpm run test:desktop
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm run desktop:build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($format in @('nsis', 'msi')) {
+            $pattern = if ($format -eq 'nsis') { '*.exe' } else { '*.msi' }
+            $files = @(Get-ChildItem "target/release/bundle/$format" -Filter $pattern -File)
+            if ($files.Count -ne 1) { throw "Expected one $format installer" }
+            Copy-Item -LiteralPath $files[0].FullName -Destination "outputs/ThinkBeyond$($files[0].Extension)"
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: bundle
+        with:
+          name: thinkbeyond-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            outputs/ThinkBeyond.html
+            outputs/ThinkBeyond-Source.zip
+            outputs/ThinkBeyond.exe
+            outputs/ThinkBeyond.msi
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Different main updates must never cancel one another.
+    concurrency: thinkbeyond-release-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/release.cjs
+            /desktop/src-tauri/tauri.conf.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: outputs
+      - name: Verify assets and publish this main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release.cjs
