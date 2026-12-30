@@ -3,7 +3,8 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
 use weft_engine::scene::{self, SceneGame};
-use weft_spec::{GameSpec, Mode, SceneSpec};
+use weft_engine::water::WaterGame;
+use weft_spec::{GameSpec, Mode, SceneSpec, WaterSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -27,6 +28,17 @@ enum Request {
     },
     NewScene {
         cfg: SceneSpec,
+    },
+    ValidateWater {
+        cfg: WaterSpec,
+    },
+    NewWater {
+        cfg: WaterSpec,
+    },
+    DecodeWater {
+        text: String,
+        old: Option<WaterSpec>,
+        forced: bool,
     },
     Decode {
         text: String,
@@ -52,6 +64,14 @@ enum Request {
         x: f64,
         y: f64,
     },
+    Dig {
+        id: u32,
+        from: Point,
+        to: Point,
+    },
+    NextLevel {
+        id: u32,
+    },
     Free {
         id: u32,
     },
@@ -60,6 +80,7 @@ enum Request {
 enum Session {
     Classic(Game),
     Scene(SceneGame),
+    Water(Box<WaterGame>),
 }
 
 impl Session {
@@ -67,6 +88,7 @@ impl Session {
         match self {
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
+            Self::Water(game) => encode(game.snapshot()),
         }
     }
 }
@@ -119,6 +141,17 @@ impl Bridge {
                 encode(json!({ "error": "" }))
             }
             Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
+            Request::ValidateWater { cfg } => {
+                cfg.validate()?;
+                encode(json!({ "error": "" }))
+            }
+            Request::NewWater { cfg } => {
+                self.insert(Session::Water(Box::new(WaterGame::new(cfg)?)))
+            }
+            Request::DecodeWater { text, old, forced } => {
+                let cfg = weft_rules::decode_water(&text, old.as_ref(), forced)?;
+                encode(cfg.map(|cfg| json!({ "cfg": cfg, "error": "" })))
+            }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
@@ -139,6 +172,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
                     Session::Scene(g) => g.step(dt),
+                    Session::Water(g) => g.step(dt),
                 }
                 game.snapshot()
             }
@@ -147,8 +181,23 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.tap(x, y),
                     Session::Scene(g) => g.tap(x, y),
+                    Session::Water(g) => g.dig(x, y, x, y),
                 }
                 game.snapshot()
+            }
+            Request::Dig { id, from, to } => {
+                let Session::Water(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.dig(from.x, from.y, to.x, to.y);
+                encode(game.snapshot())
+            }
+            Request::NextLevel { id } => {
+                let Session::Water(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.next_level();
+                encode(game.snapshot())
             }
             Request::Free { id } => {
                 self.games.remove(&id);

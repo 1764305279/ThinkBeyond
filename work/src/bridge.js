@@ -19,13 +19,21 @@ function createWeft(base64) {
   return Object.freeze({
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
-    validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    decodeWater: (text, old, forced) => call({op:'decodeWater', text,
+      old:old?.mode==='water' ? old : null, forced:forced==='water'}),
+    validate(cfg) {
+      const op = cfg?.mode==='scene' ? 'validateScene' : cfg?.mode==='water' ? 'validateWater' : 'validate'
+      return call({op, cfg}).error
+    },
     newGame(cfg, seed) {
-      const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
+      const op = cfg?.mode==='scene' ? 'newScene' : cfg?.mode==='water' ? 'newWater' : 'newGame'
+      const {id} = checked(op==='newGame' ? {op, cfg, seed:seed >>> 0} : {op, cfg})
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
+        dig: (from, to) => checked({op:'dig', id, from, to}),
+        nextLevel: () => checked({op:'nextLevel', id}),
         free: () => checked({op: 'free', id})
       }
     }

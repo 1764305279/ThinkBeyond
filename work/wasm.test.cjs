@@ -84,6 +84,44 @@ test('scene requests validate references, preserve edits and execute the same ta
   for(const text of ['集齐12把钥匙开门','集齐2.5把钥匙开门','集齐三把钥匙开门并联机'])assert.ok(parseScene(text,base).error)
 })
 
+test('water revisions and live terrain stay independent across WASM sessions and levels', () => {
+  assert.equal(weft.decodeWater('森林里找萤火虫', weft.defaults()), null)
+  const {cfg, error} = weft.decodeWater('挖土引水，帮小水獭泡温泉，每关 60 秒，接满 30 滴水。')
+  assert.equal(error, '')
+  assert.deepEqual(cfg, {version: 1, mode: 'water', theme: 'wood', level: 1, time: 60, target: 30})
+  const edited = weft.decodeWater('从第 2 关开始，目标改为 20 滴', cfg).cfg
+  assert.deepEqual(edited, {...cfg, level: 2, target: 20})
+  assert.deepEqual(weft.decodeWater('每关 90 秒', null, 'water').cfg, {...cfg, time: 90})
+  assert.ok(weft.decodeWater('限时 10 秒', cfg).error)
+  assert.equal(weft.validate(cfg), '')
+  for (const patch of [{level: 4}, {target: 41}, {grid: []}]) {
+    assert.ok(weft.validate({...cfg, ...patch}))
+    assert.throws(() => weft.newGame({...cfg, ...patch}))
+  }
+
+  const game = weft.newGame(cfg), other = weft.newGame(edited)
+  const from = {x: 264, y: 100}, to = {x: 660, y: 420}
+  try {
+    const start = game.snapshot()
+    assert.deepEqual(game.nextLevel(), start)
+    const dug = game.dig(from, to)
+    assert.ok(dug.dug > 0)
+    assert.notDeepEqual(dug.grid, start.grid)
+    const finish = game.step(60, 0, 0, null)
+    assert.equal(finish.outcome, 'cleared')
+    assert.equal(finish.count, cfg.target)
+    assert.deepEqual(game.dig(to, from), finish)
+    assert.deepEqual(game.nextLevel(), other.snapshot())
+    assert.equal(other.step(60, 0, 0, null).outcome, 'lost')
+    assert.equal(game.snapshot().time, 0)
+  } finally {
+    game.free()
+    other.free()
+  }
+  assert.throws(() => game.dig(from, to))
+  assert.throws(() => game.nextLevel())
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])
