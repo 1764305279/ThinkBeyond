@@ -10,7 +10,11 @@ function loadDrafts(){
 }
 loadDrafts()
 let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
-const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatile=true;toast('当前无法写入本地存储，离开页面后可能丢失修改。')}}
+function save(){
+ try{localStorage.setItem(dbkey,JSON.stringify(db));volatile=false}
+ catch{volatile=true}
+ updateStorage()
+}
 // A revision object only lives in one loaded draft. Edits, restores and imports get fresh objects.
 const playtested=new WeakSet()
 const project=()=>db.projects.find(p=>p.id===pid)
@@ -38,14 +42,15 @@ function remixEntry(r){
 }
 function card(r,draft=false){
  let c=draft?newest(r):r.cfg,rel=draft?current(r):r
- const badge=draft&&(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿')
+ const badge=draft&&(rel?rel.rev===r.versions.length&&rel.title===r.title?`已发布 v${rel.v}`:'发布后有修改':'本机草稿')
  const main=`<button type="button" class="card${arcadeInfo[c.mode]?' classicMark':''}" data-a="${draft?'open':'play'}" data-id="${esc(r.id)}">
  <span class="poster" style="background-image:url(${posterFor(c)})">
- ${badgeArt(c)}${draft?`<span class="stamp">${icon('folder',13)}${badge}</span>`:`<span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
+ ${badgeArt(c)}${draft?`<span class="stamp">${icon('folder',13)}${badge}</span>`:`<span class="stamp">${db.releases.includes(r)?'本机发布':r===gift?'分享版':seeds.includes(r)||arcade.includes(r)||r===fishEdition?'内置示例':'导入版'}</span><span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
  <span class="playDot">${icon(draft?'pen':'play',22)}</span></span>
  <span class="titleRow"><strong>${esc(r.title)}</strong><small>${modeName(c)}</small></span>
  <span class="by">${avatar(r.avatar)}${esc(draft?`草稿 v${r.versions.length} · ${themes[c.theme]}`:r.author)}<span class="push"></span>${draft?`${icon('pen',14)}编辑`:r.allow?`${icon('branch',14)}${stat(r,'forks')}`:''}</span>
  </button>`
+ if(draft&&rel)return `<div class="draftCard">${main}${btn('play','查看发布版 v'+rel.v+icon('right',14),'snapshotLink',rel.id)}</div>`
  return draft?main:`<div class="gameCard">${main}${remixEntry(r)}</div>`
 }
 const cards=(arr,d=false)=>`<div class="cards">${arr.map(r=>card(r,d)).join('')}</div>`
@@ -62,9 +67,9 @@ function arcadeShelf(){
  </article>`).join('')}</div></section>`
 }
 function home(){
- return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}
+ return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
- <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
+ <div class="kicker">${icon('star',19)}描述你的游戏</div>
  <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="composeTools">
@@ -72,8 +77,9 @@ function home(){
  ${modelBar('home')}
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
- <div class="samples">${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
+ <div class="samples">${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${btn('inspire','深海探险','chip','3')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
+ ${starterShelf()}
  ${arcadeShelf()}
  <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(featuredSeeds)}</section>${minor()}`
@@ -165,34 +171,36 @@ function player(){
 function params(c){
  const stages=isPlatform(c.mode)
  const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${key==='item'&&!usesItem(c.mode)?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&c.mode==='avoid')||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
- return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',modes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,stages?3:50)}${select('item',items)}</div>
+ const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" aria-describedby="paramError" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&c.mode==='avoid')||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
+ return `<form id="params" novalidate>
+ <h3>关卡规则</h3><p class="currentRule">当前预览 · ${desc(c)}</p><div class="formGrid">${num('target',1,stages?3:50)}${num('time',10,120)}${num('lives',1,9)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${select('mode',modes)}${select('theme',themes)}${select('item',items)}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
  <p id="chopNote" class="footnote" ${c.mode==='chop'?'':'hidden'}>场景决定厨房配色。剁鱼不扣生命，目标最多 50 刀且不能超过限时秒数。</p>
- <div class="error" id="paramError" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button>
- <div class="paramReview" hidden><strong>尚未应用</strong><p id="paramDiff" role="status"></p>${btn('discardParams','放弃参数修改','discard')}</div></form>`
+ <div class="paramReview" hidden><strong>待应用</strong><p id="paramDiff" role="status"></p></div>
+ <div class="ruleActions"><div class="error" id="paramError" role="alert"></div>
+ <div class="row"><button class="btn primary" type="submit">应用修改</button>${btn('discardParams','放弃修改','discard')}</div></div></form>`
 }
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
  const arr=c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themes[c.theme])).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
- <div class="chatBox"><div class="suggest">${chips(arr,'suggest')}</div>
+ <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
 function studio(){
- const p=project(),c=newest(p),n=p.versions.length
+ const p=project(),c=newest(p)
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
- <div class="workbench"><aside class="assistant">
- <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
+ <div class="workbench"><aside id="editorTools" class="assistant" aria-label="创作工具">
+ <div class="tabs">${btn('chat',icon('star',16)+'用中文改',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'规则',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  <div id="chatPanel">${chat(p)}</div>${isScene(c)?'':params(c)}${designForm(p.versions[0].ui)}</aside>
- <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${btn('stop','停止','stopTest','','停止试玩')}${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
- <div class="status"><i></i><span id="testStatus" role="status">预览就绪</span><span class="push"></span>${themes[c.theme]}场景<span>·</span>${isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>16 ∶ 9</div></main></div></div>`
+ <main class="preview">${studioBar(p)}
+ <div class="stage"><div class="stageIn">${board(c,true)}</div></div>
+ ${studioStatus(c)}</main></div></div>`
 }
 function render(top=true){
  game?.destroy();game=null
@@ -201,13 +209,15 @@ function render(top=true){
  if(screen==='studio'){
   const p=project()
   const revision=p.versions[0]
-  mountGame(revision.cfg,p.title,revision.ui,null,()=>playtested.add(revision))
-  restoreInputs()
-  showPanel(tab)
+  mountGame(revision.cfg,p.title,revision.ui,null,()=>{
+   if(!playtested.has(revision)){playtested.add(revision);updateControls()}
+  })
+  mountStudio(revision)
  }else if(screen==='player'){
   const r=lookup(chosen)
   mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))
   game.enter()
  }
+ updateStorage()
  if(top)scrollTo(0,0)
 }

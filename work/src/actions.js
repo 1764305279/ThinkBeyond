@@ -27,88 +27,6 @@ function error(msg){
  if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
 }
 
-// Keep unsent form values out of the project, release snapshots and local storage.
-const pendingInputs=new WeakMap()
-function showPanel(next){
- game.blur()
- tab=next
- $('#chatPanel').hidden=next!=='chat'
- if($('#params'))$('#params').hidden=next!=='params'
- $('#design').hidden=next!=='design'
- for(const b of document.querySelectorAll('.assistant .tabs button')){
-  const selected=b.dataset.a===next
-  b.classList.toggle('sel',selected)
-  b.setAttribute('aria-pressed',String(selected))
- }
- const log=$('.chatlog')
- if(next==='chat'&&!log.dataset.opened){log.scrollTop=log.scrollHeight;log.dataset.opened='true'}
-}
-function paramCandidate(){
- const c={...newest(project())}
- for(const [k,v] of new FormData($('#params')))c[k]=typeof defaults[k]==='number'?+v:v
- if(c.mode==='avoid'&&isPlatform(newest(project()).mode))c.target=defaults.target
- return c
-}
-function rememberInputs(){
- const form=$('#params'),old=newest(project()),text=$('#say').value
- const values=form?Object.fromEntries(Object.keys(labels).map(k=>[k,form.elements.namedItem(k).value])):{}
- const dirty=form&&diff(old,paramCandidate()).length>0
- if(text||dirty)pendingInputs.set(old,{text,values})
- else pendingInputs.delete(old)
- if(!form)return
- $('.paramReview').hidden=!dirty
- $('.tabs [data-a="params"]').classList.toggle('pending',dirty)
- if(dirty){
-  const c=paramCandidate()
-  const changes=diff(old,c).map(k=>labels[k]+' '+pick(old,k)+' → '+(values[k]?pick(c,k):'待填写'))
-  $('#paramDiff').textContent=changes.join('\n')||'躲避玩法不使用收集目标。'
- }
-}
-function restoreInputs(){
- const pending=pendingInputs.get(newest(project()))
- if(pending){
-  $('#say').value=pending.text
-  for(const [key,value] of Object.entries(pending.values||{}))$('#params').elements.namedItem(key).value=value
- }
- if($('#params'))syncMode($('#params').elements.mode,false)
- rememberInputs()
-}
-function canChange(from){
- if(game.active){
-  game.blur()
-  error('请先停止试玩，再应用修改。当前进度已暂停。')
-  return false
- }
- if(from!=='params'&&$('.paramReview')&&!$('.paramReview').hidden){
-  error('参数还未应用。请先到「参数调节」应用或放弃修改。')
-  return false
- }
- return true
-}
-function syncMode(select,switched=true){
-  const fields=select.form.elements
-  const {target,time}=fields
-  const mode=select.value,stages=isPlatform(mode)
-  // Keep stage, collection and strike goals separate while changing the selector.
-  const unit=m=>isPlatform(m)?'stages':m==='chop'?'strikes':'quantity'
-  const last=target.dataset.unit||unit(newest(project()).mode)
-  if(switched&&unit(mode)!==last){
-   target.dataset[last]=target.value
-   target.dataset.unit=unit(mode)
-   const previous=target.dataset[unit(mode)]
-   // Ask the same rules as the chat editor for an initial goal at this time limit.
-   const initial=()=>decode(time.value+'秒',newest(project()),mode).cfg?.target
-   target.value=previous??initial()??(stages?1:defaults.target)
-  }
-  target.max=stages?'3':'50'
-  target.disabled=mode==='avoid'
-  fields.namedItem('lives').disabled=mode==='chop'
-  fields.namedItem('item').disabled=!usesItem(mode)
-  $('#targetLabel').textContent=stages?'关数':mode==='chop'?'命中刀数':targetLabel(mode)
-  $('#stageNote').hidden=!stages
-  select.form.querySelector('[data-label="speed"]').textContent=speedLabel(mode)
-  $('#chopNote').hidden=mode!=='chop'
-}
 function makeProject(q,c,r=null,receipt=''){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
@@ -134,6 +52,7 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat')
  if(from!=='chat'&&text)pendingInputs.set(newest(p),{text})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
+ return true
 }
 function applyPrompt(create){
  const t=$(create?'#idea':'#say')
@@ -148,26 +67,34 @@ function remix(r){
  const edits=r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
+ <p id="forkDiff" class="changePreview" role="status" hidden></p>
  <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
  const p=project(),r=current(p),c=newest(p)
+ const pending=pendingReason()
+ if(pending)return modal('发布前请检查修改',`<p>${pending}</p>`+(pending===staleMessage?'':btn('inspectPending','查看修改','btn primary wide')))
  if(!playtested.has(p.versions[0])){
   return modal('先试玩当前版本',`<p>发布前请先${isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(c)})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
+ <p class="publishCheck">试玩已通过 · 署名 ${esc(me)} · 仅发布到本机</p>
  <label>游戏名称<input name="title" value="${esc(p.title)}" maxlength="24" required></label>
  <label>玩法简介<textarea name="intro" maxlength="160" rows="2" required>${esc(r&&r.rev===p.versions.length?r.intro:desc(c)+'。'+guide(c)+'。')}</textarea></label>
- <label class="checkRow"><input type="checkbox" name="allow" ${r?.allow?'checked':''}><span><b>允许其他玩家二创</b><small>仅当前发布版本生效，副本自动保留来源。</small></span></label>
+ <label class="checkRow"><input type="checkbox" name="allow" ${r?.allow?'checked':''}><span><b>允许其他玩家二创</b><small>副本保留来源和署名。离线许可表达作者意愿，无法限制文件复制。</small></span></label>
  ${lineage(p)}<label class="checkRow"><input type="checkbox" name="confirm" required><span>我已试玩并确认有权发布本版本的内容。</span></label>
  <div id="err" class="error" role="alert"></div>
- <button class="btn primary wide" type="submit">${icon('publish',17)}提交到发现页</button><small class="footnote">离线模拟发布 · 仅在本机可见</small>
+ <button class="btn primary wide" type="submit">${icon('publish',17)}发布到本机发现页</button><small class="footnote">离线模拟发布 · 仅在本机可见</small>
  </form>`)
+ $('#publishForm').revision=p.versions[0]
 }
 function submitRelease(f){
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
+ if(f.revision!==p.versions[0])return error(staleMessage)
+ const pending=pendingReason()
+ if(pending)return error(pending)
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
  const problem=validate(cfg)||verifySpatial(cfg)
@@ -176,8 +103,8 @@ function submitRelease(f){
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  r.ui=gameDesign(p.versions[0].ui)
  p.title=title;db.releases.unshift(r);save()
- modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(cfg)})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
- <p class="disclaimer">作品已保存为独立快照。${projectFiles.enabled?'把 .tbgame 游戏包发给朋友，在思无界中导入即可游玩':'导出单文件后，他人可离线游玩'}${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>
+ modal(volatile?'已生成临时快照':'已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(cfg)})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
+ <p class="disclaimer">${volatile?unsaved+'，请及时导出。':'作品已保存为独立快照。'}${projectFiles.enabled?'把 .tbgame 游戏包发给朋友，在思无界中导入即可游玩':'导出单文件后，他人可离线游玩'}${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>
  ${cloud?btn('review',icon('cloud')+'提交在线审核','btn wide primary',r.id)+'<small class="footnote">审核通过后可获得在线分享链接</small>':''}
  ${btn('play',icon('play',16)+'查看游戏',cloud?'btn wide':'btn wide primary',r.id)}${btn('export',icon('download',16)+(projectFiles.enabled?'分享游戏包':'导出游玩页'),'btn wide',r.id)}`)
 }
@@ -207,7 +134,7 @@ const actions={
  home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
- inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
+ inspire(i){for(const b of $$('.starter'))b.classList.toggle('selected',b.dataset.id===String(i));$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  template(mode){
   if(mode==='chop')return makeProject('剁鱼，30 秒命中 12 刀',fishEdition.cfg)
   makeProject(adventures[mode].prompt,arcade.find(r=>r.id===mode).cfg)
@@ -226,20 +153,22 @@ const actions={
  tryRevision(){$('#dialog').close();game.start()},
  random(){actions.inspire(dice++%4)},create(){applyPrompt(true)},send(){applyPrompt(false)},
  play(id){go('player',id)},open(id){go('studio',id)},remix(id){remix(lookup(id))},
- forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#err').textContent=''},
+ forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#fork #err').textContent='';reviewFork()},
  run(){game.start()},pause(){game.pause()},restart(){game.restart()},
  full(){game.expand()},exitGame(){game.exit()},settings(){game.settings()},
- design(){showPanel('design')},
- stop(){game.stop();clearEditorErrors()},
+ ...studioActions,
  resetDesign(){
   $('#design').outerHTML=designForm(designDefaults)
-  previewDesign($('#design'))
+  previewDesign($('#design'));rememberInputs()
  },
- previewIntro(){game.previewIntro()},
+ previewIntro(){
+  if(game.active)return error('请先停止试玩，再预览开场。')
+  game.previewIntro()
+ },
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
- chat(){showPanel('chat')},params(){showPanel('params')},
  discardParams(){
-  $('#params').reset();delete $('#params').elements.target.dataset.unit;syncMode($('#params').elements.mode,false);$('#paramError').textContent='';$('#err').textContent=''
+  $('#params').outerHTML=params(newest(project()))
+  syncMode($('#params').elements.mode,false);clearEditorErrors()
   rememberInputs();$('#params').elements.theme.focus()
  },
  suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
@@ -305,6 +234,7 @@ document.addEventListener('click',e=>{
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
 function clearEditorErrors(){
+ for(const field of $$('#params [aria-invalid]'))field.removeAttribute('aria-invalid')
  for(const box of $$('.assistant .error'))box.textContent=''
 }
 document.addEventListener('focusin',e=>{if(e.target.closest('.assistant'))game?.blur()})
@@ -314,12 +244,14 @@ document.addEventListener('input',e=>{
   for(const item of $$('[data-model]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
   positionModels()
  }
+ if(e.target.id==='forkidea')reviewFork()
  if(e.target.id==='search'){search=e.target.value;$('#results').innerHTML=results()}
  if(e.target.closest('.assistant')){
   game?.blur()
   clearEditorErrors()
   if(e.target.form?.id==='design')previewDesign(e.target.form)
   if(e.target.name==='mode')syncMode(e.target)
+  if(e.target.name==='item')syncMode(e.target.form.elements.mode,false)
   rememberInputs()
   return
  }
@@ -349,11 +281,6 @@ document.addEventListener('submit',e=>{
    if(!q)makeProject(`基于《${r.title}》创建副本`,r.cfg,r)
    else submitIdea(q,'remix',r)
  }
- if(f.id==='params'){
-   const c=paramCandidate()
-   const problem=validate(c)
-   if(problem)return error(problem)
-   change('手动调整游戏参数',c,'','',undefined,'params')
- }
+ if(f.id==='params')applyRules()
 })
 startEditor()

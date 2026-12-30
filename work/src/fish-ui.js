@@ -130,7 +130,7 @@ function fishEffects(ctx,swings,fish,now,reduce){
  }
 }
 
-function mountFish(c,onStart,onInput){
+function mountFish(c,onStart,onInput,onMode){
  const root=document.querySelector('.fishBoard')
  const find=s=>root.querySelector(s)
  const canvas=find('#surface'),ctx=canvas.getContext('2d'),kitchen=find('.fishKitchen')
@@ -230,7 +230,7 @@ function mountFish(c,onStart,onInput){
   session?.free()
   session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
   state=session.snapshot()
-  mode='ready';swings=[];idle=ending=0;aim=null
+  mode='ready';onMode?.('new');swings=[];idle=ending=0;aim=null
   go.hidden=false;stats.hidden=true;panel.hidden=true;pauseBtn.disabled=false
   panel.classList.remove('served')
   setIcon(pauseBtn,'pause','暂停')
@@ -240,7 +240,7 @@ function mountFish(c,onStart,onInput){
   if(mode==='pause'){resume();return}
   if(mode==='over')reset()
   if(mode!=='ready')return
-  audio.unlock();mode='run';go.hidden=true;stats.hidden=false
+  audio.unlock();mode='run';onMode?.('run');go.hidden=true;stats.hidden=false
   root.classList.add('active');focus();animate();onStart?.()
  }
  function strike(pt){
@@ -258,7 +258,7 @@ function mountFish(c,onStart,onInput){
  }
  function report(){
   const paused=mode==='pause',won=state.outcome==='won'
-  if(!paused){mode='over';stats.hidden=true;audio.play(won?'win':'lost')}
+  if(!paused){mode='over';onMode?.('over');stats.hidden=true;audio.play(won?'win':'lost')}
   root.classList.remove('active')
   panel.hidden=false
   panel.classList.toggle('served',won)
@@ -277,12 +277,12 @@ function mountFish(c,onStart,onInput){
   if(mode==='pause'){resume();return}
   if(mode!=='run'&&mode!=='ready')return
   cancelAnimationFrame(frameId)
-  mode='pause';setIcon(pauseBtn,'play','继续游戏');report()
+  mode='pause';onMode?.('pause');setIcon(pauseBtn,'play','继续游戏');report()
  }
  function resume(){
   if(mode!=='pause')return
   if(!go.hidden){reset();focus();return}
-  mode='run';panel.hidden=true;root.classList.add('active');setIcon(pauseBtn,'pause','暂停')
+  mode='run';onMode?.('run');panel.hidden=true;root.classList.add('active');setIcon(pauseBtn,'pause','暂停')
   audio.unlock();focus();animate()
  }
  function restart(){root.classList.remove('active');reset();focus()}
@@ -342,7 +342,7 @@ function mountFish(c,onStart,onInput){
  },options)
  const observer=new ResizeObserver(resize)
  showSound();reset();resize();observer.observe(root)
- return {start,pause,restart,blur,toggleFull,destroy(){
+ return {start,pause,restart,blur,toggleFull,get active(){return mode==='run'||mode==='pause'},destroy(){
   mode='destroyed';cancelAnimationFrame(frameId);observer.disconnect();listeners.abort()
   audio.stop();session?.free();session=null
  }}

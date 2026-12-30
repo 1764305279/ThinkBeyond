@@ -88,6 +88,8 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
   const board=await author.locator('#surface').boundingBox()
   await author.mouse.click(board.x+803*board.width/960,board.y+282*board.height/540)
   await click(author,'exitGame')
+  assert.equal(await author.getAttribute('#board','data-state'),'pause')
+  await click(author,'stop')
   await click(author,'publish')
   assert.equal(await author.locator('#publishForm').count(),0)
   await click(author,'cancel')
@@ -594,6 +596,7 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
   await p.click('[data-a=run]')
   await p.waitForSelector('#board[data-state=run]')
   await p.click('[data-a=exitGame]')
+  await p.click('[data-a=stop]')
   await p.click('[data-a=design]')
   await p.evaluate(()=>{
     const original=Image.prototype.decode
@@ -612,6 +615,7 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
   await p.click('#playWindow [data-a=restart]')
   await p.waitForSelector('#playWindow [data-state=run]')
   await p.click('[data-a=exitGame]')
+  await p.click('[data-a=stop]')
   await p.click('[data-a=previewIntro]')
   await p.click('[data-a=exitGame]')
   await p.click('[data-a=mine]')

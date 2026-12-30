@@ -24,6 +24,7 @@ function designForm(design){
   <p>玩家的音量和画质设置只保存在本机。</p>
   <div class="designBottom">
   <small id="designState" role="status">当前界面已应用到草稿</small>
+  ${btn('discardDesign','放弃修改','discard')}
   <div class="error" id="designError" role="alert"></div>
   <div class="row">${btn('previewIntro',icon('play',15)+'预览开场','btn')}<button class="btn primary" type="submit">应用到草稿</button></div>
   </div>

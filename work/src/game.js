@@ -85,8 +85,8 @@ function simulationClock(){
 }
 function mountGame(c,title,ui,onStart,onInput){
  if(c.mode==='chop'){
-  const fish=mountFish(c,onStart,onInput)
-  game={...fish,stop:fish.blur,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
+  const fish=mountFish(c,onStart,onInput,screen==='studio'?updateControls:null)
+  game={...fish,get active(){return fish.active},stop:fish.restart,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
    setDesign(){},previewIntro:fish.restart}
   return
  }
@@ -114,7 +114,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const pauseButton=board.querySelector('[data-a=pause]')
  function setStatus(value){
   status=board.dataset.state=value
-  if(studio&&value!=='destroyed')$('#testStatus').textContent=({new:'预览就绪',loading:'正在加载',run:'试玩中',pause:'已暂停',over:'本局结束'})[value]
+  if(studio&&value!=='destroyed')updateControls(value)
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   fps.hidden=!prefs.showFps||value!=='run'
@@ -123,7 +123,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('new')
   curtain.className='curtain intro'
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
-   <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
+   <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
    <p class="playGuide">${guide(c)}</p>`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
@@ -329,7 +329,8 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
+   ${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -356,7 +357,9 @@ function mountGame(c,title,ui,onStart,onInput){
    if(next.count>state.count){onInput?.();sound.play('pickup')}
    present(next,elapsed,false)
   }else if(!advance(elapsed,dt=>{
-   present(controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null),dt,false)
+   const next=controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null)
+   if(onInput&&(c.mode==='collect'||avoid)&&(next.player.x!==state.player.x||next.player.y!==state.player.y))onInput()
+   present(next,dt,false)
    pressed.clear()
    return status==='run'
   }))return pause()
@@ -390,10 +393,10 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.className='curtain hidden'
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
  }
- function start(){
+ function start(inline=false){
   if(!['new','pause','over'].includes(status))return
   sound.unlock()
-  if(design.display==='fill'&&status!=='pause')fill()
+  if(!inline&&design.display==='fill'&&status!=='pause')fill()
   if(!texture){loadScene(true);return}
   startSession()
  }
@@ -427,7 +430,7 @@ function mountGame(c,title,ui,onStart,onInput){
    else if(!drag){
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target:point(e)}
-    onInput?.()
+    if(c.mode==='bricks'||reef)onInput?.()
     if(c.mode==='bricks'||reef)present(session.tap(drag.target.x,drag.target.y))
    }
  }
@@ -461,7 +464,7 @@ function mountGame(c,title,ui,onStart,onInput){
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);endDrag()
    if(c.mode==='snake'||c.mode==='bricks'||reef)pressed.add(e.key)
-   if(!tap||c.mode==='snake')onInput?.()
+   if(c.mode==='snake'||c.mode==='bricks'||reef)onInput?.()
   }
  }
  const up=e=>{keys.delete(e.key);controls?.keyup(e)}
@@ -494,7 +497,7 @@ function mountGame(c,title,ui,onStart,onInput){
   restart(){
    if(status==='destroyed'||status==='loading')return
    if(texture)setStatus('over')
-   start()
+   start(studio&&!playWindow.open)
   },
   destroy(){
    setStatus('destroyed');cancelLoading();release()
