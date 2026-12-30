@@ -22,17 +22,22 @@ function sprite(k){
  return `<svg viewBox="0 0 ${w} ${a.length}" shape-rendering="crispEdges" class="sprite ${k}" aria-hidden="true">${palettes[k].map((color,i)=>`<path fill="${color}" d="${a.map((row,y)=>[...row].map((c,x)=>+c===i+1?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/>`).join('')}</svg>`
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
+function gameArt(c){return art[isDuel(c)?'neon':c.theme]}
 function badgeArt(c){
+ if(isDuel(c))return duelPoster()
  if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
- return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
+ const duel=isDuel(c)
+ return `<div class="gameSlot"><div class="board${duel?' duelBoard':''}" id="board" data-state="new" style="--scene:url(${gameArt(c)})">
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
+ ${duel?duelOverlay():''}
  <div class="hud">
+  ${duel?'':`
   <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
-  <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
+  <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>`}
   <span id="fps" hidden></span>
  </div>
  <div class="gameControls">
@@ -63,6 +68,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
+ const duel=isDuel(c)?duelController(board,onInput):null
  const target=scene?sceneGoal(c).value:c.target
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -83,7 +89,7 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
    <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
-   <p class="playGuide">${guide(c)}</p>`
+   ${duel?duelLegend():`<p class="playGuide">${guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
  }
  function cancelLoading(){
@@ -100,7 +106,7 @@ function mountGame(c,title,ui,onStart,onInput){
    <div class="loadingTrack" aria-hidden="true"><i></i><i></i><i></i></div><small>正在加载游戏…</small></div>`
   // The engine is embedded synchronously. Wait for the scene texture before starting the clock.
   const scene=new Image()
-  scene.src=art[c.theme]
+  scene.src=gameArt(c)
   const wait=reduce||design.loader==='off'?0:850
   const animation=new Promise(resolve=>{loadingTimer=setTimeout(resolve,wait)})
   const decoded=new Promise(resolve=>{
@@ -184,6 +190,7 @@ function mountGame(c,title,ui,onStart,onInput){
  let state=coverState
  function clearInput(){
   keys.clear();touch=null
+  duel?.clear()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -211,21 +218,24 @@ function mountGame(c,title,ui,onStart,onInput){
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
+  if(duel)paintDuel(x,state,reduce)
   if(scene)paintScene(x,c,state,reduce)
-  if(!tap){
+  if(!tap&&!duel){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  if(!scene)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(!scene&&!duel)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
  function refresh(){
   const {time:t,count,hp}=state
+  const remaining=Math.max(0,Math.ceil(c.time-t))
+  time.textContent=duel?remaining:remaining+'s'
+  if(duel)return duel.refresh(state.fighters,c.hp)
   score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?'点击'+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
   if(life)life.textContent=hp
-  time.textContent=Math.max(0,Math.ceil(c.time-t))+'s'
  }
  function present(snapshot,dt=0,draw=true){
   state=snapshot
@@ -233,8 +243,9 @@ function mountGame(c,title,ui,onStart,onInput){
   for(const o of state.events||[]){
    sound.play(o.bad?'hit':'pickup')
    if(reduce)continue
-   if(o.bad)shake=.2
-   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
+   if(o.bad&&!o.blocked)shake=duel?.075:.2
+   const color=o.blocked?'#84eeff':duel?'#ffdc78':o.bad?'#ff4061':'#fff6a6'
+   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:color})
   }
   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
   particles=particles.filter(o=>o.tt>0)
@@ -242,11 +253,12 @@ function mountGame(c,title,ui,onStart,onInput){
   if(state.outcome!=='running')finish()
  }
  function finish(){
-  const {time:t,hp,count}=state,won=state.outcome==='won'
+  const {time:t,hp,count}=state,won=duel?state.outcome!=='draw':state.outcome==='won'
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  const result=duel?duelResult(state):`<h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`
+  curtain.innerHTML=`<div class="result" role="status">${result}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
  function frame(now){
@@ -268,7 +280,8 @@ function mountGame(c,title,ui,onStart,onInput){
    }
   }
   if(!advance(elapsed,dt=>{
-   present(session.step(dt,dx,dy,touch),dt,false)
+   const next=duel?session.duel(duel.sample()):session.step(dt,dx,dy,touch)
+   present(next,dt,false)
    return status==='run'
   }))return pause()
   if(draw&&status==='run'){refresh();paint()}
@@ -315,7 +328,7 @@ function mountGame(c,title,ui,onStart,onInput){
    return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
  }
  canvas.onpointerdown=e=>{
-   if(status!=='run')return
+   if(status!=='run'||duel)return
    if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
@@ -332,18 +345,19 @@ function mountGame(c,title,ui,onStart,onInput){
  const down=e=>{
   if($('#dialog').open)return
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
-  if(e.target.matches('input,textarea,select,button'))return
+  if(e.target.matches('input,textarea,select,button')&&!e.target.closest('.duelPads'))return
   if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){
    e.preventDefault()
    if(!e.repeat)status==='run'?pause():start()
    return
   }
+  if(status==='run'&&duel)return duel.down(e)
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);touch=null
    if(!tap)onInput?.()
   }
  }
- const up=e=>keys.delete(e.key)
+ const up=e=>duel?duel.up(e):keys.delete(e.key)
  const blur=()=>{
   startWhenReady=false
   if(status==='run')pause()

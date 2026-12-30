@@ -77,7 +77,7 @@ node work/build.cjs outputs/ThinkBeyond.html
 node work/check.cjs
 node work/edge.cjs
 node work/layout.cjs
-node --test work/player.test.cjs work/scene-editor.test.cjs
+node --test work/player.test.cjs work/scene-editor.test.cjs work/duel.test.cjs
 node work/board.cjs outputs/ThinkBeyond-UI.png
 node work/book.cjs work/plan-raw.pdf
 python work/normalize.py
