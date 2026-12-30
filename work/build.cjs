@@ -39,7 +39,13 @@ if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
+  const heist = require('./heist/build.cjs')
+  const snack = !process.argv[2] && heist.buildHeist(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
+  if (snack) {
+    fs.writeFileSync(path.join(root, 'outputs', heist.name), snack)
+    console.log('Built', heist.name, Buffer.byteLength(snack), 'bytes')
+  }
   fs.writeFileSync(out, html)
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鼠鼠我啊，就吃亿口！ · 思无界</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<main id="stage" aria-label="鼠鼠我啊，就吃亿口！">
+  <canvas id="scene" width="1920" height="1080" aria-label="夜市。点道具走过去互动，避开手电，带着食物回鼠洞。"></canvas>
+  <section id="home">
+    <div id="brand"><i data-icon="paw"></i>思无界</div>
+    <h1>鼠鼠我啊，就吃亿口！</h1>
+    <div id="homeNav">
+      <button id="start" class="primary"><i data-icon="play"></i><span>开 饭 啦</span></button>
+      <div class="row">
+        <button id="levels"><i data-icon="grid"></i>选关</button>
+        <button id="help"><i data-icon="book"></i>玩法</button>
+      </div>
+    </div>
+  </section>
+  <nav>
+    <button id="hint" title="提示 (H)" aria-label="提示" hidden><i data-icon="bulb"></i></button>
+    <button id="restart" title="重新开始 (R)" aria-label="重新开始" hidden><i data-icon="retry"></i></button>
+    <button id="sound" title="音效" aria-label="音效"><i data-icon="sound"></i></button>
+    <button id="expand" title="全屏 (F)" aria-label="全屏"><i data-icon="full"></i></button>
+    <button id="pause" title="暂停 (Esc)" aria-label="暂停" hidden><i data-icon="pause"></i></button>
+  </nav>
+  <div id="note" role="status" hidden></div>
+  <section id="shade" hidden>
+    <div id="paper" role="dialog" aria-modal="true" aria-labelledby="heading">
+      <button id="close" aria-label="关闭"><i data-icon="close"></i></button>
+      <h2 id="heading"></h2>
+      <div id="details"></div>
+      <div id="actions" class="row"></div>
+    </div>
+  </section>
+</main>
+<script>
+'use strict'
+/*__SOURCE__*/
+</script>
+</body>
+</html>

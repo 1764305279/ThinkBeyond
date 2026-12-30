@@ -1,0 +1,203 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const {pathToFileURL} = require('node:url')
+const launch = require('../browser.cjs')
+
+const outputs = path.resolve(__dirname, '../../outputs')
+const file = pathToFileURL(path.join(outputs, require('./build.cjs').name)).href
+
+async function open(t, touch=false) {
+  const browser = await launch()
+  t.after(()=>browser.close())
+  const page = await browser.newPage({
+    viewport:touch ? {width:390,height:844} : {width:1280,height:720},
+    hasTouch:touch, isMobile:touch, offline:true
+  })
+  page.setDefaultTimeout(5000)
+  const errors=[]
+  page.on('pageerror', e=>errors.push(e.message))
+  page.on('request', r=>{if(!/^(file:|data:)/.test(r.url()))errors.push('Unexpected external request')})
+  t.after(()=>assert.deepEqual(errors,[]))
+  if(!touch){
+    // Control only the browser's animation timestamps. All decisions are
+    // made by the live WASM module, using real pointer and keyboard events.
+    await page.addInitScript(()=>{
+      let raf,ms=1000
+      window.requestAnimationFrame=fn=>{raf=fn}
+      window.advance=(count=1)=>{
+        for(let i=0;i<count;i++){ms+=100;raf(ms)}
+      }
+    })
+  }
+  await page.goto(file)
+  if(!touch)await page.evaluate(()=>advance())
+  return page
+}
+async function layout(p){
+  const outside=await p.evaluate(()=>{
+    const area=document.getElementById('stage').getBoundingClientRect()
+    return [...document.querySelectorAll('button:not([hidden])')].filter(b=>{
+      const r=b.getBoundingClientRect()
+      return r.width && !b.closest('[inert]') && (r.left<area.left-1 || r.top<area.top-1 ||
+        r.right>area.right+1 || r.bottom>area.bottom+1 || b.scrollWidth>b.clientWidth+2)
+    }).map(b=>b.id || b.innerText)
+  })
+  assert.deepEqual(outside,[])
+}
+async function shot(p,name){
+  if(process.env.HEIST_PROOF==='1')await p.screenshot({path:path.join(outputs,'heist-'+name+'.png')})
+}
+const status=p=>p.evaluate(()=>({level:state?.level,food:state?.food,clean:state?.clean,
+  hidden:state?.hidden,tick:state?.tick,outcome:state?.outcome,stars:state?.stars,open:state?.open,panel}))
+async function visit(p,x,lane,dy=50){
+  await p.mouse.click(x,(lane?343:617)-dy)
+  await p.evaluate(()=>{
+    advance()
+    for(let i=0;i<95 && state.goal && !panel;i++)advance()
+  })
+  const s=await status(p)
+  assert.notEqual(s.outcome,'lost','Caught going to '+x+' on level '+s.level+' at '+s.tick)
+}
+test('offline adventure, six three-star escapes, scores and stage picker',async t=>{
+  const p=await open(t)
+  const go=(...args)=>visit(p,...args)
+  const bell=(x,lane)=>go(x,lane,94)
+  const win=async level=>{
+    const s=await status(p)
+    assert.equal(s.outcome,'won','Level '+level)
+    assert.equal(s.stars,3)
+    assert.equal(s.panel,'result')
+    await layout(p)
+    if(level===1||level===6)await shot(p,'won-'+level)
+    await p.click('#actions .primary')
+    await p.evaluate(()=>advance())
+  }
+  await layout(p)
+  await shot(p,'home')
+  await p.click('#help')
+  await layout(p)
+  await shot(p,'help')
+  await p.click('#close')
+  await p.click('#start')
+  await p.evaluate(()=>advance(3))
+  await layout(p)
+  await shot(p,'first')
+  await go(300,0)
+  await bell(1170,1)
+  await go(995,1)
+  await shot(p,'loot')
+  await go(730,0,24)
+  await go(1155,0)
+  await win(1)
+  await go(110,1)
+  await go(1150,1,22)
+  await bell(770,0)
+  await go(1150,0)
+  await go(85,0)
+  await win(2)
+  await bell(210,0)
+  await go(740,0)
+  await go(816,1,25)
+  await go(145,1)
+  await go(1180,1)
+  await win(3)
+  await go(1100,1)
+  assert.equal((await status(p)).open,false)
+  await bell(1160,0)
+  await go(765,0)
+  await go(112,1,25)
+  await go(1100,1)
+  await p.evaluate(()=>advance(37))
+  await bell(1160,0)
+  await go(980,0)
+  await win(4)
+  await go(390,0)
+  assert.ok((await status(p)).hidden)
+  await p.evaluate(()=>{for(let i=0;i<80&&state.tick<450;i++)advance()})
+  await shot(p,'basket')
+  await go(586,0,22)
+  await go(756,0)
+  await p.evaluate(()=>advance(26))
+  await go(1155,0)
+  await go(1150,1)
+  await go(134,1)
+  await go(396,1)
+  await win(5)
+  await shot(p,'last')
+  await bell(254,0)
+  await go(646,0)
+  await go(1060,0)
+  await bell(1200,1)
+  await go(908,1,20)
+  await go(215,1)
+  await go(1060,1)
+  await bell(254,0)
+  await go(83,0)
+  await win(6)
+  await p.reload()
+  await p.click('#levels')
+  await layout(p)
+  await shot(p,'levels')
+  assert.match(await p.innerText('#summary'),/18 \/ 18/)
+  await p.click('[data-level="4"]')
+  assert.equal((await status(p)).level,4)
+})
+test('pause, keyboard interaction, capture, retry and returning to menu',async t=>{
+  const p=await open(t)
+  await p.keyboard.press('Enter')
+  await p.evaluate(()=>advance(5))
+  await p.keyboard.press('Escape')
+  await layout(p)
+  const paused=await status(p)
+  assert.equal(paused.panel,'pause')
+  await p.evaluate(()=>advance(10))
+  assert.deepEqual(await status(p),paused)
+  await p.click('#actions .primary')
+  await p.keyboard.press('h')
+  assert.match(await p.innerText('#note'),/红铃/)
+  await p.keyboard.press('ArrowUp')
+  await p.evaluate(()=>advance(23))
+  await p.mouse.click(716,312)
+  await p.evaluate(()=>advance(80))
+  assert.equal((await status(p)).outcome,'lost')
+  await layout(p)
+  await shot(p,'caught')
+  await p.click('#actions .primary')
+  assert.equal((await status(p)).tick,0)
+  await p.keyboard.down('ArrowRight')
+  await p.evaluate(()=>advance(8))
+  await p.keyboard.up('ArrowRight')
+  assert.ok(await p.evaluate(()=>state.x>100&&!state.goal))
+  await p.keyboard.press('r')
+  assert.equal(await p.evaluate(()=>state.x),100)
+  await p.click('#pause')
+  await p.click('#actions button:first-child')
+  assert.ok(await p.isVisible('#start'))
+  await p.click('#start')
+  assert.equal((await status(p)).level,1)
+  assert.equal((await status(p)).outcome,'running')
+})
+test('touch maps the rotated stage and real-time frames after rotation',async t=>{
+  const p=await open(t,true)
+  await layout(p)
+  await p.tap('#start')
+  const tap=async (x,y,rotated)=>{
+    const r=await p.locator('#scene').boundingBox()
+    await p.touchscreen.tap(r.x+r.width*(rotated?1-y/720:x/1280),r.y+r.height*(rotated?x/1280:y/720))
+  }
+  await tap(1170,251,true)
+  assert.ok(await p.evaluate(()=>state.cats[0].busy>0))
+  await shot(p,'touch')
+  await p.setViewportSize({width:844,height:390})
+  await tap(730,594,false)
+  await p.waitForFunction(()=>state.duck,null,{timeout:8000})
+  await p.tap('#pause')
+  await layout(p)
+  await p.tap('#actions .primary')
+  await p.tap('#restart')
+  assert.equal(await p.evaluate(()=>state.duck),false)
+  await p.tap('#sound')
+  assert.equal(await p.getAttribute('#sound','aria-pressed'),'true')
+})
