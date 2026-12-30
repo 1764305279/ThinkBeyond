@@ -6,6 +6,7 @@ use weft_spec::{GameSpec, Mode};
 
 mod arcade;
 mod bricks;
+mod fish;
 mod memory;
 mod mole;
 mod snake;
@@ -332,7 +333,7 @@ impl Game {
     fn resolve(&mut self, event: Hit) {
         if event.bad {
             self.hp -= 1;
-            if self.arcade.is_none() {
+            if self.arcade.is_none() || self.spec.mode == Mode::Fish {
                 self.inv = INVINCIBILITY;
             }
         } else {

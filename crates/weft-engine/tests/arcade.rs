@@ -184,7 +184,13 @@ fn memory_hides_answers_locks_during_misses_and_deals_another_board() {
 
 #[test]
 fn deterministic_replay_timeout_and_terminal_freeze() {
-    for mode in [Mode::Snake, Mode::Bricks, Mode::Memory, Mode::Mole] {
+    for mode in [
+        Mode::Snake,
+        Mode::Bricks,
+        Mode::Memory,
+        Mode::Mole,
+        Mode::Fish,
+    ] {
         let cfg = GameSpec {
             mode,
             time: 10,

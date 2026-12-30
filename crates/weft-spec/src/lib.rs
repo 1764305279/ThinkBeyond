@@ -22,7 +22,8 @@ wire_enum!(Mode {
     Snake,
     Bricks,
     Memory,
-    Mole
+    Mole,
+    Fish
 });
 wire_enum!(Item {
     Star,

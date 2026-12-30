@@ -16,7 +16,8 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     let q = text::normalize(text);
     let mut next = *old;
     let mut recognized = false;
-    if let Some(theme) = theme(&q) {
+    let scene = theme(&q);
+    if let Some(theme) = scene {
         next.theme = theme;
         recognized = true;
     }
@@ -27,6 +28,9 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     let requested = mode(&q);
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
+    if next.mode == Mode::Fish && old.mode != Mode::Fish && scene.is_none() {
+        next.theme = Theme::Sea;
+    }
     if let Some(speed) = speed(&q, old.speed) {
         next.speed = speed;
         recognized = true;
@@ -59,7 +63,7 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
         Mode::Tap => (c.time - 3) * 13 / 10,
         Mode::Collect => (c.time - 3) * 3 / 4,
         Mode::Snake | Mode::Memory => c.time / 2,
-        Mode::Bricks => c.time * 3 / 4,
+        Mode::Bricks | Mode::Fish => c.time * 3 / 4,
         Mode::Mole => c.time,
     };
     if !(1..=50).contains(&c.target) {
@@ -120,7 +124,21 @@ fn item(q: &str) -> Option<Item> {
 
 fn mode(q: &str) -> Option<Mode> {
     // Explicit game names take priority over general verbs such as 点击 and 收集.
-    if contains(q, &["贪吃蛇", "青芽巡游", "snake"]) {
+    if contains(
+        q,
+        &[
+            "大鱼吃小鱼",
+            "大鱼吞小鱼",
+            "吃小鱼",
+            "吞小鱼",
+            "珊瑚湾",
+            "条小鱼",
+            "条鱼",
+            "fish",
+        ],
+    ) {
+        Some(Mode::Fish)
+    } else if contains(q, &["贪吃蛇", "青芽巡游", "snake"]) {
         Some(Mode::Snake)
     } else if contains(q, &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"]) {
         Some(Mode::Bricks)

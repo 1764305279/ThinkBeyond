@@ -13,7 +13,7 @@ assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
 test('arcade snapshots, inputs and replay work in the embedded module', () => {
-  for (const [mode, label] of Object.entries({snake:'贪吃蛇',bricks:'打砖块',memory:'翻牌配对',mole:'打地鼠'})) {
+  for (const [mode, label] of Object.entries({snake:'贪吃蛇',bricks:'打砖块',memory:'翻牌配对',mole:'打地鼠',fish:'大鱼吃小鱼'})) {
     const {cfg,error} = weft.decode(label+'，目标改为1', weft.defaults())
     assert.equal(error, '')
     assert.equal(cfg.mode, mode)
@@ -21,7 +21,14 @@ test('arcade snapshots, inputs and replay work in the embedded module', () => {
     for (const game of [one,two]) {
       const start = game.snapshot().arcade
       assert.equal(start.kind,mode)
-      if (mode === 'mole') {
+      if (mode === 'fish') {
+        assert.equal(cfg.theme, 'sea')
+        assert.ok(start.school.some(f => f.danger))
+        const food = start.school.find(f => !f.danger)
+        game.tap(food.x,food.y)
+        for (let i=0;i<18;i++) game.step(0.05,0,0,null)
+        assert.ok(game.snapshot().arcade.size > start.size)
+      } else if (mode === 'mole') {
         const h = start.holes.find(h => h.open && !h.bad)
         game.tap(h.x,h.y)
       } else {

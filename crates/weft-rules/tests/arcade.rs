@@ -29,6 +29,7 @@ fn arcade_goals_are_bounded_by_the_clock() {
         (Mode::Bricks, 7),
         (Mode::Memory, 5),
         (Mode::Mole, 10),
+        (Mode::Fish, 7),
     ] {
         let cfg = GameSpec {
             time: 10,

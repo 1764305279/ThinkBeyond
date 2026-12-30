@@ -1,5 +1,5 @@
 use super::*;
-use crate::{bricks::Bricks, memory::Memory, mole::Mole, snake::Snake};
+use crate::{bricks::Bricks, fish::Reef, memory::Memory, mole::Mole, snake::Snake};
 
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -8,6 +8,7 @@ pub enum Arcade {
     Bricks(Bricks),
     Memory(Memory),
     Mole(Mole),
+    Fish(Reef),
 }
 
 impl Arcade {
@@ -17,6 +18,7 @@ impl Arcade {
             Mode::Snake => Self::Snake(Snake::new(speed, rng)),
             Mode::Bricks => Self::Bricks(Bricks::new(speed, rng)),
             Mode::Memory => Self::Memory(Memory::new(speed, spec.target, rng)),
+            Mode::Fish => Self::Fish(Reef::new(speed, rng)),
             Mode::Mole => Self::Mole(Mole::new(speed, rng)),
             Mode::Collect | Mode::Tap | Mode::Avoid => return None,
         })
@@ -32,6 +34,10 @@ impl Arcade {
                 bricks.aim(x);
                 None
             }
+            Self::Fish(reef) => {
+                reef.aim(x, y);
+                None
+            }
             Self::Memory(memory) => memory.tap(x, y),
             Self::Mole(mole) => mole.tap(x, y),
         }
@@ -44,6 +50,10 @@ impl Game {
         let event = match self.arcade.as_mut() {
             Some(Arcade::Snake(snake)) => snake.step(dt, dx.signum(), dy.signum(), &mut self.rng),
             Some(Arcade::Bricks(bricks)) => bricks.step(dt, dx.signum(), touch),
+            Some(Arcade::Fish(reef)) => {
+                reef.swim(&mut self.player, dt, dx, dy, touch);
+                reef.step(self.player, dt, self.inv > 0., &mut self.rng)
+            }
             Some(Arcade::Memory(memory)) => {
                 memory.step(dt, self.spec.target - self.count, &mut self.rng);
                 None

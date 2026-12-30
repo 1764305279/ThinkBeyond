@@ -1,4 +1,4 @@
-use weft_spec::GameSpec;
+use weft_spec::{GameSpec, Mode};
 
 fn starts(s: &str, words: &[&str]) -> bool {
     words.iter().any(|word| s.starts_with(word))
@@ -100,7 +100,9 @@ pub(super) fn apply(q: &str, next: &mut GameSpec) -> bool {
         } else if labelled(before, &["限时", "时间"], &["调为", "设为", "改为", "为"]) {
             time.label.get_or_insert(n);
         }
-        if quantity(rest) {
+        let fish =
+            next.mode == Mode::Fish && rest.starts_with('条') && !starts(rest, &["条命", "条生命"]);
+        if fish || quantity(rest) {
             target.explicit = Some(n);
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
