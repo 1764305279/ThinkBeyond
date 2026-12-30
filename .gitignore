@@ -1,0 +1,35 @@
+# Local task state and machine-specific settings
+/HANDOFF.md
+/.worktrees/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.log
+*.db
+*.sqlite*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/
+__pycache__/
+.venv/
+target/
+**/pkg/
+dist/
+coverage/
+# Rebuildable releases, proof copies and test scratch space
+/outputs/
+/work/WeftArc.html
+/work/tmp/
+/work/verified-unpack/
+/work/print-images/
+/work/shots/
+/work/art.png
+/work/overview.png
+/work/plan-raw.pdf
+/work/*.txt
+/work/review.html
+/work/ui.html
