@@ -70,6 +70,7 @@ const inspirations=[
  {title:'星航采集',prompt:'在天空收集 10 颗星星，限时 45 秒'},
  {title:'深海穿流',prompt:'深海躲避挑战，30 秒，3 条命'},
  {title:'林间微光',prompt:'森林里点击 12 只萤火虫，限时 30 秒'},
+ {title:arcadeInfo.fish.title,prompt:'珊瑚湾，目标吃掉 12 条鱼，限时 45 秒'},
  {label:'深海探险',prompt:'在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。'}
 ]
 const hints=inspirations.map(example=>example.prompt)

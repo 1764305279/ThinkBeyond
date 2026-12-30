@@ -519,6 +519,11 @@ const examples=[
     file:'fireflies',title:'林间微光',prompt:'森林里点击 12 只萤火虫，限时 30 秒',
     cfg:{theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:2,item:'light'},
     edited:'森林里点击 8 只萤火虫，限时 30 秒',edit:'目标改为8只萤火虫',patch:{target:8}
+  },
+  {
+    file:'reef',title:'珊瑚湾',prompt:'珊瑚湾，目标吃掉 12 条鱼，限时 45 秒',
+    cfg:{theme:'sea',mode:'fish',time:45,target:12,lives:3,speed:2,item:'star'},
+    edited:'珊瑚湾，吃掉 8 条鱼，限时 35 秒',edit:'目标改为8条鱼，限时35秒',patch:{target:8,time:35}
   }
 ]
 
@@ -528,7 +533,7 @@ test(title+' fills an editable prompt and creates only the edited rules',async t
   await p.selectOption('#mode',cfg.mode==='avoid'?'tap':'avoid')
   await p.tap('[data-a=create]')
   assert.match(await p.innerText('#err'),/想法/)
-  await p.getByRole('button',{name:title}).tap()
+  await p.locator('.samples').getByRole('button',{name:title}).tap()
   const idea=p.locator('#idea')
   assert.equal(await idea.inputValue(),prompt)
   assert.ok(await idea.isEditable())
@@ -637,6 +642,24 @@ async function playFlight(p,cfg,mobile){
   await release()
 }
 
+// Replay the same swim in both exports. Only the seed is fixed, all taps go to the canvas.
+async function playReef(p,target,mobile){
+  const {x,y,width,height}=await p.locator('#surface').boundingBox()
+  const tap=mobile?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse)
+  const route=[[135,133],[325,256],[185,379],[141,284],[457,213],[401,215],[440,330],[374,438],
+    [267,189],[334,173],[249,128],[525,126],[403,325],[336,329]]
+  for(const [i,[u,v]] of route.entries()){
+    await tap(x+u*width/960,y+v*height/540)
+    await p.clock.runFor(500)
+    if(i===2||i===7)assert.equal(await p.innerText('#score'),(i===2?3:8)+' / '+target)
+    if(i===7){
+      assert.equal(await p.getAttribute('#board','data-state'),target===8?'over':'run')
+      if(target===8)break
+    }
+  }
+  assert.equal(await p.innerText('#score'),target+' / '+target)
+}
+
 for(const {file:stem,title,prompt,cfg,edit,patch} of examples)
 test(title+' keeps independent rules and credit in separately reopened offline releases',async t=>{
   const author=await player(t,{reducedMotion:'reduce'})
@@ -672,7 +695,7 @@ test(title+' keeps independent rules and credit in separately reopened offline r
     return pathToFileURL(file).href
   }
   const remixed={...cfg,...patch}
-  await author.getByRole('button',{name:title}).click()
+  await author.locator('.samples').getByRole('button',{name:title}).click()
   assert.equal(await author.inputValue('#idea'),prompt)
   await click(author,'create')
   await tryGame(author,cfg)
@@ -711,9 +734,11 @@ test(title+' keeps independent rules and credit in separately reopened offline r
     assert.equal('q' in snap || 'versions' in snap,false)
     assert.deepEqual(await p.evaluate(()=>JSON.parse(document.querySelector('#models').textContent)),{})
     await freezePlayClock(p)
+    if(rules.mode==='fish')await p.evaluate(()=>{Math.random=()=>7/0x100000000})
     await click(p,'run')
     await p.waitForSelector('#board[data-state=run]')
     if(rules.mode==='tap')await playFireflies(p,rules.target,mobile)
+    else if(rules.mode==='fish')await playReef(p,rules.target,mobile)
     else await playFlight(p,rules,mobile)
     assert.match(await p.innerText('.result'),/挑战成功/)
     await click(p,'exitGame')
