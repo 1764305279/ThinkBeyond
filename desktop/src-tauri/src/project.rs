@@ -4,13 +4,14 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{GameSpec, SceneSpec};
+use weft_spec::{DuoSpec, GameSpec, SceneSpec};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
 enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
+    Duo(DuoSpec),
 }
 
 pub const EXT: &str = "thinkbeyond";
@@ -110,6 +111,7 @@ impl Project {
         if doc.versions.iter().any(|cfg| match cfg {
             Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
             Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
+            Revision::Duo(spec) => weft_engine::duo::validate(spec).is_err(),
         }) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
@@ -171,6 +173,17 @@ mod tests {
 
     fn decode(doc: &Value) -> Result<Project> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn duo_history_preserves_levels_and_rejects_invalid_older_drafts() {
+        let mut doc = sample();
+        doc["versions"][1] = json!({
+            "version":3,"mode":"duo","theme":"wood","time":120,"lives":5,"level":2
+        });
+        assert_eq!(json!(decode(&doc).unwrap()), doc);
+        doc["versions"][1]["level"] = json!(0);
+        assert!(decode(&doc).is_err());
     }
 
     #[test]

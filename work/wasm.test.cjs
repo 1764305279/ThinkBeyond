@@ -84,6 +84,27 @@ test('scene requests validate references, preserve edits and execute the same ta
   for(const text of ['集齐12把钥匙开门','集齐2.5把钥匙开门','集齐三把钥匙开门并联机'])assert.ok(parseScene(text,base).error)
 })
 
+test('duo games accept separate controls and keep their own level and lifetime', () => {
+  const cfg = {version:3, mode:'duo', theme:'wood', level:1, time:120, lives:5}
+  assert.equal(weft.validate(cfg), '')
+  for (const patch of [{version:2}, {level:3}, {time:29}, {lives:0}, {target:4}]) {
+    assert.ok(weft.validate({...cfg, ...patch}))
+    assert.throws(() => weft.newGame({...cfg, ...patch}))
+  }
+  const a = weft.newGame(cfg), b = weft.newGame({...cfg, level:2})
+  try {
+    const initial = a.snapshot()
+    assert.equal(initial.target, 4)
+    const {players} = a.stepDuo(1/60, [1,-1], [false,true])
+    assert.ok(players[0].x > initial.players[0].x && players[1].x < initial.players[1].x)
+    assert.deepEqual(players.map(p => p.grounded), [true,false])
+    assert.equal(b.snapshot().target, 6)
+    assert.equal(b.snapshot().time, 0)
+    assert.throws(() => a.step(1/60, 0, 0, null))
+  } finally { a.free(); b.free() }
+  assert.throws(() => a.stepDuo(1/60, [0,0], [false,false]))
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

@@ -29,6 +29,7 @@ wire_enum!(Item {
 
 // A separate wire type keeps legacy saves strict and byte-for-byte compatible.
 wire_enum!(SceneMode { Scene });
+wire_enum!(DuoMode { Duo });
 wire_enum!(EntityKind {
     Key,
     Door,
@@ -39,6 +40,19 @@ wire_enum!(EntityKind {
 });
 wire_enum!(TapAction { Take, Light, Win });
 wire_enum!(CountAction { Activate });
+
+/// The level selects a built-in cooperative course. Player positions and
+/// switch states belong to a running game, never to the published version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DuoSpec {
+    pub version: u8,
+    pub mode: DuoMode,
+    pub theme: Theme,
+    pub time: i32,
+    pub lives: i32,
+    pub level: i32,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
