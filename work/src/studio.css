@@ -6,6 +6,9 @@
 .projectName strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .projectName svg,.saved{color:var(--muted)}
 .saved,.status{font-size:12px}
+.tools .openFile,.studio .saveFile{color:var(--accent);border:1px solid #acbaff35;background:#9cabff0d}
+.tools .openFile:hover,.studio .saveFile:hover{background:#9cabff1f}
+@media(max-width:1180px){.studio .openFile span{display:none}.studio .openFile{padding:0 6px}}
 .history{font-size:14px;color:#c7cfe1;min-width:32px;min-height:35px;padding:0 10px;border-radius:9px}
 .workbench{display:grid;grid-template-columns:clamp(344px,28%,472px) minmax(0,1fr);min-height:0;flex:1}
 .assistant,.preview{display:flex;min-height:0;min-width:0;flex-direction:column}
@@ -94,3 +97,10 @@ nav{gap:10px}nav button{font-size:12px}.composer .btn{padding:0 10px;font-size:1
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:720px){nav button span{display:none}}
+
+.updates.available{color:var(--accent);background:#9bfbd315}
+.updates.available::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+#updateInfo p{white-space:pre-line}
+#updateInfo .row{margin:20px 0;flex-wrap:wrap}
+#updateInfo button:disabled{opacity:.55;cursor:wait}
+@media(max-width:1250px){.studio .updates span{display:none}.studio .updates{padding:0 6px}}

@@ -16,7 +16,7 @@ function modal(title,body,cls=''){
  if(!d.open)d.showModal()
 }
 function help(){
- modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>时长 10 至 120 秒，生命 1 至 9 条，目标 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>发布与二创</h3><p>可提交至本机发现页，导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">这是离线演示。仅匹配部分中文关键词，未识别内容可能被忽略，请核对预览。没有接入大模型、线上账号、审核或服务器。草稿仅保存在当前浏览器，清除数据可能导致丢失。</p></div>`)
+ modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>时长 10 至 120 秒，生命 1 至 9 条，目标 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>发布与二创</h3><p>可提交至本机发现页，导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">这是离线演示。仅匹配部分中文关键词，未识别内容可能被忽略，请核对预览。没有接入大模型、线上账号、审核或服务器。${projectFiles.enabled?'草稿保存在本机。按 Ctrl+S 另存工程，按 Ctrl+O 打开为独立副本。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null){
@@ -27,10 +27,10 @@ function makeProject(q,c,r=null){
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note){
+function change(q,c,note,ui=project().versions[0].ui){
  const p=project(),old=newest(p)
- if(!diff(old,c).length)return error('当前版本已经是这组参数。可以更换场景、玩法或目标。')
- p.versions.unshift({q,cfg:copy(c),note:note||explain(c,old)})
+ if(!diff(old,c).length&&JSON.stringify(ui)===JSON.stringify(p.versions[0].ui))return error('当前版本已经是这组参数。可以更换场景、玩法或目标。')
+ p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old)})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
@@ -87,6 +87,8 @@ function versions(){
  modal('版本记录',`<p>恢复会新增一个草稿版本，已发布的游戏保持不变。</p><div class="listing">${p.versions.map((v,i)=>`<div class="ver"><div><b>v${p.versions.length-i} · ${themes[v.cfg.theme]} · ${modes[v.cfg.mode]}</b><p>${esc(v.q)}</p></div>${!i?tag('当前版本'):btn('restore','恢复','btn',String(i))}</div>`).join('')}</div>`)
 }
 const actions={
+ ...projectFiles.actions,
+ ...desktopUpdates.actions,
  home(){go('home')},discover(){go('discover')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
@@ -99,7 +101,7 @@ const actions={
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
  chat(){if(tab!=='chat'){tab='chat';render(false)}},params(){if(tab!=='params'){tab='params';render(false)}},
  suggest(id){$('#say').value=examples[id];$('#say').focus();$('#err').textContent=''},
- history:versions,restore(i){const p=project(),c=p.versions[i].cfg;$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),c,'已恢复设置。'+explain(c))},
+ history:versions,restore(i){const p=project(),c=p.versions[i].cfg;$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),c,'已恢复设置。'+explain(c),p.versions[i].ui)},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
  cancel(){$('#dialog').close()}

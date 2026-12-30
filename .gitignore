@@ -20,6 +20,8 @@ target/
 **/pkg/
 dist/
 coverage/
+/desktop/src-tauri/gen/
+/desktop/src-tauri/icons/icon.ico
 # Rebuildable releases, proof copies and test scratch space
 /outputs/
 /work/ThinkBeyond.html

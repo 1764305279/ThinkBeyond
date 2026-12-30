@@ -29,6 +29,9 @@ async function buildArchive() {
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'docs/EFFECT-PRESETS.md',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
+    'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
+    'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/capabilities/default.json',
+    'work/desktop.cjs', 'work/desktop.test.cjs',
     'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
@@ -42,8 +45,8 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
-  const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
-  zip.file('work/art/ThinkBeyond.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
+  addFiles('desktop/src-tauri/src', /^[\w-]+\.rs$/)
+  add('work/art/ThinkBeyond.svg')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {
     for (const file of fs.readdirSync(path.join(root, 'work/shots'))) {
