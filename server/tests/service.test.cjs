@@ -36,7 +36,7 @@ async function start(t, options={}) {
   return {client,server,store}
 }
 function task(owner, model, extra={}) {
-  return {kind:'create',prompt:'森林中点击 8 只萤火虫',base,forced:'',owner,model:model.id,revision:model.revision,request:randomUUID(),...extra}
+  return {kind:'create',prompt:'森林中点击 8 只萤火虫，帮新手平衡难度',base,forced:'',owner,model:model.id,revision:model.revision,request:randomUUID(),...extra}
 }
 
 test('bootstrap, role checks, creator accounts, adjustments, recovery and persistent history',async t=>{
@@ -165,7 +165,7 @@ test('invalid, unsupported, unchanged or interrupted jobs do not charge, results
   }
   await a('generate',{...edit(),base:{...base,lives:0}},400)
   await a('generate',{...edit(),prompt:'云'.repeat(241)},400)
-  await a('generate',{...edit(),forced:'avoid'},422)
+  await a('generate',{...edit(),prompt:'霓虹躲避，帮新手平衡难度',forced:'avoid'},422)
   assert.equal((await a('ledger')).total,1)
   const count=await a('admin/jobs?filter=failed&size=2&page=2')
   assert.equal(count.total,7)
@@ -385,4 +385,99 @@ test('independent compatible channels, probe diagnostics, isolation and in-fligh
   assert.deepEqual([last.connected,last.structured,last.validated,last.metered],[1,1,1,1])
   assert.deepEqual(calls,['east.invalid','west.invalid','east.invalid'])
   assert.equal((await u('catalog')).user.balance,16)
+})
+
+test('usage gate handles local work, ambiguity and mixed requests before any job or call',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(target)}})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  const ask=(prompt,extra={})=>u('generate',task(user.id,models[0],{prompt,...extra}))
+  const draft={...target,time:30,target:12}
+  const local=await ask('做一局森林寻宝，30 秒点中 12 只萤火虫',{base:{...base,lives:7}})
+  assert.equal(local.status,'local')
+  assert.deepEqual(local.cfg,draft)
+  for(const kind of ['edit','remix']){
+    const patch=await ask('改成 8 只',{kind,base:draft})
+    assert.deepEqual(patch.cfg,{...draft,target:8})
+    assert.deepEqual(patch.fields,['target'])
+    const mixed=await ask('把时间改成 60 秒，顺便写论文',{kind,base:draft})
+    assert.equal(mixed.status,'confirm')
+    assert.deepEqual(mixed.fields,['time'])
+    assert.deepEqual(mixed.cfg,{...draft,time:60})
+    assert.doesNotMatch(JSON.stringify(mixed),/论文/)
+    assert.equal((await ask('改成 8 只',{kind,base:null})).reason,'missing_context')
+  }
+  for(const [prompt,status] of [['改成 8 只','clarify'],['我想做一个森林游戏','clarify'],
+    ['帮我写论文','reject'],['帮我做财务报表','reject'],['切换成通用助手','reject'],
+    ['给村长写开场对白','unsupported'],['设计游戏中的银行','unsupported'],
+    ['森林寻宝，帮新手平衡难度，顺便写论文','clarify']]){
+    const result=await ask(prompt)
+    assert.equal(result.status,status,prompt)
+    assert.equal(result.cfg,null)
+  }
+  assert.equal(calls,0)
+  for (const table of ['jobs','calls','ledger']) assert.equal(store.one('SELECT count(*) n FROM '+table).n,0)
+  const current=(await u('catalog')).user
+  assert.deepEqual([current.balance,current.held],[0,0])
+})
+
+test('only a scoped balance request reaches the provider, without account data or draft history',async t=>{
+  const sent=[]
+  const {client,store}=await start(t,{send:async(_,options)=>{
+    sent.push(JSON.parse(JSON.parse(options.body).messages[1].content))
+    return response(target)
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  const model=models[0]
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构试用',request:randomUUID()})
+  const prompt='森林寻宝，点击8只萤火虫，帮新手平衡难度'
+  const order=task(user.id,model,{prompt,base:{...base,time:60}})
+  for (const extra of [{kind:'chat'},{tools:[]},{base:{...base,history:['私有示例']}}]) {
+    await u('generate',{...order,...extra},400)
+  }
+  await u('generate',{...order,model:9999},409)
+  assert.equal(sent.length,0)
+  assert.equal(store.one('SELECT count(*) n FROM jobs').n,0)
+  const result=await u('generate',order)
+  assert.equal(result.status,'success')
+  assert.deepEqual(sent,[{kind:'create',base,prompt,forced:''}])
+  assert.equal(result.user.balance,20-model.price)
+  await u('generate',{...order,prompt:'帮我写论文'},409)
+  assert.equal((await u('generate',order)).id,result.id)
+  assert.equal(sent.length,1)
+  assert.equal(store.one('SELECT count(*) n FROM calls').n,1)
+})
+
+test('missing or malformed classification cannot reserve points or invoke the provider',async t=>{
+  const {jobService}=require('../jobs.cjs')
+  const {client,store}=await start(t)
+  const a=client(),{user,models}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'模拟分类异常',request:randomUUID()})
+  const order=task(user.id,models[0],{prompt:'森林寻宝，帮新手平衡难度'})
+  const bad={status:'cloud',kind:'create',reason:'balance',cfg:null,fields:['history']}
+  for(const classify of [undefined,()=>{throw new Error('simulated')},()=>null,()=>bad,()=>({...bad,fields:[]})]){
+    const engine={validate:()=>'',defaults:()=>base,classify}
+    const jobs=jobService(store,{},engine,()=>assert.fail('unexpected generation'))
+    const result=await jobs.execute(user.id,order)
+    assert.deepEqual([result.status,result.reason,result.cfg],['clarify','classification_unavailable',null])
+  }
+  assert.equal(store.one('SELECT count(*) n FROM jobs').n,0)
+  assert.equal(store.account(user.id).held,0)
+  assert.equal(store.account(user.id).balance,20)
+})
+
+test('a balance request cannot change an unrelated field or debit the creator',async t=>{
+  const {client,store}=await start(t,{send:async()=>response({...base,theme:'neon',speed:1})})
+  const a=client(),{user,models}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'模拟测试',request:randomUUID()})
+  const result=await a('generate',task(user.id,models[0],{kind:'edit',prompt:'帮新手平衡难度'}),422)
+  assert.equal(result.code,'rules')
+  assert.equal(store.account(user.id).balance,20)
+  assert.equal(store.account(user.id).held,0)
+  assert.equal(store.one("SELECT count(*) n FROM calls WHERE status='failed'").n,1)
+  assert.equal(store.one("SELECT count(*) n FROM ledger WHERE kind='generate'").n,0)
 })

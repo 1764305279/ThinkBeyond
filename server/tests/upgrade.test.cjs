@@ -12,7 +12,11 @@ const {list} = require('../reports.cjs')
 
 const base = {theme:'wood', mode:'tap', item:'light', time:30, target:12, lives:3, speed:1}
 const input = {kind:'create', prompt:'森林点选', base, forced:''}
-const engine = {validate: () => '', defaults: () => base}
+const engine = {validate: () => '', defaults: () => base,
+  classify: prompt => {
+    assert.equal(prompt,'森林寻宝，帮新手平衡难度')
+    return {kind:'create',status:'cloud',reason:'balance',fields:['time','target','lives','speed'],cfg:null}
+  }}
 const channels = {sandbox:{name:'模拟',ready:true}}
 
 function fixture(t) {
@@ -73,7 +77,7 @@ test('calls retain the quoted revision and record interrupted work without a deb
   const s = openStore(file,channels,true)
   try {
     const jobs = jobService(s,channels,engine,async () => base)
-    const task = {...input,model:7,revision:4,request:'example-request-02'}
+    const task = {...input,prompt:'森林寻宝，帮新手平衡难度',model:7,revision:4,request:'example-request-02'}
     const success = await jobs.execute(1,task)
     await jobs.execute(1,task)
     const row = list(s,'jobs',new URLSearchParams()).rows[0]

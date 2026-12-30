@@ -11,7 +11,11 @@ const {makeAdapter} = require('../providers.cjs')
 const base = {theme:'wood',mode:'tap',item:'light',time:30,target:12,lives:3,speed:1}
 const choice = {finish_reason:'stop',message:{content:JSON.stringify(base)}}
 const channels = {deepseek:{ready:false},openai:{name:'模拟渠道',ready:true}}
-const engine = {validate:cfg=>!isDeepStrictEqual(cfg,base)}
+const engine = {
+  validate:cfg=>!isDeepStrictEqual(cfg,base),
+  defaults:()=>base,
+  classify:()=>({kind:'create',status:'cloud',reason:'balance',fields:['time','target','lives','speed'],cfg:null})
+}
 
 // Split the last byte into a separate chunk. The limit applies to UTF-8 bytes, not characters.
 function chunked(size) {
@@ -48,7 +52,7 @@ for (const [name,reply,status=502,code='format'] of cases) {
       return reply()
     })
     const {execute} = jobService(store,channels,engine,generate)
-    const order = {kind:'create',prompt:'森林中点击 12 只萤火虫',base,
+    const order = {kind:'create',prompt:'森林中点击 12 只萤火虫，帮新手平衡难度',base,
       model:model.id,revision:model.revision,request:randomUUID()}
     await assert.rejects(execute(owner,order),{status,code})
     const replay = await execute(owner,order)

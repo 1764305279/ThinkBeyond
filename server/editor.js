@@ -68,7 +68,7 @@ function modelsInfo() {
  <h3>在本机体验</h3><p>在项目目录运行 <code>pnpm demo</code>，然后打开演示创作台。模拟使用本地规则，无真实费用。</p>
  <a class="btn wide" href="http://127.0.0.1:4174/">打开演示创作台</a><p>已运行 <code>pnpm start</code> 时，可进入服务版选择已配置的模型。两个版本的草稿分开保存。</p>
  <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
- modal('模型与计费',`<div class="details"><p>本地规则免费。选择模型后，仅发送本轮描述和当前游戏规则。新建、修改、二创按成功次数结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
+ modal('模型与计费',`<div class="details"><p>本地能完成的规则始终免费。选择模型后，只有明确要求综合调节难度时才提交本轮游戏描述和必要规则，例如“森林寻宝，帮新手平衡难度”。云端生成成功后按次结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
  ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
  ${cloud.online?'':'<p>生成服务已暂停。</p>'}
  ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
@@ -172,17 +172,52 @@ function pending(value) {
  for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
 }
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
+function usageFeedback(decision,base,apply) {
+ const {status,reason,message,cfg,fields}=decision
+ if(status==='local')return apply(cfg,'本地规则 · 免费')
+ const box=$('dialog[open] #err')||$('#err')
+ error(message)
+ function choice(value,label,action) {
+  const button=document.createElement('button')
+  button.type='button'
+  button.className='btn'
+  button.value=value
+  button.textContent=label
+  button.addEventListener('click',action)
+  box.append(' ',button)
+ }
+ if(reason==='choose_mode'){
+  for(const [value,label] of Object.entries(modes)){
+   choice(value,label,()=>{
+    $('#mode').value=value
+    box.textContent='已选择'+label+'，点击「开始创作」继续。'
+    $('#idea').focus()
+   })
+  }
+ }
+ if(status==='confirm'){
+  const summary=fields.map(key=>labels[key]+' '+pick(base,key)+' → '+pick(cfg,key)).join('，')
+  box.append(' 只应用以下改动吗？'+summary+'。')
+  choice('apply','确认应用',()=>apply(cfg,'本地规则 · 免费','确认修改：'+summary))
+  choice('cancel','取消',()=>{box.textContent='未修改草稿。'})
+ }
+}
 async function submitIdea(prompt,kind,source=null) {
  if(generating)return
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
  const forced=kind==='create'?$('#mode').value:''
- const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
- if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(!selectedModel){
+ const apply=(cfg,receipt,text=prompt)=>kind==='edit'?change(text,cfg,'',receipt):makeProject(text,cfg,source,receipt)
+ if(sceneIntent(prompt,base)){
+  if(selectedModel)return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
   const result=decode(prompt,base,forced)
   if(result.error)return error(result.error)
   return apply(result.cfg,'')
  }
+ let decision
+ try{decision=weft.classify(prompt,kind,base,forced)}
+ catch{return error('暂时无法判断用途，请重新描述游戏规则。')}
+ if(decision.status!=='cloud')return usageFeedback(decision,base,apply)
+ if(!selectedModel)return error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。')
  const model=activeModel()
  if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
@@ -191,7 +226,8 @@ async function submitIdea(prompt,kind,source=null) {
  pending(true)
  try{
   const result=await service('generate',payload)
-  if(result.user.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
+  if(result.status!=='success' && result.kind===kind)return usageFeedback(result,base,apply)
+  if(result.user?.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
    throw new Error('请从生成记录中核对本次结果。')
   cloud.user=result.user
   apply(result.cfg,receiptText(result))

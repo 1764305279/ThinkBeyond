@@ -119,6 +119,12 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     const actor = user.id
     if (!get && path === '/api/generate') {
       check(body.owner === actor, '登录账号已变化，请刷新后操作。', 409, 'account')
+      // Count submissions independently of the paid job quota, including refusals.
+      const key = 'generate:' + actor
+      const now = Date.now()
+      const recent = (attempts.get(key) || []).filter(t=>now-t<60000)
+      check(recent.length < 60, '提交过于频繁，请稍后重试。', 429, 'limited')
+      attempts.set(key, [...recent,now])
       return jobs.execute(actor, body)
     }
     if (get && path === '/api/history') return list(store, 'jobs', url.searchParams, actor)

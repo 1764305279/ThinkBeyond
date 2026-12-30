@@ -13,6 +13,35 @@ function validate(engine, cfg) {
     !engine.validate(cfg)
 }
 
+const kinds = ['create','edit','remix']
+const requestKeys = ['kind','prompt','base','forced','owner','model','revision','request']
+const ruleKeys = ['theme','mode','time','target','lives','speed','item']
+
+function classify(engine, input) {
+  const {kind,prompt,base,forced} = input
+  const fallback = {kind,status:'clarify',reason:'classification_unavailable',fields:[],cfg:null,
+    message:'暂时无法判断用途，请重新描述游戏规则或切换到本地规则。'}
+  let decision
+  try { decision = engine.classify(prompt,kind,base,forced) }
+  catch { return fallback }
+  if (decision?.kind !== kind || !Array.isArray(decision.fields) ||
+      !decision.fields.every(key => ruleKeys.includes(key))) return fallback
+  switch (decision.status) {
+    case 'cloud':
+      return decision.reason === 'balance' && decision.fields.length && decision.cfg === null &&
+        (kind === 'create' || base) ? decision : fallback
+    case 'local':
+    case 'confirm':
+      return validate(engine, decision.cfg) ? decision : fallback
+    case 'reject':
+    case 'clarify':
+    case 'unsupported':
+      return decision.cfg === null ? decision : fallback
+    default:
+      return fallback
+  }
+}
+
 function jobService(store, channels, engine, generate) {
   const {one, run, transaction, config, account, model, post, audit} = store
 
@@ -31,6 +60,10 @@ function jobService(store, channels, engine, generate) {
       check(prior.fingerprint === fingerprint, '同一编号的提交内容不一致。', 409)
       return {id: prior.id, replay: true}
     }
+    // Resolve old request IDs first, including pre-policy paid jobs. Free
+    // decisions end here, before quotas, price lookup, holds or call records.
+    const decision = probe ? null : classify(engine, input)
+    if (decision && decision.status !== 'cloud') return {decision}
     const row = model(integer(body.model, 1))
     const settings = config()
     const user = account(owner)
@@ -55,17 +88,22 @@ function jobService(store, channels, engine, generate) {
     run("INSERT INTO calls(job,attempt,started,status,purchase,currency) VALUES(?,1,?,'pending',?,?)",
       id,now,purchase?.id ?? null,purchase?.terms.currency ?? null)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
-    return {id, row, price, now, purchase}
+    return {id, row, price, now, purchase, fields:decision?.fields}
   }
 
   async function execute(owner, body, probe = false) {
     const input = probe ? {kind: 'probe', prompt: '森林中点击 8 只萤火虫', base: engine.defaults(), forced: ''} :
       {kind: body.kind, prompt: string(body.prompt, 240), base: body.base, forced: body.forced || ''}
-    check(probe || ['create','edit','remix'].includes(input.kind), '生成类型有误。')
+    check(probe || kinds.includes(input.kind), '生成类型有误。')
+    check(probe || Object.keys(body).every(key=>requestKeys.includes(key)), '含有未开放的请求参数。')
     check(['','tap','collect','avoid'].includes(input.forced), '玩法有误。')
-    check(validate(engine, input.base), '请先修正当前草稿。')
-    const {id, replay, row, price, now, purchase} = transaction(() => reserve(owner, body, probe, input))
+    check(input.base == null || (['tap','collect','avoid'].includes(input.base.mode) && validate(engine, input.base)),
+      '请先修正当前草稿。')
+    const {id, replay, row, price, now, purchase, decision, fields} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
+    if (decision) return decision
+    // A submitted baseline is only meaningful for editing and remixing.
+    if (input.kind === 'create') input.base = engine.defaults()
     const usage = {input: null, output: null}
     function finishCall(status, reason = null) {
       run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
@@ -81,6 +119,8 @@ function jobService(store, channels, engine, generate) {
       usage.validated = 0
       check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
         '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
+      check(probe || ruleKeys.every(key=>fields.includes(key) || cfg[key] === input.base[key]),
+        '生成结果包含未要求的改动。', 422, 'rules')
       check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),
         '没有产生有效改动，请换一种描述。', 422, 'unchanged')
       usage.validated = 1
