@@ -7,6 +7,7 @@ let br
 br=await require('./browser.cjs')()
 const ctx=await br.newContext({viewport:{width:1440,height:940},locale:'zh-CN',acceptDownloads:true})
 await ctx.setOffline(true)
+await ctx.clock.install()
 async function page(url){
  let p=await ctx.newPage();p.setDefaultTimeout(3000)
  p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message.slice(0,200))})
@@ -18,6 +19,16 @@ let p=await page(url)
 const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),click=(k,s)=>a(k,s).click({timeout:4500}),db=()=>p.evaluate(()=>JSON.parse(JSON.stringify(db))),get=s=>p.locator(s).first()
 const fill=(s,q)=>get(s).fill(q)
 const run=async()=>{await click('run');await p.waitForSelector('#board[data-state=run]')}
+async function hitFirst(){
+ // Drive the loader and the first frames without a slow host triggering auto-pause.
+ await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+60000))
+ await click('run')
+ await p.clock.runFor(900)
+ await p.waitForSelector('#board[data-state=run]')
+ const r=await get('#surface').boundingBox()
+ await p.mouse.click(r.x+290*r.width/960,r.y+280*r.height/540)
+ await p.clock.resume()
+}
 const size=async(w,h)=>{await p.setViewportSize({width:w,height:h});await p.waitForTimeout(90)}
 const shot=async(name)=>{
  await p.waitForTimeout(260)
@@ -83,9 +94,7 @@ await size(390,844);await shot('mobilePlay')
 await size(1440,920);await click('remix');await click('forkHint','[data-id="2"]');await shot('remix')
 await get('#fork button[type=submit]').click()
 assert.equal((await db()).projects[0].line[0].title,'星屿邮差')
-await run()
-await p.waitForTimeout(290)
-await get('canvas').evaluate(e=>{let r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.x+290*r.width/960,clientY:r.y+280*r.height/540,bubbles:true}))})
+await hitFirst()
 assert.match(await get('#score').innerText(),/^1 /)
 await click('pause');await click('exitGame')
 await shot('forkStudio')
@@ -98,9 +107,7 @@ await run();await click('pause');await click('exitGame');await click('remix');aw
 await get('#fork button[type=submit]').click()
 assert.equal((await db()).projects[0].line[0].author,'星野')
 await shot('giftStudio')
-await run()
-await p.waitForTimeout(140)
-await get('canvas').evaluate(e=>{let r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.x+290*r.width/960,clientY:r.y+280*r.height/540,bubbles:true}))})
+await hitFirst()
 assert.match(await get('.result').innerText(),/挑战成功/)
 await click('exitGame');await click('publish');await get('input[name="confirm"]').check();await get('#publishForm button[type=submit]').click()
 await click('play');assert.equal(await p.locator('[data-a="remix"]').count(),0)

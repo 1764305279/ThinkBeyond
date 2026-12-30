@@ -1,8 +1,11 @@
 // Keep a pristine scaffold so only a single published snapshot travels in a shared file.
 const shell=document.documentElement.cloneNode(true)
 shell.removeAttribute('data-service')
+// Share each poster URL across cards, even when filtering a long list of releases.
+for(const theme of Object.keys(themes))$('#app').style.setProperty('--poster-'+theme,`url(${art[theme]})`)
 function go(dest,id,back=false){
- if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
+ if(dest==='player'&&!lookup(id))return toast('这个版本在本机不可用。')
+ if(!back&&dest==='player')historyStack.push({screen,id:screen==='studio'?pid:chosen,y:scrollY})
  else if(!back&&dest!=='player')historyStack=[]
  if(dest==='player')chosen=id
  if(dest==='studio'){pid=id;tab='chat'}
@@ -46,7 +49,7 @@ function applyPrompt(create){
 }
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
- modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${art[r.cfg.theme]})"></div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
+ modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${art[r.cfg.theme]})"></div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isScene(r.cfg)?'限时 60 秒，目标改为 1 个':'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <div class="suggest">${chips(isScene(r.cfg)?sceneEdits:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫'],'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
@@ -75,7 +78,9 @@ function submitRelease(f){
  const v=(current(p)?.v||0)+1
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  r.ui=gameDesign(p.versions[0].ui)
- p.title=title;db.releases.unshift(r);save()
+ p.title=title;db.releases.unshift(r)
+ catalog=buildCatalog(db.releases)
+ save()
  modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
  <p class="disclaimer">作品已保存为独立快照。导出单文件后，他人可离线游玩${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+'导出游玩页','btn wide',r.id)}`)
 }
@@ -96,7 +101,17 @@ const actions={
  ...serviceActions,
  ...projectFiles.actions,
  home(){go('home')},discover(){go('discover')},mine(){go('mine')},help,
- back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
+ back(){
+  const previous=historyStack.pop()
+  if(!previous)return go('discover')
+  go(previous.screen,previous.id,true)
+  scrollTo(0,previous.y)
+ },
+ favorite:toggleFavorite,
+ another(){
+  if(['discover','mine'].includes(historyStack.at(-1)?.screen))actions.back()
+  else go('discover')
+ },
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  sceneHint(i){$('#idea').value=sceneExamples[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},

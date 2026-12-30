@@ -255,6 +255,7 @@ function mountGame(c,title,ui,onStart,onInput){
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  if(!studio)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
  function frame(now){
@@ -351,6 +352,12 @@ function mountGame(c,title,ui,onStart,onInput){
   if(drag.type==='touch')pause()
   else endDrag()
  }
+ // A winning pointerdown can put a result button under the same finger.
+ // Suppress the compatibility click for touches that ended on the canvas.
+ function endTouch(e){
+   if(e.cancelable&&(status==='over'||status==='pause'))e.preventDefault()
+ }
+ canvas.addEventListener('touchend',endTouch,{passive:false})
  const down=e=>{
   if($('#dialog').open)return
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
@@ -396,6 +403,7 @@ function mountGame(c,title,ui,onStart,onInput){
    sound.close();observer.disconnect()
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
+   canvas.removeEventListener('touchend',endTouch)
    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)

@@ -145,4 +145,33 @@ footer.wrap{display:flex;gap:16px;align-items:center;color:#79849b;font-size:12p
 .lineage div{display:flex;justify-content:space-between;gap:15px;margin-top:8px}
 .lineage div span{flex-shrink:0;color:var(--muted)}
 .textLink{white-space:normal;text-align:left;color:var(--accent);overflow-wrap:anywhere}
+/* Keep versions and collection controls legible in the two-column phone grid. */
+.card .by .byline{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.card .edition{flex:none;color:#c2ccef;font-variant-numeric:tabular-nums}
+.card .savedHeart{color:#ff9cb1}
+.card .savedHeart,.favorite[aria-pressed=true] svg{fill:currentColor}
+.favorite[aria-pressed=true]{color:#ffc2ce;border-color:#b5557077;background:#54293e80}
+.meta .favorite{font-size:13px;min-height:44px;padding:0 13px}
+.meta .releaseInfo{gap:8px;flex-wrap:wrap}
+.meta .releaseInfo .favorite{margin-left:auto}
+.libraryNote{margin:-8px 0 20px;font-size:14px;color:#f0c699}
+.libraryTabs .on svg{color:var(--accent)}
+@media(any-pointer:coarse){
+ .index .filters button,.index .finder,.index .btn,.breadcrumbs button,.player .moreBtns .btn{min-height:44px}
+ .index .finder input{font-size:16px}
+ .index .filters button{min-width:44px}
+}
+@media(max-width:500px){
+ .libraryTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ .libraryTabs button{grid-column:span 2;padding:6px 3px;gap:5px}
+ .libraryTabs button:nth-last-child(-n+2){grid-column:span 3;background:var(--panel2)}
+ .libraryTabs button.on{background:#242c4b;color:#cbd5ff}
+ .card .by{gap:5px}
+}
+@media(max-width:375px){
+ .card[data-a=open] .by .avatar{display:none}
+}
+@media(any-pointer:coarse) and (orientation:landscape){
+ .wrap:is(.player,.index,header .bar){max-width:calc(100% - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right)))}
+}
 

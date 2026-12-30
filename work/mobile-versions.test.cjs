@@ -21,19 +21,54 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
   async function open(file){
     const p=await browser.newPage({viewport:{width:375,height:667},hasTouch:true,isMobile:true,
       locale:'zh-CN',reducedMotion:'reduce',offline:true,acceptDownloads:true})
-    p.setDefaultTimeout(6000)
+    p.setDefaultTimeout(12000)
     p.on('pageerror',error=>faults.push(error.message))
+    // Keep the first tap deterministic for the author and guest as well as the replays.
+    await p.clock.install({time:new Date(0)})
+    await p.clock.pauseAt(new Date(60000))
     await p.goto(pathToFileURL(file).href)
+    await p.clock.runFor(16)
     assert.deepEqual(await p.evaluate(()=>[db.projects.length,db.releases.length]),[0,0])
     assert.equal(await p.locator('script#gift').count(),1)
     return p
   }
-  async function play(p,target){
+  async function play(p,target,finish=false){
+    // Observe the real Rust snapshots. The phone still taps the rendered canvas.
+    if(finish)await p.evaluate(()=>{
+      const decode=TextDecoder.prototype.decode
+      TextDecoder.prototype.decode=function(...args){
+        const raw=decode.apply(this,args)
+        if(raw.includes('"objects"')){
+          const frame=JSON.parse(raw)
+          if(frame.objects)window.frameForTest=frame
+        }
+        return raw
+      }
+    })
     await p.tap('[data-a=run]')
+    await p.clock.runFor(16)
     await p.waitForSelector('#playWindow [data-state=run]')
     const box=await p.locator('#surface').boundingBox()
     await p.touchscreen.tap(box.x+290*box.width/960,box.y+280*box.height/540)
     assert.equal(await p.innerText('#score'),'1 / '+target)
+    if(finish){
+      for(let i=0;i<80;i++){
+        await p.clock.runFor(200)
+        const {outcome,objects}=await p.evaluate(()=>window.frameForTest)
+        if(outcome!=='running')break
+        const item=objects.find(o=>!o.bad)
+        if(item)await p.touchscreen.tap(box.x+item.x*box.width/960,box.y+item.y*box.height/540)
+      }
+      assert.equal(await p.getAttribute('#board','data-state'),'over',await p.evaluate(()=>JSON.stringify({
+        count:frameForTest.count,time:frameForTest.time,outcome:frameForTest.outcome,score:$('#score').innerText,
+        objects:frameForTest.objects.map(o=>[o.x,o.y,o.bad])
+      })))
+      assert.match(await p.innerText('#curtain .result'),/挑战成功/)
+      assert.equal(await p.innerText('#score'),target+' / '+target)
+      await p.tap('#curtain [data-a=favorite]')
+      assert.equal(await p.getAttribute('#curtain [data-a=favorite]','aria-pressed'),'true')
+      assert.equal(await p.getAttribute('.meta [data-a=favorite]','aria-pressed'),'true')
+    }
     await p.tap('[data-a=exitGame]')
   }
   async function publish(p,name,allow){
@@ -76,7 +111,7 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
   assert.equal(source.intro,originalIntro)
   assert.equal(source.allow,true)
   assert.deepEqual(source.line,[])
-  await play(first,12)
+  await play(first,12,true)
   assert.equal(await first.innerText('.meta .by'),source.author)
   assert.equal(await first.locator('[data-a=remix]').count(),1)
   await first.context().close()
@@ -89,9 +124,16 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
   assert.deepEqual(copy.line,[{id,title,v,author:credit}])
   assert.deepEqual(copy.cfg,{...source.cfg,target:8})
   assert.equal(copy.allow,false)
-  await play(second,8)
+  await play(second,8,true)
   assert.equal(await second.innerText('.meta .by'),copy.author)
   assert.ok((await second.innerText('.meta .lineage')).includes(credit))
   assert.equal(await second.locator('[data-a=remix]').count(),0)
   assert.match(await second.innerText('.locked'),/仅游玩/)
+  await second.tap('[data-a=full]')
+  await second.tap('#curtain [data-a=another]')
+  await second.tap('.card[data-id=sky]')
+  await second.clock.runFor(16)
+  await second.tap('#playWindow [data-a=run]')
+  await second.waitForSelector('#playWindow [data-state=run]')
+  assert.match(await second.innerText('#score'),/0 \/ 10/)
 })

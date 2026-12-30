@@ -40,7 +40,11 @@
 
 在「发现游戏」打开「萤火森语」可试玩 30 秒点亮 12 只萤火虫。「星屿邮差」由先按住画面的手指控制，另一根手指松开不会中断拖动。旋转手机或系统打断正在进行的拖动时，游戏会自动暂停。切到后台或离开页面也会暂停，回来后点「继续游戏」再操作。
 
-用 `pnpm run test:mobile` 构建并复测触控、横竖屏、暂停与离线二创。自动化使用 Chromium 触屏模拟。Android 和 iPhone 的复验步骤见[手机试玩与真机复验](work/README.md#手机试玩与真机复验)。
+在「发现游戏」按玩法或作者找游戏，退出全屏后点「返回」可回到原来的筛选和滚动位置。游戏详情和全屏结算页都可以收藏。「我的作品」里的「我的收藏」和「最近玩过」按发布版本保存。作者发了新版，旧收藏仍打开原来的版本。最近记录只在开局时更新，最多保留 20 个版本。
+
+收藏与游玩记录只保存在当前浏览器的本地存档中，不随游戏文件导出。各个分享文件与创作台使用独立存档，不提供跨设备同步。部分手机系统的文件预览无法运行游戏，需使用支持 JavaScript 与 WebAssembly 的浏览器。
+
+用 `pnpm run test:mobile` 构建并复测触控、横竖屏、暂停、大厅与离线二创。自动化使用 Chromium 触屏模拟。Android 和 iPhone 的复验步骤见[手机试玩与真机复验](work/README.md#手机试玩与真机复验)。
 
 ### 桌面软件版
 
@@ -74,6 +78,7 @@ node work/build.cjs
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
+| `work/src/library.js` | 本机发布目录、固定版本收藏、最近玩过与不可用版本提示 |
 | `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
 | `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
 | `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |
