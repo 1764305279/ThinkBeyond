@@ -28,6 +28,8 @@ function overview({one, all}, period) {
 const lists = {
   risk: {
     fields: `a.id,a.name,a.risk_group,a.risk_version,a.suspended,a.cooldown_until,
+      (SELECT count(*) FROM risk_decisions WHERE owner=a.id AND created>:since
+        AND status='reject' AND reason='unrelated') rejected,
       (SELECT count(*) FROM jobs WHERE owner=a.id AND kind<>'probe' AND created>=:start) used`,
     from:'accounts a',search:'a.name'
   },
@@ -75,7 +77,7 @@ function list({one, all}, type, params, owner = null) {
   const size = integer(+(params.get('size') || 12), 1, 100)
   const page = Math.min(Math.max(1, Math.ceil(total / size)), integer(+(params.get('page') || 1), 1, 10000000))
   const rows = all('SELECT ' + fields + source + ' ORDER BY a.id DESC LIMIT ? OFFSET ?',
-    ...(type==='risk'?[{start:today()}]:[]),...args, size, (page - 1) * size)
+    ...(type==='risk'?[{start:today(),since:Date.now()-day}]:[]),...args, size, (page - 1) * size)
   if (owner) for (const row of rows) {
     delete row.actor
     delete row.upstream
@@ -167,6 +169,26 @@ function* costCsv(store,params) {
       .map(quote).join(',')+'\r\n'
   }
 }
+function riskCosts(store,start){
+  // Use the existing call ledger. Do not add different currencies or substitute
+  // a zero estimate for an unknown amount, including after reconciliation.
+  const groups=new Map()
+  const rows=store.db.prepare(`SELECT j.kind,c.currency,c.status,c.reserved_pico,c.posted_pico,c.cost_pico
+    FROM jobs j JOIN calls c ON c.job=j.id WHERE j.created>=? AND j.kind<>'probe'
+    ORDER BY j.kind,c.currency`)
+  for(const c of rows.iterate(start)){
+    const key=c.kind+'-'+c.currency
+    if(!groups.has(key))groups.set(key,{kind:c.kind,currency:c.currency,estimated:null,posted:null,
+      unknown:0,review:0,pending:0})
+    const group=groups.get(key)
+    if(c.cost_pico===null)group.unknown++
+    else group.estimated=(group.estimated??0n)+BigInt(c.cost_pico)
+    if(c.posted_pico!==null)group.posted=(group.posted??0n)+BigInt(c.posted_pico)
+    else if(c.status==='pending')group.pending++
+    else if(c.reserved_pico!==null)group.review++
+  }
+  return Array.from(groups.values(),g=>({...g,estimated:amount(g.estimated),posted:amount(g.posted)}))
+}
 function riskReport(store,params){
   const now=Date.now(),start=today(now)
   const todayRows=store.all(`SELECT kind,
@@ -179,7 +201,12 @@ function riskReport(store,params){
     count(*) FILTER(WHERE status='success') success
     FROM (SELECT kind,status FROM risk_decisions WHERE created>=?
       UNION ALL SELECT kind,status FROM jobs WHERE kind<>'probe' AND created>=?) GROUP BY kind`,start,start)
-  return {...risk.current(store),...list(store,'risk',params),today:todayRows,now,
+  const retried=store.all(`SELECT d.kind,count(DISTINCT d.owner) n FROM risk_decisions d
+    WHERE d.created>=? AND d.status='reject' AND EXISTS (
+      SELECT 1 FROM jobs j WHERE j.owner=d.owner AND j.kind=d.kind
+      AND j.created>d.created AND j.created<=d.created+300000) GROUP BY d.kind`,start)
+  for(const row of todayRows)row.retried=retried.find(r=>r.kind===row.kind)?.n??0
+  return {...risk.current(store),...list(store,'risk',params),today:todayRows,now,costs:riskCosts(store,start),
     names:risk.groupNames,daily:store.config().daily,online:store.config().online,
     models:store.all('SELECT id,name,revision,enabled FROM models ORDER BY id')}
 }

@@ -36,8 +36,9 @@ function setup(t,file=':memory:'){
   let calls=0
   const request=(extra={},send=async()=>base,owner=user,probe=false)=>jobService(store,channels,engine,async(m,i,u)=>{
     calls++
+    const result=await send(m,i)
     u.complete=true
-    return send(m,i)
+    return result
   }).execute(owner,{revision:grant.revision,model:model.id,kind:'create',base,prompt,request:randomUUID(),...extra},probe)
   t.after(()=>store.db.close())
   return {get store(){return store},get calls(){return calls},admin,user,grant,rule,policy,configure,review,request,
@@ -132,6 +133,34 @@ test('a new burst a day after recovery starts a fresh cooldown and does not bloc
   await assert.rejects(f.request(),code('model'))
   assert.equal((await f.request({prompt:'本地完成'})).status,'local')
   assert.equal(f.calls,2)
+})
+
+test('risk report separates currencies, estimates, posted costs and unresolved calls without copying prompts',async t=>{
+  const f=setup(t)
+  const {riskReport}=require('../reports.cjs')
+  const {pricing,currentPrice}=require('../pricing.cjs')
+  const {reconcile}=require('../budget.cjs')
+  const report=()=>riskReport(f.store,new URLSearchParams({q:'测试作者'}))
+  await f.request({prompt:'无关示例'})
+  t.mock.timers.tick(1000)
+  await f.request()
+  await assert.rejects(f.request({},async()=>{throw Error('simulated timeout')}),code('internal'))
+  const call=f.store.one("SELECT id FROM calls WHERE status='failed'").id
+  const before=report()
+  assert.equal(before.rows[0].rejected,1)
+  assert.equal(before.today[0].retried,1)
+  assert.equal(before.costs[0].review,1)
+  f.store.transaction(()=>reconcile(f.store,{call,amount:'0.5',note:'虚构账单'},f.admin))
+  const m=f.store.models()[0]
+  f.store.transaction(()=>pricing(f.store,{model:m.id,revision:m.revision,
+    previous:currentPrice(f.store,m).id,billing:'test',currency:'USD',unit:'call',event:'response',
+    perCall:'0.25',note:'虚构价格'},f.admin))
+  await f.request()
+  await f.request({},undefined,f.admin,true)
+  const after=report()
+  assert.deepEqual(after.costs.map(r=>[r.kind,r.currency,r.estimated,r.posted,r.review,r.unknown]),[
+    ['create','CNY','1','1.5',0,1],['create','USD','0.25','0.25',0,0]])
+  assert.doesNotMatch(JSON.stringify(after),/无关示例|森林寻宝/)
 })
 
 test('new restrictions do not reprice in-flight calls, switching groups cannot reset usage, probes stay separate',async t=>{

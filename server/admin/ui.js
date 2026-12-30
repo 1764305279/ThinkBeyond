@@ -26,6 +26,7 @@ const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" widt
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 paths.costs = paths.ledger
 paths.budgets = paths.settings
+paths.risk = 'M12 3 4 6v5c0 5 3 8 8 11 5-3 8-6 8-11V6l-8-3ZM8.5 12l2.5 2.5 4.5-5'
 const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',budgets:'采购预算',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
 const sub = {
   overview:'按北京时间统计。创作指标排除渠道测试，采购成本单列测试开销。',
@@ -35,6 +36,8 @@ const sub = {
   models:'按成功生成次数计价。新价格仅对后续提交生效。',channels:'检查服务端配置和最近一次调用结果。',
   ledger:'按入账时间排列，已预留的积分暂不计入流水。',audit:'查看管理员操作与账号创建记录。',settings:'配置新用户权益和全站生成限制。'
 }
+titles.risk = 'AI 风控'
+sub.risk = '限制云端生成，复核异常账号。本地规则、试玩和已发布作品仍可使用。'
 const kinds = {probe:'渠道测试',create:'新建',edit:'修改',remix:'二创',gift:'开户赠送',adjust:'人工调整',generate:'生成扣费'}
 const reasons = {format:'响应格式错误',network:'无法连接上游',upstream:'上游服务异常',timeout:'上游超时',limited:'上游繁忙',
   unsupported:'超出支持范围',auth:'渠道授权失败',rules:'规则校验未通过',unchanged:'无有效改动',disabled:'账号已停用',interrupted:'任务中断',internal:'服务异常'}
@@ -93,7 +96,7 @@ function mount() {
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
-    <aside>${logo}<nav>${group('运营中心',['overview','jobs','costs','budgets'])}${group('模型服务',['models','channels'])}
+    <aside>${logo}<nav>${group('运营中心',['overview','jobs','costs','budgets','risk'])}${group('模型服务',['models','channels'])}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings'])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -139,10 +142,12 @@ async function load() {
     if (page==='costs') ops = btn('exportCosts',icon('export',16)+'导出筛选结果','','btn',!data.total)
     if (page==='models') ops = btn('importModels','批量导入','','btn')+btn('model',icon('add',16)+'新增模型','','btn primary')
     if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
+    if (['jobs','costs','settings'].includes(page)) ops += '<a class="btn" href="#risk">AI 风控</a>'
+    if (page==='risk') ops = '<a class="btn" href="#budgets">采购预算</a><a class="btn" href="#settings">全站开关</a>'
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
     chart = null
-    main.innerHTML = title + ({overview, models, channels, settings, budgets}[page] || records)()
+    main.innerHTML = title + ({overview, models, channels, settings, budgets, risk}[page] || records)()
     if (chart) draw()
   } catch(e) {
     if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
@@ -277,6 +282,93 @@ function records() {
   <div class="pager"><span>共 ${num(data.total)} 条</span><div class="flex">
   ${btn('page','上一页',data.page-1,'btn',data.page<=1)}${data.page} / ${pages}${btn('page','下一页',data.page+1,'btn',data.page>=pages)}
   </div></div></section>`
+}
+const taskOptions={create:'taskCreate',edit:'taskEdit',remix:'taskRemix'}
+const riskNote=()=>input('note','变更原因（请勿填写用户原文）','','required minlength="2" maxlength="80"')
+const authorized=(rule,m)=>rule.models===null || rule.models.some(x=>x.id===m.id && x.revision===m.revision)
+function risk(){
+  const pages=Math.max(1,Math.ceil(data.total/data.size))
+  const groups=Object.entries(data.groups).map(([key,rule],index)=>{
+    const models=data.models.filter(m=>authorized(rule,m))
+    const expired=(rule.models?.length||0)-models.length
+    const grants=rule.models===null?'跟随上架':models.length?models.map(m=>safe(m.name)).join('、'):'未授权'
+    return `<tr><td><b>${safe(data.names[key])}</b></td><td>${rule.minute}</td>
+      <td>${num(Math.min(data.daily,rule.daily))}${rule.daily>data.daily?'<small>受全站上限约束</small>':''}</td>
+      <td>${rule.chars} 字</td><td>${rule.tasks.map(k=>kinds[k]).join('、')||'未开放'}</td>
+      <td class="wrap">${grants}${expired>0?'<small>'+expired+' 项授权已失效</small>':''}</td>
+      <td>${btn('groupEdit','调整',index)}</td></tr>`
+  }).join('')
+  const members=data.rows.map(r=>{
+    const cooling=r.cooldown_until>data.now
+    const state=r.suspended?pill('暂停 · 待复核','bad'):cooling?pill('冷却中','wait')+'<small>至 '+when(r.cooldown_until)+'</small>':pill('正常','ok')
+    const limit=Math.min(data.daily,data.groups[r.risk_group].daily)
+    return `<tr><td>${cellName(r.name)}<small>#${r.id}</small></td><td>${safe(data.names[r.risk_group])}</td>
+      <td>${r.used} / ${limit}</td><td>${r.rejected}</td><td>${state}</td><td>${btn('assign','分组',r.id)}
+      ${cooling||r.suspended?btn('release','复核解除',r.id):''}${!r.suspended?btn('suspend','暂停',r.id,'text red'):''}</td></tr>`
+  }).join('')
+  const stats=Object.keys(taskOptions).map(k=>{
+    const row=data.today.find(r=>r.kind===k)||{}
+    return '<tr><td>'+kinds[k]+'</td>'+['local','confirmed_preview','clarified','unsupported','rejected','retried','admitted','success']
+      .map(field=>'<td>'+num(row[field]||0)+'</td>').join('')+'</tr>'
+  }).join('')
+  return `<section class="panel" id="risk-groups">
+    <div class="head"><h2>分组额度 · 策略 #${data.revision}</h2>${pill(data.online?'云端开放':'全站暂停',data.online?'ok':'wait')}</div>
+    <div class="scroll"><table><thead><tr><th>分组</th><th>每分钟</th><th>每日有效上限</th><th>描述</th><th>任务</th><th>模型授权</th><th>操作</th></tr></thead>
+    <tbody>${groups}</tbody></table></div>
+    <div class="head"><p>60 秒内 ${data.threshold} 次用途无关，冷却 ${data.cooldown} 分钟。恢复后 24 小时内再次触发，暂停至人工复核。</p>
+    ${btn('cooldown','调整冷却规则','','btn')}</div></section>
+    <section class="panel" id="risk-members"><div class="head"><h2>账号与复核</h2><a class="text" href="#audit">操作日志</a></div>
+    <form class="tools" id="search"><input type="search" name="q" value="${safe(query.q)}" aria-label="搜索账号" maxlength="80" placeholder="搜索账号">
+    ${select('filter',{'':'全部账号',restricted:'冷却与暂停'},query.filter,'云端权限')}
+    <button class="btn primary">查询</button>${btn('reset','重置')}</form>
+    <div class="scroll"><table><thead><tr><th>账号</th><th>分组</th><th>今日生成 / 上限</th><th>近 24 小时无关拒绝</th><th>云端权限</th><th>操作</th></tr></thead>
+    <tbody>${members||'<tr><td colspan="6">'+empty('没有符合条件的账号')+'</td></tr>'}</tbody></table></div>
+    <div class="pager"><span>共 ${num(data.total)} 条</span><div class="flex">${btn('page','上一页',data.page-1,'btn',data.page<=1)}
+    ${data.page} / ${pages}${btn('page','下一页',data.page+1,'btn',data.page>=pages)}</div></div></section>
+    <section class="panel"><div class="head"><h2>今日用途判断</h2><a class="text" href="#costs">查看调用成本</a></div>
+    <div class="scroll"><table><thead><tr><th>任务</th><th>本地完成</th><th>待确认</th><th>追问</th><th>未支持</th><th>无关拒绝</th><th>拒绝后再接单账号</th><th>云端接单</th><th>生成成功</th></tr></thead>
+    <tbody>${stats}</tbody></table></div><div class="head"><p>按北京时间统计，仅含服务端收到的创作请求。再接单统计拒绝后 5 分钟内同类任务获接单的账号，无法据此确定误判。</p></div></section>
+    <section class="panel"><div class="head"><h2>今日采购</h2><a class="text" href="#budgets">核对预算</a></div>
+    <div class="scroll"><table><thead><tr><th>任务</th><th>币种</th><th>已知估算</th><th>缺估算笔数</th><th>预算入账</th><th>在途笔数</th><th>待核对笔数</th></tr></thead>
+    <tbody>${data.costs.map(c=>'<tr>'+[kinds[c.kind],c.currency??'—',c.estimated??'—',c.unknown,c.posted??'—',c.pending,c.review]
+      .map(v=>'<td>'+safe(v)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="7">'+empty('今日暂无采购记录')+'</td></tr>'}</tbody></table></div></section>`
+}
+function groupEdit(index){
+  const [group,rule]=Object.entries(data.groups)[index]
+  const follow=group==='default'?check('follow','自动允许全部上架模型（含以后新增）',rule.models===null):''
+  const tasks=Object.entries(taskOptions).map(([k,name])=>check(name,kinds[k],rule.tasks.includes(k))).join('')
+  const models=data.models.map(m=>check('model'+m.id,safe(m.name)+' · #'+m.revision+(m.enabled?'':'（下架）'),
+    authorized(rule,m))).join('')
+  modal('调整'+data.names[group]+'组',
+    '<p>每日与全站上限 '+num(data.daily)+' 次取较小值。只影响新任务，已接单次数保留。</p>'+
+    number('minute','每分钟次数',rule.minute,1,10)+number('daily','每日次数',rule.daily,1,10000)+
+    number('chars','云端描述字数',rule.chars,1,240)+'<fieldset><legend>允许的任务</legend>'+tasks+'</fieldset>'+
+    '<p>未选择任务或模型时，本组不可生成。指定授权在模型或价格修订后失效。</p>'+follow+
+    '<fieldset id="risk-models"><legend>指定模型</legend>'+models+'</fieldset>'+riskNote(),
+    '保存分组',async b=>{
+      const rule={minute:+b.minute,daily:+b.daily,chars:+b.chars,
+        tasks:Object.keys(taskOptions).filter(k=>b[taskOptions[k]]),
+        models:b.follow?null:data.models.filter(m=>b['model'+m.id]).map(({id,revision})=>({id,revision}))}
+      await api('admin/risk',{group,rule,revision:data.revision,note:b.note})
+    })
+  const toggle=dialog.querySelector('[name=follow]')
+  if(toggle){
+    const update=()=>{dialog.querySelector('#risk-models').disabled=toggle.checked}
+    toggle.onchange=update
+    update()
+  }
+}
+function reviewAccount(id,action){
+  const r=data.rows.find(row=>row.id===id)
+  const label={assign:'调整分组',pause:'暂停云端生成',release:'复核解除'}[action]
+  const text=action==='assign'?'本次变更不重置已用次数，也不解除暂停。':
+    action==='pause'?'暂停后仍可登录、查看历史并使用本地规则。已提交任务继续结算。':
+    '解除后重新累计违规次数。已用次数、模型授权和采购预算保持不变。'
+  modal(label,'<p>'+safe(r.name)+' · #'+id+'。'+text+'</p>'+
+    (action==='assign'?'<label>账号分组'+select('group',data.names,r.risk_group,'账号分组')+'</label>':'')+riskNote(),
+    label,async b=>{
+      await api('admin/risk-account',{...b,owner:id,action,version:r.risk_version,revision:data.revision})
+    },action==='pause')
 }
 function budgets() {
   const label=key=>key==='month'?'全站本月':key==='day'?'全站今日':
@@ -501,11 +593,12 @@ function modelEdit(m) {
     price.oninput = ()=>$('#price-change').textContent = '成功一次 '+m.price+' → '+price.value+' 积分，失败不扣分。'
   }
 }
+const policyLabel=r=>r.policy_revision?'#'+r.policy_revision+' · '+({default:'默认',free:'免费',standard:'普通付费',premium:'高级'}[r.policy_group]||'—'):'—'
 function detail(r) {
   modal('生成详情 #'+r.id,details([
     ['账号',r.username],['任务类型',kinds[r.kind]],['提交时间',when(r.created)],['模型',r.name],
     ['渠道',r.channel],['上游模型',r.upstream],['下单单价',num(r.price)+' 积分'],
-    ['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
+    ['风控策略',policyLabel(r)],['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
     ['结果',r.status==='success'?'成功':r.status==='pending'?'生成中':reasons[r.reason]||'失败'],
     ['耗时',duration(r.duration)],['输入 Token',num(r.input)],['输出 Token',num(r.output)]
   ])+'<a class="text" href="#costs?job='+r.id+'">查看调用与成本</a>')
@@ -520,13 +613,24 @@ function callDetail(r) {
     ['结果',reasons[r.reason??r.job_reason]||cells('costs',r)[4]],['耗时',duration(r.duration)],
     ['输入 / 输出',num(r.input)+' / '+num(r.output)],['缓存读 / 写',num(r.cache_read)+' / '+num(r.cache_write)],
     ['合同计价模型',r.billing??'未知'],['采购价版本',r.purchase?'#'+r.purchase:'未知'],['单价',terms],
-    ['预算版本',r.budget_revision?'#'+r.budget_revision:'—'],['预留上限',r.reserved??'—'],
+    ['风控策略',policyLabel(r)],['预算版本',r.budget_revision?'#'+r.budget_revision:'—'],['预留上限',r.reserved??'—'],
     ['预算入账',r.posted??(r.status==='pending'?'在途':'待核对')],['人工核销',r.reviewed==null?'否':'已核销'],
     ['估算成本',r.amount==null?'待核对':r.amount+' '+r.currency],
     ['积分报价版本',r.quote_revision??'未知'],['任务扣分',num(Math.abs(r.delta||0))],['流水号',r.ledger?'#'+r.ledger:'无']
   ])+(r.ledger?'<a class="text" href="#ledger?job='+r.job+'">核对积分流水</a>':''))
 }
 const commands = {
+  groupEdit,
+  assign(id){reviewAccount(id,'assign')},
+  suspend(id){reviewAccount(id,'pause')},
+  release(id){reviewAccount(id,'release')},
+  cooldown(){
+    modal('调整冷却规则','<p>只统计 60 秒内不同编号的用途无关请求。新设置不改变已有冷却的恢复时间。</p>'+
+      number('threshold','触发次数',data.threshold,2,30)+number('cooldown','冷却分钟数',data.cooldown,1,60)+riskNote(),
+      '保存规则',async b=>{
+        await api('admin/risk',{threshold:+b.threshold,cooldown:+b.cooldown,revision:data.revision,note:b.note})
+      })
+  },
   newBudget(){budgetEdit()},
   budgetEdit(index){budgetEdit(data.policies[index])},
   reviewCall(index){

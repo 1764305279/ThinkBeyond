@@ -119,6 +119,11 @@ label small{font-weight:400}
 label.check{display:flex;align-items:center;font-size:14px;gap:10px}
 input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--brand)}
 .settings{max-width:690px;padding:24px}
+#risk-groups,#risk-members,#risk-members+.panel{margin-bottom:18px}
+#risk-members>.head{padding-bottom:0}
+#risk-groups p,#risk-members+.panel p{font-size:13px;line-height:1.7;color:var(--sub)}
+#risk-models:disabled{opacity:.55}
+#risk-models legend{margin-bottom:12px}
 .settings h2{padding-bottom:14px;margin:0 0 20px;border-bottom:1px solid var(--rule)}
 .account button{margin-left:auto;padding:6px;border-radius:6px}
 .account button:hover{background:#ffffff18}

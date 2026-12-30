@@ -63,6 +63,11 @@ document.addEventListener('change',e=>{
  refreshBars()
  $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
 })
+function cloudLimits(){
+ const limits=cloud.user?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
+ const blocked=cloud.restriction||(!cloud.online?'云端生成已暂停。':cloud.user&&!cloud.models.length?'暂无已授权的上架模型。':'')
+ return `<p>每日上限 ${cloud.daily} 次，包含失败请求。北京时间零点重置。${limits}</p>${blocked?'<p>'+esc(blocked)+'</p>':''}`
+}
 function modelsInfo() {
  if(!cloud)return modal('使用云端模型',`<div class="details"><p>当前是离线版，本地规则免费使用。云端模型、账号和积分由思无界服务端管理。</p>
  <h3>在本机体验</h3><p>在项目目录运行 <code>pnpm demo</code>，然后打开演示创作台。模拟使用本地规则，无真实费用。</p>
@@ -70,9 +75,8 @@ function modelsInfo() {
  <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
  modal('模型与计费',`<div class="details"><p>本地能完成的规则始终免费。选择模型后，只有明确要求综合调节难度时才提交本轮游戏描述和必要规则，例如“森林寻宝，帮新手平衡难度”。云端生成成功后按次结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
  ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
- ${cloud.online?'':'<p>生成服务已暂停。</p>'}
  ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
- <p>每日上限 ${cloud.daily} 次，包含失败请求。以北京时间零点为界。</p>
+ ${cloudLimits()}
  ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
 }
 function captureContext() {
@@ -142,7 +146,7 @@ async function accountPage(type='history',page=1) {
     ${history&&r.status==='success'&&r.kind!=='probe'?btn('recover','另存草稿','btn',r.id):''}</div>`
   }
   modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
-   <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p></div>
+   <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p>${cloudLimits()}</div>
    <div class="filters">${btn('historyList','生成记录',history?'on':'','1')}${btn('ledgerList','积分流水',history?'':'on','1')}</div>
    <div class="listing">${rows.map(renderRow).join('')||'<p>暂无记录</p>'}</div>
    <div class="accountLinks">${page>1?btn(type+'List','上一页','textLink',page-1):''}${total>page*size?btn(type+'List','下一页','textLink',page+1):''}
@@ -251,7 +255,7 @@ async function submitIdea(prompt,kind,source=null) {
   cloud.user=result.user
   apply(result.cfg,receiptText(result))
  }catch(e){
-  if(['stale','balance','paused','unavailable'].includes(e.code)){
+  if(['stale','balance','paused','unavailable','scope','model','length','suspended','cooldown','daily','limited'].includes(e.code)){
    const fresh=await service('catalog').catch(()=>null)
    if(fresh?.user?.id===cloud.user.id){
     cloud=fresh
