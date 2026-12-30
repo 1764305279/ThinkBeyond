@@ -118,11 +118,12 @@ function render(top=true){
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()
  if(screen==='studio'){
-  mountGame(newest(project()))
+  const revision=project().versions[0]
+  mountGame(revision.cfg,null,revision.effects)
   const log=$('.chatlog')
   if(log)log.scrollTop=log.scrollHeight
  }else if(screen==='player'){
-  const r=lookup(chosen);mountGame(r.cfg,()=>countUp(r,'plays'))
+  const r=lookup(chosen);mountGame(r.cfg,()=>countUp(r,'plays'),r.effects)
  }
  if(top)scrollTo(0,0)
 }

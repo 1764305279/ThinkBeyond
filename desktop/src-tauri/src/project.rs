@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
 use weft_spec::GameSpec;
+use weft_spec::effects::Effects;
 
 pub const EXT: &str = "thinkbeyond";
 const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -60,6 +61,9 @@ pub struct Project {
     // Early v1 files have only rule snapshots. The editor fills in default visuals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     designs: Option<Vec<Design>>,
+    // Null slots are legacy revisions. Empty event arrays explicitly disable a binding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effects: Option<Vec<Option<Effects>>>,
 }
 
 fn label(value: &str, max: usize) -> bool {
@@ -111,6 +115,12 @@ impl Project {
             && (designs.len() != doc.versions.len() || designs.iter().any(|d| !d.is_valid()))
         {
             return Err("各版本的游戏界面设置无效或缺失。");
+        }
+        if let Some(effects) = &doc.effects
+            && (effects.len() != doc.versions.len()
+                || effects.iter().flatten().any(|e| e.validate().is_err()))
+        {
+            return Err("各版本的游戏特效设置无效或缺失。");
         }
         Ok(doc)
     }
@@ -250,6 +260,31 @@ mod tests {
         assert!(decode(&data).is_err());
         data["designs"][1] = design;
         data["designs"][1]["volume"] = json!(50);
+        assert!(decode(&data).is_err());
+    }
+
+    #[test]
+    fn effects_match_history_and_validate_every_revision() {
+        let mut data = sample();
+        let binding = json!({"schemaVersion":1,"damage":[],"pickup":[{
+            "id":"halo","version":1,"preset":"ring","delayMs":80,
+            "params":{"color":"#ffdd88","radiusPx":42,"durationMs":350,"lineWidthPx":4}
+        }]});
+        data["effects"] = json!([binding, null]);
+        let project = decode(&data).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("特效.thinkbeyond");
+        project.write(&path).unwrap();
+        assert_eq!(serde_json::to_value(read(&path).unwrap()).unwrap(), data);
+
+        data["effects"] = json!([binding]);
+        assert!(decode(&data).is_err());
+        data["effects"] = json!([binding, binding]);
+        data["effects"][1]["pickup"][0]["delayMs"] = json!(2900);
+        assert!(decode(&data).is_err());
+        data["effects"][1] = json!({"schemaVersion":2});
+        assert!(decode(&data).is_err());
+        data["effects"][1] = json!({"schemaVersion":1,"target":3});
         assert!(decode(&data).is_err());
     }
 

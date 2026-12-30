@@ -22,15 +22,19 @@ function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textConten
 function makeProject(q,c,r=null){
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
  const title=r?(r.title.slice(0,16)+' · 新篇'):names[c.theme]
- const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
+ const first=copy({cfg:c,effects:r?.effects})
+ const p={id:uid(),title,avatar:0,line,versions:[{...first,q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,ui=project().versions[0].ui){
- const p=project(),old=newest(p)
- if(!diff(old,c).length&&JSON.stringify(ui)===JSON.stringify(p.versions[0].ui))return error('当前版本已经是这组参数。可以更换场景、玩法或目标。')
- p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old)})
+// Rule edits inherit both optional settings. Restoring a revision also restores their absence.
+function change(q,c,note,settings=project().versions[0]){
+ const p=project(),old=p.versions[0]
+ const sameSettings=['ui','effects'].every(k=>JSON.stringify(settings[k])===JSON.stringify(old[k]))
+ if(!diff(old.cfg,c).length&&sameSettings)return error('当前版本已经是这组参数。可以更换场景、玩法或目标。')
+ const snapshot=copy({cfg:c,ui:settings.ui,effects:settings.effects})
+ p.versions.unshift({...snapshot,q,note:note||explain(c,old.cfg)})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
@@ -67,8 +71,13 @@ function submitRelease(f){
  if(!title||!intro)return error('请输入有效的名称和简介。')
  const problem=validate(cfg)
  if(problem)return error(problem)
+ let effects
+ try{
+  const {effects:bindings={schemaVersion:1}}=p.versions[0]
+  effects=weft.normalizeEffects(bindings,true)
+ }catch(err){return error('特效无法发布，请检查特效设置。'+err.message)}
  const v=(current(p)?.v||0)+1
- const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
+ const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),effects,allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  p.title=title;db.releases.unshift(r);save()
  modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
  <p class="disclaimer">作品已保存为独立快照。导出单文件后，他人可离线游玩${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+'导出游玩页','btn wide',r.id)}`)
@@ -101,7 +110,7 @@ const actions={
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
  chat(){if(tab!=='chat'){tab='chat';render(false)}},params(){if(tab!=='params'){tab='params';render(false)}},
  suggest(id){$('#say').value=examples[id];$('#say').focus();$('#err').textContent=''},
- history:versions,restore(i){const p=project(),c=p.versions[i].cfg;$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),c,'已恢复设置。'+explain(c),p.versions[i].ui)},
+ history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复设置。'+explain(v.cfg),v)},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
  cancel(){$('#dialog').close()}

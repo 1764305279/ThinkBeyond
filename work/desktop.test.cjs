@@ -71,6 +71,64 @@ test('legacy v1 projects reopen independently and acquire a default design for e
   })
 })
 
+test('effects follow each revision through restore, file round trip, publication and remix', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({offline:true})
+  const cfg = {theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:1,item:'light'}
+  const effects = {schemaVersion:1,damage:[],pickup:[{
+    id:'gold',version:1,preset:'ring',delayMs:80,
+    params:{color:'#ffdd88',radiusPx:42,durationMs:350,lineWidthPx:4}
+  }]}
+  await page.addInitScript(file => {
+    window.saved = file
+    window.__TAURI__ = {core:{async invoke(command,args) {
+      if(command === 'open_project') return structuredClone(window.saved)
+      if(command === 'save_project') { window.saved=JSON.parse(args.data); return true }
+      throw Error('unexpected command')
+    }}}
+  }, {format:'ThinkBeyond',version:1,title:'星光',line:[],versions:[cfg,cfg],effects:[effects,null]})
+  await page.goto(url)
+  const press = action => page.locator(pick(action)).first().click()
+  const restore = async i => {
+    await press('history')
+    await page.click('[data-a="restore"][data-id="'+i+'"]')
+  }
+  await press('openProject')
+  await restore(1)
+  assert.equal(await page.evaluate(() => 'effects' in project().versions[0]), false)
+  await restore(1)
+  await page.fill('#say','把数量改成 8 只萤火虫。')
+  await press('send')
+  assert.equal(await page.evaluate(() => {
+    const v=project().versions
+    return v[0].effects.pickup[0].params !== v[1].effects.pickup[0].params
+  }),true)
+  await press('saveProject')
+  assert.deepEqual(await page.evaluate(() => window.saved.effects),[effects,effects,null,effects,null])
+  await press('openProject')
+  await press('publish')
+  await page.check('input[name=allow]')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  const frozen = {...effects,win:[],loss:[]}
+  assert.deepEqual(await page.evaluate(() => db.releases[0].effects),frozen)
+  await press('play')
+  await press('remix')
+  await page.click('#fork button[type=submit]')
+  assert.deepEqual(await page.evaluate(() => project().versions[0].effects),frozen)
+  assert.equal(await page.evaluate(() => {
+    const v=project().versions[0]
+    return v.cfg.target===8 && v.effects.pickup[0]!==db.releases[0].effects.pickup[0]
+  }),true)
+  await page.evaluate(() => { project().versions[0].effects.schemaVersion=99 })
+  await press('publish')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  assert.match(await page.innerText('#publishForm #err'),/特效无法发布/)
+  assert.deepEqual(await page.evaluate(() => db.releases.map(r=>r.effects)),[frozen])
+})
+
 test('offline project picker, independent histories, cancellation and browser isolation', async t => {
   const browser = await launch()
   t.after(() => browser.close())

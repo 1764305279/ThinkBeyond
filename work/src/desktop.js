@@ -43,7 +43,8 @@ const projectFiles=(()=>{
     format:'ThinkBeyond',version:1,title:p.title,
     line:p.line.map(({id,title,author,v})=>({id,title,author,v})),
     versions:p.versions.map(v=>v.cfg),
-    designs:p.versions.map(v=>gameDesign(v.ui))
+    designs:p.versions.map(v=>gameDesign(v.ui)),
+    effects:p.versions.some(v=>v.effects!==undefined)?p.versions.map(v=>v.effects??null):undefined
    })
    if(await native.invoke('save_project',{data}))toast('已保存工程文件，包含全部草稿版本和来源署名。')
   })
@@ -54,7 +55,8 @@ const projectFiles=(()=>{
    if(!file)return
    // The Rust reader checks the entire document before any draft is created.
    const versions=file.versions.map((cfg,i)=>({
-    cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg)
+    cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg),
+    ...(file.effects?.[i]?{effects:copy(file.effects[i])}:{})
    }))
    const p={id:uid(),title:file.title,avatar:0,line:file.line,versions}
    db.projects.unshift(p)
