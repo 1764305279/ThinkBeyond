@@ -5,7 +5,7 @@ const {join} = require('node:path')
 const {mkdirSync, readFileSync} = require('node:fs')
 const {check, Problem, integer} = require('./common.cjs')
 const {openStore, ttl} = require('./store.cjs')
-const {routes, makeAdapter} = require('./providers.cjs')
+const {routes, makeAdapter, directory} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
 const {overview, list} = require('./reports.cjs')
 
@@ -133,6 +133,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       }
       return list(store, page, url.searchParams)
     }
+    if (page === 'directory') return directory(channels, body.channel, send, timeout)
     if (page === 'probe') return jobs.execute(actor, body, true)
     if (page === 'create-user') {
       await auth(req, 'create', body, actor)
@@ -140,6 +141,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     return store.transaction(() => {
       switch (page) {
+        case 'preview-import': return store.importModels(body)
+        case 'import': return store.importModels(body, actor)
         case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
         case 'settings': store.updateSettings(actor, body); break

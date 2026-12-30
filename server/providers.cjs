@@ -18,6 +18,9 @@ function routes(env, demo = false) {
     deepseek: route('DeepSeek', 'https://api.deepseek.com/chat/completions', env.WEFT_DEEPSEEK_KEY, 'WEFT_DEEPSEEK_KEY'),
     compatible: route('自定义兼容接口', custom, env.WEFT_COMPAT_KEY, 'WEFT_COMPAT_URL · WEFT_COMPAT_KEY')
   }
+  all.openai.directory = 'https://api.openai.com/v1/models'
+  all.deepseek.directory = 'https://api.deepseek.com/models'
+  all.compatible.directory = env.WEFT_COMPAT_MODELS_URL
   // Each operator-defined slot is independent of the original compatible endpoint.
   for (const id of (env.WEFT_CHANNELS || '').split(',').map(s=>s.trim()).filter(Boolean)) {
     check(/^[a-z][a-z0-9_]{0,23}$/.test(id) && !(id in all), '渠道 ID 无效或重复。')
@@ -33,7 +36,15 @@ function routes(env, demo = false) {
       check(parsed?.protocol === 'https:' && !parsed.username && !parsed.password &&
         !parsed.search && !parsed.hash && parsed.pathname !== '/', '渠道需要完整的 HTTPS 接口地址。')
     }
-    all[id] = {...route(name,url,env[prefix+'_KEY'],prefix),protocol,optIn:true}
+    all[id] = {...route(name,url,env[prefix+'_KEY'],prefix),protocol,optIn:true,directory:env[prefix+'_MODELS_URL']}
+  }
+  for (const {url,directory} of Object.values(all)) {
+    if (!directory) continue
+    let parsed
+    try { parsed = new URL(directory) } catch {}
+    check(parsed?.protocol === 'https:' && url && parsed.origin === new URL(url).origin &&
+      !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname !== '/',
+      '模型目录需要与生成接口同源的完整 HTTPS 地址。')
   }
   return all
 }
@@ -46,16 +57,38 @@ item: star 星星、gem 宝石、mail 信封、light 萤火虫。speed 为 1 慢
 收集目标不高于 (time-3)*0.75，点选不高于 (time-3)*1.3。躲避保留原目标。所有数值均为整数。
 只允许以下七字段，示例 {"theme":"wood","mode":"tap","item":"light","time":30,"target":12,"lives":3,"speed":1}。`
 
-async function boundedJSON(response) {
+async function boundedJSON(response, limit = 65536) {
   check(response.body, '模型返回内容为空。', 502, 'format')
   const chunks = []
   let size = 0
   for await (const chunk of response.body) {
     size += chunk.length
-    check(size <= 65536, '模型响应过大。', 502, 'format')
+    check(size <= limit, '模型响应过大。', 502, 'format')
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+const modelId = id => typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(id)
+
+async function directory(channels, id, send = fetch, timeout = 15000) {
+  check(typeof id === 'string' && Object.hasOwn(channels,id), '请选择有效渠道。')
+  const channel = channels[id]
+  if (id === 'sandbox' && !channel.url) return {ids:['demo-light','demo-plus','demo-story','demo-art']}
+  check(channel.ready && channel.directory, '渠道未配置目录，可手填模型 ID。', 409)
+  try {
+    const res = await send(channel.directory, {method:'GET',redirect:'error',signal:AbortSignal.timeout(timeout),
+      headers:{Authorization:'Bearer ' + channel.key}})
+    if (res.status !== 200) {
+      await res.body?.cancel()
+      throw new Error()
+    }
+    const {data} = await boundedJSON(res, 1024 * 1024)
+    if (!Array.isArray(data)) throw new Error()
+    return {ids:[...new Set(data.map(item=>item?.id).filter(modelId))].sort()}
+  } catch {
+    throw new Problem(502, '暂时无法读取目录，可手填模型 ID。', 'directory')
+  }
 }
 
 const tokens = n => Number.isSafeInteger(n) && n >= 0 && n < 10000000 ? n : null
@@ -64,7 +97,7 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
   return async function generate(model, input, usage) {
     const channel = channels[model.channel]
     check(channel?.ready, '模型渠道尚未配置。', 503, 'unavailable')
-    if (model.channel === 'sandbox') {
+    if (model.channel === 'sandbox' && !channel.url) {
       await new Promise(resolve => setTimeout(resolve, 450))
       const result = engine.decode(input.prompt, input.base, input.forced)
       check(!result.error, result.error, 422, 'unsupported')
@@ -114,4 +147,4 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
   }
 }
 
-module.exports = {routes, makeAdapter}
+module.exports = {routes, makeAdapter, modelId, directory}

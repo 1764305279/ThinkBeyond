@@ -6,6 +6,7 @@ const {DatabaseSync} = require('node:sqlite')
 const {randomBytes, createHash, scrypt, timingSafeEqual} = require('node:crypto')
 const derive = require('node:util').promisify(scrypt)
 const {check, integer, string, flag, username} = require('./common.cjs')
+const {modelId} = require('./providers.cjs')
 
 const digest = value => createHash('sha256').update(value).digest('hex')
 const nonce = () => randomBytes(32).toString('hex')
@@ -85,7 +86,7 @@ function openStore(file, channels, demo) {
     check(typeof channel === 'string' && Object.hasOwn(channels, channel), '请选择有效渠道。')
     const name = string(fields.name, 32)
     const upstream = string(fields.upstream, 100)
-    check(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(upstream), '上游模型 ID 格式有误。')
+    check(modelId(upstream), '上游模型 ID 格式有误。')
     const price = integer(fields.price, 0, 100000)
     const description = string(fields.description, 100, 0)
     const enabled = flag(fields.enabled)
@@ -101,6 +102,34 @@ function openStore(file, channels, demo) {
     const summary = m => m.name + ' · ' + m.channel + '/' + m.upstream + ' · ' + m.price + ' 积分 · ' + (m.enabled ? '上架' : '下架')
     if (actor) audit(actor, id ? '编辑模型' : '新增模型', (old ? summary(old) + ' → ' : '') +
       summary({name, channel, upstream, price, enabled}))
+  }
+
+  function importModels({channel,items}, actor) {
+    check(typeof channel === 'string' && Object.hasOwn(channels, channel), '请选择有效渠道。')
+    check(Array.isArray(items) && items.length && items.length <= 50, '每次请选择 1 至 50 个模型。')
+    const existing = models()
+    const names = new Set(existing.map(m=>m.name.toLowerCase()))
+    const byId = new Map(existing.filter(m=>m.channel===channel).map(m=>[m.upstream,m.name]))
+    const rows = []
+    for (const item of items) {
+      const upstream = item?.upstream
+      check(modelId(upstream), '上游模型 ID 格式有误。')
+      if (byId.has(upstream)) {
+        rows.push({upstream,name:byId.get(upstream),skip:true})
+        continue
+      }
+      const base = item.name ? string(item.name,32) : upstream.slice(0,32)
+      let name = base
+      for (let n=1; names.has(name.toLowerCase()); n++) {
+        const suffix = ' · '+channel+(n>1?'-'+n:'')
+        name = base.slice(0,32-suffix.length).replace(/[\ud800-\udbff]$/,'') + suffix
+      }
+      names.add(name.toLowerCase())
+      byId.set(upstream,name)
+      rows.push({upstream,name,skip:false})
+      if (actor) saveModel({channel,upstream,name,price:1,enabled:false,description:''},actor)
+    }
+    return {rows}
   }
 
   transaction(() => {
@@ -215,7 +244,7 @@ function openStore(file, channels, demo) {
   }
   maintenance()
   return {db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
-    needsAdmin, signIn, signOut, current, authenticate, saveModel, changeUser, adjust, updateSettings, maintenance}
+    needsAdmin, signIn, signOut, current, authenticate, saveModel, importModels, changeUser, adjust, updateSettings, maintenance}
 }
 
 module.exports = {openStore, ttl, digest, requestId, today, day}

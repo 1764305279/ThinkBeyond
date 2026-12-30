@@ -127,7 +127,7 @@ async function load() {
     let ops = ''
     if (page==='overview') ops = `<div class="tabs">${[7,14,30].map(n=>btn('period','近 '+n+' 天',n,'tab'+(period===n?' active':''))).join('')}</div>`
     if (page==='users') ops = btn('create-user',icon('add',16)+'创建账号','','btn primary')
-    if (page==='models') ops = btn('model',icon('add',16)+'新增模型','','btn primary')
+    if (page==='models') ops = btn('importModels','批量导入','','btn')+btn('model',icon('add',16)+'新增模型','','btn primary')
     if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
@@ -306,6 +306,7 @@ function modal(title, content, label, submit, danger=false) {
     if (!submit) return
     handle(form, async body=>{
       const result = await submit(body)
+      if (!form.isConnected) return
       dialog.close()
       toast(result || '已保存')
       await load()
@@ -323,6 +324,59 @@ async function handle(form, fn) {
     if (error) error.textContent=e.message
     else toast(e.message)
   } finally {form.inert=false}
+}
+function importModels() {
+  const channels = Object.fromEntries(data.channels.map(c=>[c.id,c.name+' · '+c.id]))
+  const chosen = new Set()
+  let ids = []
+  modal('批量导入模型',
+    '<label>算力渠道'+select('channel',channels,'','算力渠道')+'</label>'+
+    btn('read-directory','读取渠道目录','','btn')+
+    input('filter','筛选候选模型','','type="search"')+
+    '<small id="catalog-note" role="status"></small><div id="candidates"></div>'+
+    input('manual','也可手填模型 ID，多个用逗号分隔','','maxlength="5100"'),
+    '预览导入',async b=>{
+      const items = [...chosen,...b.manual.split(/[,，\s]+/).filter(Boolean)].map(upstream=>({upstream}))
+      const channel = b.channel
+      const {rows} = await api('admin/preview-import',{channel,items})
+      if (!form.isConnected) return
+      const fresh = rows.filter(r=>!r.skip)
+      modal('确认导入 · '+channels[channel],
+        '<p>新增 '+fresh.length+' 个，跳过 '+(rows.length-fresh.length)+' 个。新增模型默认下架，成功单价暂设为 1 积分，可在上架前编辑。</p>'+
+        rows.map((r,i)=>r.skip?'<p>已存在或重复，跳过 '+safe(r.upstream)+'</p>':
+          input('name'+i,'展示名 · '+safe(r.upstream),r.name,'required maxlength="32"')).join(''),
+        fresh.length?'确认导入':'',async names=>{
+          const items = rows.flatMap((r,i)=>r.skip?[]:[{upstream:r.upstream,name:names['name'+i]}])
+          const result = await api('admin/import',{channel,items})
+          return '已新增 '+result.rows.filter(r=>!r.skip).length+' 个下架模型'
+        })
+    })
+  const form = dialog.querySelector('form')
+  const {filter,channel,manual} = form.elements
+  const list = $('#candidates'), note = $('#catalog-note')
+  function render() {
+    const visible = ids.filter(id=>id.toLowerCase().includes(filter.value.toLowerCase().trim()))
+    note.textContent = '匹配 '+visible.length+' 个，已选 '+chosen.size+' 个。每批最多 50 个。'
+    list.innerHTML = visible.map(id=>check('candidate',safe(id),chosen.has(id))).join('')
+    list.onchange = e=>{
+      const id = visible[Array.from(list.children).indexOf(e.target.parentElement)]
+      if (e.target.checked) chosen.add(id)
+      else chosen.delete(id)
+      note.textContent = '匹配 '+visible.length+' 个，已选 '+chosen.size+' 个。每批最多 50 个。'
+    }
+  }
+  channel.onchange = ()=>{
+    ids=[]; chosen.clear(); manual.value=''; filter.value=''; render()
+    form.querySelector('.warn').textContent=''
+  }
+  filter.oninput = render
+  form.querySelector('[data-do="read-directory"]').onclick = e=>{
+    e.stopPropagation()
+    handle(form,async b=>{
+      ids = (await api('admin/directory',{channel:b.channel})).ids
+      render()
+    })
+  }
 }
 function modelEdit(m) {
   const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':c.configured?' · 已停用':' · 待配置')]))
@@ -347,6 +401,7 @@ function detail(r) {
   ]))
 }
 const commands = {
+  importModels,
   'channel-state'(index) {
     const c = data.channels[index]
     const action = c.enabled?'停用渠道':'启用渠道'

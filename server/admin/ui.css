@@ -133,6 +133,10 @@ dialog::backdrop{background:#10193365;backdrop-filter:blur(3px)}
 dialog h2{font-size:19px}
 dialog>.head{margin-bottom:22px}
 dialog p{margin-bottom:16px;overflow-wrap:anywhere}
+dialog label{overflow-wrap:anywhere;min-width:0}
+#candidates{max-height:24dvh;overflow:auto}
+#candidates label{padding:7px 4px}
+#candidates label:hover{background:#eeefff}
 .foot{gap:12px;justify-content:flex-end;margin-top:20px}
 dl{margin:0}
 dl div{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid #f1f3f7}

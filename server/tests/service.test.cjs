@@ -216,6 +216,44 @@ test('network timeout, missing channel and no simulated accounts in live mode',a
   await assert.rejects(()=>adapter({channel:'openai',upstream:'mock'},{},{}),e=>e.code==='timeout')
 })
 
+test('channel directory, safe import preview and non-destructive retry',async t=>{
+  const config={...env,WEFT_COMPAT_KEY:'fictional-catalog',WEFT_COMPAT_URL:'https://example.invalid/v1/chat/completions',
+    WEFT_COMPAT_MODELS_URL:'https://example.invalid/v1/models'}
+  for(const url of ['http://example.invalid/models','https://other.invalid/models','https://example.invalid/models?q=x']){
+    assert.throws(()=>routes({...config,WEFT_COMPAT_MODELS_URL:url}))
+  }
+  let reads=0
+  const {client,store}=await start(t,{env:config,send:async(url,opts)=>{
+    assert.equal(url,config.WEFT_COMPAT_MODELS_URL)
+    assert.deepEqual([opts.method,opts.redirect],['GET','error'])
+    return reads++?new Response('fictional-detail',{status:503}):Response.json({
+      data:[{id:'sample',owner:'fictional-detail'},{id:'sample'},{id:'bad id'},null,{id:'story/v2'}]})
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  await u('register',creator)
+  const batch={channel:'compatible',items:[{upstream:'sample',name:'故事'},{upstream:'sample'},{upstream:'story/v2'}]}
+  for(const path of ['directory','preview-import','import']) await u('admin/'+path,batch,403)
+  assert.deepEqual(await a('admin/directory',batch),{ids:['sample','story/v2']})
+  const before=store.models()
+  const preview=await a('admin/preview-import',batch)
+  assert.deepEqual(preview.rows.map(r=>r.skip),[false,true,false])
+  await a('admin/import',{...batch,items:[...batch.items,{upstream:'?'}]},400)
+  assert.deepEqual(store.models(),before)
+  assert.deepEqual(await a('admin/import',batch),preview)
+  const m=store.models().find(m=>m.name==='故事')
+  assert.deepEqual([m.price,m.enabled],[1,0])
+  assert.ok(!(await u('catalog')).models.some(row=>row.id===m.id))
+  await a('admin/models',{...m,enabled:true,price:18})
+  const edited=store.models()
+  assert.ok((await a('admin/import',batch)).rows.every(r=>r.skip))
+  assert.doesNotMatch(JSON.stringify(await a('admin/directory',batch,502)),/fictional|invalid/)
+  assert.deepEqual(store.models(),edited)
+  const other=await a('admin/import',{...batch,channel:'openai'})
+  assert.match(other.rows[0].name,/openai/)
+  assert.equal(store.model(m.id).price,18)
+})
+
 test('independent compatible channels, probe diagnostics, isolation and in-flight settlement',async t=>{
   const environment={...env,WEFT_CHANNELS:'east,west'}
   for(const id of ['EAST','WEST']){
