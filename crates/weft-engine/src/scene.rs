@@ -3,6 +3,7 @@
 
 use crate::{EPS, Outcome};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use weft_spec::{CountAction, SceneEntity, SceneRule, SceneSpec, TapAction};
 
 const RADIUS: i32 = 44;
@@ -53,6 +54,35 @@ fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
     RuleState::compile(&objects, &spec.rules, spec.time)
 }
 
+// The wire ID is the only persistent identity. Slots are local to a single
+// compilation and never cross a draft, replay or instance boundary.
+#[derive(Default)]
+struct EntityIds(BTreeMap<String, usize>);
+
+impl EntityIds {
+    fn insert(&mut self, id: &str, slot: usize) -> Result<(), String> {
+        if !(1..=32).contains(&id.len())
+            || !id
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        {
+            return Err("对象编号需由 1 到 32 位英文字母、数字、下划线或短横线组成。".into());
+        }
+        if self.0.contains_key(id) {
+            return Err(format!("对象编号 {id} 重复。"));
+        }
+        self.0.insert(id.to_owned(), slot);
+        Ok(())
+    }
+
+    fn resolve(&self, id: &str, rule: &str) -> Result<usize, String> {
+        self.0
+            .get(id)
+            .copied()
+            .ok_or_else(|| format!("{rule}引用的对象 {id} 不存在。"))
+    }
+}
+
 impl RuleState {
     pub(crate) fn compile(
         entities: &[RuleObject<'_>],
@@ -65,31 +95,19 @@ impl RuleState {
         if !(2..=12).contains(&entities.len()) {
             return Err("场景需要 2 到 12 个对象，包含一个通关对象。".into());
         }
+        let mut ids = EntityIds::default();
         for (i, e) in entities.iter().enumerate() {
-            if !(1..=32).contains(&e.id.len())
-                || !e
-                    .id
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-            {
-                return Err("对象编号需由 1 到 32 位英文字母、数字、下划线或短横线组成。".into());
-            }
-            if entities[..i].iter().any(|other| other.id == e.id) {
-                return Err(format!("对象编号 {} 重复。", e.id));
-            }
+            ids.insert(e.id, i)?;
         }
-        if rules.len() != entities.len() + 1 {
-            return Err("每个对象需要一条点击规则，场景还需一条计数规则。".into());
+        if rules.len() > 13 {
+            return Err("场景最多支持 12 条点击规则和一条计数规则。".into());
         }
         let mut actions = vec![None; entities.len()];
         let mut activation = None;
         for rule in rules {
             match rule {
                 SceneRule::Tap { source, action } => {
-                    let i = entities
-                        .iter()
-                        .position(|e| e.id == *source)
-                        .ok_or("点击规则引用的对象不存在。")?;
+                    let i = ids.resolve(source, "点击规则")?;
                     if actions[i].replace(*action).is_some() {
                         return Err(format!("对象 {source} 的点击规则重复。"));
                     }
@@ -99,24 +117,24 @@ impl RuleState {
                     target,
                     action: CountAction::Activate,
                 } => {
-                    if activation.replace((*value, target)).is_some() {
+                    let exit = ids.resolve(target, "计数规则")?;
+                    if activation.replace((*value, exit)).is_some() {
                         return Err("场景只允许一条计数规则。".into());
                     }
                 }
             }
         }
-        let (threshold, target) = activation.ok_or("场景缺少计数规则。")?;
+        let (threshold, exit) = activation.ok_or("场景缺少计数规则。")?;
         if !(1..entities.len() as i32).contains(&threshold) {
             return Err(format!("目标数量应在 1 到 {} 之间。", entities.len() - 1));
         }
-        let exit = entities
-            .iter()
-            .position(|e| e.id == *target)
-            .ok_or("计数规则引用的通关对象不存在。")?;
         let taps = actions
             .into_iter()
-            .collect::<Option<Vec<_>>>()
-            .ok_or("有对象缺少点击规则。")?;
+            .zip(entities)
+            .map(|(action, entity)| {
+                action.ok_or_else(|| format!("对象 {} 缺少点击规则。", entity.id))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         for (i, e) in entities.iter().enumerate() {
             if (taps[i] == TapAction::Win) != (i == exit) {
                 return Err("请设置唯一的通关对象，并让计数规则激活它。".into());
@@ -130,6 +148,7 @@ impl RuleState {
             }
         }
         Ok(Self {
+            ids,
             entities: entities
                 .iter()
                 .zip(taps)
@@ -185,6 +204,7 @@ struct HitArea {
 }
 
 pub(crate) struct RuleState {
+    ids: EntityIds,
     entities: Vec<EntityState>,
     deadline: f64,
     threshold: i32,
@@ -243,6 +263,10 @@ impl SceneGame {
 }
 
 impl RuleState {
+    pub(crate) fn entity(&self, id: &str) -> &EntityState {
+        &self.entities[self.ids.0[id]]
+    }
+
     pub(crate) fn snapshot(&self) -> SceneSnapshot<'_> {
         SceneSnapshot {
             entities: &self.entities,
@@ -280,13 +304,13 @@ impl RuleState {
         if self.outcome != Outcome::Running {
             return false;
         }
-        let Some(entity) = self
-            .entities
-            .iter_mut()
-            .find(|e| e.id == id && e.visible && e.enabled)
-        else {
+        let Some(&slot) = self.ids.0.get(id) else {
             return false;
         };
+        let entity = &mut self.entities[slot];
+        if !entity.visible || !entity.enabled {
+            return false;
+        }
         match entity.action {
             TapAction::Take => entity.visible = false,
             TapAction::Light => entity.active = true,
@@ -392,6 +416,15 @@ mod tests {
                 assert!(restarted.snapshot().entities[1].enabled);
             }
         }
+    }
+
+    #[test]
+    fn duplicate_ids_never_replace_a_resolved_slot() {
+        let mut ids = EntityIds::default();
+        ids.insert("a-1", 2).unwrap();
+        assert!(ids.insert("a-1", 5).is_err());
+        assert_eq!(ids.resolve("a-1", "点击规则"), Ok(2));
+        assert!(ids.resolve("A-1", "点击规则").is_err());
     }
 
     #[test]

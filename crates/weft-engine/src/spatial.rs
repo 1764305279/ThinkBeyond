@@ -179,7 +179,7 @@ impl SpatialGame {
             .iter()
             .enumerate()
             .filter_map(|(i, e)| {
-                let status = &self.state.snapshot().entities[i];
+                let status = self.state.entity(&e.id);
                 if !status.visible || !status.enabled {
                     return None;
                 }
@@ -201,19 +201,15 @@ impl SpatialGame {
 
     fn blocked(&self, p: [f32; 2]) -> bool {
         wall(p, RADIUS)
-            || self
-                .cfg
-                .entities
-                .iter()
-                .zip(self.state.snapshot().entities)
-                .any(|(e, s)| {
-                    let [x, z] = point(e);
-                    s.visible
-                        && !s.enabled
-                        && !s.active
-                        && (x - p[0]).abs() < 0.94
-                        && (z - p[1]).abs() < 0.45
-                })
+            || self.cfg.entities.iter().any(|e| {
+                let s = self.state.entity(&e.id);
+                let [x, z] = point(e);
+                s.visible
+                    && !s.enabled
+                    && !s.active
+                    && (x - p[0]).abs() < 0.94
+                    && (z - p[1]).abs() < 0.45
+            })
     }
 
     /// Pause is a host scheduling boundary. Never carry a queued action through it.
@@ -333,7 +329,8 @@ impl SpatialGame {
             self.checkpoint,
         )?;
         let time = self.tick as f32 / 60.;
-        for (e, s) in self.cfg.entities.iter().zip(self.state.snapshot().entities) {
+        for e in &self.cfg.entities {
+            let s = self.state.entity(&e.id);
             if !s.visible {
                 continue;
             }
