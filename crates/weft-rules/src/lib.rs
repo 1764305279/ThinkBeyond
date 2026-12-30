@@ -38,6 +38,9 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
     if next.mode.is_platform() || platform_mode.is_some() {
+        if arcade_mode(&q).is_some() {
+            return Err("请在横版闯关和街机游戏中选择一种玩法，整条要求未应用。".into());
+        }
         platform::check(&q, next.mode, platform_mode)?;
     } else if contains(&q, &["闯关", "关卡", "关数"]) {
         return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
@@ -50,7 +53,7 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&q) {
+    if unsupported(&q, next.mode) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
@@ -74,6 +77,9 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
         Mode::Tap => (c.time - 3) * 13 / 10,
         Mode::Collect => (c.time - 3) * 3 / 4,
         Mode::Jump | Mode::Traps | Mode::Duo => return platform::validate(c),
+        Mode::Snake | Mode::Memory => c.time / 2,
+        Mode::Bricks => c.time * 3 / 4,
+        Mode::Mole => c.time,
     };
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
@@ -128,8 +134,28 @@ fn items(q: &str) -> impl Iterator<Item = Item> + '_ {
     .filter_map(move |(kind, words)| contains(q, words).then_some(kind))
 }
 
+fn arcade_mode(q: &str) -> Option<Mode> {
+    // Explicit game names take priority over general verbs such as 点击 and 收集.
+    if contains(q, &["贪吃蛇", "青芽巡游", "snake"]) {
+        Some(Mode::Snake)
+    } else if contains(q, &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"]) {
+        Some(Mode::Bricks)
+    } else if contains(
+        q,
+        &["翻牌", "翻卡", "记忆配对", "配对游戏", "潮汐图鉴", "memory"],
+    ) {
+        Some(Mode::Memory)
+    } else if contains(q, &["打地鼠", "敲地鼠", "打鼹鼠", "云田鼹鼠", "mole"]) {
+        Some(Mode::Mole)
+    } else {
+        None
+    }
+}
+
 fn mode(q: &str) -> Option<Mode> {
-    if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
+    if let Some(arcade) = arcade_mode(q) {
+        Some(arcade)
+    } else if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
         Some(Mode::Tap)
     } else if contains(
         q,
@@ -180,50 +206,50 @@ fn speed(q: &str, previous: i32) -> Option<i32> {
     }
 }
 
-fn unsupported(q: &str) -> bool {
-    contains(
-        q,
-        &[
-            "多人",
-            "联网",
-            "联机",
-            "3d",
-            "射击",
-            "建造",
-            "跑酷",
-            "回合制",
-            "角色扮演",
-            "益智",
-            "消除",
-            "太空",
-            "赛车",
-            "对战",
-            "攻击",
-            "打怪",
-            "音效",
-            "配乐",
-            "音乐",
-            "主角换",
-            "换成猫",
-            "小猫",
-            "小狗",
-            "皮肤",
-            "boss",
-            "鼠标速度",
-            "无敌",
-            "无限",
-            "不要",
-            "取消",
-            "移除",
-            "禁止",
-            "没有",
-            "去掉",
-            "删掉",
-            "别改",
-        ],
-    ) || q
-        .split_once("保持")
-        .is_some_and(|(_, tail)| tail.contains("不变"))
+fn unsupported(q: &str, mode: Mode) -> bool {
+    (q.contains("益智") && mode != Mode::Memory)
+        || contains(
+            q,
+            &[
+                "多人",
+                "联网",
+                "联机",
+                "3d",
+                "射击",
+                "建造",
+                "跑酷",
+                "回合制",
+                "角色扮演",
+                "消除",
+                "太空",
+                "赛车",
+                "对战",
+                "攻击",
+                "打怪",
+                "音效",
+                "配乐",
+                "音乐",
+                "主角换",
+                "换成猫",
+                "小猫",
+                "小狗",
+                "皮肤",
+                "boss",
+                "鼠标速度",
+                "无敌",
+                "无限",
+                "不要",
+                "取消",
+                "移除",
+                "禁止",
+                "没有",
+                "去掉",
+                "删掉",
+                "别改",
+            ],
+        )
+        || q.split_once("保持")
+            .is_some_and(|(_, tail)| tail.contains("不变"))
         || q.as_bytes()
             .windows(3)
             .any(|w| w[1] == b'.' && w[0].is_ascii_digit() && w[2].is_ascii_digit())

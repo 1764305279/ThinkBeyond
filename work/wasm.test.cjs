@@ -12,6 +12,31 @@ const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
+test('arcade snapshots, inputs and replay work in the embedded module', () => {
+  for (const [mode, label] of Object.entries({snake:'贪吃蛇',bricks:'打砖块',memory:'翻牌配对',mole:'打地鼠'})) {
+    const {cfg,error} = weft.decode(label+'，目标改为1', weft.defaults())
+    assert.equal(error, '')
+    assert.equal(cfg.mode, mode)
+    const one = weft.newGame(cfg, 123), two = weft.newGame(cfg, 123)
+    for (const game of [one,two]) {
+      const start = game.snapshot().arcade
+      assert.equal(start.kind,mode)
+      if (mode === 'mole') {
+        const h = start.holes.find(h => h.open && !h.bad)
+        game.tap(h.x,h.y)
+      } else {
+        for (let i=0;i<65;i++) game.step(0.05,0,0,null)
+        if (mode === 'memory') for (const c of start.cards) game.tap(c.x,c.y)
+      }
+      assert.equal(game.snapshot().outcome,'won',mode)
+      assert.equal(game.snapshot().count,1)
+    }
+    assert.deepEqual(one.snapshot(),two.snapshot())
+    one.free()
+    two.free()
+  }
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])
