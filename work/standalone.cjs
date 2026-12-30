@@ -5,4 +5,5 @@ module.exports = [
   {dir: 'capy', ...require('./capy/build.cjs'), build: require('./capy/build.cjs').buildCapy},
   {dir: 'cloud', ...require('./cloud/build.cjs'), build: require('./cloud/build.cjs').buildCloud},
   {dir: 'starfall', ...require('./starfall/build.cjs'), build: require('./starfall/build.cjs').buildStarfall},
+  {dir: 'sausage', ...require('./sausage/build.cjs'), build: require('./sausage/build.cjs').buildDefense},
 ]

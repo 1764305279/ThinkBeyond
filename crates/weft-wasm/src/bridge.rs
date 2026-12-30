@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use weft_engine::Game;
 use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
+use weft_engine::sausage::{Defense, Order};
 use weft_engine::scene::{self, SceneGame};
 use weft_engine::spatial::{self, Intent, SpatialGame};
 use weft_engine::starfall::{Keys, Starfall};
@@ -92,6 +93,21 @@ enum Request {
         id: u32,
     },
     StarfallSnapshot {
+        id: u32,
+    },
+    NewDefense {
+        map: u8,
+        seed: u32,
+    },
+    DefenseStep {
+        id: u32,
+        dt: f64,
+    },
+    DefenseOrder {
+        id: u32,
+        order: Order,
+    },
+    DefenseSnapshot {
         id: u32,
     },
     NewFlight {
@@ -211,6 +227,7 @@ pub struct Bridge {
     frame: Frame,
     games: BTreeMap<u32, Session>,
     starfall: BTreeMap<u32, Starfall>,
+    defenses: BTreeMap<u32, Defense>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -428,6 +445,25 @@ impl Bridge {
                 encode(game)
             }
             Request::StarfallSnapshot { id } => encode(self.starfall.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewDefense { map, seed } => {
+                let game = Defense::new(map, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.defenses.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::DefenseSnapshot { id } => encode(self.defenses.get(&id).ok_or(GAME_MISSING)?),
+            Request::DefenseStep { id, dt } => {
+                let game = self.defenses.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt);
+                encode(game)
+            }
+            Request::DefenseOrder { id, order } => {
+                let game = self.defenses.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.order(order) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -486,6 +522,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.defenses.remove(&id);
                 self.starfall.remove(&id);
                 self.flights.remove(&id);
                 self.overtime.remove(&id);
