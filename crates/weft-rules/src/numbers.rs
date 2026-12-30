@@ -24,7 +24,7 @@ pub(super) fn stage_label(before: &str) -> bool {
     )
 }
 
-fn seconds(unit: &str) -> bool {
+pub(super) fn seconds(unit: &str) -> bool {
     unit.strip_prefix('s')
         .is_some_and(|tail| !tail.starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_'))
 }
@@ -76,6 +76,7 @@ pub(super) fn apply(
     let mut lives = Amount::default();
     let mut time = Amount::default();
     let mut target = Amount::default();
+    let noun_mode = super::arcade_mode(q).unwrap_or(next.mode);
     let mut rest = q;
     while let Some(start) = rest.find(|ch: char| ch.is_ascii_digit()) {
         let number = &rest[start..];
@@ -97,8 +98,13 @@ pub(super) fn apply(
             target.decrease = ends(before, &["减", "减少", "少玩"]);
             continue;
         }
-        // Bind an explicit unit once. For example, “收集 30s” sets the timer
-        // and must not also use 30 as the target via the preceding verb.
+        if (rest.starts_with('刀') && next.mode != Mode::Chop)
+            || (rest.starts_with('对') && noun_mode != Mode::Memory)
+            || (rest.starts_with("块砖") && noun_mode != Mode::Bricks)
+        {
+            return Err("目标单位与当前玩法不符，整条要求未应用。".into());
+        }
+        // Bind an explicit unit once. “收集 30s” sets the timer, not the target.
         if starts(rest, &["条命", "条生命", "点生命", "命", "次机会"]) {
             if next.mode == Mode::Duo && ends(before, &["各", "各自"]) {
                 return Err("双人闯关共享生命，请写整局的总生命数。".into());
@@ -126,7 +132,7 @@ pub(super) fn apply(
                     && rest.starts_with('条')
                     && !starts(rest, &["条命", "条生命"])))
         {
-            super::coverage::check_object(rest, super::arcade_mode(q).unwrap_or(next.mode))?;
+            super::coverage::check_object(rest, noun_mode)?;
             target.explicit = Some(n);
         } else if labelled(
             before,
@@ -147,7 +153,7 @@ pub(super) fn apply(
             }
         } else if next.mode.is_platform() {
             if next.mode == Mode::Jump && quantity(rest) && super::items(rest).next().is_some() {
-                super::coverage::check_object(rest, super::arcade_mode(q).unwrap_or(next.mode))?;
+                super::coverage::check_object(rest, next.mode)?;
                 if n != 3 {
                     return Err(platform::FIXED_ITEMS.into());
                 }
@@ -160,16 +166,22 @@ pub(super) fn apply(
             }
         } else if next.mode == Mode::Chop {
             // "一条鱼，点击一次剁一刀" describes the control, not the goal.
-            if (rest.starts_with('刀') && !(n == 1 && ends(before, &["剁", "砍", "切", "落"])))
-                || labelled(
-                    before,
-                    &["命中", "剁中", "目标", "刀数", "击中"],
-                    &["改为", "改成", "设为", "变成", "为"],
-                )
+            let labelled_goal = labelled(
+                before,
+                &["命中", "剁中", "目标", "刀数", "击中"],
+                &["改为", "改成", "设为", "变成", "为"],
+            );
+            if starts(rest, &["条鱼", "只鱼"]) {
+                if n != 1 {
+                    return Err("砧板上只有一条鱼，请用“命中 8 刀”设置目标。".into());
+                }
+            } else if quantity(rest) && (labelled_goal || n != 1 || !rest.starts_with('个')) {
+                return Err(super::CHOP_OPTIONS.into());
+            } else if (rest.starts_with('刀')
+                && !(n == 1 && ends(before, &["剁", "砍", "切", "落"])))
+                || labelled_goal
             {
                 target.explicit = Some(n);
-            } else if starts(rest, &["条鱼", "只鱼"]) && n != 1 {
-                return Err("砧板上只有一条鱼，请用“命中 8 刀”设置目标。".into());
             }
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
@@ -187,6 +199,9 @@ pub(super) fn apply(
     }
     if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.time = 30;
+    }
+    if next.mode == Mode::Chop && (lives.explicit.is_some() || lives.label.is_some()) {
+        return Err(super::CHOP_OPTIONS.into());
     }
     lives.assign(&mut next.lives, &mut sources.lives);
     time.assign(&mut next.time, &mut sources.time);

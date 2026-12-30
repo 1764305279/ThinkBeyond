@@ -43,3 +43,22 @@ fn invalid_objectives_are_atomic_and_stage_counts_stay_separate() {
         10
     );
 }
+
+#[test]
+fn fish_edits_cannot_apply_an_unrelated_target_or_life_count() {
+    let old = decode("剁鱼，命中八刀", &GameSpec::default(), None).unwrap();
+    for edit in [
+        "命中5只地鼠",
+        "目标6块",
+        "命中七个苹果",
+        "5命",
+        "血量为5",
+        "命数设为3",
+    ] {
+        let prompt = format!("60秒，{edit}");
+        assert!(decode(&prompt, &old, None).is_err(), "{prompt}");
+    }
+    for edit in ["命中五刀", "目标改为5", "命中五次"] {
+        assert_eq!(decode(edit, &old, None).unwrap().target, 5, "{edit}");
+    }
+}

@@ -1138,6 +1138,48 @@ mod tests {
         for op in ["validateDuo", "newDuo"] {
             assert!(run(b, json!({"op":op,"cfg":cfg}))["error"].is_string());
         }
+    }
+
+    #[test]
+    fn mode_specific_state_and_inputs_stay_isolated() {
+        let b = &mut Bridge::default();
+        for (mode, expected) in [
+            ("collect", None),
+            ("avoid", None),
+            ("tap", None),
+            ("jump", Some("stage")),
+            ("traps", Some("stage")),
+            ("duo", Some("stage")),
+            ("snake", Some("arcade")),
+            ("bricks", Some("arcade")),
+            ("memory", Some("arcade")),
+            ("mole", Some("arcade")),
+            ("chop", Some("fish")),
+            ("bubble", Some("arena")),
+        ] {
+            let mut cfg = json!(GameSpec::default());
+            cfg["mode"] = json!(mode);
+            cfg["target"] = json!(2);
+            let session = run(b, json!({"op":"newGame","cfg":cfg,"seed":17}));
+            let id = session["id"].as_u64().expect(mode);
+            let snapshot = json!({"op":"snapshot","id":id});
+            let initial = run(b, snapshot.clone());
+            for key in ["stage", "arcade", "fish", "arena"] {
+                assert_eq!(initial.get(key).is_some(), expected == Some(key), "{mode}");
+            }
+            if expected != Some("stage") {
+                let request = json!({"op":"platformStep","id":id,"dt":0.04,
+                    "dx":1,"jump":true,"dx2":-1,"jump2":true});
+                assert_eq!(run(b, request)["error"], INVALID_INPUT, "{mode}");
+            }
+            if expected != Some("arena") {
+                let request = json!({"op":"bubbleStep","id":id,"dt":0.04,
+                    "first":{"dir":1,"drop":true},"second":{"dir":3,"drop":true}});
+                assert_eq!(run(b, request)["error"], INVALID_INPUT, "{mode}");
+            }
+            assert_eq!(run(b, snapshot), initial, "{mode}");
+            assert!(run(b, json!({"op":"free","id":id})).is_null());
+        }
         assert!(b.games.is_empty());
     }
 

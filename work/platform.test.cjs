@@ -135,6 +135,34 @@ test('changing mode preserves separate quantities and stages, including historic
   assert.equal(await p.locator('.platformShell').count(), 0)
 })
 
+test('applying a mode without a visible goal never carries stages or strikes into a later game', async t => {
+  const p = await offline(t)
+  const mode = p.locator('#params [name=mode]')
+  const target = p.locator('#params [name=target]')
+  for (const [prompt, hidden, next, expected] of [
+    ['双人闯关，60 秒过两关', 'bubble', 'memory', 10],
+    ['剁鱼，30 秒命中 12 刀', 'avoid', 'snake', 10],
+    ['森林里点击 12 只萤火虫，30 秒', 'avoid', 'collect', 12]
+  ]) {
+    await p.fill('#idea', prompt)
+    await action(p, 'create').click()
+    await action(p, 'params').click()
+    await mode.selectOption(hidden)
+    assert.equal(await target.isDisabled(), true)
+    assert.equal(await target.inputValue(), String(expected))
+    await p.click('#params button[type=submit]')
+    const saved = await draft(p)
+    assert.deepEqual([saved.mode, saved.target], [hidden, expected])
+    await mode.selectOption(next)
+    assert.equal(await target.isDisabled(), false)
+    assert.equal(await target.inputValue(), String(expected))
+    await p.click('#params button[type=submit]')
+    const changed = await draft(p)
+    assert.deepEqual([changed.mode, changed.target], [next, expected])
+    await action(p, 'home').click()
+  }
+})
+
 async function freezeClock(p) {
   await p.clock.install({time: new Date('2026-01-01T00:00:00Z')})
   await p.clock.pauseAt(new Date('2026-01-01T00:00:03Z'))

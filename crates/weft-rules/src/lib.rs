@@ -43,6 +43,7 @@ const UNKNOWN: &str =
     "这条描述还无法用本地模板实现。试试“森林里点击 8 只萤火虫”或“改成霓虹城市，躲避 30 秒”。";
 const UNSUPPORTED: &str =
     "描述中含有当前演示还不支持的玩法、素材或限制。请使用下方示例或直接调节参数。";
+const CHOP_OPTIONS: &str = "剁鱼是单人限时挑战，可调整命中刀数、速度和时间。整条要求未应用。";
 
 /// Analyze a new single-player template without creating or editing a draft.
 /// A manual selection is an explicit choice, never a silent override of text.
@@ -117,7 +118,9 @@ fn parse(
             // An edit such as “收集三封信” changes the jump collectible.
             // Explicit flight and tap requests can still leave platform mode.
             mode(&q).filter(|m| {
-                if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"])
+                if old.mode == Mode::Chop
+                    && matches!(m, Mode::Tap | Mode::Avoid | Mode::Collect)
+                    && contains(&q, &["命中", "落刀", "剁中", "刀数"])
                 {
                     return false;
                 }
@@ -137,11 +140,20 @@ fn parse(
         sources.mode = FieldSource::Explicit;
     }
     next.mode = forced.or(requested).unwrap_or(old.mode);
-    coverage::check(&folded, next.mode)?;
+    // A named replacement can mention the old mode, e.g. “把泡泡对战改成剁鱼”.
+    // Keep checking the original text for unsupported mechanics and assets.
+    let mode_query = if requested.is_some() { &q } else { &folded };
+    coverage::check(&folded, mode_query, next.mode)?;
+    if arcade_modes(&q).nth(1).is_some() {
+        return Err("每局请选择一种街机玩法，整条要求未应用。".into());
+    }
+    if (chop && next.mode != Mode::Chop)
+        || (matches!(next.mode, Mode::Chop | Mode::Bubble) && arcade_modes(&q).next().is_some())
+    {
+        return Err("请在剁鱼、泡泡对战和街机中选择一种玩法，整条要求未应用。".into());
+    }
     if next.mode == Mode::Bubble {
-        if chop
-            || arcade_mode(&q).is_some()
-            || items(&q).next().is_some()
+        if items(&q).next().is_some()
             || contains(
                 &q,
                 &[
@@ -188,7 +200,7 @@ fn parse(
                 ],
             )
         {
-            return Err("剁鱼是单人限时挑战，可调整命中刀数、速度和时间。整条要求未应用。".into());
+            return Err(CHOP_OPTIONS.into());
         }
     } else if next.mode.is_platform() || platform_mode.is_some() {
         if arcade_mode(&q).is_some() {
@@ -210,7 +222,10 @@ fn parse(
     if sources == FieldSources::default() && !selector_only {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&folded, next.mode) || (next.mode != Mode::Bubble && q.contains("对战")) {
+    if (mode_query.contains("益智") && next.mode != Mode::Memory)
+        || (mode_query.contains("对战") && next.mode != Mode::Bubble)
+        || unsupported(&folded)
+    {
         return Err(UNSUPPORTED.into());
     }
     Ok(CreationAnalysis {
@@ -222,7 +237,8 @@ fn parse(
 // This limit is used both to validate explicit goals and to select a playable
 // starting quantity when the previous target measured stages instead.
 fn collection_cap(mode: Mode, time: i32) -> i32 {
-    let available = time.clamp(10, 120) - 3;
+    let time = time.clamp(10, 120);
+    let available = time - 3;
     match mode {
         Mode::Tap => available * 13 / 10,
         Mode::Collect => available * 3 / 4,
@@ -319,35 +335,42 @@ fn items(q: &str) -> impl Iterator<Item = Item> + '_ {
 }
 
 fn arcade_mode(q: &str) -> Option<Mode> {
-    // Explicit game names take priority over general verbs such as 点击 and 收集.
-    if contains(
-        q,
-        &[
-            "大鱼吃小鱼",
-            "大鱼吞小鱼",
-            "吃小鱼",
-            "吞小鱼",
-            "珊瑚湾",
-            "条小鱼",
-            "条鱼",
-            "fish",
-        ],
-    ) {
-        Some(Mode::Fish)
-    } else if contains(q, &["贪吃蛇", "青芽巡游", "snake"]) {
-        Some(Mode::Snake)
-    } else if contains(q, &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"]) {
-        Some(Mode::Bricks)
-    } else if contains(
-        q,
-        &["翻牌", "翻卡", "记忆配对", "配对游戏", "潮汐图鉴", "memory"],
-    ) {
-        Some(Mode::Memory)
-    } else if contains(q, &["打地鼠", "敲地鼠", "打鼹鼠", "云田鼹鼠", "mole"]) {
-        Some(Mode::Mole)
-    } else {
-        None
-    }
+    arcade_modes(q)
+        .next()
+        .or_else(|| q.contains("条鱼").then_some(Mode::Fish))
+}
+
+fn arcade_modes(q: &str) -> impl Iterator<Item = Mode> + '_ {
+    // Aliases of a single game count once, even when several are present.
+    [
+        (
+            Mode::Fish,
+            &[
+                "大鱼吃小鱼",
+                "大鱼吞小鱼",
+                "吃小鱼",
+                "吞小鱼",
+                "珊瑚湾",
+                "条小鱼",
+                "fish",
+            ][..],
+        ),
+        (Mode::Snake, &["贪吃蛇", "青芽巡游", "snake"]),
+        (
+            Mode::Bricks,
+            &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"],
+        ),
+        (
+            Mode::Memory,
+            &["翻牌", "翻卡", "记忆配对", "配对游戏", "潮汐图鉴", "memory"],
+        ),
+        (
+            Mode::Mole,
+            &["打地鼠", "敲地鼠", "打鼹鼠", "云田鼹鼠", "mole"],
+        ),
+    ]
+    .into_iter()
+    .filter_map(move |(mode, aliases)| contains(q, aliases).then_some(mode))
 }
 
 fn mode(q: &str) -> Option<Mode> {
@@ -404,49 +427,48 @@ fn speed(q: &str, previous: i32) -> Option<i32> {
     }
 }
 
-fn unsupported(q: &str, mode: Mode) -> bool {
-    (q.contains("益智") && mode != Mode::Memory)
-        || contains(
-            q,
-            &[
-                "多人",
-                "联网",
-                "联机",
-                "3d",
-                "射击",
-                "建造",
-                "跑酷",
-                "回合制",
-                "角色扮演",
-                "消除",
-                "太空",
-                "赛车",
-                "攻击",
-                "打怪",
-                "音效",
-                "配乐",
-                "音乐",
-                "主角换",
-                "换成猫",
-                "小猫",
-                "小狗",
-                "皮肤",
-                "boss",
-                "鼠标速度",
-                "无敌",
-                "无限",
-                "不要",
-                "取消",
-                "移除",
-                "禁止",
-                "没有",
-                "去掉",
-                "删掉",
-                "别改",
-            ],
-        )
-        || q.split_once("保持")
-            .is_some_and(|(_, tail)| tail.contains("不变"))
+fn unsupported(q: &str) -> bool {
+    contains(
+        q,
+        &[
+            "多人",
+            "联网",
+            "联机",
+            "3d",
+            "射击",
+            "建造",
+            "跑酷",
+            "回合制",
+            "角色扮演",
+            "消除",
+            "太空",
+            "赛车",
+            "攻击",
+            "打怪",
+            "音效",
+            "配乐",
+            "音乐",
+            "主角换",
+            "换成猫",
+            "小猫",
+            "小狗",
+            "皮肤",
+            "boss",
+            "鼠标速度",
+            "无敌",
+            "无限",
+            "不要",
+            "取消",
+            "移除",
+            "禁止",
+            "没有",
+            "去掉",
+            "删掉",
+            "别改",
+        ],
+    ) || q
+        .split_once("保持")
+        .is_some_and(|(_, tail)| tail.contains("不变"))
         || q.as_bytes()
             .windows(3)
             .any(|w| w[1] == b'.' && w[0].is_ascii_digit() && w[2].is_ascii_digit())

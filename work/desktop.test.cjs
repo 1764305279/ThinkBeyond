@@ -25,9 +25,11 @@ test('Windows icon has valid small and large PNG frames', async()=>{
   }
 })
 
-test('desktop and offline editors have identical embedded content', () => {
+test('desktop preparation refreshes the editor, key preview and both standalone games', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
   assert.ok(fs.readFileSync(index).equals(html))
+  const key = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond-Key.html'))
+  assert.ok(key.length > 0 && fs.readFileSync(path.join(path.dirname(index), 'key.html')).equals(key))
   for(const [game,source] of [['Fish','fish-ui.js'],['Bubble','bubble-ui.js']]){
     const code=fs.readFileSync(path.join(__dirname,'src',source),'utf8')
     const solo=fs.readFileSync(path.resolve(__dirname,'../outputs/ThinkBeyond-'+game+'.html'),'utf8')
@@ -117,6 +119,30 @@ for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,t
     assert.deepEqual(await page.evaluate(()=>db.projects[1]),original)
   })
 }
+
+test('remix titles keep complete Unicode characters when a desktop project is saved and reopened', async t => {
+  const page=await projectWindow(t)
+  for (const length of [14,15,16]) {
+    const prefix='甲'.repeat(length)
+    const title=prefix+'🎮双人'
+    const originalId=await page.evaluate(title=>{
+      const source={...lookup('duo'),title}
+      makeProject('创建独立副本',source.cfg,source)
+      return project().id
+    },title)
+    await page.keyboard.press('Control+s')
+    await page.waitForFunction(title=>window.saved?.line.at(-1).title===title,title)
+    const expected=prefix+(length===14?'🎮':'')+' · 新篇'
+    const saved=await page.evaluate(()=>window.saved)
+    assert.equal(saved.title,expected)
+    await page.keyboard.press('Control+o')
+    await page.waitForFunction(id=>project().id!==id,originalId)
+    const reopened=await page.evaluate(()=>project())
+    assert.equal(reopened.title,expected)
+    assert.equal(reopened.line.at(-1).title,title)
+    assert.equal(reopened.line.at(-1).author,'思无界')
+  }
+})
 
 test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
   const page=await projectWindow(t)
