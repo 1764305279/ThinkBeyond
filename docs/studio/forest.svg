@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1366" height="768" viewBox="0 0 1366 768" role="img" aria-labelledby="title desc">
+  <title id="title">思无界创作台设计提案 · 森林寻宝</title>
+  <desc id="desc">1366 × 768 的桌面布局。居中的 960 × 540 画布仍显示 12 只萤火虫。右侧把目标改为 8 只后，可以应用修改或直接应用并试玩。</desc>
+  <defs>
+    <style>
+      text { font: 15px "Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill: #edf1ff }
+      .bold { font-weight: 650 }
+      .title { font-size: 18px; font-weight: 650 }
+      .sm { font-size: 13px }
+      .muted { fill: #a6b0c9 }
+      .accent { fill: #bcc9ff }
+      .mint { fill: #7deac5 }
+      .ink { fill: #141a34; font-weight: 700 }
+      .amber { fill: #ffd095 }
+      .line { fill: none; stroke: #303747; stroke-width: 1 }
+      .ico { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+      .field { fill: #1b2130; stroke: #3a4357 }
+    </style>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#1a224b"/><stop offset=".38" stop-color="#445597"/>
+      <stop offset=".66" stop-color="#f89e93"/><stop offset="1" stop-color="#27346b"/>
+    </linearGradient>
+    <linearGradient id="river" x2=".1" y2="1">
+      <stop stop-color="#ffe1ad"/><stop offset=".24" stop-color="#e9989d"/>
+      <stop offset=".6" stop-color="#7668ae"/><stop offset="1" stop-color="#234668"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fffbb4" stop-opacity=".9"/><stop offset=".28" stop-color="#fff779" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#e8f666" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="1" fill="#283042"/>
+    </pattern>
+    <path id="fir" d="M0 0 -17 45 -9 41 -27 78 -14 73 -34 113 -23 108 -40 145 -5 138 -5 164 5 164 5 138 40 145 23 108 34 113 14 73 27 78 9 41 17 45Z"/>
+    <g id="grove">
+      <use xlink:href="#fir" transform="translate(0 45) scale(.74)"/>
+      <use xlink:href="#fir" transform="translate(37 -16) scale(1.25)"/>
+      <use xlink:href="#fir" x="88" y="21"/>
+      <use xlink:href="#fir" transform="translate(137 -4) scale(1.1)"/>
+      <use xlink:href="#fir" transform="translate(174 65) scale(.68)"/>
+    </g>
+    <g id="fly">
+      <circle r="45" fill="url(#halo)"/>
+      <path fill="#ecffe4" d="M-2 -2Q-20 -3 -14 -13Q-7 -18 -2 -2M2 -2Q9 -21 15 -12Q20 -4 2 -2"/>
+      <ellipse cy="2" rx="6" ry="8" fill="#ffcf40" stroke="#fff69b" stroke-width="2"/>
+      <circle cy="2" r="3.3" fill="#fffed3"/>
+    </g>
+    <g id="spark" fill="#fbffab"><circle r="12" fill="url(#halo)"/><circle r="2"/></g>
+    <clipPath id="board"><rect width="960" height="540" rx="10"/></clipPath>
+    <path id="down" class="ico" d="m-5 -2 5 5 5 -5"/>
+  </defs>
+
+  <!-- Desktop frame and persistent controls -->
+  <rect width="1366" height="768" fill="#0c1019"/>
+  <rect x="56" y="108" width="1006" height="624" fill="url(#dots)"/>
+  <path fill="#121722" d="M0 0H1366V56H0ZM0 56H56V732H0ZM56 56H1062V108H56ZM1062 56H1366V732H1062ZM0 732H1366V768H0Z"/>
+  <path class="line" d="M0 56H1366M56 108H1062M56 56V732M1062 56V732M0 732H1366"/>
+  <path class="ico" color="#b3bed7" d="M35 28H19M26 21 19 28 26 35"/>
+  <g transform="translate(76 13)">
+    <path fill="#bdc9ff" d="M0 6H7L12 18 8 27ZM9 27 19 2H12L6 19ZM19 2 25 19 22 27 13 2Z"/>
+    <path fill="#8b9fff" d="M19 20 26 3H33L22 28Z"/>
+    <path fill="#fff" d="M29 14Q29 19 24 19 29 19 29 24 29 19 34 19 29 19 29 14Z"/>
+  </g>
+  <text x="120" y="34" class="title">思无界</text>
+  <path class="line" d="M195 15V41"/>
+  <text x="217" y="34" class="title">萤火小径</text>
+  <use xlink:href="#down" color="#b3bed7" x="312" y="28"/>
+  <rect x="335" y="15" width="80" height="26" rx="6" fill="#273052"/>
+  <text x="375" y="33" text-anchor="middle" class="sm accent">二创草稿</text>
+  <path class="ico" color="#7deac5" d="m441 28 4 4 8 -9"/>
+  <text x="462" y="33" class="sm muted">草稿 v1 已保存到本机</text>
+  <rect x="1082" y="9" width="148" height="38" rx="8" fill="#b1c0ff"/>
+  <path fill="#171f3e" d="m1102 21 12 7 -12 7Z"/>
+  <text x="1125" y="33" class="ink">应用并试玩</text>
+  <rect x="1242" y="9" width="104" height="38" rx="8" class="field"/>
+  <path class="ico" color="#a6b0c9" d="M1268 32V20M1263 25 1268 20 1273 25M1260 31V36H1276V31"/>
+  <text x="1287" y="33" class="muted">发布</text>
+
+  <!-- Context rail -->
+  <rect x="5" y="70" width="46" height="60" rx="8" fill="#273052"/>
+  <g class="ico" color="#bdc9ff">
+    <path d="M19 85H37M19 92H37M19 99H37"/>
+    <path stroke-width="4" d="M24 84V86M32 91V93M25 98V100"/>
+  </g>
+  <g class="ico" color="#a6b0c9">
+    <path d="M19 152H37V166H27L21 171V166H19ZM24 158H32"/>
+    <circle cx="28" cy="232" r="9"/><path d="M28 227V232L32 235"/>
+    <circle cx="28" cy="699" r="9"/><path d="M25 696C25 692 32 692 31 696Q31 698 28 699V700M28 704V704.2"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="28" y="120" class="sm accent bold">规则</text>
+    <text x="28" y="189" class="sm muted">对话</text>
+    <text x="28" y="259" class="sm muted">版本</text>
+  </g>
+  <text x="80" y="87" class="bold">游戏预览</text>
+  <text x="166" y="87" class="sm muted">草稿 v1</text>
+  <rect x="789" y="67" width="74" height="30" rx="6" fill="#273052"/>
+  <text x="826" y="87" text-anchor="middle" class="sm accent">电脑</text>
+  <text x="881" y="87" class="sm muted">手机</text>
+  <path class="line" d="M927 71V93"/>
+  <text x="945" y="87" class="sm muted">16 ∶ 9</text>
+  <path class="ico" color="#b3bed7" d="M1020 79V74H1025M1032 74H1037V79M1037 85V90H1032M1025 90H1020V85"/>
+
+  <!-- Original illustration for the game preview -->
+  <g transform="translate(79 132)" clip-path="url(#board)">
+    <rect width="960" height="540" fill="url(#sky)"/>
+    <circle cx="547" cy="169" r="153" fill="url(#halo)" opacity=".27"/>
+    <circle cx="547" cy="169" r="51" fill="#ffebc7"/>
+    <path fill="#efb4bd" opacity=".55" d="M439 185H656L612 178H530ZM305 205H537L499 200H390ZM554 140H706L668 135H610Z"/>
+    <path fill="#706499" d="M0 244 174 203 248 232 353 174 472 253 583 221 656 244 778 172 960 241V363H0Z"/>
+    <path fill="#444578" d="M0 189 175 240 276 220 433 280 562 241 615 264 714 204 777 217 960 127V369H0Z"/>
+    <g fill="#363963">
+      <use xlink:href="#grove" transform="translate(209 233) scale(.63)"/>
+      <use xlink:href="#grove" transform="translate(331 260) scale(.46)"/>
+      <use xlink:href="#grove" transform="translate(423 277) scale(.25)"/>
+      <use xlink:href="#grove" transform="translate(550 273) scale(.26)"/>
+      <use xlink:href="#grove" transform="translate(595 231) scale(.59)"/>
+      <use xlink:href="#grove" transform="translate(707 197) scale(.86)"/>
+    </g>
+    <path fill="#24345b" d="M0 218 190 273 332 293 464 304 551 304 785 261 960 210V540H0Z"/>
+    <path fill="url(#river)" d="M423 304H586Q385 323 626 343T526 402Q317 435 749 540H126Q188 481 453 416T436 356Q282 327 489 319Z"/>
+    <path stroke="#ffc7a4" opacity=".68" stroke-linecap="round" stroke-width="3" d="M455 321H517M455 329H481M502 336H547M483 350H563M572 357H632M489 373H572M567 381H603M472 395H503M316 466H440M263 499H345"/>
+    <g fill="#1b3151">
+      <use xlink:href="#grove" transform="translate(27 136) scale(1.47)"/>
+      <use xlink:href="#grove" transform="translate(239 226) scale(.76)"/>
+      <use xlink:href="#grove" transform="translate(670 198) scale(1.1)"/>
+    </g>
+    <path fill="#12505b" d="M0 269Q184 373 311 350L426 388Q188 431 104 540H0ZM960 250Q846 324 740 354L625 380Q823 432 960 424Z"/>
+    <path fill="#10253e" d="M0 282Q183 386 283 361L416 388Q178 438 108 540H0ZM960 267Q832 350 738 362L636 381Q791 410 644 435L505 453Q819 498 820 540H960Z"/>
+    <g fill="#0d2235">
+      <use xlink:href="#grove" transform="translate(-58 45) scale(2.3)"/>
+      <use xlink:href="#grove" transform="translate(773 89) scale(1.95)"/>
+    </g>
+    <path fill="#0a1729" d="M0 0H48L73 132 151 61 175 59 78 166 90 395Q174 431 275 427L124 483 279 540H0ZM960 0H911L891 103 780 59 886 133 837 403Q722 442 634 466L784 481 667 540H960Z"/>
+    <path fill="#16364a" d="M0 0H359L311 27 273 18 233 52 182 42 137 85 78 68 17 112 0 102ZM960 0H684L749 49 798 39 851 77 914 53 960 95Z"/>
+    <path fill="#166067" d="m0 464 46 46 -31 -90 69 82 -5 -49 33 56 78 -63 -45 73 118 -18 -62 39H0ZM960 444 921 505 924 442 883 496 815 449 828 491 738 448 774 507 682 500 711 540H960Z"/>
+    <g fill="#fff8ce" opacity=".8">
+      <circle cx="323" cy="98" r="2"/><circle cx="447" cy="73" r="1.5"/><circle cx="500" cy="32" r="2"/>
+      <circle cx="624" cy="85" r="1.6"/><circle cx="377" cy="57" r="1.4"/><circle cx="672" cy="99" r="1.6"/>
+      <circle cx="224" cy="140" r="1.7"/><path d="M408 121l3 8 8 3 -8 2 -3 9 -2 -9 -8 -2 8 -3Z"/>
+    </g>
+    <use xlink:href="#spark" x="79" y="308"/><use xlink:href="#spark" x="247" y="414"/>
+    <use xlink:href="#spark" x="277" y="267"/><use xlink:href="#spark" x="446" y="466"/>
+    <use xlink:href="#spark" x="706" y="416"/><use xlink:href="#spark" x="893" y="378"/>
+    <use xlink:href="#spark" x="759" y="213"/><use xlink:href="#spark" x="609" y="242"/>
+    <use xlink:href="#fly" transform="translate(198 315) rotate(-20) scale(1.2)"/>
+    <use xlink:href="#fly" transform="translate(331 206) rotate(15) scale(.92)"/>
+    <use xlink:href="#fly" transform="translate(366 406) rotate(-12)"/>
+    <use xlink:href="#fly" transform="translate(663 275) rotate(21)"/>
+    <use xlink:href="#fly" transform="translate(798 354) rotate(-13) scale(1.25)"/>
+    <rect x="20" y="20" width="123" height="42" rx="21" fill="#0b1025" fill-opacity=".85"/>
+    <use xlink:href="#fly" transform="translate(46 43) scale(.62)"/>
+    <text x="71" y="47" class="title">0 / 12</text>
+    <rect x="838" y="20" width="102" height="42" rx="21" fill="#0b1025" fill-opacity=".85"/>
+    <circle class="ico" color="#f8f9ff" cx="862" cy="41" r="9"/>
+    <path class="ico" color="#f8f9ff" d="M862 36V41L866 43"/>
+    <text x="883" y="47" class="title">30 s</text>
+  </g>
+  <text x="79" y="707" class="bold">30 秒内点亮 12 只萤火虫</text>
+  <text x="1039" y="707" text-anchor="end" class="sm muted">编辑预览 · 暂不计时</text>
+
+  <!-- Inspector and pending changes -->
+  <text x="1083" y="89" class="title">玩法规则</text>
+  <path class="ico" color="#a6b0c9" d="M1319 75H1336V90H1319ZM1330 75V90"/>
+  <path class="line" d="M1062 108H1366M1083 247H1345M1083 475H1345"/>
+  <text x="1083" y="140" class="sm muted">玩法</text>
+  <rect x="1083" y="152" width="262" height="45" rx="7" class="field"/>
+  <text x="1097" y="180">点选寻宝</text>
+  <use xlink:href="#down" x="1322" y="174" color="#b3bed7"/>
+  <text x="1083" y="222" class="sm muted">点击发光的目标，避开红色尖刺。</text>
+  <text x="1083" y="282" class="bold">过关条件</text>
+  <text x="1083" y="322" class="muted">目标物</text>
+  <rect x="1176" y="296" width="169" height="42" rx="7" class="field"/>
+  <text x="1190" y="322">萤火虫</text>
+  <use xlink:href="#down" x="1322" y="317" color="#b3bed7"/>
+  <text x="1083" y="380" class="muted">数量（只）</text>
+  <rect x="1176" y="354" width="169" height="42" rx="7" fill="#202940" stroke="#b1c0ff" stroke-width="2"/>
+  <path class="ico" color="#becafa" d="M1193 375H1205M1316 375H1328M1322 369V381"/>
+  <text x="1260" y="381" text-anchor="middle" class="title">8</text>
+  <text x="1083" y="438" class="muted">限时（秒）</text>
+  <rect x="1176" y="412" width="169" height="42" rx="7" class="field"/>
+  <path class="ico" color="#a6b0c9" d="M1193 433H1205M1316 433H1328M1322 427V439"/>
+  <text x="1260" y="439" text-anchor="middle" class="title">30</text>
+  <text x="1083" y="509" class="bold">场景与外观</text>
+  <path class="ico" color="#a6b0c9" d="m1320 497 5 5 -5 5"/>
+  <rect x="1083" y="551" width="262" height="92" rx="8" fill="#2a2525" stroke="#574536"/>
+  <circle cx="1104" cy="578" r="4" fill="#ffd095"/>
+  <text x="1117" y="583" class="amber bold">1 项修改待应用</text>
+  <text x="1100" y="619" class="muted">目标数量</text>
+  <text x="1191" y="619">12 只</text>
+  <text x="1246" y="619" class="muted">→</text>
+  <text x="1283" y="619" class="amber bold">8 只</text>
+  <rect x="1083" y="664" width="100" height="46" rx="8" class="field"/>
+  <text x="1133" y="693" text-anchor="middle">放弃修改</text>
+  <rect x="1195" y="664" width="150" height="46" rx="8" fill="#303c63"/>
+  <text x="1270" y="693" text-anchor="middle" class="accent bold">应用修改</text>
+  <text x="21" y="755" class="sm mint">本地规则</text>
+  <text x="105" y="755" class="sm muted">源自《萤火小径》v1 · 林间邮局</text>
+  <text x="1344" y="755" text-anchor="end" class="sm amber">预览仍为 12 只 · 应用后需重新试玩</text>
+</svg>
