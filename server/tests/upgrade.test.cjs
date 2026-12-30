@@ -12,7 +12,7 @@ const {list} = require('../reports.cjs')
 
 const base = {theme:'wood', mode:'tap', item:'light', time:30, target:12, lives:3, speed:1}
 const input = {kind:'create', prompt:'森林点选', base, forced:''}
-const engine = {validate: () => '', defaults: () => base}
+const engine = {validate: () => '', defaults: () => base, decodeWater: () => null}
 const channels = {sandbox:{name:'模拟',ready:true}}
 
 function fixture(t) {
