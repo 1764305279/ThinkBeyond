@@ -40,6 +40,14 @@ enum Request {
         dy: i32,
         touch: Option<Point>,
     },
+    PlatformStep {
+        id: u32,
+        dt: f64,
+        dx: i32,
+        jump: bool,
+        dx2: i32,
+        jump2: bool,
+    },
     Tap {
         id: u32,
         x: f64,
@@ -109,6 +117,21 @@ impl Bridge {
                 game.step(dt, dx, dy, touch.map(|p| (p.x, p.y)));
                 encode(game.snapshot())
             }
+            Request::PlatformStep {
+                id,
+                dt,
+                dx,
+                jump,
+                dx2,
+                jump2,
+            } => {
+                let game = self.game(id)?;
+                if game.snapshot().stage.is_none() {
+                    return Err(INVALID_INPUT.into());
+                }
+                game.step_platform(dt, dx, jump, dx2, jump2);
+                encode(game.snapshot())
+            }
             Request::Tap { id, x, y } => {
                 let game = self.game(id)?;
                 game.tap(x, y);
@@ -155,6 +178,43 @@ mod tests {
         let stale = run(b, json!({"op":"snapshot","id":first}));
         assert_eq!(stale["error"], GAME_MISSING);
         assert_eq!(b.games.len(), 1);
+    }
+
+    #[test]
+    fn platform_input_is_atomic_and_does_not_advance_old_sessions() {
+        let b = &mut Bridge::default();
+        let old = run(
+            b,
+            json!({"op":"newGame","cfg":GameSpec::default(),"seed":5}),
+        );
+        let mut input = json!({
+            "op":"platformStep","id":old["id"],"dt":0.04,
+            "dx":1,"jump":true,"dx2":-1,"jump2":true
+        });
+        assert_eq!(run(b, input.clone())["error"], INVALID_INPUT);
+        let classic = run(b, json!({"op":"snapshot","id":old["id"]}));
+        assert!(classic.get("stage").is_none());
+        assert_eq!(classic["time"], 0.);
+
+        let cfg = GameSpec {
+            mode: Mode::Duo,
+            target: 3,
+            ..GameSpec::default()
+        };
+        let duo = run(b, json!({"op":"newGame","cfg":cfg,"seed":1}));
+        input["id"] = duo["id"].clone();
+        let mut invalid = input.clone();
+        invalid["jump2"] = json!(1);
+        assert_eq!(run(b, invalid)["error"], INVALID_INPUT);
+        let frame = run(b, input.clone());
+        assert_eq!(frame["time"], 0.04);
+        let players = &frame["stage"]["actors"];
+        assert_eq!(players.as_array().unwrap().len(), 2);
+        for actor in players.as_array().unwrap() {
+            assert!(actor["vy"].as_f64().unwrap() < 0.);
+        }
+        run(b, json!({"op":"free","id":duo["id"]}));
+        assert_eq!(run(b, input)["error"], GAME_MISSING);
     }
 
     #[test]

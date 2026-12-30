@@ -25,6 +25,8 @@ function createWeft(base64) {
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
+        platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
+          checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         free: () => checked({op: 'free', id})
       }
