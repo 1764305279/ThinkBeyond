@@ -87,9 +87,20 @@ option{background:#181c30}
 .more{font-size:14px;color:#b1bad1;gap:4px}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px clamp(15px,1.55vw,26px)}
 .card{display:block;text-align:left;min-width:0;width:100%;white-space:normal}
+.gameCard{position:relative;min-width:0}
+.remixEntry{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;height:34px;font-size:14px;font-weight:650;white-space:nowrap;border-radius:var(--chip,10px);background:var(--ink,var(--btn));color:#0b1529}
+button.remixEntry:hover{color:#0b1529;filter:brightness(1.1)}
+span.remixEntry{color:#e3e7f4;background:#0c1023d9;font-weight:500;pointer-events:none;gap:4px}
+/* Transparent borders keep the full touch target inside the card. */
+.gameCard .remixEntry{position:absolute;top:3px;right:10px;height:44px;padding:0 10px;font-size:13px;border-block:7px solid transparent;border-radius:9px / 16px;background-clip:padding-box}
+@media(max-width:620px){
+ .gameCard .remixEntry{top:0;right:7px;padding:0 7px;font-size:12px;gap:3px}
+ .gameCard .remixEntry svg{width:14px}
+}
 .poster,.mini{isolation:isolate;overflow:hidden;display:block;width:100%;position:relative;background-size:cover;background-position:center;aspect-ratio:16/9;border-radius:14px;transition:box-shadow .25s,transform .25s;box-shadow:0 0 0 1px #ffffff19 inset}
 .poster:after{position:absolute;content:'';inset:0;background:linear-gradient(transparent 64%,#05092383)}
 .card:hover .poster{transform:translateY(-4px);box-shadow:0 0 0 2px #c4d3ff9e,0 12px 35px #0004}
+.gameCard .card:hover .poster{transform:none}
 .stamp,.hits,.playDot{position:absolute;z-index:1;align-items:center;justify-content:center}
 .stamp{top:11px;left:11px;background:#090b1baf;backdrop-filter:blur(8px);padding:5px 8px;gap:4px;color:#fff}
 .hits{bottom:12px;right:13px;text-shadow:0 1px 4px #14183e;font-weight:600;font-variant-numeric:tabular-nums;color:#fff;gap:4px;font-size:13px}

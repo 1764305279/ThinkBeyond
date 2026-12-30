@@ -46,6 +46,7 @@ let game=null
 function mountGame(c,title,ui,onStart){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
+ const shortcut=$('.boardBar .remixEntry'),toolbar=shortcut?.parentNode
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const tap=c.mode==='tap',avoid=c.mode==='avoid'
@@ -112,6 +113,8 @@ function mountGame(c,title,ui,onStart){
  }
  function fill(){
   if(playWindow.open)return
+  // Keep the same published version's shortcut inside the active modal.
+  if(shortcut)board.append(shortcut)
   playWindow.append(board)
   playWindow.showModal()
   resize()
@@ -128,6 +131,7 @@ function mountGame(c,title,ui,onStart){
   if(!playWindow.open)return
   blur()
   if(status==='loading'){cancelLoading();ready()}
+  if(shortcut)toolbar.append(shortcut)
   slot.append(board)
   playWindow.close()
   resize()

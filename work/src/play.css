@@ -28,6 +28,11 @@
 .gameControls .iconBtn{width:clamp(32px,5cqw,44px)}
 #playWindow .gameControls button{height:44px}
 #playWindow .gameControls .iconBtn{width:44px}
+/* The remix shortcut stays at the top right even when the creator moves the controls. */
+.board:has(>.remixEntry){--entry-width:clamp(78px,11cqw,96px);--entry-gap:clamp(4px,1cqw,10px)}
+.board>.remixEntry{position:absolute;z-index:2;top:max(env(safe-area-inset-top),var(--edge));right:max(env(safe-area-inset-right),var(--edge));height:44px;width:var(--entry-width);padding:0}
+.board[data-dock=tr]:has(>.remixEntry) .gameControls,
+.board[data-dock$=l]:has(>.remixEntry) .hud{right:calc(max(env(safe-area-inset-right),var(--edge)) + var(--entry-width) + var(--entry-gap))}
 .exitGame{padding:0 16px;font-size:14px;font-weight:550}
 .gameControls button:hover,.board .playSecondary:hover{background:#283354;border-color:var(--ink)}
 .hud>*{padding:0 clamp(7px,1.3cqw,17px);gap:5px}
@@ -73,12 +78,16 @@
 @keyframes beam{to{transform:translateX(128%)}}
 @keyframes bounce{to{transform:translateY(-7px);opacity:.4}}
 @media(prefers-reduced-motion:reduce){.board .loadingTrack i{animation:none!important}}
-@container (max-width:620px){
+@container (max-width:740px){
  .exitGame span{display:none}
  .exitGame{width:44px;padding:0}
  #fps{position:absolute;top:calc(100% + 6px);height:24px}
  .board[data-dock$=l] #fps{right:0}
  .hud>*{gap:3px}
+}
+@container (max-width:480px){
+ .board[data-dock^=t]:has(>.remixEntry) .hud{top:calc(max(env(safe-area-inset-top),var(--edge)) + 44px + var(--entry-gap))}
+ .board[data-dock=tl]:has(>.remixEntry) .hud{right:max(env(safe-area-inset-right),var(--edge))}
 }
 @container (max-width:390px){
  .hud{font-size:11px;gap:3px}

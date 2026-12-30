@@ -28,17 +28,22 @@ const minor=()=>`<footer class="wrap"><span>ThinkBeyond</span><span>${cloud?.dem
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
 const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
+function remixEntry(r){
+ return r.allow
+  ?btn('remix',icon('branch',16)+'二创','remixEntry',r.id,`二创《${r.title}》 · v${r.v}`)
+  :`<span class="remixEntry" title="作者设置为仅游玩">${icon('lock',14)}仅游玩</span>`
+}
 function card(r,draft=false){
  let c=draft?newest(r):r.cfg,rel=draft?current(r):r
- const badge=draft?(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿'):r.allow?'可二创':'仅游玩'
- return `<button class="card" data-a="${draft?'open':'play'}" data-id="${r.id}">
+ const badge=draft&&(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿')
+ const main=`<button type="button" class="card" data-a="${draft?'open':'play'}" data-id="${esc(r.id)}">
  <span class="poster" style="background-image:url(${art[c.theme]})">
- ${badgeArt(c)}<span class="stamp">${icon(draft?'folder':r.allow?'branch':'lock',13)}${badge}</span>
- ${draft?'':`<span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
+ ${badgeArt(c)}${draft?`<span class="stamp">${icon('folder',13)}${badge}</span>`:`<span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
  <span class="playDot">${icon(draft?'pen':'play',22)}</span></span>
  <span class="titleRow"><strong>${esc(r.title)}</strong><small>${modes[c.mode]}</small></span>
  <span class="by">${avatar(r.avatar)}${esc(draft?`草稿 v${r.versions.length} · ${themes[c.theme]}`:r.author)}<span class="push"></span>${draft?`${icon('pen',14)}编辑`:r.allow?`${icon('branch',14)}${stat(r,'forks')}`:''}</span>
  </button>`
+ return draft?main:`<div class="gameCard">${main}${remixEntry(r)}</div>`
 }
 const cards=(arr,d=false)=>`<div class="cards">${arr.map(r=>card(r,d)).join('')}</div>`
 function home(){
@@ -79,7 +84,7 @@ function player(){
  const r=lookup(chosen),c=r.cfg
  return `${nav()}<main class="wrap player">
  <div class="breadcrumbs">${btn('back',icon('back',16)+'返回')}${icon('right',13)}<span>游戏详情</span></div>
- <div class="gameGrid"><section><div class="row boardBar"><b>${icon('game')}游玩</b><div class="push"></div>${ib('restart','reset','重新开始')}${ib('full','full','全屏游玩')}</div>${board(c)}
+ <div class="gameGrid"><section><div class="row boardBar"><b>${icon('game')}游玩</b><div class="push"></div>${ib('restart','reset','重新开始')}${ib('full','full','全屏游玩')}${remixEntry(r)}</div>${board(c)}
  <div class="instructions"><b>目标</b>${desc(c)}<span class="push"></span>${guide(c)}</div></section>
  <aside class="meta"><div class="row">${tag(r.line.length?'二创作品':'原创作品',r.line.length?'branch':'star')}<small>v${r.v}</small></div>
  <h1>${esc(r.title)}</h1>${identity(r)}<p>${esc(r.intro)}</p>
