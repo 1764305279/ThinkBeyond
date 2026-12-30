@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "models": "node work/models/build.mjs",
+    "test:models": "pnpm run models && node work/build.cjs && node --test work/model.test.cjs",
     "build": "node work/build.cjs",
     "start": "node work/build.cjs && node server/main.cjs",
     "demo": "node work/build.cjs && node server/main.cjs --demo",
@@ -19,6 +21,7 @@
     "@tauri-apps/cli": "2.13.1",
     "jszip": "3.10.1",
     "playwright": "1.62.1",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "three": "0.180.0"
   }
 }

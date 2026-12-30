@@ -40,6 +40,21 @@ wire_enum!(EntityKind {
 wire_enum!(TapAction { Take, Light, Win });
 wire_enum!(CountAction { Activate });
 
+/// Resource identity is independent from the IDs of its placed instances.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRef {
+    pub id: String,
+    pub version: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelView {
+    pub version: u8,
+    pub model: ModelRef,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SceneSpec {

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "key",
+    "version": 1,
+    "file": "key-v1.glb",
+    "sha256": "7a7b7fdc1ac63c9fcb3235b0a231ec10cec9af008bfa92aade28e4aca6ec513d",
+    "size": [
+      0.49207,
+      0.99971,
+      0.138
+    ],
+    "triangles": 1932,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  }
+]

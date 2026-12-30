@@ -27,7 +27,8 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md',
+    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
+    'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/tauri.conf.json',
@@ -37,6 +38,7 @@ async function buildArchive() {
     'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql',
     'demo.cjs','reports.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
@@ -82,6 +84,7 @@ async function verify(data) {
       {cwd: temp, stdio: 'inherit'})
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

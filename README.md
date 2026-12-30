@@ -12,6 +12,12 @@
 
 ## 运行
 
+### 3D 模型预览
+
+首次从 Git 构建先执行 `pnpm install --frozen-lockfile`，然后 `pnpm run test:models`。打开 [日轮钥匙](outputs/ThinkBeyond-Key.html) 即可断网旋转观察，点击正面和背面可检查齿向。Windows 准备步骤会一并打包此预览。源模型在 [work/models/build.mjs](work/models/build.mjs)，执行 `pnpm run models` 会用 Three.js 重建并回读 `work/models/generated/key-v1.glb`，再与[版本清单](work/models/catalog.json)比对。所有模型为思无界原创，以米为单位，Y 轴向上，正面朝 +Z，无外部贴图、骨骼和动画。修改模型请新增版本并保留旧版，核对后通过 `node work/models/build.mjs --update-catalog` 更新清单。
+
+Rust 通过 sha2 校验清单摘要，支持无外部依赖、三角形无索引、变换已烘焙的 GLB 子集，按材质、法线和深度缓冲软件绘制。单个模型上限 1 MiB，独立传输，JSON 请求仍限 16 KiB。浏览器和桌面共用 WASM。Three.js 仅为建模开发依赖。
+
 新版本沿用原有的浏览器草稿存储键。部分浏览器会按本地 HTML 文件路径隔离数据。如果新页面中没有旧草稿，请在同一浏览器中从原路径打开旧文件。
 
 有交付文件时，直接打开 [outputs/ThinkBeyond.html](outputs/ThinkBeyond.html)。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
@@ -56,7 +62,7 @@ rustup target add wasm32-unknown-unknown
 node work/build.cjs
 ```
 
-脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本和五张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。核心构建仅使用 Node.js 内置模块。
+脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本和五张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。源码包已附校验过的 GLB，从 Git 首次构建需要安装建模依赖。
 
 ## 代码与测试
 
@@ -100,4 +106,4 @@ pnpm run package
 
 参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。本地支持飞行收集、极限躲避、点选寻宝和带一个计数条件的互动场景。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持经典的七字段玩法，互动场景需选本地规则。多人服务和服务端作品发布尚未接入。离线二创开关只表达作者意愿。
 
-源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 技术验证计划](docs/3D-VALIDATION.md)。评估记录对应文中注明的历史版本，3D 仍在规划阶段。
+源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。

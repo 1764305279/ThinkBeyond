@@ -37,10 +37,20 @@ function build(wasm) {
 }
 
 if (require.main === module) {
+  const catalog = require('./models/catalog.json')
+  const available = catalog.every(({file,sha256}) => {
+    const model = path.join(__dirname,'models/generated',file)
+    return fs.existsSync(model) && require('node:crypto').createHash('sha256').update(fs.readFileSync(model)).digest('hex')===sha256
+  })
+  if (!available) execFileSync(process.execPath, [path.join(__dirname, 'models/build.mjs')], {cwd:root, stdio:'inherit'})
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
+  const key = fs.readFileSync(path.join(__dirname,'models/generated/key-v1.glb'))
+  const preview = read('model.html').replace('/*__BRIDGE__*/', () => read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64')))
+    .replace('/*__KEY__*/', () => key.toString('base64'))
+  fs.writeFileSync(path.join(path.dirname(out),'ThinkBeyond-Key.html'), preview)
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }

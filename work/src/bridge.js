@@ -16,7 +16,25 @@ function createWeft(base64) {
     if (reply?.error) throw new Error(reply.error)
     return reply
   }
+  function graphics(id) {
+    return {
+      load(key, data) {
+        const start = wasm.prepare_model(data.length)
+        if (!start) throw new Error('资源 '+key.id+' 缺失或超过 1 MiB。')
+        new Uint8Array(wasm.memory.buffer, start, data.length).set(data)
+        checked({op:'loadModel',id,key})
+      },
+      // Valid until the next call into WASM. Present immediately.
+      pixels(width,height,yaw=0) {
+        checked({op:'draw',id,width,height,yaw})
+        const start=wasm.pixels()
+        return new Uint8ClampedArray(wasm.memory.buffer,start,width*height*4)
+      },
+      free: () => checked({op:'free', id})
+    }
+  }
   return Object.freeze({
+    view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,

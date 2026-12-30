@@ -43,6 +43,7 @@ async function main() {
 
   fs.mkdirSync(dist, {recursive: true})
   fs.copyFileSync(output, index)
+  fs.copyFileSync(path.join(root,'outputs','ThinkBeyond-Key.html'), path.join(dist,'key.html'))
   await prepareIcon()
   console.log('Prepared desktop assets', path.relative(root, index))
 }
