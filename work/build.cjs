@@ -36,7 +36,7 @@ function build(wasm) {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const scripts = files => files.map(file => read(file + '.js')).join('\n')
   const styles = files => files.map(file => read(file + '.css')).join('\n')
-  const shared = scripts(['core','catalog','scenes','experience','game','controls','releases'])
+  const shared = scripts(['core','catalog','scenes','experience','pad','game','controls','releases'])
   const catalog = new Function('weft','document','localStorage',
     scripts(['core','catalog','scenes','releases']) + '\nreturn seeds.map(publicRelease)')(
     engine, {querySelector:()=>({href:''})}, null)
@@ -56,7 +56,7 @@ function build(wasm) {
     new Function('art', source)
     const platform = android ? "location.origin==='https://appassets.androidplatform.net'" :
       online ? "window.inThinkBeyondClient===true" : "typeof window.__TAURI__?.core?.invoke==='function'"
-    const css = styles(android ? ['style','play','android'] : ['style','studio','play','service','scene-editor'])
+    const css = styles(android ? ['style','play','pad','android'] : ['style','studio','play','pad','service','scene-editor'])
     return read('index.html')
       .replace('__LOGO__', logo)
       .replace('游戏创作台', android?'安卓玩家':'游戏创作台')

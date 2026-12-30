@@ -103,6 +103,9 @@ function designForm(design){
  return `<form id="design">
   <div class="row designTop"><b>游戏界面</b><div class="push"></div>${btn('resetDesign',icon('reset',15)+'恢复默认')}</div>
   ${group('skin','界面风格') }${group('tone','主题色')}
+  ${group('pad','手机虚拟按键样式')}
+  ${padPreview(selected.pad,'left',selected.tone)}
+  <p>飞行收集与极限躲避可用方向键移动，按住 A 加速，B 微调。</p>
   ${group('dock','设置与暂停按钮位置') }${group('align','标题、加载与开始按钮位置')}
   ${group('loader','加载动画') }${group('display','进入游戏时')}
   <p>玩家的音量和画质设置只保存在本机。</p>
@@ -120,5 +123,8 @@ function previewDesign(form){
  const status=$('#designState')
  status.textContent=dirty?'预览中，应用到草稿后才会随作品发布':'当前界面已应用到草稿'
  status.classList.toggle('pending',dirty)
+ const sample=form.querySelector('.padSample')
+ sample.dataset.pad=design.pad
+ sample.dataset.tone=design.tone
  game.setDesign(design)
 }

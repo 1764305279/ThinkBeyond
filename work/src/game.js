@@ -71,6 +71,8 @@ function mountGame(c,title,ui,onStart,onInput){
  let session=null,status='new',raf,prev,drag=null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
+ const pad=!tap&&(board.closest('.pocket')||matchMedia('(any-pointer: coarse)').matches)
+  ?mountPad(board,canvas,()=>status==='run',()=>{endDrag();onInput?.()},pause):null
  const pauseButton=board.querySelector('[data-a=pause]')
  function setStatus(value){
   status=board.dataset.state=value
@@ -83,7 +85,7 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
    <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
-   <p class="playGuide">${guide(c)}</p>`
+   <p class="playGuide">${pad&&prefs.padSide!=='off'?'方向键或拖动移动 · 按住 A 加速，B 微调':guide(c)}</p>`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
  }
  function cancelLoading(){
@@ -151,6 +153,7 @@ function mountGame(c,title,ui,onStart,onInput){
  function setDesign(value){
   design=gameDesign(value)
   applyDesign(board,design)
+  pad?.configure(design)
   if(status==='new')texture=null
  }
  function previewIntro(){
@@ -166,7 +169,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function resize(){
   // Rotating during a touch drag invalidates its mapping to the game surface.
-  if(drag?.type==='touch'&&drag.portrait!==(innerHeight>=innerWidth))pause()
+  if(pad?.rotated()||(drag?.type==='touch'&&drag.portrait!==(innerHeight>=innerWidth)))pause()
   const cssWidth=canvas.getBoundingClientRect().width
   const width=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/16)))
   if(canvas.width!==width){
@@ -191,7 +194,7 @@ function mountGame(c,title,ui,onStart,onInput){
   if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
  }
  function clearInput(){
-  keys.clear();endDrag()
+  keys.clear();pad?.clear();endDrag()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -276,7 +279,7 @@ function mountGame(c,title,ui,onStart,onInput){
    }
   }
   if(!advance(elapsed,dt=>{
-   present(session.step(dt,dx,dy,drag?.target??null),dt,false)
+   present(session.step(dt,dx,dy,drag?.target??null,pad?.sample()),dt,false)
    return status==='run'
   }))return pause()
   if(draw&&status==='run'){refresh();paint()}
@@ -333,7 +336,7 @@ function mountGame(c,title,ui,onStart,onInput){
     }
     present(next)
    }
-   else if(!drag){
+   else if(!drag&&!pad?.steering()){
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target:point(e)}
     onInput?.()
@@ -385,7 +388,7 @@ function mountGame(c,title,ui,onStart,onInput){
  setDesign(design)
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
-  settings(){showPlayerSettings(design,sound,resize)},
+  settings(){showPlayerSettings(design,sound,()=>{pad?.configure(design);resize()},!!pad)},
   restart(){
    if(status==='destroyed'||status==='loading')return
    if(texture)setStatus('over')
@@ -393,7 +396,7 @@ function mountGame(c,title,ui,onStart,onInput){
   },
   destroy(){
    setStatus('destroyed');cancelLoading();release()
-   sound.close();observer.disconnect()
+   sound.close();observer.disconnect();pad?.destroy()
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null

@@ -322,7 +322,7 @@ test('device settings affect sound, pixels and draw rate without changing simula
   await p.selectOption('[name=fps]','30')
   await p.check('[name=showFps]')
   const prefs=await p.evaluate(()=>JSON.parse(localStorage.getItem(playerKey)))
-  assert.deepEqual(prefs,{volume:100,muted:true,resolution:1920,fps:30,showFps:true})
+  assert.deepEqual(prefs,{padStyle:'auto',padSide:'left',volume:100,muted:true,resolution:1920,fps:30,showFps:true})
   assert.deepEqual(await p.locator('canvas').evaluate(c=>[c.width,c.height]),[1920,1080])
   await p.keyboard.press('Escape')
   assert.equal(await p.getAttribute('#board','data-state'),'pause')
@@ -358,7 +358,7 @@ test('design-only versions survive publish, offline export and remix independent
   await p.fill('#idea','在森林中点击12只萤火虫，限时30秒')
   await click('create')
   await click('design')
-  const ui={skin:'pixel',tone:'gold',dock:'bl',align:'right',loader:'dots',display:'fill'}
+  const ui={pad:'glass',skin:'pixel',tone:'gold',dock:'bl',align:'right',loader:'dots',display:'fill'}
   for(const [k,v] of Object.entries(ui))await select(k,v)
   await shot(p,'design')
   await click('previewIntro')
