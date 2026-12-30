@@ -39,6 +39,9 @@ fn aiming_verbs_select_tap_and_bind_the_requested_target() {
             "射中八个标靶",
             "击中 8 个标靶",
             "射中8靶心",
+            "射击八个标靶",
+            "射击 8 靶心",
+            "射击八靶心",
         ] {
             let expected = GameSpec {
                 mode: Mode::Tap,
@@ -49,6 +52,36 @@ fn aiming_verbs_select_tap_and_bind_the_requested_target() {
             assert_eq!(decode(prompt, &base, None).unwrap(), expected, "{prompt}");
         }
     }
+}
+
+#[test]
+fn shooting_only_accepts_explicit_bullseye_targets() {
+    let shooting = parse("60 秒内射击 6 个标靶");
+    assert_eq!(shooting.mode, Mode::Tap);
+    assert_eq!(shooting.item, Item::Bullseye);
+    assert_eq!((shooting.time, shooting.target), (60, 6));
+    for prompt in [
+        "射击游戏，限时 60 秒",
+        "射击星星，限时 60 秒",
+        "射击 5 个苹果，再点击 3 个标靶",
+        "射击标靶，再射击宝石",
+        "3D 联机射击标靶",
+    ] {
+        assert!(decode(prompt, &shooting, None).is_err(), "{prompt}");
+    }
+}
+
+#[test]
+fn firefly_edits_preserve_the_selected_background() {
+    assert_eq!(parse("点亮 8 只萤火虫").theme, Theme::Wood);
+    let base = parse("古希腊，40 秒内点亮 6 只萤火虫，速度舒缓");
+    assert_eq!(base.theme, Theme::Hellas);
+    assert_eq!(
+        decode("点亮 8 只萤火虫", &base, None).unwrap(),
+        GameSpec { target: 8, ..base }
+    );
+    let forest = decode("森林里点亮 8 只萤火虫", &base, None).unwrap();
+    assert_eq!(forest.theme, Theme::Wood);
 }
 
 // These prompts mirror the 9 successful edits, 4 presets and 10 rejections

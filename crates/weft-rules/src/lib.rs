@@ -22,6 +22,9 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     if let Some(theme) = theme(&q) {
         next.theme = theme;
         recognized = true;
+    } else if old.item != Item::Light && q.contains("萤火") {
+        // Fireflies suggest a forest only when first introduced.
+        next.theme = Theme::Wood;
     }
     if let Some(item) = item(&q) {
         next.item = item;
@@ -105,10 +108,7 @@ fn theme(q: &str) -> Option<Theme> {
         ],
     ) {
         Some(Theme::Sea)
-    } else if contains(
-        q,
-        &["森林", "树林", "林间", "丛林", "草地", "萤火", "forest"],
-    ) {
+    } else if contains(q, &["森林", "树林", "林间", "丛林", "草地", "forest"]) {
         Some(Theme::Wood)
     } else if contains(q, &["云", "天空", "天际", "飞岛", "白天", "sky"]) {
         Some(Theme::Sky)
