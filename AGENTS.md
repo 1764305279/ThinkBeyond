@@ -54,7 +54,9 @@
 - 只提交本次任务的改动。遇到提交失败，先排查并修复，仍被阻塞时如实说明原因及尚未提交的内容，保留现场。
 - 本机已授权向 `origin` 对应的私有仓库 `https://github.com/1764305279/ThinkBeyond.git` 同步当前分支，无需逐次询问。限于收发地址均唯一且匹配、`git config --bool --get thinkbeyond.autoPush` 为 `true` 的工作树。其他仓库或已关闭同步时只做本地提交。若用户指定仅本地提交，使用 `git -c thinkbeyond.autoPush=false commit` 并提示后续推送会包含该提交。
 - 本机 `post-commit` 和 `post-merge` 钩子负责推送。每步核对 `git rev-parse HEAD` 和 `git ls-remote --refs origin refs/heads/<当前分支>` 的提交号。若网络或登录临时失败，恢复后用 `git hook run post-commit` 重试。遇到敏感文件、远端变化或分叉，保留本地提交并报告，禁止绕过检查、强推或改写历史。
-- 自动同步不授权合并至主线、发布版本、添加其他远端或改变仓库可见性。
+- 自动同步不授权自行合入主线、添加其他远端或改变仓库可见性。合入 `main` 仍需用户明确授权。
+- **仅 GitHub 上的 `main` 每次更新后自动编译并发布正式版。** 包括直接推送和分支合并，每次推送以最终提交为准。由 [主线工作流](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 测试、编译和上传，其他分支只同步代码。不要手动重复建版或提交生成物。
+- 主线更新后，跟进工作流直到结束，核对 [Releases](https://github.com/1764305279/ThinkBeyond/releases) 中 `main-<提交号前12位>` 的标签指向、HTML、源码包和 SHA-256 校验清单。主线含桌面工程时还须核对 EXE 和 MSI。交付时报告发布链接和验证结果。失败时排查原因并重试，未验证成功须说明阻塞。
 
 ### 开工检查
 
