@@ -98,7 +98,7 @@ fn normalize_quantities(mut q: &str) -> String {
     out
 }
 
-fn chinese_integer(s: &str) -> usize {
+pub(super) fn chinese_integer(s: &str) -> usize {
     // The original templates accept Chinese values below 100. An out-of-range
     // sentinel goes through the ordinary field-specific validation feedback.
     if s.contains('百') || s.chars().count() > 3 {

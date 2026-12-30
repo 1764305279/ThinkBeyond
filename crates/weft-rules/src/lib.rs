@@ -2,7 +2,9 @@
 mod coverage;
 mod numbers;
 mod text;
+mod water;
 
+pub use water::decode_water;
 use weft_spec::{GameSpec, Item, Mode, Theme};
 
 const UNKNOWN: &str =
