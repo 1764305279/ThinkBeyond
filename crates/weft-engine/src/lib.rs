@@ -6,6 +6,7 @@ pub mod flight;
 mod levels;
 pub mod overtime;
 pub mod platform;
+pub mod sausage;
 
 use platform::Stage;
 use serde::Serialize;

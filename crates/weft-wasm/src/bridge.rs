@@ -5,6 +5,7 @@ use weft_engine::{
     Game,
     flight::{Control, Flight},
     overtime::{Input, Overtime},
+    sausage::{Defense, Order},
 };
 use weft_spec::{GameSpec, Mode};
 
@@ -37,6 +38,21 @@ enum Request {
     NewFlight {
         players: u8,
         seed: u32,
+    },
+    NewDefense {
+        map: u8,
+        seed: u32,
+    },
+    DefenseStep {
+        id: u32,
+        dt: f64,
+    },
+    DefenseOrder {
+        id: u32,
+        order: Order,
+    },
+    DefenseSnapshot {
+        id: u32,
     },
     NewOvertime {
         hero: u8,
@@ -92,6 +108,7 @@ enum Request {
 
 #[derive(Default)]
 pub struct Bridge {
+    defenses: BTreeMap<u32, Defense>,
     games: BTreeMap<u32, Game>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
@@ -138,6 +155,25 @@ impl Bridge {
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
                 self.games.insert(self.serial, Game::new(cfg, seed));
                 encode(json!({ "id": self.serial }))
+            }
+            Request::NewDefense { map, seed } => {
+                let game = Defense::new(map, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.defenses.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::DefenseSnapshot { id } => encode(self.defenses.get(&id).ok_or(GAME_MISSING)?),
+            Request::DefenseStep { id, dt } => {
+                let game = self.defenses.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt);
+                encode(game)
+            }
+            Request::DefenseOrder { id, order } => {
+                let game = self.defenses.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.order(order) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
             }
             Request::NewOvertime { hero, seed } => {
                 let game = Overtime::new(hero, seed).ok_or(INVALID_INPUT)?;
@@ -205,6 +241,7 @@ impl Bridge {
                 encode(game.snapshot())
             }
             Request::Free { id } => {
+                self.defenses.remove(&id);
                 self.games.remove(&id);
                 self.flights.remove(&id);
                 self.overtime.remove(&id);

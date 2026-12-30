@@ -20,6 +20,15 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
+    newDefense(map, seed) {
+      const {id} = checked({op: 'newDefense', map, seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'defenseSnapshot', id}),
+        step: dt => checked({op: 'defenseStep', id, dt}),
+        order: order => checked({op: 'defenseOrder', id, order}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newOvertime(hero, seed) {
       const {id} = checked({op: 'newOvertime', hero, seed: seed >>> 0})
       return {
