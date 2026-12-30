@@ -58,6 +58,9 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
         Mode::Avoid => return Ok(()),
         Mode::Tap => (c.time - 3) * 13 / 10,
         Mode::Collect => (c.time - 3) * 3 / 4,
+        Mode::Jump | Mode::Traps | Mode::Duo => {
+            return Err("当前版本暂不支持平台闯关。".into());
+        }
     };
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());

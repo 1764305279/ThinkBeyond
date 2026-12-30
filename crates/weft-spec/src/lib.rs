@@ -18,8 +18,19 @@ wire_enum!(Theme {
 wire_enum!(Mode {
     Collect,
     Avoid,
-    Tap
+    Tap,
+    Jump,
+    Traps,
+    Duo
 });
+impl Mode {
+    /// Platform games share the seven-field format. Their target is a stage count.
+    pub const fn is_platform(self) -> bool {
+        matches!(self, Self::Jump | Self::Traps | Self::Duo)
+    }
+}
+
+pub const MAX_STAGES: i32 = 3;
 wire_enum!(Item {
     Star,
     Gem,

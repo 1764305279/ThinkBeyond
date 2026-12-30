@@ -223,6 +223,9 @@ impl Game {
 
     fn spawn_due(&mut self) {
         let mode = self.spec.mode;
+        if mode.is_platform() {
+            return;
+        }
         if mode != Mode::Avoid && self.time + EPS >= self.next_good {
             self.spawn(false);
             self.next_good = self.time
@@ -240,6 +243,7 @@ impl Game {
                     Mode::Avoid => 1.05 - speed * 0.15,
                     Mode::Tap => 1.9,
                     Mode::Collect => 2.3 - speed * 0.21,
+                    Mode::Jump | Mode::Traps | Mode::Duo => unreachable!(),
                 };
         }
     }
