@@ -41,6 +41,26 @@ wire_enum!(TapAction { Take, Light, Win });
 wire_enum!(CountAction { Activate });
 
 wire_enum!(DuelMode { Duel });
+wire_enum!(BadmintonMode { Badminton });
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BadmintonSpec {
+    pub mode: BadmintonMode,
+    pub target: u32,
+    /// Number of local players. In a solo match the opponent is the computer.
+    pub players: u32,
+}
+
+impl Default for BadmintonSpec {
+    fn default() -> Self {
+        Self {
+            mode: BadmintonMode::Badminton,
+            target: 5,
+            players: 1,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

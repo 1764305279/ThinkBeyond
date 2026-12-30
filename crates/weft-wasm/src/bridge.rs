@@ -2,9 +2,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::badminton::{Badminton, Input as BadmintonInput};
 use weft_engine::duel::{Duel, Input};
 use weft_engine::scene::{self, SceneGame};
-use weft_spec::{DuelSpec, GameSpec, Mode, SceneSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Mode, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -44,6 +45,21 @@ enum Request {
         id: u32,
         inputs: [Input; 2],
     },
+    ValidateBadminton {
+        cfg: BadmintonSpec,
+    },
+    DecodeBadminton {
+        text: String,
+        #[serde(default)]
+        old: BadmintonSpec,
+    },
+    NewBadminton {
+        cfg: BadmintonSpec,
+    },
+    Badminton {
+        id: u32,
+        inputs: [BadmintonInput; 2],
+    },
     Decode {
         text: String,
         old: GameSpec,
@@ -77,6 +93,7 @@ enum Session {
     Classic(Game),
     Scene(SceneGame),
     Duel(Duel),
+    Badminton(Badminton),
 }
 
 impl Session {
@@ -85,6 +102,7 @@ impl Session {
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
             Self::Duel(game) => encode(game.snapshot()),
+            Self::Badminton(game) => encode(game.snapshot()),
         }
     }
 }
@@ -156,6 +174,24 @@ impl Bridge {
                 game.step(inputs);
                 encode(game.snapshot())
             }
+            Request::ValidateBadminton { cfg } => {
+                weft_rules::validate_badminton(&cfg)?;
+                encode(json!({ "error": "" }))
+            }
+            Request::DecodeBadminton { text, old } => {
+                let cfg = weft_rules::decode_badminton(&text, &old)?;
+                encode(json!({ "cfg": cfg, "error": "" }))
+            }
+            Request::NewBadminton { cfg } => {
+                weft_rules::validate_badminton(&cfg)?;
+                self.insert(Session::Badminton(Badminton::new(cfg)))
+            }
+            Request::Badminton { id, inputs } => {
+                let Session::Badminton(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                encode(game.step(inputs))
+            }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
@@ -176,7 +212,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
                     Session::Scene(g) => g.step(dt),
-                    Session::Duel(_) => return Err(INVALID_INPUT.into()),
+                    Session::Duel(_) | Session::Badminton(_) => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }
@@ -185,7 +221,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.tap(x, y),
                     Session::Scene(g) => g.tap(x, y),
-                    Session::Duel(_) => return Err(INVALID_INPUT.into()),
+                    Session::Duel(_) | Session::Badminton(_) => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }

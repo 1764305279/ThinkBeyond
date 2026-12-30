@@ -1,9 +1,11 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
+mod badminton;
 mod coverage;
 mod duel;
 mod numbers;
 mod text;
 
+pub use badminton::{decode_badminton, validate_badminton};
 pub use duel::{decode_duel, validate_duel};
 use weft_spec::{GameSpec, Item, Mode, Theme};
 

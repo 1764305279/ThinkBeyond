@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{DuelSpec, GameSpec, SceneSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, SceneSpec};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
@@ -12,6 +12,7 @@ enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
     Duel(DuelSpec),
+    Badminton(BadmintonSpec),
 }
 
 pub const EXT: &str = "thinkbeyond";
@@ -112,6 +113,7 @@ impl Project {
             Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
             Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
             Revision::Duel(spec) => weft_rules::validate_duel(spec).is_err(),
+            Revision::Badminton(spec) => weft_rules::validate_badminton(spec).is_err(),
         }) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
@@ -182,6 +184,18 @@ mod tests {
         assert_eq!(json!(decode(&doc).unwrap()), doc);
         doc["versions"][1]["hp"] = json!(0);
         assert!(decode(&doc).is_err());
+    }
+
+    #[test]
+    fn badminton_round_trips_and_validates_older_revisions() {
+        let mut doc = sample();
+        doc["versions"][1] = json!({"mode":"badminton", "players":2, "target":21});
+        assert_eq!(json!(decode(&doc).unwrap()), doc);
+        for (key, value) in [("target", 0), ("players", 3), ("time", 60)] {
+            let mut invalid = doc.clone();
+            invalid["versions"][1][key] = json!(value);
+            assert!(decode(&invalid).is_err());
+        }
     }
 
     #[test]
