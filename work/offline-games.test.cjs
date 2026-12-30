@@ -30,7 +30,7 @@ test('bundled games open offline and close without leaving the library', async (
       // Fullscreen games can use only fixed-position elements, leaving body at zero height.
       await frame.locator('canvas:visible, button:visible, [role="button"]:visible').first().waitFor()
       assert.ok(await page.locator('.offlinePlayer iframe').isVisible(), game.name)
-      assert.ok(page.frames().some(f => f.url().endsWith('/' + game.name)))
+      assert.ok(page.frames().some(f => f.url().endsWith('/' + encodeURIComponent(game.name))))
       await page.getByRole('button', {name:'返回游戏库'}).tap()
       await page.locator('.offlinePlayer').waitFor({state:'detached'})
       assert.equal(page.url(),home)

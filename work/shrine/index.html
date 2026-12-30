@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d1b">
+<title>众智神殿 · 思无界 ThinkBeyond</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="aura" aria-hidden="true"></canvas>
+<header>
+  <div class="brand">
+    <button id="exit" aria-label="返回思无界" data-icon="back" hidden></button>
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="32" cy="32" r="23"/><circle cx="32" cy="32" r="20" stroke-dasharray="2 4.28"/>
+      <path d="M8 8L32 23 56 8 41 32 56 56 32 41 8 56 23 32Z"/>
+      <path fill="#091226" d="M32 1L40 24 62 32 40 40 32 63 24 40 2 32 24 24Z"/>
+      <path fill="currentColor" d="M32 5L34 30 56 32 34 34 32 59 30 34 8 32 30 30Z"/>
+    </svg>
+    <h1>众智神殿<small>THINKBEYOND</small></h1>
+  </div>
+  <nav aria-label="选择榜单"></nav>
+  <div class="tools">
+    <button id="about" aria-label="榜单说明" data-icon="book">榜单说明</button>
+    <button id="motion" aria-label="暂停动效" data-icon="pause"></button>
+    <button id="full" aria-label="全屏" data-icon="full"></button>
+  </div>
+</header>
+<main aria-label="选择一座神碑"></main>
+<footer>
+  <div class="timeline">
+    <div class="small-label">时光回溯</div>
+    <div class="controls">
+      <button id="prev" aria-label="上期" data-icon="back"></button>
+      <button id="date" aria-label="选择榜单日期"></button>
+      <button id="next" aria-label="下期" data-icon="forward"></button>
+      <button id="replay" aria-label="播放历期榜单" data-icon="play"></button>
+    </div>
+  </div>
+  <div class="ritual">
+    <button id="vote"><span data-icon="flame"></span><b>点亮信仰</b></button>
+    <p id="hint"></p>
+  </div>
+  <button id="mine">
+    <span class="small-label">我的信仰 <span id="scope"></span></span>
+    <span class="choice" data-icon="heart"><b>暂未选择</b></span>
+  </button>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog aria-labelledby="title">
+  <form method="dialog"><button aria-label="关闭" data-icon="close"></button></form>
+  <h2 id="title"></h2>
+  <div id="content"></div>
+</dialog>
+<noscript>请启用 JavaScript 以点亮神碑。</noscript>
+<script>
+'use strict'
+const shared = false
+const data = /*DATA*/
+/*SCRIPTS*/
+</script>
+</body>
+</html>

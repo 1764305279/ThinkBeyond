@@ -64,7 +64,7 @@ async function buildArchive() {
     }
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
-  addFiles('work/shrine', /^(?:[\w.-]+\.(?:js|cjs|css|html|md)|eci\.json)$/)
+  add('work/shrine/eci.json')
   addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
