@@ -313,3 +313,112 @@ test('secondary group is part of timed snapshots and replay, even with a shared 
     assert.equal(g.verifyReplay(),null)
   }finally{g.free()}
 })
+
+// The exact same level is exercised by native Rust and the delivered module.
+// Only submit device inputs here. All targeting and rules live in Rust.
+const rescue = () => structuredClone(require('../crates/weft-engine/tests/fixtures/rescue.json'))
+function planarRescue() {
+  const {time,theme,entities,behaviors}=rescue()
+  return {version:2,mode:'scene',time,theme,behaviors,rules:[],
+    entities:entities.map(({id,kind,visible,enabled},i)=>({id,kind,visible,enabled,x:100+i*100,y:200}))}
+}
+function sceneAssets() {
+  return Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+}
+
+test('embedded behavior validation rejects missing references, cycles, unknown versions and excessive events',()=>{
+  for(const make of [planarRescue,rescue]){
+    for(const [edit,reason] of [
+      [b=>{b.events[0].trigger.entity='missing'},/missing/],
+      [b=>{b.events[0].actions[0].entity='absent'},/absent/],
+      [b=>{b.version=9},/版本/],
+      [b=>{b.events[1].trigger=b.events[0].trigger},/重复/],
+      [b=>{b.events.find(e=>e.id==='power-on').actions=[{action:'set_variable',variable:'power',value:2}]},/循环/],
+      [b=>{b.events=Array(65).fill({id:'x',trigger:{trigger:'start'},conditions:[],actions:[{action:'win'}]})},/上限/]
+    ]){
+      const cfg=make()
+      edit(cfg.behaviors)
+      assert.match(weft.validate(cfg),reason)
+      assert.throws(()=>cfg.mode==='scene'?weft.newGame(cfg,1):weft.spatial(cfg,{}),reason)
+    }
+    assert.equal(weft.validate(make()),'')
+  }
+})
+
+test('one embedded 2D tick handles ordered inputs, repeated targets and independent sessions',()=>{
+  const cfg=planarRescue()
+  const g=weft.newGame(cfg,1),other=weft.newGame(cfg,1)
+  try{
+    let seq=0
+    const click=(i,ms)=>g.input({ms,seq:++seq,player:1,device:{kind:'pointer',phase:'down',x:100+i*100,y:200}})
+    for(const i of [7,5,4,0,0,2,1,3,4,6,6,7])click(i,1)
+    const first=g.frame(17).state
+    assert.equal(first.outcome,'running')
+    assert.deepEqual(first.behaviors.counters,{keys:3,beacons:1})
+    assert.equal(first.behaviors.variables.power,1)
+    assert.equal(first.behaviors.timers.rescue,599)
+    assert.equal(first.entities[7].visible,false)
+    assert.deepEqual(other.snapshot().behaviors.counters,{keys:0,beacons:0})
+    click(5,18)
+    click(7,19)
+    const end=g.frame(34).state
+    assert.equal(end.outcome,'won')
+    assert.equal(end.behaviors.timers.rescue,0)
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),
+      ['key-1','key-3','key-2','door','battery','east','west','boat'])
+    assert.equal(g.verifyReplay(),null)
+    assert.deepEqual(cfg,planarRescue())
+  }finally{g.free();other.free()}
+})
+
+test('embedded 3D rescue uses real movement, models, timers and replay in one level',()=>{
+  const cfg=rescue()
+  const g=weft.spatial(cfg,sceneAssets())
+  try{
+    const initial=Buffer.from(g.pixels(640,360))
+    let seq=0
+    for(let tick=1;tick<=360;tick++){
+      const ms=(tick-1)*1000/60
+      const key=(code,down)=>g.input({ms,seq:++seq,player:1,device:{kind:'key',code,down}})
+      if(tick===1)key('KeyW',true)
+      if(tick===101){key('KeyW',false);key('KeyD',true)}
+      if(tick===261){key('KeyD',false);key('KeyS',true)}
+      if([1,40,41,80,140,180,220,260,261,310,360].includes(tick)){
+        key('KeyE',true)
+        key('KeyE',false)
+      }
+      if(tick%10===0)g.frame(tick*1000/60)
+      if(tick===180)assert.equal(g.snapshot().entities[4].visible,true)
+      if(tick===260)assert.equal(g.snapshot().entities[7].visible,false)
+      if(tick===310){
+        assert.equal(g.snapshot().entities[7].visible,true)
+        assert.equal(g.snapshot().outcome,'running')
+      }
+    }
+    const end=g.snapshot()
+    assert.equal(end.outcome,'won')
+    assert.deepEqual(end.behaviors.counters,{keys:3,beacons:2})
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),cfg.entities.map(e=>e.id))
+    assert.equal(g.verifyReplay(),null)
+    assert(!initial.equals(Buffer.from(g.pixels(640,360))))
+  }finally{g.free()}
+})
+
+test('v2, v3 and v4 without behavior blocks retain legacy snapshot fields',()=>{
+  const planar=parseScene('集齐三把钥匙开门',weft.defaults()).cfg
+  const old=weft.decode3d('3D 密室').cfg
+  const assets=sceneAssets()
+  for(const cfg of [planar,old,weft.upgrade3d(old)]){
+    assert(!Object.hasOwn(cfg,'behaviors'))
+    const g=cfg.mode==='scene'?weft.newGame(cfg,1):weft.spatial(cfg,assets)
+    try{
+      const state=g.snapshot()
+      assert(!Object.hasOwn(state,'behaviors'))
+      assert(!Object.hasOwn(state,'secondaryCount'))
+      assert.equal(state.count,0)
+      assert.equal(state.outcome,'running')
+      assert.equal(g.verifyReplay(),null)
+    }finally{g.free()}
+  }
+})
