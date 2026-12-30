@@ -64,17 +64,18 @@ function board(c,studio=false){
  const water=isWater(c)
  if(c.mode==='bubble')return bubbleBoard(c)
  if(c.mode==='chop')return fishBoard(c)
+ const fps='<span id="fps" hidden></span>'
  const platform=isPlatform(c.mode)
  return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isBadminton(c)?' badminton':isDuel(c)?' duelBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
  <div class="arena${water?' sceneArena waterArena':isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
- ${isBadminton(c)?courtPad(c)+`<div class="hud">${courtScore(c)}</div>`:isDuel(c)?duelOverlay():`<div class="hud">
+ ${isBadminton(c)?courtPad(c)+`<div class="hud">${courtScore(c)}${fps}</div>`:isDuel(c)?duelOverlay()+fps:`<div class="hud">
   ${water?'<span id="level">第 '+c.level+' 关</span>':''}
   <span class="score">${water?icon('drop'):platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)||water?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
+  ${fps}
  </div>`}
- <span id="fps" hidden></span>
  <div class="gameControls">
   ${water?ib('retry','reset','重试本关'):''}
   ${ib('pause','pause','暂停游戏') }
