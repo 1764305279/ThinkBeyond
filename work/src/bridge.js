@@ -20,6 +20,16 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
+    capyAim: (x, y) => checked({op: 'capyAim', x, y}),
+    newCapy(level) {
+      const {id} = checked({op: 'newCapy', level})
+      return {
+        snapshot: () => checked({op: 'capySnapshot', id}),
+        launch: (x, y) => checked({op: 'capyLaunch', id, x, y}),
+        step: (dt, skill = false) => checked({op: 'capyStep', id, dt, skill}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newOvertime(hero, seed) {
       const {id} = checked({op: 'newOvertime', hero, seed: seed >>> 0})
       return {

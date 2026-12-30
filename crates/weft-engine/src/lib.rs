@@ -1,6 +1,8 @@
 //! Headless simulation in a 960 x 540 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
+pub mod capy;
+mod capy_physics;
 pub mod fish;
 pub mod flight;
 mod levels;
