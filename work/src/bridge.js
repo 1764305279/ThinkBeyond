@@ -18,6 +18,7 @@ function createWeft(base64) {
   }
   return Object.freeze({
     defaults: () => checked({op: 'defaults'}),
+    classify: (text, kind, old, forced) => checked({op:'classify', text, kind, old, forced:forced || null}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
     newGame(cfg, seed) {

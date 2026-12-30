@@ -28,6 +28,12 @@ enum Request {
     NewScene {
         cfg: SceneSpec,
     },
+    Classify {
+        text: String,
+        kind: weft_rules::usage::Task,
+        old: Option<GameSpec>,
+        forced: Option<Mode>,
+    },
     Decode {
         text: String,
         old: GameSpec,
@@ -119,6 +125,12 @@ impl Bridge {
                 encode(json!({ "error": "" }))
             }
             Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
+            Request::Classify {
+                text,
+                kind,
+                old,
+                forced,
+            } => encode(weft_rules::usage::classify(&text, kind, old, forced)),
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))

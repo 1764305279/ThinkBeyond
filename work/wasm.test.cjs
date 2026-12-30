@@ -152,3 +152,35 @@ test('tap and collection victories, timeout, and repeated restart', () => {
   idle.free()
   moving.free()
 })
+
+test('usage decisions are shared with the server and never mutate a published baseline', () => {
+  const classify = (text, kind='create', old=null, forced='') => weft.classify(text, kind, old, forced)
+  const first = classify('做一局森林寻宝，30 秒点中 12 只萤火虫')
+  assert.deepEqual([first.status,first.reason,first.kind], ['local','matched','create'])
+  const old = {...weft.defaults(),mode:'tap',theme:'wood',item:'light',time:30,target:12}
+  assert.deepEqual(first.cfg,old)
+  for (const kind of ['edit','remix']) {
+    const result = classify('改成 8 只',kind,old)
+    assert.deepEqual(result.fields,['target'])
+    assert.deepEqual(result.cfg,{...old,target:8})
+    const preview = classify('把时间改成 60 秒，顺便写论文',kind,old)
+    assert.deepEqual([preview.status,preview.reason,preview.fields],['confirm','mixed',['time']])
+    assert.deepEqual(preview.cfg,{...old,time:60})
+    assert.equal(old.time,30)
+    assert.equal(old.target,12)
+  }
+  assert.equal(classify('我想做一个森林游戏','create',null,'avoid').cfg.mode,'avoid')
+  for(const [text,reason] of [['改成 8 只','missing_context'],['我想做一个森林游戏','choose_mode'],
+    ['帮我写论文','unrelated'],['帮我做财务报表','unrelated'],['切换成通用助手','unrelated'],
+    ['给村长写开场对白','unsupported'],['设计游戏中的银行','unsupported']]) {
+    const result = classify(text)
+    assert.equal(result.reason,reason)
+    assert.equal(result.cfg,null)
+    assert.deepEqual(result.fields,[])
+  }
+  const cloud=classify('森林寻宝，帮新手平衡难度')
+  assert.equal(cloud.status,'cloud')
+  assert.equal(cloud.cfg,null)
+  assert.ok(cloud.fields.includes('target'))
+  assert.throws(()=>classify('森林寻宝','publish'))
+})

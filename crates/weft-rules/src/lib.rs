@@ -2,6 +2,7 @@
 mod coverage;
 mod numbers;
 mod text;
+pub mod usage;
 
 use weft_spec::{GameSpec, Item, Mode, Theme};
 
