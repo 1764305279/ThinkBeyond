@@ -12,6 +12,23 @@ const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
+test('starfall validates stages, tracks independent inputs, and frees sessions', () => {
+  for (const level of [0,6,1.5]) assert.throws(() => weft.newStarfall(level))
+  const a = weft.newStarfall(1), b = weft.newStarfall(5)
+  const still = b.snapshot()
+  assert.throws(() => a.revive())
+  assert.throws(() => a.step(0.05, {attack:1}))
+  const moving = a.step(0.05, {dx:1,jump:true,attack:true})
+  assert.equal(moving.ticks,3)
+  assert.ok(moving.hero.vy < 0 && moving.hero.slash > 0)
+  assert.deepEqual(b.snapshot(),still)
+  a.free()
+  a.free()
+  assert.throws(() => a.step(0.05))
+  assert.equal(b.snapshot().level,5)
+  b.free()
+})
+
 test('slingshot sessions isolate launches, reject invalid pulls and release handles', () => {
   for (const stage of [0, 7, 2.5]) assert.throws(() => weft.newCapy(stage))
   const a = weft.newCapy(1), b = weft.newCapy(1)

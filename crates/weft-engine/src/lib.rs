@@ -8,6 +8,8 @@ pub mod flight;
 mod levels;
 pub mod overtime;
 pub mod platform;
+pub mod starfall;
+mod starfall_maps;
 
 use platform::Stage;
 use serde::Serialize;
