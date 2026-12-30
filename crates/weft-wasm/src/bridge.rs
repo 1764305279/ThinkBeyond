@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
+use weft_engine::{
+    Game,
+    snack::{Defense, Input},
+};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -30,6 +33,15 @@ enum Request {
         cfg: GameSpec,
         seed: u32,
     },
+    NewDefense {
+        stage: usize,
+        seed: u32,
+    },
+    Defend {
+        id: u32,
+        dt: f64,
+        input: Input,
+    },
     Snapshot {
         id: u32,
     },
@@ -53,6 +65,7 @@ enum Request {
 #[derive(Default)]
 pub struct Bridge {
     games: BTreeMap<u32, Game>,
+    defenses: BTreeMap<u32, Defense>,
     serial: u32,
 }
 
@@ -97,6 +110,19 @@ impl Bridge {
                 self.games.insert(self.serial, Game::new(cfg, seed));
                 encode(json!({ "id": self.serial }))
             }
+            Request::NewDefense { stage, seed } => {
+                if stage > 2 {
+                    return Err(INVALID_INPUT.into());
+                }
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.defenses.insert(self.serial, Defense::new(stage, seed));
+                encode(json!({"id":self.serial}))
+            }
+            Request::Defend { id, dt, input } => {
+                let game = self.defenses.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
             Request::Snapshot { id } => encode(self.game(id)?.snapshot()),
             Request::Step {
                 id,
@@ -116,6 +142,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.defenses.remove(&id);
                 encode(())
             }
         }
@@ -129,6 +156,29 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn independent_defenses() {
+        let b = &mut Bridge::default();
+        let create = |stage| json!({"op":"newDefense","stage":stage,"seed":88});
+        assert!(run(b, create(3))["error"].is_string());
+        let first = run(b, create(0))["id"].clone();
+        let second = run(b, create(1))["id"].clone();
+        let turn = |id| json!({"op":"defend","id":id,"dt":0.01,"input":{"action":0,"dy":-1}});
+        assert_eq!(
+            run(b, turn(first.clone()))["shots"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        for _ in 0..2 {
+            assert!(run(b, json!({"op":"free","id":first})).is_null());
+        }
+        assert!(run(b, turn(first))["error"].is_string());
+        assert_eq!(run(b, turn(second))["stage"], 1);
+        assert_eq!(b.defenses.len(), 1);
     }
 
     #[test]

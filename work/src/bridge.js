@@ -20,6 +20,13 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
+    newDefense(stage, seed) {
+      const {id} = checked({op: 'newDefense', stage, seed: seed >>> 0})
+      return {
+        step: (dt, input = {}) => checked({op: 'defend', id, dt, input}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newGame(cfg, seed) {
       const {id} = checked({op: 'newGame', cfg, seed: seed >>> 0})
       return {
