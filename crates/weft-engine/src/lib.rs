@@ -1,8 +1,12 @@
 //! Headless simulation in a 960 x 540 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
+mod levels;
+pub mod platform;
+
+use platform::Stage;
 use serde::Serialize;
-use weft_spec::{GameSpec, Mode};
+use weft_spec::{GameSpec, MAX_STAGES, Mode};
 
 const MAX_STEP: f64 = 0.06;
 const INVINCIBILITY: f64 = 1.1;
@@ -63,6 +67,8 @@ pub struct Snapshot<'a> {
     pub outcome: Outcome,
     /// Hits caused by the most recent step or tap. Reading does not drain them.
     pub events: &'a [Hit],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<&'a Stage>,
 }
 
 // SplitMix64 keeps object placement independent of cosmetic randomness in the UI.
@@ -92,6 +98,7 @@ pub struct Game {
     inv: f64,
     outcome: Outcome,
     events: Vec<Hit>,
+    stage: Option<Stage>,
 }
 
 impl Game {
@@ -100,7 +107,14 @@ impl Game {
         // Keep the low-level simulation bounded even for direct Rust callers.
         spec.speed = spec.speed.clamp(1, 3);
         spec.time = spec.time.clamp(10, 120);
-        spec.target = spec.target.clamp(1, 50);
+        spec.target = spec.target.clamp(
+            1,
+            if spec.mode.is_platform() {
+                MAX_STAGES
+            } else {
+                50
+            },
+        );
         spec.lives = spec.lives.clamp(1, 9);
         let mut game = Self {
             spec,
@@ -115,8 +129,13 @@ impl Game {
             inv: 0.0,
             outcome: Outcome::Running,
             events: Vec::new(),
+            stage: None,
         };
 
+        if spec.mode.is_platform() {
+            game.stage = Some(levels::load(spec.mode, 1));
+            return game;
+        }
         let avoid = spec.mode == Mode::Avoid;
         let initial = if spec.mode == Mode::Tap {
             [(290., 280., false), (720., 177., false), (456., 368., true)]
@@ -131,28 +150,30 @@ impl Game {
     }
 
     pub fn snapshot(&self) -> Snapshot<'_> {
+        let first = self.stage.as_ref().map(|stage| &stage.actors[0]);
         Snapshot {
-            player: self.player,
+            player: first.map_or(self.player, |a| Point { x: a.x, y: a.y }),
             objects: &self.objects,
             time: self.time,
             count: self.count,
             hp: self.hp,
-            inv: self.inv,
+            inv: first.map_or(self.inv, |a| a.inv),
             outcome: self.outcome,
             events: &self.events,
+            stage: self.stage.as_ref(),
         }
     }
 
     /// Advances one browser frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
-        self.events.clear();
-        if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0.0 {
+        if self.stage.is_some() {
+            self.step_platform(dt, dx, dy < 0, 0, false);
             return;
         }
-        let deadline = f64::from(self.spec.time);
-        let dt = dt.min(MAX_STEP).min(deadline - self.time);
-        self.time += dt;
+        let Some(dt) = self.begin_step(dt) else {
+            return;
+        };
         self.inv -= dt;
         if self.inv < EPS {
             self.inv = 0.0;
@@ -162,8 +183,22 @@ impl Game {
         }
         self.spawn_due();
         self.advance_objects(dt);
+        self.check_deadline();
+    }
 
-        // A hit at the deadline takes precedence over the clock.
+    fn begin_step(&mut self, dt: f64) -> Option<f64> {
+        self.events.clear();
+        if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0.0 {
+            return None;
+        }
+        let dt = dt.min(MAX_STEP).min(f64::from(self.spec.time) - self.time);
+        self.time += dt;
+        Some(dt)
+    }
+
+    // A hit at the deadline takes precedence over the clock.
+    fn check_deadline(&mut self) {
+        let deadline = f64::from(self.spec.time);
         if self.time + EPS >= deadline {
             self.time = deadline;
             if self.outcome == Outcome::Running {
@@ -223,9 +258,6 @@ impl Game {
 
     fn spawn_due(&mut self) {
         let mode = self.spec.mode;
-        if mode.is_platform() {
-            return;
-        }
         if mode != Mode::Avoid && self.time + EPS >= self.next_good {
             self.spawn(false);
             self.next_good = self.time
