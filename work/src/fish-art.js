@@ -186,6 +186,55 @@ function drawFish(ctx,fish,t,aim,impact=0){
  if(impact>0)patch(outline,'rgba(255,252,191,'+(.56*impact)+')')
 }
 
+// After the winning contact the steaks travel from the actual spine to the
+// serving plate. No additional timer, input or state lives in the simulation.
+function serveFish(ctx,fish,elapsed){
+ const {path,ink,oval,group,grad,sparkle}=fishBrush(ctx)
+ const clamp=v=>Math.min(1,Math.max(0,v))
+ const pop=clamp(elapsed/.19)
+ group(480,249,0,.78+.22*pop,()=>{
+  ctx.globalAlpha=pop
+  oval(5,13,225,88,'#78381257')
+  oval(0,7,224,87,'#6ba9c1',ink,4.5)
+  oval(0,0,224,87,grad(0,-87,0,75,'#fffdf3','#c6e7e9','#fff'),ink,4.5)
+  oval(0,0,216,79,null,'#2075a0',3)
+  oval(0,0,193,63,'#bbdeda','#397999',2.3)
+  oval(0,4,187,58,'#f9ffff')
+  for(let j=0;j<46;j++){
+   const a=j*Math.PI/23
+   oval(205*Math.cos(a),71*Math.sin(a),3.6,2.2,'#3786ac',null,0,a)
+  }
+  for(const x of [-139,123])for(let j=0;j<4;j++)group(x,9,-1.25+j*.73,.9,()=>{
+   path('M0 0 Q-37 -38 0 -83 Q29 -50 0 0','#78c538','#174c3e',3)
+   path('M0 -4 V-69 M0 -39 L-12 -55 M0 -29 L12 -44',null,'#dafa7c',2.2)
+  })
+  for(const x of [-1,1])group(150*x,18,x*.5,1,()=>{
+   path('M-29 0 A29 29 0 0 0 29 0Z','#ffbe0d','#935128',3)
+   path('M-25 2 A25 23 0 0 0 25 2Z M0 1V24 M0 1L-18 17 M0 1L18 17','#ffe456','#ffface',3)
+  })
+ })
+ for(let i=0;i<5;i++){
+  const p=clamp((elapsed-i*.033)/.37)
+  const a=fish.ribs[3+i*3],x=480+(i-2)*54
+  const bounce=4*p*(1-p)
+  const y=a.y+(251-a.y)*p-Math.min(85,a.y*.45)*bounce
+  group(a.x+(x-a.x)*p,y,(i-2)*.096+.42*bounce,.67+.33*p,()=>{
+   oval(1,26,38,22,'#5e2f2047')
+   const cut='M-33 2 C-44 -54 35 -65 35 -1 Q36 21 11 36 L0 19 L-10 36 Q-32 24 -33 2Z'
+   group(1,9,0,1,()=>path(cut,'#1379a1',ink,4))
+   path(cut,grad(-22,-29,6,31,'#ffb655','#fc7940','#f06531'),ink,4)
+   ctx.save();ctx.clip(new Path2D(cut))
+   path('M-34 -30 Q-5 -3 -15 35 M-20 -44 Q-2 -26 -2 -10 M36 -28 Q5 -6 17 36 M22 -45 Q9 -25 7 -13',null,'#ffe7a4',4)
+   oval(1,-1,8,9,'#fff7cd','#cf6028',2)
+   path('M-24 -20 Q-20 -28 -14 -28',null,'white',3)
+   ctx.restore()
+  })
+ }
+ for(const [x,y,s] of [[308,192,14],[621,183,10],[675,269,15],[348,316,7],[522,307,9]]){
+  sparkle(x,y,s*(1+.32*Math.sin(elapsed*11+x)),'#fffce5')
+ }
+}
+
 // A Chinese cleaver anchored by the middle of its cutting edge.
 function fishCleaver(ctx,x,y,tilt,size,t){
  const {path,box,oval,ink,group,grad,sparkle}=fishBrush(ctx)

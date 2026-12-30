@@ -38,7 +38,7 @@ async function prepareIcon() {
 
 async function main() {
   execFileSync(process.platform === 'win32' ? 'node.exe' : 'node', [
-    path.join(__dirname, 'build.cjs'), output
+    path.join(__dirname, 'build.cjs')
   ], {cwd: root, stdio: 'inherit'})
 
   fs.mkdirSync(dist, {recursive: true})
