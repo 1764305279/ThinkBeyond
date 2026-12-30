@@ -5,6 +5,7 @@ use weft_engine::{
     Game,
     capy::{Capy, aim},
     flight::{Control, Flight},
+    legday::{Buttons, Run},
     overtime::{Input, Overtime},
     starfall::{Keys, Starfall},
 };
@@ -43,6 +44,18 @@ enum Request {
     NewOvertime {
         hero: u8,
         seed: u32,
+    },
+    NewRun {
+        bird: u8,
+        seed: u32,
+    },
+    RunStep {
+        id: u32,
+        dt: f64,
+        input: Buttons,
+    },
+    RunSnapshot {
+        id: u32,
     },
     NewStarfall {
         level: u8,
@@ -133,6 +146,7 @@ pub struct Bridge {
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
     starfall: BTreeMap<u32, Starfall>,
+    runs: BTreeMap<u32, Run>,
     serial: u32,
 }
 
@@ -177,6 +191,18 @@ impl Bridge {
                 self.games.insert(self.serial, Game::new(cfg, seed));
                 encode(json!({ "id": self.serial }))
             }
+            Request::NewRun { bird, seed } => {
+                let game = Run::new(bird, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.runs.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::RunStep { id, dt, input } => {
+                let game = self.runs.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::RunSnapshot { id } => encode(self.runs.get(&id).ok_or(GAME_MISSING)?),
             Request::NewStarfall { level } => {
                 let game = Starfall::new(level).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -287,6 +313,7 @@ impl Bridge {
                 self.overtime.remove(&id);
                 self.capy.remove(&id);
                 self.starfall.remove(&id);
+                self.runs.remove(&id);
                 encode(())
             }
         }

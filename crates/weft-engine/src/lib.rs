@@ -5,6 +5,7 @@ pub mod capy;
 mod capy_physics;
 pub mod fish;
 pub mod flight;
+pub mod legday;
 mod levels;
 pub mod overtime;
 pub mod platform;
