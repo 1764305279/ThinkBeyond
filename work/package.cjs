@@ -53,6 +53,16 @@ async function buildArchive() {
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  add('work/standalone.cjs')
+  for (const game of require('./standalone.cjs')) {
+    addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
+    if (game.threeFiles) {
+      const {lib, license} = game.threeFiles()
+      const vendor = 'work/' + game.dir + '/vendor/'
+      zip.file(vendor + 'three.cjs', fs.readFileSync(lib))
+      zip.file(vendor + 'LICENSE', fs.readFileSync(license))
+    }
+  }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/shrine', /^(?:[\w.-]+\.(?:js|cjs|css|html|md)|eci\.json)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
@@ -95,6 +105,10 @@ async function verify(data) {
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Fish.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Fish.html')))) throw new Error('Fish rebuild mismatch')
+    for (const {name} of require('./standalone.cjs')) {
+      const page = fs.readFileSync(path.join(temp, 'outputs', name))
+      if (!read('outputs/' + name).equals(page)) throw new Error(name + ' rebuild mismatch')
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

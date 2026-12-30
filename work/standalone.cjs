@@ -1,0 +1,7 @@
+// Offline pages shared by the web build, desktop shell, preview and source archive.
+module.exports = [
+  {dir: 'flight', ...require('./flight/build.cjs'), build: require('./flight/build.cjs').buildFlight},
+  {dir: 'overtime', ...require('./overtime/build.cjs'), build: require('./overtime/build.cjs').buildOvertime},
+  {dir: 'capy', ...require('./capy/build.cjs'), build: require('./capy/build.cjs').buildCapy},
+  {dir: 'cloud', ...require('./cloud/build.cjs'), build: require('./cloud/build.cjs').buildCloud},
+]

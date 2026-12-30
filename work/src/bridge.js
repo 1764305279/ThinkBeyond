@@ -56,6 +56,42 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
+    newCloud(level, ordeal, seed) {
+      const {id} = checked({op: 'newCloud', level, ordeal, seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'cloudSnapshot', id}),
+        step: (dt, input) => checked({op: 'cloudStep', id, dt, input}),
+        pick: perk => checked({op: 'cloudPick', id, perk}),
+        free: () => checked({op: 'free', id})
+      }
+    },
+    capyAim: (x, y) => checked({op: 'capyAim', x, y}),
+    newCapy(level) {
+      const {id} = checked({op: 'newCapy', level})
+      return {
+        snapshot: () => checked({op: 'capySnapshot', id}),
+        launch: (x, y) => checked({op: 'capyLaunch', id, x, y}),
+        step: (dt, skill = false) => checked({op: 'capyStep', id, dt, skill}),
+        free: () => checked({op: 'free', id})
+      }
+    },
+    newOvertime(hero, seed) {
+      const {id} = checked({op: 'newOvertime', hero, seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'overtimeSnapshot', id}),
+        step: (dt, input) => checked({op: 'overtimeStep', id, dt, input}),
+        pick: perk => checked({op: 'overtimePick', id, perk}),
+        free: () => checked({op: 'free', id})
+      }
+    },
+    newFlight(players, seed) {
+      const {id} = checked({op: 'newFlight', players, seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'flightSnapshot', id}),
+        step: (dt, controls) => checked({op: 'flightStep', id, dt, controls}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newGame(cfg, seed) {
       const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
       return {

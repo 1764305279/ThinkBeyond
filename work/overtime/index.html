@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>鹅要下班！ · 思无界 ThinkBeyond</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<main id="stage" aria-label="鹅要下班！">
+  <canvas id="scene" width="1920" height="1080" aria-label="俯视角办公室射击游戏"></canvas>
+  <section id="menu">
+    <h1>鹅要下班！</h1>
+    <div class="brand"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M2 3h28l-4 6H2zm10 9h10l-9 14H3z" fill="currentColor"/></svg>思无界 <span>ThinkBeyond</span></div>
+    <div id="roster">
+      <button id="prev" aria-label="上一位角色"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8"/></svg></button>
+      <div class="employee"><canvas id="avatar" width="120" height="120"></canvas><div aria-live="polite"><strong id="hero"></strong><small id="weapon"></small></div></div>
+      <button id="next" aria-label="下一位角色"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+    </div>
+    <div id="actions">
+      <button class="go" id="start"><svg viewBox="0 0 24 24"><path d="M5 2L22 12L5 22Z" fill="currentColor"/></svg>打卡开溜</button>
+      <button id="guide" aria-label="玩法说明"><svg viewBox="0 0 26 24"><path d="M2 4Q9 2 13 6Q18 2 24 4V20Q17 18 13 22Q8 18 2 20ZM13 6V21"/></svg></button>
+    </div>
+    <div id="record"></div>
+  </section>
+  <div id="tools">
+    <button id="sound" aria-label="关闭音效" title="音效 M"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor"/><path class="waves" d="M17 8Q21 12 17 16M20 4Q27 12 20 20"/><path class="mute" d="M17 9L23 15M17 15L23 9"/></svg></button>
+    <button id="full" aria-label="切换全屏" title="全屏 F"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+    <button id="pause" aria-label="暂停" title="暂停 Esc" hidden><svg viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" style="stroke-width:5"/></svg></button>
+  </div>
+  <div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="heading">
+    <div id="panel">
+      <div id="tag"></div><h2 id="heading"></h2>
+      <div id="content"></div>
+      <div class="buttons" id="buttons"></div>
+    </div>
+  </div>
+  <div id="pad" hidden>
+    <div id="stick"><div id="nub"></div></div>
+    <button id="shoot">开火</button><button id="dash">冲刺</button>
+  </div>
+  <div id="error" hidden>游戏加载失败，请用支持 WebAssembly 的新版浏览器打开完整 HTML 文件。</div>
+</main>
+<div id="rotate">横过手机，视野更大！</div>
+<script>/*__SOURCE__*/</script>
+</body>
+</html>

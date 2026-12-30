@@ -68,6 +68,11 @@ if (require.main === module) {
   fs.writeFileSync(path.join(path.dirname(out),'ThinkBeyond-Key.html'), preview)
   if (solo) {
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
+    for (const game of require('./standalone.cjs')) {
+      const page = game.build(wasm)
+      fs.writeFileSync(path.join(root, 'outputs', game.name), page)
+      console.log('Built', game.name, Buffer.byteLength(page), 'bytes')
+    }
     console.log('Built ThinkBeyond-Fish.html', Buffer.byteLength(solo), 'bytes')
   }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')

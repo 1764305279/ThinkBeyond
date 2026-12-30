@@ -6,6 +6,12 @@ use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
 use weft_engine::scene::{self, SceneGame};
 use weft_engine::spatial::{self, Intent, SpatialGame};
+use weft_engine::{
+    capy::{Capy, aim},
+    cloudstride::Cloudstride,
+    flight::{Control, Flight},
+    overtime::{Input, Overtime},
+};
 use weft_spec::Scene3dSpec;
 use weft_spec::{GameSpec, Mode, SceneSpec};
 use weft_spec::{ModelRef, ModelView};
@@ -73,6 +79,71 @@ enum Request {
         cfg: GameSpec,
         seed: u32,
     },
+    NewFlight {
+        players: u8,
+        seed: u32,
+    },
+    NewOvertime {
+        hero: u8,
+        seed: u32,
+    },
+    NewCapy {
+        level: u8,
+    },
+    NewCloud {
+        level: u8,
+        ordeal: bool,
+        seed: u32,
+    },
+    CloudSnapshot {
+        id: u32,
+    },
+    CloudStep {
+        id: u32,
+        dt: f64,
+        input: u8,
+    },
+    CloudPick {
+        id: u32,
+        perk: usize,
+    },
+    CapyAim {
+        x: f64,
+        y: f64,
+    },
+    CapyLaunch {
+        id: u32,
+        x: f64,
+        y: f64,
+    },
+    CapyStep {
+        id: u32,
+        dt: f64,
+        skill: bool,
+    },
+    CapySnapshot {
+        id: u32,
+    },
+    OvertimeStep {
+        id: u32,
+        dt: f64,
+        input: Input,
+    },
+    OvertimePick {
+        id: u32,
+        perk: usize,
+    },
+    OvertimeSnapshot {
+        id: u32,
+    },
+    FlightStep {
+        id: u32,
+        dt: f64,
+        controls: Vec<Control>,
+    },
+    FlightSnapshot {
+        id: u32,
+    },
     Snapshot {
         id: u32,
     },
@@ -124,6 +195,10 @@ pub struct Bridge {
     binary: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
+    flights: BTreeMap<u32, Flight>,
+    overtime: BTreeMap<u32, Overtime>,
+    capy: BTreeMap<u32, Capy>,
+    cloud: BTreeMap<u32, Cloudstride>,
     serial: u32,
 }
 
@@ -256,6 +331,82 @@ impl Bridge {
                 weft_rules::validate(&cfg)?;
                 self.insert(Session::Classic(Box::new(Game::new(cfg, seed))))
             }
+            Request::NewCapy { level } => {
+                let game = Capy::new(level).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.capy.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::CapyAim { x, y } => encode(aim(x, y)),
+            Request::NewCloud {
+                level,
+                ordeal,
+                seed,
+            } => {
+                let game = Cloudstride::new(level, ordeal, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.cloud.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::CloudSnapshot { id } => encode(self.cloud.get(&id).ok_or(GAME_MISSING)?),
+            Request::CloudStep { id, dt, input } => {
+                let game = self.cloud.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input.into());
+                encode(game)
+            }
+            Request::CloudPick { id, perk } => {
+                let game = self.cloud.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.choose(perk) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
+            Request::CapyLaunch { id, x, y } => {
+                let game = self.capy.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.launch(x, y) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
+            Request::CapyStep { id, dt, skill } => {
+                let game = self.capy.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, skill);
+                encode(game)
+            }
+            Request::CapySnapshot { id } => encode(self.capy.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewOvertime { hero, seed } => {
+                let game = Overtime::new(hero, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.overtime.insert(self.serial, game);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::OvertimeStep { id, dt, input } => {
+                let game = self.overtime.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::OvertimePick { id, perk } => {
+                let game = self.overtime.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.pick(perk) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
+            Request::OvertimeSnapshot { id } => encode(self.overtime.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewFlight { players, seed } => {
+                let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.flights.insert(self.serial, flight);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::FlightStep { id, dt, controls } => {
+                let flight = self.flights.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !flight.step(dt, &controls) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(flight)
+            }
+            Request::FlightSnapshot { id } => encode(self.flights.get(&id).ok_or(GAME_MISSING)?),
             Request::Snapshot { id } => self.game(id)?.snapshot(),
             Request::Step {
                 id,
@@ -300,6 +451,10 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.flights.remove(&id);
+                self.overtime.remove(&id);
+                self.capy.remove(&id);
+                self.cloud.remove(&id);
                 if self.games.is_empty() {
                     self.frame = Frame::default();
                     self.binary = Vec::new();
@@ -317,6 +472,30 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn cloud_handles_validate_actions_and_release_independently() {
+        let b = &mut Bridge::default();
+        let start = json!({"op":"newCloud","level":1,"ordeal":false,"seed":42});
+        let id = run(b, start.clone())["id"].clone();
+        let other = run(b, start)["id"].clone();
+        let moved = run(b, json!({"op":"cloudStep","id":id,"dt":0.05,"input":2}));
+        assert_eq!(moved["ticks"], 3);
+        assert_eq!(
+            run(b, json!({"op":"cloudPick","id":id,"perk":0}))["error"],
+            INVALID_INPUT
+        );
+        assert_eq!(
+            run(b, json!({"op":"cloudStep","id":id,"dt":0.1,"input":300}))["error"],
+            INVALID_INPUT
+        );
+        run(b, json!({"op":"free","id":id}));
+        assert_eq!(
+            run(b, json!({"op":"cloudSnapshot","id":id}))["error"],
+            GAME_MISSING
+        );
+        assert_eq!(run(b, json!({"op":"cloudSnapshot","id":other}))["ticks"], 0);
     }
 
     #[test]

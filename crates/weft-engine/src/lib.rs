@@ -6,8 +6,13 @@ pub mod render;
 pub mod scene;
 pub mod spatial;
 
+pub mod capy;
+mod capy_physics;
+pub mod cloudstride;
 pub mod fish;
+pub mod flight;
 mod levels;
+pub mod overtime;
 pub mod platform;
 
 use platform::Stage;

@@ -29,6 +29,10 @@ function bundle() {
   })
   fs.mkdirSync(assets,{recursive:true})
   const files=['ThinkBeyond.html','version.json']
+  for (const {name} of require('./standalone.cjs')) {
+    fs.copyFileSync(path.join('outputs',name),path.join(assets,name))
+    files.push(name)
+  }
   fs.writeFileSync(path.join(assets,files[0]),html)
   fs.writeFileSync(path.join(assets,files[1]),JSON.stringify({...info,version:conf.version},null,2)+'\n')
   for(const [kind,ext] of [['nsis','.exe'],['msi','.msi']]){
