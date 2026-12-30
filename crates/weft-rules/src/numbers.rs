@@ -149,6 +149,10 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
     if next.mode.is_platform() && !old_mode.is_platform() {
         // A legacy target of 10 stars must not turn into 10 stages.
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
+    } else if old_mode.is_platform() && !next.mode.is_platform() {
+        next.target = GameSpec::default()
+            .target
+            .min(super::collection_cap(next.mode, next.time));
     }
     Ok(changed | target.assign(&mut next.target))
 }

@@ -57,6 +57,17 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     Ok(next)
 }
 
+// This limit is used both to validate explicit goals and to select a playable
+// starting quantity when the previous target measured stages instead.
+fn collection_cap(mode: Mode, time: i32) -> i32 {
+    let available = time.clamp(10, 120) - 3;
+    match mode {
+        Mode::Tap => available * 13 / 10,
+        Mode::Collect => available * 3 / 4,
+        _ => 50,
+    }
+}
+
 /// Check the draft before play and publication. Survival has no collection
 /// target; retain its dormant target for later mode changes.
 pub fn validate(c: &GameSpec) -> Result<(), String> {
@@ -69,15 +80,16 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
     }
-    let cap = match c.mode {
-        Mode::Avoid => return Ok(()),
-        Mode::Tap => (c.time - 3) * 13 / 10,
-        Mode::Collect => (c.time - 3) * 3 / 4,
-        Mode::Jump | Mode::Traps | Mode::Duo => return platform::validate(c),
-    };
+    if c.mode == Mode::Avoid {
+        return Ok(());
+    }
+    if c.mode.is_platform() {
+        return platform::validate(c);
+    }
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
     }
+    let cap = collection_cap(c.mode, c.time);
     if c.target > cap {
         return Err(format!("时间太短。请增加时长，或将目标降至 {cap} 个以内。"));
     }

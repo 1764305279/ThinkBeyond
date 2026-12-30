@@ -176,6 +176,24 @@ fn studio_edits_preserve_the_active_platform_draft() {
 }
 
 #[test]
+fn stages_never_become_collectible_quantities_when_leaving_a_platform_game() {
+    let old = parse("双人闯关，只玩一关，60秒");
+    for (q, target) in [
+        ("改成飞行收集", 10),
+        ("换成点选寻宝", 10),
+        ("改成极限躲避", 10),
+        ("改成飞行收集，10秒", 5),
+        ("换成点选寻宝，10秒", 9),
+        ("改成飞行收集，收集7颗星星", 7),
+    ] {
+        let next = decode(q, &old, None).unwrap();
+        assert!(!next.mode.is_platform());
+        assert_eq!(next.target, target, "{q}");
+    }
+    assert_eq!(old.target, 1);
+}
+
+#[test]
 fn unsupported_requests_leave_the_old_draft_intact() {
     let draft = parse("森林收集 12 只萤火虫，30 秒");
     for q in [
