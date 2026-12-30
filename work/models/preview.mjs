@@ -45,14 +45,24 @@ export function viewport(root, module, select, move, warn) {
     if (!ids.length) return
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
-    const ratio = Math.min(devicePixelRatio, 2, 1600 / Math.max(w, h))
-    const width = Math.round(w * ratio), height = Math.round(h * ratio)
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width
-      canvas.height = height
-    }
+    let ratio = Math.min(devicePixelRatio, 2, 1600 / Math.max(w, h))
     zoomLabel.textContent = Math.round(view.zoom / cameras[kind].zoom * 100) + '%'
-    renderer.draw(canvas, view, ids.indexOf(selected) + 1)
+    // Overlapping meshes can exceed the Rust raster budget at high zoom.
+    // Reduce only the preview resolution, preserving the verified GLB.
+    for (;;) {
+      const width = Math.max(1, Math.round(w * ratio))
+      const height = Math.max(1, Math.round(h * ratio))
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+      }
+      try {
+        return renderer.draw(canvas, view, ids.indexOf(selected) + 1)
+      } catch (error) {
+        if (error.message !== '模型投影过于复杂' || Math.max(width, height) <= 96) throw error
+        ratio = Math.min(ratio / 2, 384 / Math.max(w, h))
+      }
+    }
   }
   function redraw() {
     if (!frame) frame = requestAnimationFrame(() => {
@@ -89,14 +99,15 @@ export function viewport(root, module, select, move, warn) {
       const index = renderer.pick((event.clientX - rect.left) * sx, (event.clientY - rect.top) * sy)
       if (index > 1) object = select(ids[index - 1])
     }
-    drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, sx, sy, object, ...view}
+    drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, object, ...view}
     canvas.setPointerCapture(event.pointerId)
   }
   canvas.onpointermove = event => {
     if (drag?.pointer !== event.pointerId) return
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y
     if (drag.object) {
-      const [x, z] = renderer.delta(dx * drag.sx, dy * drag.sy)
+      const rect = canvas.getBoundingClientRect()
+      const [x, z] = renderer.delta(dx * canvas.width / rect.width, dy * canvas.height / rect.height)
       move(drag.object.x + x, drag.object.z + z, drag)
     } else {
       view.yaw = drag.yaw - dx * .012

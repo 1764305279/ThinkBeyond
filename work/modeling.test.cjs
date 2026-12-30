@@ -150,6 +150,34 @@ test('a viewport drag moves the visible object and a single undo restores the wh
   assert.deepEqual(await project(page), data)
 })
 
+test('a dense scene stays editable and exportable at maximum zoom', async t => {
+  const page = await openEditor(t, {viewport:{width:1280, height:900}})
+  const {newProject, maxObjects} = await import('./models/project.mjs')
+  const data = newProject()
+  const house = data.scene.objects.find(item => item.type === 'house')
+  data.scene.objects = Array.from({length:maxObjects}, (_, i) => ({
+    ...house, id:'house-' + (i + 1), scale:1.6, yaw:i * 5,
+    x:(i % 6 - 2.5) * 1.05, z:(Math.floor(i / 6) - 2.5) * 1.05
+  }))
+  await page.locator('#modeling input[type=file]').setInputFiles({
+    name:'village.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))
+  })
+  await page.waitForFunction(count => JSON.parse(localStorage.getItem('ThinkBeyond.model.v1'))?.scene.objects.length === count, maxObjects)
+  await page.click('[data-kind=scene]')
+  await ready(page)
+  await page.click(command('top'))
+  await page.evaluate(() => {
+    const closer = document.querySelector('#modeling [data-cmd=closer]')
+    for (let i = 0; i < 12; i++) closer.click()
+  })
+  await page.fill('#modeling [name=scale]', '1.51')
+  await ready(page)
+  assert.equal(await page.textContent('#modeling [data-zoom]'), '200%')
+  const scene = await exportModel(page)
+  assert.equal(scene.children.length, maxObjects + 1)
+  assert.equal((await project(page)).scene.objects[0].scale, 1.51)
+})
+
 test('touch users can switch editors and add a model without horizontal scrolling', async t => {
   const page = await openEditor(t, {hasTouch:true, isMobile:true, viewport:{width:360, height:740}})
   async function checkPreview(kind) {

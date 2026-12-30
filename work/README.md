@@ -29,6 +29,8 @@ node work/build.cjs
 3. 修改自动保存在本机。`Ctrl+Z` 撤销、`Ctrl+Y` 重做，在建模区内最多保留 50 步。用「保存工程」或 `Ctrl+S` 将人物和场景一起保存到 `ThinkBeyond-model.json`。用「打开工程」或 `Ctrl+O` 载入建模 JSON，校验失败时保留当前编辑内容。
 4. 在人物和场景选项卡分别点「导出 GLB」，得到两个自包含的静态模型。可编辑参数保存在 JSON 中。GLB 使用米、右手坐标、Y 轴向上、正面朝 +Z，包含网格、法线和顶点色。建模预览与可发布的 2D 玩法各自独立。
 
+物件密集或放大查看时，预览会按需降低分辨率。导出的 GLB 仍包含完整几何和颜色。
+
 ### 从源码重建模型
 
 运行 `pnpm run build:models`，在 `outputs/models/` 生成默认 `character.glb`、`scene.glb`、`model.json` 和 `manifest.json`。重建自己的模型时，按顺序传入输出目录和已保存的工程路径，例如以下命令。
