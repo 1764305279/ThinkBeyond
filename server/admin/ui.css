@@ -139,6 +139,9 @@ dialog fieldset:not([hidden]){display:grid;gap:12px}
 #candidates{max-height:24dvh;overflow:auto}
 #candidates label{padding:7px 4px}
 #candidates label:hover{background:#eeefff}
+.cost-summary{margin-bottom:18px;overflow-wrap:anywhere}
+.cost-summary .tools{padding-top:0;gap:10px 22px;font-size:13px;color:#54607a}
+.cost-summary b{font-size:16px;color:#313a56}
 .foot{gap:12px;justify-content:flex-end;margin-top:20px}
 dl{margin:0}
 dl div{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid #f1f3f7}
