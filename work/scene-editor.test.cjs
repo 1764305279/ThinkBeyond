@@ -46,6 +46,7 @@ async function editor(t,mobile=false){
    ${read('arcade.js')}
    ${read('fish-ui.js')}
    ${read('scenes.js')}
+   const bubbleTitle='测试泡泡对战'
    ${read('core.js')}
    function modal(title,body,cls){
     const d=$('#dialog')

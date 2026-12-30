@@ -64,13 +64,13 @@ function board(c,studio=false){
  const platform=isPlatform(c.mode)
  return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isDuel(c)?' duelBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
- ${isDuel(c)?duelOverlay():`<div class="hud">
+ ${isDuel(c)?duelOverlay()+'<span id="fps" hidden></span>':`<div class="hud">
   <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
+  <span id="fps" hidden></span>
  </div>`}
- <span id="fps" hidden></span>
  <div class="gameControls">
   ${ib('pause','pause','暂停游戏') }
   ${ib('settings','settings','游戏设置')}
