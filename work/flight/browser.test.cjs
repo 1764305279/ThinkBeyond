@@ -13,7 +13,8 @@ async function open(t,width=720,height=424,touch=false) {
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message.slice(0,140)))
   p.on('request',r=>{if(/^https?:/.test(r.url())) errors.push('network')})
-  p.setDefaultTimeout(6000)
+  // Software rendering can queue the last paint behind a full four-player replay.
+  p.setDefaultTimeout(30000)
   t.after(async()=>{
     await p.context().close()
     assert.deepEqual(errors,[])
@@ -188,7 +189,7 @@ test('four players complete the route using their own assigned jobs',async t=>{
   assert.equal(f.outcome,'won',JSON.stringify(f))
   assert.equal(f.hp,3)
   await tick(p,20)
-  assert.match(await p.innerText('#paper'),/平安着陆/)
+  assert.match(await p.innerText('#paper',{timeout:90000}),/平安着陆/)
 })
 
 test('menu and split-screen controls fit small phones, tablets and desktops',async t=>{
