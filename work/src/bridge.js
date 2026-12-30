@@ -104,6 +104,16 @@ function createWeft(base64) {
         free: () => checked({op: "free", id})
       }
     },
+    newDive(profile, seed) {
+      const {id, prices, costs} = checked({op: 'newDive', profile, seed: seed >>> 0})
+      return {
+        prices, costs,
+        swim: (steps = 0, controls = {}) => checked({op: 'swim', id, steps, controls}),
+        serve: () => checked({op: 'serve', id}),
+        buy: index => checked({op: 'buy', id, index}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newCloud(level, ordeal, seed) {
       const {id} = checked({op: 'newCloud', level, ordeal, seed: seed >>> 0})
       return {

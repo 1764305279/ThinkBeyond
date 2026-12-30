@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
 use weft_engine::heist::{Command, Heist};
 use weft_engine::hotpot::Kitchen;
 use weft_engine::model::{self, Model};
@@ -146,6 +147,22 @@ enum Request {
         dt: f64,
         input: [(i32, bool); 2],
     },
+    NewDive {
+        seed: u32,
+        profile: Profile,
+    },
+    Swim {
+        id: u32,
+        steps: u8,
+        controls: Controls,
+    },
+    Serve {
+        id: u32,
+    },
+    Buy {
+        id: u32,
+        index: usize,
+    },
     NewFlight {
         players: u8,
         seed: u32,
@@ -268,6 +285,7 @@ pub struct Bridge {
     heists: BTreeMap<u32, Heist>,
     villages: BTreeMap<u32, Village>,
     kitchens: BTreeMap<u32, Kitchen>,
+    dives: BTreeMap<u32, Dive>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -305,6 +323,12 @@ impl Bridge {
                 .and_then(|req| self.handle(req))
         };
         result.unwrap_or_else(|error| json!({ "error": error }).to_string())
+    }
+
+    fn dive(&mut self, id: u32) -> Result<&mut Dive, String> {
+        self.dives
+            .get_mut(&id)
+            .ok_or_else(|| GAME_MISSING.to_owned())
     }
 
     fn game(&mut self, id: u32) -> Result<&mut Session, String> {
@@ -563,6 +587,35 @@ impl Bridge {
                 game.step(dt, input);
                 encode(game)
             }
+            Request::NewDive { seed, profile } => {
+                if !profile.valid() {
+                    return Err(INVALID_INPUT.into());
+                }
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.dives.insert(self.serial, Dive::new(seed, profile));
+                encode(json!({"id":self.serial,"prices":PRICES,"costs":weft_engine::dive::COSTS}))
+            }
+            Request::Swim {
+                id,
+                steps,
+                controls,
+            } => {
+                let d = self.dive(id)?;
+                d.advance(steps, controls);
+                encode(d)
+            }
+            Request::Serve { id } => {
+                let d = self.dive(id)?;
+                d.serve();
+                encode(d)
+            }
+            Request::Buy { id, index } => {
+                let d = self.dive(id)?;
+                if d.phase == Phase::Dock {
+                    d.profile.buy(index);
+                }
+                encode(d)
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -621,6 +674,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.dives.remove(&id);
                 self.kitchens.remove(&id);
                 self.villages.remove(&id);
                 self.heists.remove(&id);
@@ -648,6 +702,22 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn dive_rejects_bad_saves_and_releases_handle() {
+        let b = &mut Bridge::default();
+        let invalid = run(
+            b,
+            json!({"op":"newDive","seed":9,"profile":{"gear":[4,0,0]}}),
+        );
+        assert_eq!(invalid["error"], INVALID_INPUT);
+        let id = run(b, json!({"op":"newDive","seed":9,"profile":{}}))["id"].clone();
+        let swim = json!({"op":"swim","id":id,"steps":6,"controls":{"dy":1}});
+        assert_eq!(run(b, swim.clone())["tick"], 6);
+        run(b, json!({"op":"free","id":id}));
+        assert_eq!(run(b, swim)["error"], GAME_MISSING);
+        assert!(b.dives.is_empty());
     }
 
     #[test]
