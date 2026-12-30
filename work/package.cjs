@@ -37,7 +37,7 @@ async function buildArchive() {
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
-    'work/version.cjs', 'work/preview.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
+    'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]

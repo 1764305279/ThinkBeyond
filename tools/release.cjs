@@ -67,7 +67,10 @@ function checkAssets(release, files) {
   }
 }
 
-async function publish({api, repo, sha, run, files}) {
+async function publish({api, repo, sha, run, files, installerVersion}) {
+  if (files.has('ThinkBeyond.exe') && !/^\d+\.\d+\.[1-9]\d*$/.test(installerVersion)) {
+    throw Error('Invalid installer version')
+  }
   if (!/^[a-f0-9]{40}$/.test(sha)) throw Error('Invalid commit SHA')
   const tag = 'main-' + sha.slice(0, 12)
   const title = '思无界 ThinkBeyond · ' + tag
@@ -79,7 +82,7 @@ async function publish({api, repo, sha, run, files}) {
   if (!release) {
     const body = [
       '下载 `ThinkBeyond.html` 后用浏览器打开，即可离线创作和试玩。',
-      files.has('ThinkBeyond.exe') && 'Windows 用户可任选 EXE 或 MSI 安装包。',
+      files.has('ThinkBeyond.exe') && 'Windows 版 ' + installerVersion + ' 可任选 EXE 或 MSI 安装包。',
       '源码包 `ThinkBeyond-Source.zip` 已通过解压重建检查。文件校验值见 `SHA256SUMS.txt`。',
       '[主线提交 ' + sha + '](' + url + '/commit/' + sha + ') · [构建记录](' + url + '/actions/runs/' + run + ')'
     ].filter(Boolean).join('\n\n')
@@ -115,7 +118,7 @@ if (require.main === module) {
   const {GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_RUN_ID: run, GITHUB_REF, GH_TOKEN} = process.env
   if (!GH_TOKEN || !repo || !run || GITHUB_REF !== 'refs/heads/main') throw Error('Expected a main release run')
   const files = collect('outputs', existsSync('desktop/src-tauri/tauri.conf.json'))
-  publish({api: github(repo, GH_TOKEN), repo, sha, run, files})
+  publish({installerVersion: process.env.THINKBEYOND_INSTALLER_VERSION, api: github(repo, GH_TOKEN), repo, sha, run, files})
     .then(url => console.log('Verified release', url))
     .catch(error => { console.error(error.message); process.exitCode = 1 })
 }

@@ -5,7 +5,6 @@ const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const {resolve}=require('node:path')
 const {snapshot,describe}=require('./version.cjs')
-const {config}=require('./preview.cjs')
 const launch=require('./browser.cjs')
 const pagePath=resolve(__dirname,'../outputs/ThinkBeyond.html')
 
@@ -17,13 +16,18 @@ test('a build records its exact source, not just a revision number',()=>{
  assert.throws(()=>snapshot('<html></html>'))
  if(data.revision)assert.ok(data.features.some(([name,ok])=>name==='桌面更新检查'&&ok))
 })
-test('preview and stable installations use distinct identities',()=>{
- const base=require('../desktop/src-tauri/tauri.conf.json')
- const preview=config('0.3.0','10')
- assert.equal(preview.version,'0.3.10')
- assert.notEqual(preview.identifier,base.identifier)
- assert.notEqual(preview.productName,base.productName)
- for(const invalid of ['0','12a','65536','-1','01'])assert.throws(()=>config('0.3.0',invalid))
+test('only main can identify a shared build', () => {
+ const {execFileSync}=require('node:child_process')
+ const describeWith=(channel,ref)=>execFileSync(process.execPath,[resolve(__dirname,'version.cjs')],{
+  env:{...process.env,THINKBEYOND_CHANNEL:channel,GITHUB_REF:ref,GITHUB_SHA:'0'.repeat(40)},
+  stdio:['ignore','pipe','pipe'],encoding:'utf8'
+ })
+ assert.throws(()=>describeWith('develop','refs/heads/develop'),/Invalid build channel/)
+ if(fs.existsSync(resolve(__dirname,'../.git'))){
+  assert.throws(()=>describeWith('main','refs/heads/other'),/must match/)
+  assert.throws(()=>describeWith('main','refs/heads/main'),/must match/)
+  assert.equal(JSON.parse(describeWith('local','refs/heads/other')).channel,'local')
+ }
 })
 test('the offline version panel works at phone and desktop sizes and preserves input',async t=>{
  const browser=await launch()
@@ -39,6 +43,8 @@ test('the offline version panel works at phone and desktop sizes and preserves i
   await btn.click()
   const panel=page.locator('dialog[open] .teamBuild')
   const info=await page.evaluate(()=>JSON.parse(document.querySelector('#buildInfo').textContent))
+  assert.equal(await panel.locator('.teamIdentity b').innerText(),info.channel==='main'?'正式版':'本地构建')
+  assert.equal(await page.locator('dialog[open] .teamLink').getAttribute('href'),'https://github.com/1764305279/ThinkBeyond/releases/latest')
   if(info.sha)assert.ok((await panel.innerText()).includes(info.sha.slice(0,12)))
   assert.equal(await panel.locator('li').count(),info.features.length)
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
