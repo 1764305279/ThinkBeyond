@@ -1,0 +1,46 @@
+name: ThinkBeyond Preview
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thinkbeyond-preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/develop' && !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      THINKBEYOND_CHANNEL: develop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.25.0
+      - run: rustup target add wasm32-unknown-unknown
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tools/release.test.cjs
+      - run: pnpm test
+      - run: pnpm run test:browser
+      - run: pnpm run test:service
+      - run: pnpm run test:desktop
+      - run: pnpm run test:team
+      - run: pnpm run package
+      - run: node work/preview.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ThinkBeyond-Preview-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 30
+          path: outputs/preview/*

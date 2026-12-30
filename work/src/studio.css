@@ -107,3 +107,14 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
 #updateInfo .row{margin:20px 0;flex-wrap:wrap}
 #updateInfo button:disabled{opacity:.55;cursor:wait}
 @media(max-width:1250px){.studio .updates span{display:none}.studio .updates{padding:0 6px}}
+
+.teamIdentity,.teamBuild li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.teamIdentity{padding:14px;background:#93eed40d;border:1px solid #93eed433;border-radius:12px}
+.teamIdentity b,.teamBuild .included,.teamLink{color:var(--accent)}
+.teamBuild code{font-size:13px;overflow-wrap:anywhere}
+.teamBuild ul{list-style:none;margin:0;padding:0}
+.teamBuild li{border-bottom:1px solid #ffffff12;padding:7px 0;font-size:14px}
+.teamBuild li b{font-weight:500;font-size:12px}
+.teamBuild .waiting{color:#b1bacb}
+.teamButton{white-space:nowrap;flex-shrink:0}
+@media(max-width:1150px){.teamButton span,.studio .teamButton{display:none}.teamButton{padding:0 5px}}

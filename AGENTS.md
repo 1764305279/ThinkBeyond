@@ -104,3 +104,7 @@ git diff --cached --stat
 | 编辑器、WASM 与离线交付 | 先运行 `pnpm test` 构建并测试真实内嵌引擎，再运行 `pnpm run test:browser`。确认桌面和触屏能完成创作、试玩、导出、离线打开、二创与再发布。 |
 | 服务端或桌面端 | 有对应脚本时，服务端运行 `pnpm run test:service`。桌面端运行 `pnpm run test:desktop`，涉及安装包时运行 `pnpm run desktop:build`，分别说明构建和实际启动结果。 |
 | 源码包与发布 | 运行 `pnpm run package` 检查解压重建。核对 `outputs/ThinkBeyond.html` 和 `outputs/ThinkBeyond-Source.zip`，确认交付范围与本次要求一致。 |
+
+## 团队体验版协作
+
+开发前先获取 origin 的最新引用，运行 `pnpm run team:status`。功能分支从最新 `origin/develop` 开始，已有分支先核对双方差异和未提交工作。完成自测并同步同名分支后，由集成人按模块合并到 `develop`，运行相关测试并核对推送结果。每次验收记录体验包完整提交号和测试平台。只有通过 ThinkBeyond Preview 工作流的同一份体验包可用于团队验收。正式发布仍需明确授权进入 main，体验版不创建正式标签。

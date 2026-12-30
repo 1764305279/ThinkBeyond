@@ -1,5 +1,15 @@
 # 思无界 ThinkBeyond
 
+## 团队统一体验版
+
+团队验收只使用 [develop 最近成功的体验构建](https://github.com/1764305279/ThinkBeyond/actions?query=branch%3Adevelop+is%3Asuccess) 中的 **ThinkBeyond Preview**。登录有仓库读取权限的 GitHub 账号，打开对应的成功记录，在 Artifacts 区域下载同一份 `ThinkBeyond-Preview-完整提交号` 压缩包。保留期 30 天。若新构建失败或还在运行，团队继续使用上一份通过验证的包。正式用户继续使用 [最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)。
+
+- 解压后，可以直接打开 `ThinkBeyond.html`。Windows 也可选 EXE 或 MSI 安装团队体验版。它与正式版分开安装，个人草稿各自保存在本机，切换前请保存工程。
+- 网页点首页顶部的版本按钮，桌面版点「检查更新」。请核对渠道、r 编号、提交号和包内 `version.json`。需要逐字节核对时，用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 对照 `SHA256SUMS.txt`。功能清单依据该构建包含的里程碑提交生成，分支后来新增的提交单独核对。
+- 桌面体验版每 10 分钟复查，使用已登录并具备访问权限的 GitHub CLI 核对成功构建与未过期附件。仅有 Git 时只能确认与分支头相同，无法确认新包时请打开构建记录。更新前保存工程，退出后安装。离线 HTML 不会自动更新，导出的游戏不包含构建记录。
+- 开发者先执行 `git fetch origin`，再运行 `pnpm run team:status` 查看远端分支仍有多少提交未被体验版包含。该命令不合并分支。分支代码、构建通过和安装完成是三个独立状态。各人本地构建用于调试，不能替代同一份团队包。
+
+
 **思无界，造万物**
 
 用中文描述一局游戏，在电脑上改规则、试玩，再把一个 HTML 文件发给朋友。朋友可以在手机浏览器里玩，也可以在你允许时从这个版本继续创作。基础玩法离线可用，无需账号或模型服务。
