@@ -68,7 +68,18 @@ kbd{font-family:inherit;display:inline-grid;place-items:center;background:var(--
 #pad button[data-key=attack]{border-radius:50%;background:#ec8515de;scale:1.14;margin:0 1vw 1vh 0}
 #pad button[data-key=jump]{border-radius:50%;background:#1a93ccdc}
 #pad button.pressed{background:#fff2a3;color:#942f27}
-@media (any-pointer:coarse),(max-width:950px){#pad{display:flex}#guide{display:none!important}#hud{font-size:max(11px,calc(7.5*var(--h)))}}
+body.touch #pad{display:flex}
+body.touch #guide{display:none}
+#hud{font-size:max(11px,calc(7.5*var(--h)))}
+@media(max-width:620px){
+  body:not(.touch) #guide{font-size:10px;white-space:normal;text-align:center;width:max-content;max-width:96vw}
+  .icon{min-width:38px;min-height:38px}
+  nav{gap:6px}
+}
+@media(max-aspect-ratio:11/10){
+  body:not(.touch) #guide{bottom:auto;top:105%}
+  #pad{bottom:max(6dvh,env(safe-area-inset-bottom))}
+}
 body[data-mode=play],body[data-mode=paused],body[data-mode=result]{background:radial-gradient(ellipse at center,#286ebe 0%,#143163 55%,#0e1937 100%)}
 @media (max-aspect-ratio:11/10){
   #pad{--s:clamp(45px,15vw,90px);bottom:8dvh;gap:3vw}
@@ -117,7 +128,7 @@ h2{font-size:1.65em;line-height:1;margin:.15em auto .65em;color:#ffdd63;text-sha
   #actions{top:74%}
 }
 .charged #life::after{content:"K  星爆";position:absolute;left:106%;color:#fdff9f;white-space:nowrap;text-shadow:0 .12em #102c53,0 0 .4em #102c53;font-size:.85em;background:#0c4788dd;padding:.18em .55em;border-radius:.36em}
-@media(any-pointer:coarse),(max-width:950px){.charged #life::after{display:none}}
+body.touch.charged #life::after,.touch .charged #life::after{display:none}
 @media(max-aspect-ratio:11/10) and (min-aspect-ratio:4/5){
   #pad{--s:min(12vw,10dvh);bottom:3dvh}
   #pad button[data-key=magic]{position:static;bottom:auto}

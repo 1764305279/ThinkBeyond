@@ -1,0 +1,8 @@
+button.icon{min-width:36px;min-height:36px}
+#home .pair button{min-height:36px;font-size:max(12px,calc(8 * var(--u)))}
+@media(max-height:420px) and (orientation:landscape){
+  #home{top:60%;width:max(218px,calc(169 * var(--u)))}
+  #home .pair{margin-top:9px}
+  #home .pair button{min-height:33px}
+  nav{gap:6px}
+}

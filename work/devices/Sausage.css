@@ -1,0 +1,6 @@
+/* Transparent controls share canvas artwork. Extend hit targets without
+   offsetting the drawing or changing its coordinate system. */
+@media(any-pointer:coarse){
+  #controls #maps::after{content:"";position:absolute;inset:-7px 0}
+  #controls button:active{background:#fff4}
+}

@@ -67,7 +67,7 @@ function mountGame(c,onStart){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set()
- let session=null,status='new',raf,prev,touch=null
+ let session=null,status='new',raf,prev,touch=null,dragId=null
  let particles=[],shake=0
  const platform=isPlatform(c.mode)
  const focus=()=>canvas.focus({preventScroll:true})
@@ -83,7 +83,7 @@ function mountGame(c,onStart){
   time:0,inv:0
  }
  function clearInput(){
-  keys.clear();touch=null
+  keys.clear();touch=null;dragId=null
   controls?.clear()
  }
  function release(){
@@ -160,8 +160,8 @@ function mountGame(c,onStart){
   if(status!=='run')return
   const dt=Math.max(0,Math.min((now-prev)/1000,.06))
   prev=now
-  const dx=held('ArrowRight','d')-held('ArrowLeft','a')
-  const dy=held('ArrowDown','s')-held('ArrowUp','w')
+  const dx=held('ArrowRight','KeyD')-held('ArrowLeft','KeyA')
+  const dy=held('ArrowDown','KeyS')-held('ArrowUp','KeyW')
   present(controls?controls.step(session,dt):session.step(dt,dx,dy,touch),dt)
   if(status==='run')raf=requestAnimationFrame(frame)
  }
@@ -195,24 +195,33 @@ function mountGame(c,onStart){
    return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
  }
  canvas.onpointerdown=e=>{
-   if(status!=='run')return
+   if(status!=='run'||e.button!==0)return
    if(platform){focus();return}
    if(tap){
     const {x,y}=point(e)
     present(session.tap(x,y))
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e)}
+   else if(dragId===null){
+     canvas.setPointerCapture(e.pointerId)
+     dragId=e.pointerId
+     touch=point(e)
+   }
  }
- canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
- canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
+ canvas.onpointermove=e=>{if(e.pointerId===dragId)touch=point(e)}
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+   if(e.pointerId===dragId){touch=null;dragId=null}
+ }
  const down=e=>{
    if(e.target.matches('input,textarea,select,button')||$('#dialog').open)return
    if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){e.preventDefault();if(!e.repeat)pause();return}
    if(platform)return controls.keydown(e)
-   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();keys.add(e.key);touch=null}
+   if(status==='run'&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){
+     e.preventDefault();keys.add(e.code);touch=null;dragId=null
+   }
  }
- const up=e=>{keys.delete(e.key);controls?.keyup(e)}
+ const up=e=>{keys.delete(e.code);controls?.keyup(e)}
  const blur=()=>{if(status==='run')pause()}
+ window.addEventListener('resize',clearInput)
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
  document.addEventListener('visibilitychange',blur)
  if(platform)refresh()
@@ -225,7 +234,8 @@ function mountGame(c,onStart){
   destroy(){
    status='destroyed';release()
    audio?.destroy()
-   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
+   window.removeEventListener('resize',clearInput)
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)

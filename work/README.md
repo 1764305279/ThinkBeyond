@@ -165,3 +165,11 @@ python work/normalize.py
 ```
 
 最后一步使用 pypdf 修正某些中文字体导出时的部首映射，写入 outputs/ThinkBeyond-Plan.pdf。重建评审稿会更新 work/review.html，如直接编辑该 HTML 请先保留副本。
+
+## 手机和电脑离线游戏厅
+
+- 电脑可通过鼠标点选，动作游戏支持各自的键盘操作。手机使用屏幕按键、点选或拖动。双人游戏共用同一设备，建议横屏。用浏览器返回回到游戏厅。
+- 触屏和键鼠混用时，《冒险王：星冠远征》和《鹅要下班！》会随输入方式切换按键提示或触控区。飞行收集和躲避只跟随发起拖动的手指。旋转后重新按下方向键或重新拖动。
+- 本分支的 5 款独立游戏和 7 个内置公开示例来自当前创作台。另 12 款按 `work/devices/sources.cjs` 的 Git 提交读取源码，逐款编译，保留各自的存档与引擎协议。所有额外适配均位于 `work/devices/`，不会改动其他工作树。合集内的文件与此前各分支的交付文件分开存放。
+- 构建需包含上述提交对象的完整 Git 克隆、Rust 的 wasm32-unknown-unknown 目标、pnpm 依赖及可用的 Chromium 系浏览器。执行 `pnpm install --frozen-lockfile`、`pnpm run build:games`、`pnpm run test:games`。浏览器用于导出内置作品、生成本机封面和离线验证。常规 `pnpm run build` 和 `pnpm run package` 仍只负责当前分支的创作台和 5 款游戏，普通源码包不含其他分支的 Git 历史。
+- 输出为 `outputs/ThinkBeyond-Games/index.html` 与同目录 24 个单文件游戏，以及 `outputs/ThinkBeyond-Games.zip`。整套搬运时保留文件名和相对位置。模拟触屏覆盖不了实体设备性能、系统手势及本地文件权限。

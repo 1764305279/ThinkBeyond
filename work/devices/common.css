@@ -1,0 +1,7 @@
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+canvas,button{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+dialog{max-height:calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+@media(any-pointer:coarse){
+  dialog,dialog :is(p,li,section,article,button){touch-action:pan-y}
+}

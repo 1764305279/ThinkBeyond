@@ -1,0 +1,5 @@
+@media(any-pointer:coarse){
+  .collect{min-height:34px;min-width:44px}
+  .site,.square,.zoom button{min-width:36px;min-height:36px}
+  #overlay{overscroll-behavior:contain}
+}

@@ -198,3 +198,20 @@ td,th{padding:.41em .12em}
 @media(max-aspect-ratio:93/100){
   .quote{top:62%;left:33%}
 }
+
+/* Keep crew selection and the guide usable on short screens. */
+nav button{min-width:34px;min-height:34px}
+#how{min-height:32px;font-size:max(.83em,12px);margin-top:0}
+@media (max-height:530px) and (min-aspect-ratio:94/100){
+  .boarding{top:auto;bottom:max(3dvh,env(safe-area-inset-bottom));gap:7px;width:min(50vw,265px);font-size:12px}
+  .count{gap:4px}
+  .count button{width:clamp(31px,6vw,38px);height:clamp(31px,6vw,38px);font-size:15px}
+  #go{height:38px;font-size:16px;padding:0}
+  #how{position:absolute;left:calc(100% + 10px);bottom:0;white-space:nowrap;color:white;background:#102d51cc;border-radius:10px;padding:0 10px}
+}
+@media(max-aspect-ratio:93/100){
+  .boarding{top:auto;bottom:max(6dvh,calc(env(safe-area-inset-bottom) + 8px));width:min(88vw,340px);gap:10px}
+  .count button{min-width:39px;min-height:39px}
+  #go{font-size:clamp(18px,3.2dvh,26px);padding:.52em}
+  #how{min-height:36px;font-size:14px}
+}

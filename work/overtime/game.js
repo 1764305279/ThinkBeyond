@@ -6,7 +6,7 @@ const heroes=[
 ]
 const storageKey='thinkbeyond.overtime.v1'
 let selected=0, game=null, state=null, view='menu', last=0, pointer=null, firing=false
-let shotQueued=false, dashQueued=false, stick=null, shootId=null, aim=null, touch=navigator.maxTouchPoints>0
+let shotQueued=false, dashQueued=false, stick=null, shootId=null, aim=null, touch=matchMedia('(pointer:coarse)').matches
 let move={x:0,y:0}, audio, soundOn=true, played=0, wins=0, best=0
 const keys=new Set()
 try {
@@ -239,17 +239,24 @@ function inputs() {
   $('full').onclick=fullscreen
   $('pause').onclick=pause
   if(!document.fullscreenEnabled)$('full').hidden=true
+  // A laptop can have both a touchscreen and a mouse. Follow the active
+  // controller and discard drag vectors expressed in the previous viewport.
+  function setTouch(next) {
+    if (next===touch || stick!==null || shootId!==null) return
+    clearInput()
+    touch=next
+    $('pad').hidden=!touch||view!=='fight'
+  }
   document.addEventListener('pointerdown',e=>{
     unlock()
-    if(e.pointerType==='touch'&&!touch){
-      touch=true
-      $('pad').hidden=view!=='fight'
-    }
+    setTouch(e.pointerType!=='mouse')
   },true)
+  window.addEventListener('resize',clearInput)
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return
     unlock()
     const key=e.code
+    if(/^(Key[WASDJ]|Arrow(Left|Right|Up|Down)|Space|Enter)$/.test(key))setTouch(false)
     if(key==='Tab'&& !$('modal').hidden){
       const buttons=[...$('modal').querySelectorAll('button')]
       const index=buttons.indexOf(document.activeElement)

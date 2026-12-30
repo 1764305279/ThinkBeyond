@@ -5,12 +5,12 @@ const {execFileSync} = require('node:child_process')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(__dirname, 'src', file), 'utf8')
 
-function compile() {
+function compile(cwd = root) {
   const target = 'wasm32-unknown-unknown'
   const args = ['build', '--locked', '--release', '--target', target,
     '-p', 'weft-wasm', '--message-format=json-render-diagnostics']
   const messages = execFileSync('cargo', args, {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8'
+    cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8'
   }).trim().split('\n').map(line => JSON.parse(line))
   const file = messages.find(m => m.reason === 'compiler-artifact' &&
     m.target.name === 'weft_wasm')?.filenames.find(f => f.endsWith('.wasm'))
@@ -42,6 +42,8 @@ function build(wasm, solo = false) {
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
+
+module.exports = {compile, build}
 
 if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')

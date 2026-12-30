@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>思无界 · 离线游戏厅</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#101221;color:#f7f7ff;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+body{max-width:1440px;margin:auto;padding:env(safe-area-inset-top) max(5vw,env(safe-area-inset-left),env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom))}
+header,h1,nav,a .meta,.title{display:flex;align-items:center}
+header{gap:10px;padding:26px 0;border-bottom:1px solid #303149;font-weight:800;font-size:20px}
+header svg{width:32px;height:32px}
+header small{margin-left:auto;font-size:13px;font-weight:500;color:#b6bbd7}
+h1{font-size:clamp(27px,3.6vw,48px);margin:34px 0 8px;letter-spacing:.03em;gap:14px}
+h1 span{font-size:15px;color:#87ecdc;letter-spacing:0}
+p{margin:0;line-height:1.7;font-size:14px;color:#bac0de}
+nav{gap:9px;flex-wrap:wrap;margin:24px 0}
+button{border:1px solid #383d59;color:#dadff9;background:#1d2037;padding:0 18px;min-height:42px;font-family:inherit;font-weight:600;font-size:15px;border-radius:50px;cursor:pointer}
+button[aria-pressed=true]{background:#94f4cd;color:#101d21;border-color:#94f4cd;font-weight:800}
+main{display:grid;gap:24px 18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,262px),1fr))}
+a{color:inherit;text-decoration:none;display:block;border-radius:18px;overflow:hidden;background:#1d2035;border:1px solid #30354a;box-shadow:0 5px 18px #0002}
+img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;background:#131528}
+.title{font-weight:800;justify-content:space-between;padding:14px 15px 6px;font-size:17px;gap:6px}
+.title svg{flex-shrink:0;width:22px;height:22px;color:#94f4cd}
+.meta{font-size:13px;line-height:1.6;padding:0 15px 18px;color:#bfc6e5}
+.touch,[hidden]{display:none!important}
+@media(pointer:coarse){.touch:not([hidden]){display:flex!important}.pc{display:none!important}}
+@media(hover:hover){a:hover,button:hover{border-color:#94f4cd}}
+:focus-visible{outline:3px solid #ffd16b;outline-offset:3px}
+@media(max-width:600px){
+ header{padding:18px 0;font-size:17px}header small{font-size:12px}
+ h1{margin-top:20px}nav{margin:17px 0;gap:7px}button{padding:0 14px;font-size:14px}
+ main{gap:16px}
+}
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="11" fill="#94f4cd"/><path d="M7 21 14 12 26 28 33 19M7 21 14 29 26 12 33 19" stroke="#162533" stroke-width="4" fill="none" stroke-linejoin="round"/></svg>思无界<small>思无界，造万物</small></header>
+<h1>离线游戏厅 <span id="total" aria-live="polite"></span></h1>
+<p>选一款直接玩。用浏览器返回可换游戏，横屏游玩更适合同屏合作。</p>
+<nav aria-label="游戏分类"><!--FILTERS--></nav>
+<main><!--CARDS--></main>
+<script>
+const links = [...document.querySelectorAll('main a')]
+const filters = [...document.querySelectorAll('nav button')]
+function select(category) {
+  for (const link of links) link.hidden=category!=='全部' && link.dataset.group!==category
+  for (const button of filters) button.setAttribute('aria-pressed',button.textContent===category)
+  document.getElementById('total').textContent=links.filter(a=>!a.hidden).length+' 款'
+}
+for(const button of filters)button.onclick=()=>select(button.textContent)
+select('全部')
+</script>
+</body>
+</html>
