@@ -54,6 +54,9 @@ function createWeft(base64) {
       }
     },
     defaults: () => checked({op: 'defaults'}),
+    analyzeCreation: (text, selected) => call({
+      op: 'analyzeCreation', text, selected: selected || null
+    }),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
     newGame(cfg, seed) {
