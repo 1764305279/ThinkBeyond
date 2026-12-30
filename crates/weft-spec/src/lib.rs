@@ -74,6 +74,22 @@ pub struct SpatialEntity {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SpatialWall {
+    pub id: String,
+    pub model: ModelRef,
+    pub x: i32,
+    pub z: i32,
+}
+
+// Optional revision fields may be absent on the wire, but never null.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Scene3dSpec {
     pub version: u8,
     pub mode: SpatialMode,
@@ -82,6 +98,13 @@ pub struct Scene3dSpec {
     pub stage: ModelRef,
     pub actor: ModelRef,
     pub marker: ModelRef,
+    /// v3 uses the baked stage. v4 requires one independent wall, in decimetres.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub wall: Option<SpatialWall>,
     pub entities: Vec<SpatialEntity>,
     pub rules: Vec<SceneRule>,
 }
@@ -90,6 +113,7 @@ impl Scene3dSpec {
     pub fn resources(&self) -> impl Iterator<Item = &ModelRef> {
         [&self.stage, &self.actor, &self.marker]
             .into_iter()
+            .chain(self.wall.iter().map(|w| &w.model))
             .chain(self.entities.iter().map(|e| &e.model))
     }
 }

@@ -1,4 +1,4 @@
-//! Fixed-layout 3D diorama, revision 1. World units are metres. Actor motion
+//! Fixed-camera 3D diorama. World units are metres. Actor motion
 //! stays on the XZ plane until the player steps off the platform.
 use crate::{
     Outcome,
@@ -8,11 +8,11 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use weft_spec::{ModelRef, Scene3dSpec, SpatialEntity};
+use weft_spec::{ModelRef, Scene3dSpec, SpatialEntity, SpatialWall};
 
 const SPAWN: [f32; 2] = [-4., 2.5];
 const CHECKPOINT: [f32; 2] = [-3., 0.];
-const WALL: [f32; 2] = [1.8, 0.2];
+const WALL_HALF: [f32; 2] = [1.8, 0.2];
 const RADIUS: f32 = 0.23;
 #[cfg(test)]
 use crate::fixed::STEP;
@@ -24,37 +24,99 @@ fn point(e: &SpatialEntity) -> [f32; 2] {
 fn distance([x, z]: [f32; 2], [a, b]: [f32; 2]) -> f32 {
     (x - a).hypot(z - b)
 }
-fn wall([x, z]: [f32; 2], padding: f32) -> bool {
-    x.abs() <= WALL[0] + padding && z.abs() <= WALL[1] + padding
+#[derive(Clone, Copy)]
+struct Wall {
+    center: [f32; 2],
 }
 
-// Slab intersection clips the whole segment, including grazing the wall.
-fn occluded(start: [f32; 2], end: [f32; 2]) -> bool {
-    let (mut low, mut high) = (0f32, 1f32);
-    for i in 0..2 {
-        let d = end[i] - start[i];
-        if d.abs() < 1e-6 {
-            if start[i].abs() > WALL[i] {
-                return false;
+impl Wall {
+    fn compile(cfg: &Scene3dSpec) -> Result<Self, String> {
+        match (cfg.version, &cfg.wall) {
+            (3, None) if cfg.stage.id == "stage" => Ok(Self { center: [0.; 2] }),
+            (4, Some(w)) if cfg.stage.id == "floor" && w.model.id == "wall" => {
+                crate::scene::validate_id(&w.id)?;
+                if cfg.entities.iter().any(|e| e.id == w.id) {
+                    return Err(format!("墙体编号 {} 与互动对象重复。", w.id));
+                }
+                let wall = Self {
+                    center: [w.x as f32 / 10., w.z as f32 / 10.],
+                };
+                if !(-41..=41).contains(&w.x)
+                    || !(-37..=37).contains(&w.z)
+                    || wall.contains(SPAWN, 0.5)
+                    || wall.contains(CHECKPOINT, 0.5)
+                {
+                    return Err(format!("墙体 {} 超出场地或靠近出生点、检查点。", w.id));
+                }
+                Ok(wall)
             }
-        } else {
-            let a = (-WALL[i] - start[i]) / d;
-            let b = (WALL[i] - start[i]) / d;
-            low = low.max(a.min(b));
-            high = high.min(a.max(b));
+            _ => Err("三维场景版本与场地或墙体不匹配。".into()),
         }
     }
-    low <= high
+
+    fn contains(self, [x, z]: [f32; 2], padding: f32) -> bool {
+        (x - self.center[0]).abs() <= WALL_HALF[0] + padding
+            && (z - self.center[1]).abs() <= WALL_HALF[1] + padding
+    }
+
+    // Clip the finite segment against the same box as movement, including grazing.
+    fn occludes(self, start: [f32; 2], end: [f32; 2]) -> bool {
+        let (mut low, mut high) = (0f32, 1f32);
+        for i in 0..2 {
+            let origin = start[i] - self.center[i];
+            let d = end[i] - start[i];
+            if d.abs() < 1e-6 {
+                if origin.abs() > WALL_HALF[i] {
+                    return false;
+                }
+            } else {
+                let a = (-WALL_HALF[i] - origin) / d;
+                let b = (WALL_HALF[i] - origin) / d;
+                low = low.max(a.min(b));
+                high = high.min(a.max(b));
+            }
+        }
+        low <= high
+    }
 }
 
-fn compile(cfg: &Scene3dSpec) -> Result<RuleState, String> {
-    if cfg.version != 3 {
-        return Err("暂不支持此三维场景版本。".into());
+/// Upgrade a validated copy. Old drafts and published v3 snapshots keep their
+/// original resource list until the creator actually edits the wall.
+pub fn upgrade(cfg: &Scene3dSpec) -> Result<Scene3dSpec, String> {
+    validate(cfg)?;
+    let mut next = cfg.clone();
+    if cfg.version == 3 {
+        let mut id = "wall".to_owned();
+        let mut suffix = 0;
+        while cfg.entities.iter().any(|e| e.id == id) {
+            suffix += 1;
+            id = format!("wall-{suffix}");
+        }
+        next.version = 4;
+        next.stage = ModelRef {
+            id: "floor".into(),
+            version: 1,
+        };
+        next.wall = Some(SpatialWall {
+            id,
+            model: ModelRef {
+                id: "wall".into(),
+                version: 1,
+            },
+            x: 0,
+            z: 0,
+        });
+        validate(&next)?;
     }
+    Ok(next)
+}
+
+fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
+    let wall = Wall::compile(cfg)?;
     for key in cfg.resources() {
         crate::model::validate_ref(key)?;
     }
-    if cfg.stage.id != "stage" || cfg.actor.id != "actor" || cfg.marker.id != "marker" {
+    if cfg.actor.id != "actor" || cfg.marker.id != "marker" {
         return Err("场地、角色或检查点资源类型不正确。".into());
     }
     let objects = cfg
@@ -74,7 +136,7 @@ fn compile(cfg: &Scene3dSpec) -> Result<RuleState, String> {
         let p = point(e);
         if !(-51..=51).contains(&e.x)
             || !(-31..=31).contains(&e.z)
-            || wall(p, 0.5)
+            || wall.contains(p, 0.5)
             || distance(p, SPAWN) < 1.
             || distance(p, CHECKPOINT) < 0.95
         {
@@ -90,7 +152,7 @@ fn compile(cfg: &Scene3dSpec) -> Result<RuleState, String> {
             return Err(format!("对象 {} 与其他对象太近，请间隔至少 1.6 米。", e.id));
         }
     }
-    Ok(state)
+    Ok((state, wall))
 }
 pub fn validate(cfg: &Scene3dSpec) -> Result<(), String> {
     compile(cfg).map(drop)
@@ -119,6 +181,7 @@ pub struct SpatialSnapshot<'a> {
 pub struct SpatialGame {
     cfg: Scene3dSpec,
     state: RuleState,
+    wall: Wall,
     models: BTreeMap<String, Model>,
     player: [f32; 2],
     facing: [f32; 2],
@@ -132,8 +195,10 @@ pub struct SpatialGame {
 
 impl SpatialGame {
     pub fn new(cfg: Scene3dSpec) -> Result<Self, String> {
+        let (state, wall) = compile(&cfg)?;
         Ok(Self {
-            state: compile(&cfg)?,
+            state,
+            wall,
             cfg,
             models: BTreeMap::new(),
             player: SPAWN,
@@ -187,7 +252,7 @@ impl SpatialGame {
                 let d = distance(p, self.player);
                 let dot = (p[0] - self.player[0]) * self.facing[0]
                     + (p[1] - self.player[1]) * self.facing[1];
-                if d > REACH || (d > 0.67 && dot < 0.15 * d) || occluded(self.player, p) {
+                if d > REACH || (d > 0.67 && dot < 0.15 * d) || self.wall.occludes(self.player, p) {
                     return None;
                 }
                 Some((i, d))
@@ -200,7 +265,7 @@ impl SpatialGame {
     }
 
     fn blocked(&self, p: [f32; 2]) -> bool {
-        wall(p, RADIUS)
+        self.wall.contains(p, RADIUS)
             || self.cfg.entities.iter().any(|e| {
                 let s = self.state.entity(&e.id);
                 let [x, z] = point(e);
@@ -282,7 +347,7 @@ impl SpatialGame {
             pitch: 0.93,
             yaw: 0.,
         };
-        // Revision 1 has a fixed camera and exactly one immutable stage.
+        // The immutable floor (or v3 baked stage) is cached separately.
         // Keep a single size per game and discard it with the model on free.
         let mut stage = self.stage_cache.borrow_mut();
         if stage.size() != frame.size() {
@@ -322,6 +387,10 @@ impl SpatialGame {
             );
             Ok::<(), String>(())
         };
+        if let Some(wall) = &self.cfg.wall {
+            let [x, z] = self.wall.center;
+            draw(&wall.model, [x, 0., z], 0., false)?;
+        }
         draw(
             &self.cfg.marker,
             [CHECKPOINT[0], 0., CHECKPOINT[1]],
@@ -429,6 +498,19 @@ mod tests {
             walk(&mut g, 1., 0., 100);
             assert_eq!(end, serde_json::json!(g.snapshot()));
         }
+    }
+
+    #[test]
+    fn translated_wall_clips_only_the_segment_and_includes_grazing() {
+        let wall = Wall { center: [2., -1.] };
+        assert!(wall.occludes([2., -2.], [2., 0.]));
+        assert!(wall.occludes([2., -1.], [2., -1.]));
+        assert!(!wall.occludes([0., -1.], [0., -1.]));
+        assert!(!wall.occludes([2., 0.], [2., 1.]));
+        assert!(!wall.occludes([-1., 0.], [0., 0.]));
+        let origin = Wall { center: [0.; 2] };
+        assert!(origin.occludes([-3., 0.2], [3., 0.2]));
+        assert!(!origin.occludes([-3., 0.201], [3., 0.201]));
     }
 
     #[test]

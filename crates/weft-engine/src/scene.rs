@@ -59,15 +59,20 @@ fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
 #[derive(Default)]
 struct EntityIds(BTreeMap<String, usize>);
 
+pub(crate) fn validate_id(id: &str) -> Result<(), String> {
+    if !(1..=32).contains(&id.len())
+        || !id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+    {
+        return Err("对象编号需由 1 到 32 位英文字母、数字、下划线或短横线组成。".into());
+    }
+    Ok(())
+}
+
 impl EntityIds {
     fn insert(&mut self, id: &str, slot: usize) -> Result<(), String> {
-        if !(1..=32).contains(&id.len())
-            || !id
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-        {
-            return Err("对象编号需由 1 到 32 位英文字母、数字、下划线或短横线组成。".into());
-        }
+        validate_id(id)?;
         if self.0.contains_key(id) {
             return Err(format!("对象编号 {id} 重复。"));
         }

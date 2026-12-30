@@ -55,10 +55,11 @@ function connectSpatial(board,canvas,active,input){
 
 function openSpatialEditor(cfg,onApply){
  const entities=cfg.entities
+ const upgraded=weft.upgrade3d(cfg)
  const options=entities.map((e,i)=>opt(String(i),sceneNames[e.kind]+' · '+e.id)).join('')
  modal('编辑三维场景',`<form id="spatialEditor">
   <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
-  <label>移动对象<select name="entity">${options}</select></label>
+  <label>移动对象<select name="entity">${options}<option value="wall">矮墙</option></select></label>
   <div class="sceneFields">
    <label>横向 X（米）<input name="x" type="number" min="-5.1" max="5.1" step="0.1" required></label>
    <label>纵向 Z（米）<input name="z" type="number" min="-3.1" max="3.1" step="0.1" required></label>
@@ -74,8 +75,13 @@ function openSpatialEditor(cfg,onApply){
  const canvas=form.querySelector('canvas'),ctx=canvas.getContext('2d')
  let draft=copy(cfg)
  const undo=[],redo=[]
- const current=()=>draft.entities[Number(fields.entity.value)]
+ const editingWall=()=>fields.entity.value==='wall'
+ const current=()=>editingWall()?(draft.wall??upgraded.wall):draft.entities[Number(fields.entity.value)]
  function display(){
+  fields.x.min=editingWall()?-4.1:-5.1
+  fields.x.max=editingWall()?4.1:5.1
+  fields.z.min=editingWall()?-3.7:-3.1
+  fields.z.max=editingWall()?3.7:3.1
   fields.x.value=current().x/10
   fields.z.value=current().z/10
   fields.time.value=draft.time
@@ -105,7 +111,12 @@ function openSpatialEditor(cfg,onApply){
    const before=copy(draft)
    const key=e.target.name,value=e.target.valueAsNumber
    if(!Number.isFinite(value)||!e.target.validity.valid)return
-   if(key==='x'||key==='z')current()[key]=Math.round(value*10)
+   if(key==='x'||key==='z'){
+    if(editingWall()&&!draft.wall){
+     draft={...copy(upgraded),entities:draft.entities,rules:draft.rules,time:draft.time}
+    }
+    current()[key]=Math.round(value*10)
+   }
    if(key==='time')draft.time=value
    if(key==='target')sceneGoal(draft).value=value
    undo.push(before)

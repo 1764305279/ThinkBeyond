@@ -21,6 +21,7 @@ pub fn preset(island: bool) -> Scene3dSpec {
         stage: model("stage"),
         actor: model("actor"),
         marker: model("marker"),
+        wall: None,
         entities: vec![],
         rules: vec![],
     };

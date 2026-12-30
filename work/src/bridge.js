@@ -47,6 +47,7 @@ function createWeft(base64) {
   return Object.freeze({
     view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
     decode3d: (text,old) => call({op:'decode3d',text,old}),
+    upgrade3d: cfg => checked({op:'upgrade3d',cfg}),
     spatial(cfg,assets) {
       const {id}=checked({op:'new3d',cfg})
       const renderer=graphics(id)
@@ -80,5 +81,5 @@ function createWeft(base64) {
 const weft = createWeft('/*__WASM__*/')
 function modelRefs(cfg){
   if(cfg?.mode!=='scene3d')return new Map()
-  return new Map([cfg.stage,cfg.actor,cfg.marker,...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
+  return new Map([cfg.stage,cfg.actor,cfg.marker,...(cfg.wall?[cfg.wall.model]:[]),...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
 }

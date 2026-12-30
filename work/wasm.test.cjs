@@ -263,3 +263,31 @@ test('timed controls drive both platform players independently in real WASM',()=
     assert.equal(g.verifyReplay(),null)
   }finally{g.free()}
 })
+
+test('moving the upgraded wall changes the rendered scene, movement and interaction together',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  const {cfg}=weft.decode3d('3D 密室')
+  const edited=weft.upgrade3d(cfg)
+  assert.equal(cfg.version,3)
+  assert.equal(edited.version,4)
+  assert.throws(()=>weft.spatial(edited,{...assets,'wall-v1':''}),/wall/)
+  const moved=structuredClone(edited)
+  moved.wall.x=21
+  const pixels=[]
+  for(const spec of [cfg,edited,moved]){
+    const g=weft.spatial(spec,assets)
+    try{
+      pixels.push(Buffer.from(g.pixels(480,270)))
+      for(const [dx,dz,ticks] of [[1,0,80],[0,-1,41]]){
+        for(let i=0;i<ticks;i++)g.advance(1/60,{dx,dz,interact:false})
+      }
+      assert.equal(g.snapshot().nearby,spec===moved?'key-2':null)
+      const state=g.advance(1/3,{dx:0,dz:-1,interact:true})
+      assert.equal(state.count,spec===moved?1:0)
+      assert.equal(state.player[1]<0,spec===moved)
+    }finally{g.free()}
+  }
+  assert.ok(pixels[0].equals(pixels[1]))
+  assert.ok(!pixels[1].equals(pixels[2]))
+})

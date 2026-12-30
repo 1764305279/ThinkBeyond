@@ -28,6 +28,9 @@ enum Request {
         text: String,
         old: Option<Scene3dSpec>,
     },
+    Upgrade3d {
+        cfg: Scene3dSpec,
+    },
     Validate3d {
         cfg: Scene3dSpec,
     },
@@ -191,6 +194,7 @@ impl Bridge {
                 spatial::validate(&cfg)?;
                 encode(json!({"cfg":cfg,"error":""}))
             }
+            Request::Upgrade3d { cfg } => encode(spatial::upgrade(&cfg)?),
             Request::Validate3d { cfg } => {
                 spatial::validate(&cfg)?;
                 encode(json!({"error":""}))
