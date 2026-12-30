@@ -31,6 +31,8 @@ async function buildArchive() {
     'docs/4399-GAME-PLAN.md',
     'docs/AI-LIVE-PREVIEW-PLAN.md',
     'docs/studio/ai-live-preview.svg',
+    'docs/ENGINE-IMPROVEMENT-PLAN.md',
+    'docs/MULTI-AGENT-ORCHESTRATION-PLAN.md',
     'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
