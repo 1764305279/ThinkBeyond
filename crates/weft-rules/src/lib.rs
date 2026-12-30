@@ -25,11 +25,18 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
         next.item = item;
         recognized = true;
     }
+    // In a chopping game it is the fish that jumps and dodges. "点击" in a
+    // description of the controls must not turn it into a treasure hunt.
+    let chop = contains(&q, &["剁鱼", "切鱼", "砍鱼", "这鱼会躲", "chop"])
+        || (q.contains('鱼') && contains(&q, &["砧板", "菜刀", "躲刀"]));
     let platform_mode = platform::intent(&q);
-    let requested = platform_mode.or_else(|| {
+    let requested = chop.then_some(Mode::Chop).or(platform_mode).or_else(|| {
         // An edit such as “收集三封信” changes the jump collectible.
         // Explicit flight and tap requests can still leave platform mode.
         mode(&q).filter(|m| {
+            if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"]) {
+                return false;
+            }
             !(old.mode == Mode::Jump
                 && *m == Mode::Collect
                 && !contains(&q, &["飞行", "飞机", "collect"]))
@@ -37,7 +44,25 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
-    if next.mode.is_platform() || platform_mode.is_some() {
+    if next.mode == Mode::Chop {
+        if items(&q).next().is_some()
+            || contains(
+                &q,
+                &[
+                    "双人",
+                    "机关",
+                    "生命",
+                    "条命",
+                    "次机会",
+                    "闯关",
+                    "收集",
+                    "寻宝",
+                ],
+            )
+        {
+            return Err("剁鱼是单人限时挑战，可调整命中刀数、速度和时间。整条要求未应用。".into());
+        }
+    } else if next.mode.is_platform() || platform_mode.is_some() {
         platform::check(&q, next.mode, platform_mode)?;
     } else if contains(&q, &["闯关", "关卡", "关数"]) {
         return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
@@ -64,6 +89,7 @@ fn collection_cap(mode: Mode, time: i32) -> i32 {
     match mode {
         Mode::Tap => available * 13 / 10,
         Mode::Collect => available * 3 / 4,
+        Mode::Chop => time.clamp(10, 120).min(50),
         _ => 50,
     }
 }
@@ -85,6 +111,15 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     }
     if c.mode.is_platform() {
         return platform::validate(c);
+    }
+    if c.mode == Mode::Chop {
+        let cap = collection_cap(c.mode, c.time);
+        if !(1..=cap).contains(&c.target) {
+            return Err(format!(
+                "当前时限请设置为命中 1 到 {cap} 刀，或增加游戏时间。"
+            ));
+        }
+        return Ok(());
     }
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());

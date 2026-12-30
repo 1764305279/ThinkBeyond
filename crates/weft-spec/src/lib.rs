@@ -21,7 +21,8 @@ wire_enum!(Mode {
     Tap,
     Jump,
     Traps,
-    Duo
+    Duo,
+    Chop
 });
 impl Mode {
     /// Platform games share the seven-field format. Their target is a stage count.
