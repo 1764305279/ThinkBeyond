@@ -30,7 +30,7 @@ async function buildArchive() {
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/tauri.conf.json',
-    'desktop/src-tauri/capabilities/default.json', 'desktop/src-tauri/icons/icon.ico',
+    'desktop/src-tauri/capabilities/default.json',
     'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'

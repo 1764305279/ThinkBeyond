@@ -58,9 +58,11 @@ node work/build.cjs
 | `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
 | `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |
 
-本地核心验证不需要浏览器。
+本地核心验证不需要浏览器。在新工作树或刚解压的源码目录中，先安装依赖并准备桌面资源。Windows 上 Tauri 编译时需要由品牌 SVG 生成的图标，该图标不随源码分发。
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm run desktop:prepare
 cargo fmt --all --check
 cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo clippy -p weft-wasm --locked --target wasm32-unknown-unknown -- -D warnings
@@ -78,7 +80,7 @@ pnpm run test:browser
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归与窗口布局。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归与窗口布局。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 
