@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::heist::{Command, Heist};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -17,6 +18,14 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    NewHeist {
+        level: u8,
+    },
+    Heist {
+        id: u32,
+        ticks: u8,
+        command: Option<Command>,
+    },
     Defaults,
     Validate {
         cfg: GameSpec,
@@ -52,6 +61,7 @@ enum Request {
 
 #[derive(Default)]
 pub struct Bridge {
+    heists: BTreeMap<u32, Heist>,
     games: BTreeMap<u32, Game>,
     serial: u32,
 }
@@ -82,6 +92,20 @@ impl Bridge {
 
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::NewHeist { level } => {
+                let game = Heist::new(level).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.heists.insert(self.serial, game);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::Heist { id, ticks, command } => {
+                let game = self.heists.get_mut(&id).ok_or(GAME_MISSING)?;
+                if let Some(cmd) = command {
+                    game.command(cmd);
+                }
+                game.step(ticks);
+                encode(game)
+            }
             Request::Defaults => encode(GameSpec::default()),
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
@@ -115,6 +139,7 @@ impl Bridge {
                 encode(game.snapshot())
             }
             Request::Free { id } => {
+                self.heists.remove(&id);
                 self.games.remove(&id);
                 encode(())
             }

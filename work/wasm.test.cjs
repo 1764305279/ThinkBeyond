@@ -12,6 +12,21 @@ const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
+test('heist uses independent handles, remote bells and fixed 60 Hz steps', () => {
+  assert.throws(() => weft.newHeist(7))
+  const a = weft.newHeist(1), b = weft.newHeist(1)
+  const bell = {type:'use', index:a.step().spots.findIndex(s => s.kind === 'bell')}
+  assert.equal(a.step(1, bell).event, 'bell')
+  assert.equal(b.step().event, '')
+  b.step(0, bell)
+  assert.deepEqual(a.step(39), b.step(40))
+  assert.throws(() => b.step(256))
+  a.free()
+  assert.throws(() => a.step())
+  assert.equal(b.step().tick, 40)
+  b.free()
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

@@ -17,6 +17,13 @@ function createWeft(base64) {
     return reply
   }
   return Object.freeze({
+    newHeist(level) {
+      const {id} = checked({op: 'newHeist', level})
+      return {
+        step: (ticks = 0, command = null) => checked({op: 'heist', id, ticks, command}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
