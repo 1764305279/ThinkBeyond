@@ -1,5 +1,6 @@
 // Deterministic local two-dimensional play surface. All coordinates use a 960 × 540 design grid.
 const palettes={
+ bullseye:['#193661','#29c9ee','#f9ffff','#ff963d'],
  star:['#753f21','#ffb126','#fff596','#fff'],
  gem:['#40288d','#9763f8','#73eaff','#fff'],
  mail:['#3c345b','#ff6969','#fff3d7','#fff'],
@@ -9,6 +10,7 @@ const palettes={
  sub:['#132344','#ef8033','#ffcf5b','#9df6ff']
 }
 const pixels={
+ bullseye:['....11111....','..113333311..','.13322222331.','.13223332231.','1322344432231','1323444443231','1323443443231','1323444443231','1322344432231','.13223332231.','.13322222331.','..113333311..','....11111....'],
  star:['.....1.....','....131....','....131....','.111333111.','13333333221','.133333321.','..1333321..','..1322321..','.132111221.','.121...121.','.1.......1.'],
  gem:['..111111..','.14333221.','1434433221','1333333331','.12333321.','..123321..','...1231...','....11....'],
  mail:['1111111111111','1433333333341','1342233322431','1334422244331','1333222223331','1333322233331','1444333333441','1333333333331','1111111111111'],
@@ -27,8 +29,9 @@ function badgeArt(c){
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
+ const arenaClass=isScene(c)?' sceneArena':isShooting(c)?' shootingArena':''
  return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
- <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
+ <div class="arena${arenaClass}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
   <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
@@ -243,10 +246,11 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function finish(){
   const {time:t,hp,count}=state,won=state.outcome==='won'
+  const action=scene?'完成':isShooting(c)?'击中':tap?'点亮':'收集'
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${action} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
  function frame(now){

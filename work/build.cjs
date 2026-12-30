@@ -20,7 +20,7 @@ function compile() {
 
 function build(wasm) {
   const art = {}
-  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea']) {
+  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'hellas', 'modern', 'palace', 'ink', 'orbit', 'egypt', 'aurora', 'gothic']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
     art[k] = 'data:image/webp;base64,' + image.toString('base64')
   }

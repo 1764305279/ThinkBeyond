@@ -13,7 +13,15 @@ wire_enum!(Theme {
     Sky,
     Neon,
     Wood,
-    Sea
+    Sea,
+    Hellas,
+    Modern,
+    Palace,
+    Ink,
+    Orbit,
+    Egypt,
+    Aurora,
+    Gothic
 });
 wire_enum!(Mode {
     Collect,
@@ -24,7 +32,8 @@ wire_enum!(Item {
     Star,
     Gem,
     Light,
-    Mail
+    Mail,
+    Bullseye
 });
 
 // A separate wire type keeps legacy saves strict and byte-for-byte compatible.

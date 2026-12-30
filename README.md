@@ -56,7 +56,7 @@ rustup target add wasm32-unknown-unknown
 node work/build.cjs
 ```
 
-脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本和五张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。核心构建仅使用 Node.js 内置模块。
+脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本、首页图和十二张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。核心构建仅使用 Node.js 内置模块。
 
 ## 代码与测试
 

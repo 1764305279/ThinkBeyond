@@ -76,6 +76,21 @@ fn contains(q: &str, words: &[&str]) -> bool {
 }
 
 fn theme(q: &str) -> Option<Theme> {
+    for (name, theme) in [
+        ("古希腊", Theme::Hellas),
+        ("后现代", Theme::Modern),
+        ("宫廷", Theme::Palace),
+        ("水墨", Theme::Ink),
+        ("深空", Theme::Orbit),
+        ("古埃及", Theme::Egypt),
+        ("极光", Theme::Aurora),
+        ("哥特", Theme::Gothic),
+        ("云海", Theme::Sky),
+    ] {
+        if q.contains(name) {
+            return Some(theme);
+        }
+    }
     if contains(
         q,
         &[
@@ -83,14 +98,12 @@ fn theme(q: &str) -> Option<Theme> {
         ],
     ) {
         Some(Theme::Neon)
-    } else if !q.contains("云海")
-        && contains(
-            q,
-            &[
-                "海底", "深海", "水下", "海洋", "潜水", "鲸", "大海", "海中", "ocean",
-            ],
-        )
-    {
+    } else if contains(
+        q,
+        &[
+            "海底", "深海", "水下", "海洋", "潜水", "鲸", "大海", "海中", "ocean",
+        ],
+    ) {
         Some(Theme::Sea)
     } else if contains(
         q,
@@ -105,7 +118,9 @@ fn theme(q: &str) -> Option<Theme> {
 }
 
 fn item(q: &str) -> Option<Item> {
-    if contains(q, &["萤火", "萤光"]) {
+    if contains(q, &["标靶", "靶心", "打靶"]) {
+        Some(Item::Bullseye)
+    } else if contains(q, &["萤火", "萤光"]) {
         Some(Item::Light)
     } else if contains(q, &["钻石", "宝石", "水晶"]) {
         Some(Item::Gem)
@@ -119,7 +134,12 @@ fn item(q: &str) -> Option<Item> {
 }
 
 fn mode(q: &str) -> Option<Mode> {
-    if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
+    if contains(
+        q,
+        &[
+            "点选", "点击", "点亮", "点按", "点中", "寻宝", "打靶", "射中", "击中", "tap",
+        ],
+    ) {
         Some(Mode::Tap)
     } else if contains(
         q,

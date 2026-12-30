@@ -47,7 +47,7 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
-  addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic)\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/scene-editor.test.cjs')

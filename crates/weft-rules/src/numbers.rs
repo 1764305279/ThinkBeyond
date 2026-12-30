@@ -102,7 +102,7 @@ pub(super) fn apply(q: &str, next: &mut GameSpec) -> Result<bool, String> {
         } else if !rest.starts_with(['秒', '条', '分'])
             && labelled(
                 before,
-                &["收集", "数量", "目标", "点击"],
+                &["收集", "数量", "目标", "点击", "点中", "射中", "击中"],
                 &["改为", "改成", "设为", "变成", "为"],
             )
         {

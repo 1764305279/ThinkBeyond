@@ -14,6 +14,21 @@ const weft = new Function(bridge + '\nreturn weft')()
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
 const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
 
+test('new backgrounds and aiming targets work with both embedded scene and legacy protocols',()=>{
+  const base=weft.defaults()
+  const {cfg}=weft.decode('古希腊，30 秒内点击 8 个标靶',base)
+  assert.deepEqual(cfg,{...base,theme:'hellas',item:'bullseye',mode:'tap',target:8,time:30})
+  const session=weft.newGame(cfg,7)
+  try {
+    const target=session.snapshot().objects.find(o=>!o.bad)
+    assert.equal(session.tap(target.x,target.y).count,1)
+  } finally {session.free()}
+  const room=parseScene('古代宫廷密室，集齐三把钥匙开门',base).cfg
+  assert.equal(room.theme,'palace')
+  const edited=parseScene('换成水墨江湖风格',room).cfg
+  assert.deepEqual(edited,{...room,theme:'ink'})
+})
+
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{
   let replay
   for (const hz of [5,10,15,30,60,90,120,144]) {

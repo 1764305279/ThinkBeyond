@@ -53,8 +53,8 @@ function parseScene(text,base,forced){
   time=u===undefined?Number(raw):(t?sceneNumber(t):1)*10+(u?sceneNumber(u):0)
   q=q.replace(times[0][0],'')
  }
- const location=q.match(/(?:把场景|将场景|场景|主题|背景)?(?:换成|改成|改为|设为|在)?(森林|深海|云海|霓虹城市|霓虹)(?:中|里)?/)
- const theme=location&&({森林:'wood',深海:'sea',云海:'sky',霓虹城市:'neon',霓虹:'neon'})[location[1]]
+ const location=q.match(/(?:把场景|将场景|场景|主题|背景)?(?:换成|改成|改为|设为|在)?(森林|深海|云海|霓虹城市|霓虹|赛博朋克|古希腊|后现代|古代宫廷|水墨江湖|深空科幻|古埃及|极光雪境|哥特古堡)(?:风格)?(?:中|里)?/)
+ const theme=location&&weft.decode(location[1],weft.defaults()).cfg?.theme
  if(location)q=q.replace(location[0],'')
  let cfg
  if(isScene(base)){
