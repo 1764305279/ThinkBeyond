@@ -1,3 +1,4 @@
+const seeds=[...arcadeSeeds,...featuredSeeds]
 const gift=JSON.parse($('#gift').textContent)
 const dbkey='weftarc.ui.2'+(gift?'.guest.'+gift.id:'')
 const me=gift?'访客小梭':'星野'
@@ -27,8 +28,8 @@ const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
 function card(r,draft=false){
  let c=draft?newest(r):r.cfg,rel=draft?current(r):r
  const badge=draft?(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿'):r.allow?'可二创':'仅游玩'
- return `<button class="card" data-a="${draft?'open':'play'}" data-id="${r.id}">
- <span class="poster" style="background-image:url(${art[c.theme]})">
+ return `<button class="card${arcadeInfo[c.mode]?' classicMark':''}" data-a="${draft?'open':'play'}" data-id="${r.id}">
+ <span class="poster" style="background-image:url(${posterFor(c)})">
  ${badgeArt(c)}<span class="stamp">${icon(draft?'folder':r.allow?'branch':'lock',13)}${badge}</span>
  ${draft?'':`<span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
  <span class="playDot">${icon(draft?'pen':'play',22)}</span></span>
@@ -46,16 +47,24 @@ function home(){
  <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
  <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
- <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(seeds)}</section>${minor()}`
+ <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
+ <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(featuredSeeds)}</section>${minor()}`
 }
 function results(){
- const arr=showList().filter(r=>(filter==='all'||filter===r.cfg.mode||filter==='remix'&&r.allow||filter==='branch'&&r.line.length)&&(r.title+r.author+r.intro+themes[r.cfg.theme]).toLowerCase().includes(search.trim().toLowerCase()))
+ const query=search.trim().toLowerCase()
+ const arr=showList().filter(r=>{
+   const {mode,theme}=r.cfg,classic=arcadeInfo[mode]
+   const matches=filter==='all'||filter===mode||(filter==='classic'&&classic)||
+     (filter==='remix'&&r.allow)||(filter==='branch'&&r.line.length)
+   const fields=[r.title,r.author,r.intro,themes[theme],modes[mode],classic?.keywords]
+   return matches&&fields.join(' ').toLowerCase().includes(query)
+ })
  return arr.length?cards(arr):blank('暂时没有匹配的作品','换个关键词，或查看全部作品。','clear','查看全部')
 }
 function blank(t,s,a,l){return `<div class="blank">${icon('folder',38)}<h3>${t}</h3><p>${s}</p>${btn(a,l,'btn primary')}</div>`}
 function discover(){
- return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>发现游戏</h1><label class="finder">${icon('search',17)}<input type="search" value="${esc(search)}" id="search" aria-label="搜索游戏或作者" placeholder="搜索游戏或作者"></label></div>
- <div class="filters">${Object.entries({all:'全部',remix:'可二创',...modes,branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
+ return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>发现游戏</h1><label class="finder">${icon('search',17)}<input type="search" value="${esc(search)}" id="search" aria-label="搜游戏、玩法或作者" placeholder="搜游戏、玩法或作者"></label></div>
+ <div class="filters">${Object.entries({all:'全部',classic:'经典街机',remix:'可二创',...modes,branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
  <div id="results">${results()}</div></main>${minor()}`
 }
 function mine(){
@@ -83,20 +92,21 @@ function player(){
  ${r.allow?btn('remix',icon('branch')+'二创这个版本','btn primary wide',r.id):`<div class="locked">${icon('lock',16)}作者设置为仅游玩</div>`}
  ${r.allow?'<small class="footnote">保留原作署名，在独立副本中修改</small>':''}
  ${db.releases.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+'导出游玩页','btn',r.id)}${btn('open','编辑草稿','btn',r.pid)}</div>`:''}
+ ${arcadeSeeds.includes(r)?btn('export',icon('download',16)+'导出游玩页','btn wide',r.id):''}
  ${lineage(r)}</aside></div>
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }
 function params(c){
- const select=(key,opts)=>`<label>${labels[key]}<select name="${key}" ${key==='item'&&c.mode==='avoid'?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${key==='target'&&c.mode==='avoid'?'disabled':''}></label>`
+ const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${key==='item'&&!usesItem(c.mode)?'disabled':''}>${options(opts,c[key])}</select></label>`
+ const num=(key,min,max)=>`<label><span data-label="${key}">${key==='target'?targetLabel(c.mode):labels[key]}</span>${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${key==='target'&&c.mode==='avoid'?'disabled':''}></label>`
  return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',modes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,50)}${select('item',items)}</div>
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
 }
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}思无界助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
- const arr=[0,1,2,3,4].filter(i=>!examples[i].includes(themes[newest(p).theme])).slice(0,2)
+ const arr=arcadeInfo[newest(p).mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themes[newest(p).theme])).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
- <div class="chatBox"><div class="suggest">${arr.map(i=>btn('suggest',examples[i],'chip',String(i))).join('')}</div>
+ <div class="chatBox"><div class="suggest">${arr.map((t,i)=>btn('suggest',t,'chip',String(i))).join('')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${btn('help',icon('help',14)+'本地规则演示','hint')}<div class="push"></div>${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }

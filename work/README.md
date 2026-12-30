@@ -13,6 +13,14 @@ rustup target add wasm32-unknown-unknown
 node work/build.cjs
 ```
 
+## 试玩经典街机
+
+在首页打开《青芽巡游》《霓光碎阵》《潮汐图鉴》或《云田鼹鼠》，也可在「发现游戏」里搜「贪吃蛇」「弹球」「翻牌」「打地鼠」。在详情页选择「开始游戏」，按空格或点暂停按钮可暂停和继续。四款游戏均可直接导出游玩页。
+
+以《潮汐图鉴》为例，点「二创这个版本」，输入「目标改为 4 对」。在参数调节里切换速度可改变开局记牌时间。发布并允许二创后，导出 HTML，换一个浏览器离线打开，再改为 2 对。原作仍为 6 对，中间版本仍为 4 对，最终作品保留两级来源。
+
+使用 `pnpm run covers` 可从现有四张游戏场景和 `src/arcade-art.js` 的绘制代码重新制作四张 960 × 540 WebP 封面。需要安装项目开发依赖和可用的 Chromium 浏览器。常规构建直接读取封面。执行 `pnpm test` 后运行 `node work/arcade.test.cjs` 可单独复验四款游戏，导出的游玩文件放在 `outputs/classics/`。
+
 ## 走一遍完整演示
 
 1. 在首页输入“驾驶纸飞机飞过云海，45 秒内收集 10 颗星星，给我 3 条命”，点击“开始创作”。
@@ -38,7 +46,9 @@ node work/build.cjs
 | crates/weft-wasm、work/src/bridge.js | Rust 与浏览器的同步接口 |
 | work/src/core.js、game.js | 虚构样例、Canvas 绘制、键盘与触摸输入 |
 | work/src/app.js、actions.js | 页面、交互、版本与发布快照、独立游玩页导出 |
-| work/art/ | hero、sky、neon、wood、sea 共五张 WebP 场景及打包时生成的品牌矢量文件 |
+| work/art/ | 五张 WebP 场景、四张 classic-*.webp 街机封面及打包时生成的品牌矢量文件 |
+| work/src/arcade.js、arcade-art.js、work/covers.cjs | 游戏库条目、角色和道具绘制、可重建的原创封面 |
+| work/arcade.test.cjs | 离线游戏库、触控、键盘、直接导出、通关和二创验证 |
 | work/src/prompts.md | 使用内置 image_gen 生成原创场景的完整提示词 |
 | work/review.html | 生成后的 22 页原始产品评审稿，保留其同级资源文件夹。当前实现架构以根目录说明为准 |
 | work/src/paper.css、四个 .cjs 章节 | 评审稿版式与文案源文件 |

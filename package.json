@@ -4,8 +4,9 @@
   "version": "0.1.0",
   "scripts": {
     "build": "node work/build.cjs",
+    "covers": "node work/covers.cjs",
     "test": "cargo test --workspace --locked && node work/build.cjs && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs",
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node work/arcade.test.cjs",
     "package": "node work/package.cjs"
   },
   "devDependencies": {

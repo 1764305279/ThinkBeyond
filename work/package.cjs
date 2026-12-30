@@ -30,7 +30,7 @@ async function buildArchive() {
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
     'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/wasm.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
@@ -40,7 +40,7 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
-  addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole))\.webp$/)
   const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
   zip.file('work/art/ThinkBeyond.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/

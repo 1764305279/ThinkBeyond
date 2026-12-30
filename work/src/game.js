@@ -23,13 +23,15 @@ function sprite(k){
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
 function badgeArt(c){
+ if(arcadeInfo[c.mode])return ''
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
- return `<div class="board" id="board" style="background-image:url(${art[c.theme]})">
+ const classic=arcadeInfo[c.mode]
+ return `<div class="board${classic?' arcade':''}" id="board" style="background-image:url(${art[c.theme]})${classic?';--cover:url('+posterFor(c)+')':''}">
  <canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas>
  <div class="hud">
- <div class="leftHud"><span class="score">${sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">${c.mode==='avoid'?'0':'0 / '+c.target}</b></span>
+ <div class="leftHud"><span class="score">${classic&&c.mode!=='snake'?icon('game',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">${c.mode==='avoid'?'0':'0 / '+c.target}</b></span>
  <span class="health">${icon('heart',17)}<b id="life">${c.lives}</b></span></div>
  <div class="time">${icon('clock',16)}<b id="time">${c.time}s</b></div>
  <button class="pause" data-a="pause" title="暂停或继续" aria-label="暂停或继续">${icon('pause',18)}</button>
@@ -40,10 +42,10 @@ function board(c,studio=false){
 let game=null
 function mountGame(c,onStart){
  const canvas=$('#surface'),x=canvas.getContext('2d')
- const tap=c.mode==='tap',avoid=c.mode==='avoid'
+ const tap=['tap','memory','mole','snake'].includes(c.mode),avoid=c.mode==='avoid'
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
- const keys=new Set()
+ const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,touch=null
  let particles=[],shake=0
  // The cover is decorative. Starting a game replaces it with a Rust snapshot.
@@ -55,7 +57,7 @@ function mountGame(c,onStart){
   time:0,inv:0
  }
  function clearInput(){
-  keys.clear();touch=null
+  keys.clear();pressed.clear();touch=null
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -81,7 +83,8 @@ function mountGame(c,onStart){
   x.clearRect(0,0,960,540);x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
-  if(!tap){
+  if(state.arcade)drawArcade(x,state.arcade,c,drawSprite)
+  else if(!tap){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
@@ -93,7 +96,9 @@ function mountGame(c,onStart){
  function refresh(){
   const {time:t,count,hp}=state
   $('#score').textContent=avoid?Math.floor(t)+'s':`${count} / ${c.target}`
-  $('#life').textContent=hp;$('#time').textContent=Math.max(0,Math.ceil(c.time-t))+'s'
+  $('#life').textContent=hp
+  const preview=state.arcade?.preview
+  $('#time').textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'
  }
  function present(snapshot,dt=0){
   state=snapshot
@@ -112,15 +117,16 @@ function mountGame(c,onStart){
  function finish(){
    const {time:t,hp,count}=state,won=state.outcome==='won'
    status='over';release()
-   $('#curtain').className='curtain dark';$('#curtain').innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${tap?'点亮':'收集'} ${count} / ${c.target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div><button class="btn white" data-a="run">${icon('reset')}再玩一次</button>`
+   $('#curtain').className='curtain dark';$('#curtain').innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${actionVerb(c.mode)} ${count} / ${c.target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div><button class="btn white" data-a="run">${icon('reset')}再玩一次</button>`
  }
- const held=(a,b)=>keys.has(a)||keys.has(b)
+ const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
   if(status!=='run')return
   const dt=Math.max(0,Math.min((now-prev)/1000,.06))
   prev=now
   const dx=held('ArrowRight','d')-held('ArrowLeft','a')
   const dy=held('ArrowDown','s')-held('ArrowUp','w')
+  pressed.clear()
   present(session.step(dt,dx,dy,touch),dt)
   if(status==='run')raf=requestAnimationFrame(frame)
  }
@@ -158,20 +164,23 @@ function mountGame(c,onStart){
     const {x,y}=point(e)
     present(session.tap(x,y))
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e)}
+   else{
+    canvas.setPointerCapture(e.pointerId);touch=point(e)
+    if(c.mode==='bricks')present(session.tap(touch.x,touch.y))
+   }
  }
  canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
  canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
  const down=e=>{
    if(e.target.matches('input,textarea,select,button')||$('#dialog').open)return
    if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){e.preventDefault();if(!e.repeat)pause();return}
-   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();keys.add(e.key);touch=null}
+   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();keys.add(e.key);if(c.mode==='snake'||c.mode==='bricks')pressed.add(e.key);touch=null}
  }
  const up=e=>keys.delete(e.key)
  const blur=()=>{if(status==='run')pause()}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
  document.addEventListener('visibilitychange',blur)
- paint()
+ if(!arcadeInfo[c.mode])paint()
  game={start,pause,blur,
   restart(){
    if(status==='destroyed')return
