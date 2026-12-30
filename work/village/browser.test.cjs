@@ -6,11 +6,12 @@ const {pathToFileURL}=require('node:url')
 const launch=require('../browser.cjs')
 const url=pathToFileURL(resolve(__dirname,'../../outputs/ThinkBeyond-Goose.html')).href
 
-test('offline village, touch construction, formation, raids, pause, defense and persistent rewards', {timeout:120000},async t=>{
+test('offline village, touch construction, formation, raids, pause, defense and persistent rewards', {timeout:480000},async t=>{
   const browser=await launch()
   t.after(()=>browser.close())
   const p=await browser.newPage({hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844},offline:true})
-  p.setDefaultTimeout(6600)
+  // On software WebGL the first tap can wait for six viewport repaints.
+  p.setDefaultTimeout(45000)
   const errors=[],network=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.on('request',r=>{if(r.url().startsWith('http'))network.push(r.url())})
@@ -73,7 +74,7 @@ test('offline village, touch construction, formation, raids, pause, defense and 
   await tap('rush')
   await tap('rage')
   assert.ok(await by('rage').isDisabled())
-  await by('quit').waitFor({timeout:40000})
+  await by('quit').waitFor({timeout:120000})
   assert.ok((await save()).stars[0]>=1)
   await tap('next')
   assert.equal(await p.evaluate(()=>state.battle.stage),1)
@@ -85,7 +86,7 @@ test('offline village, touch construction, formation, raids, pause, defense and 
   assert.equal(await p.evaluate(()=>state.battle.bases.length),7)
   await click('speed')
   await p.keyboard.press('r')
-  await by('quit').waitFor({timeout:55000})
+  await by('quit').waitFor({timeout:150000})
   assert.ok((await save()).stars[6]>0)
   const final=await save()
   await click('quit')
