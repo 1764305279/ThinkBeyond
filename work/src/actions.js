@@ -17,12 +17,12 @@ function modal(title,body,cls=''){
  if(!d.open)d.showModal()
 }
 function help(){
- modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
+ modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>挖土引水</h3><p>选择本地规则，试试「小水獭泡温泉」。拖动挖开泥土，引水绕过岩石。共有三关，起始关、每关限时和目标水量都能在参数调节里修改。</p><h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中目标、操作角色移动或挖开泥土。发布到本机发现页后，可导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null,receipt=''){
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
- const title=r?(r.title.slice(0,16)+' · 新篇'):isScene(c)?(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):names[c.theme]
+ const title=r?(r.title.slice(0,16)+' · 新篇'):isWater(c)?waterTitle:isScene(c)?(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):names[c.theme]
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui)
  if(receipt)p.versions[0].receipt=receipt
@@ -47,14 +47,14 @@ function applyPrompt(create){
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${art[r.cfg.theme]})"></div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
- <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isScene(r.cfg)?'限时 60 秒，目标改为 1 个':'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
- <div class="suggest">${chips(isScene(r.cfg)?sceneEdits:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫'],'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
+ <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isWater(r.cfg)?'目标改为 20 滴':isScene(r.cfg)?'限时 60 秒，目标改为 1 个':'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
+ <div class="suggest">${chips(isWater(r.cfg)?waterEdits:isScene(r.cfg)?sceneEdits:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫'],'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
-  return modal('先试玩当前版本',`<p>发布前请先${isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
+  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${art[c.theme]})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
@@ -99,6 +99,7 @@ const actions={
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
+ waterHint(){$('#idea').value=waterIdea;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  sceneHint(i){$('#idea').value=sceneExamples[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  sceneEdit(){
   const p=project(),revision=p.versions[0]
@@ -113,7 +114,7 @@ const actions={
  random(){actions.inspire(dice++%4)},create(){applyPrompt(true)},send(){applyPrompt(false)},
  play(id){go('player',id)},open(id){go('studio',id)},remix(id){remix(lookup(id))},
  forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#err').textContent=''},
- run(){game.start()},pause(){game.pause()},restart(){game.restart()},
+ run(){game.start()},pause(){game.pause()},restart(){game.restart()},retry(){game.restart()},
  full(){game.expand()},exitGame(){game.exit()},settings(){game.settings()},
  design(){if(tab!=='design'){tab='design';render(false)}},
  resetDesign(){
@@ -123,7 +124,7 @@ const actions={
  previewIntro(){game.previewIntro()},
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
  chat(){if(tab!=='chat'){tab='chat';render(false)}},params(){if(tab!=='params'){tab='params';render(false)}},
- suggest(id){$('#say').value=(isScene(newest(project()))?sceneEdits:examples)[id];$('#say').focus();$('#err').textContent=''},
+ suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent=''},
  history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui))},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
@@ -168,7 +169,7 @@ document.addEventListener('submit',e=>{
  }
  if(f.id==='params'){
    const c={...newest(project())}
-   for(const [k,v] of o)c[k]=typeof defaults[k]==='number'?+v:v
+   for(const [k,v] of o)c[k]=typeof c[k]==='number'?+v:v
    const problem=validate(c)
    if(problem)return error(problem)
    change('手动调整游戏参数',c)

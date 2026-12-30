@@ -28,6 +28,17 @@
  bottom:auto
 }
 #playWindow .sceneArena{--control-size:44px}
+.waterArena{
+ --unit:min(100cqw / 960,(100cqh - var(--top-bar) - var(--bottom-bar) - 6px) / 540);
+ top:clamp(var(--top-bar) + 6px,50cqh - 270 * var(--unit),100cqh - var(--bottom-bar) - 540 * var(--unit))
+}
+.waterArena+.hud .score svg{color:#65e9ff;fill:#119de5}
+.waterArena+.hud #level{color:var(--ink)}
+@container (max-width:480px){
+ .board .gameControls [data-a=retry]{display:none}
+ .waterArena+.hud .score svg{display:none}
+ .waterArena+.hud>*{padding:0 4px}
+}
 .board[data-dock^=b] .sceneArena{
  --top-bar:calc(max(env(safe-area-inset-top),var(--edge)) + var(--hud-size));
  --bottom-bar:calc(max(env(safe-area-inset-bottom),var(--edge)) + var(--control-size))
@@ -56,6 +67,7 @@
 .curtain>*{pointer-events:auto}
 .curtain.intro{background:linear-gradient(#080d2238,#080d226b 45%,#060a1b91),radial-gradient(ellipse at center,#0c102966,transparent 68%);text-shadow:0 2px 16px #02062590,0 1px 3px #040c1c80}
 .curtain.dark{background:#060d26a8;backdrop-filter:blur(8px)}
+.curtain.waterResult{background:linear-gradient(transparent,#061322aa 35%,#061322b5 62%,transparent 88%);backdrop-filter:none;text-shadow:0 2px 8px #102334}
 .introText{max-width:100%}
 .gameMode{display:inline-flex;align-items:center;gap:8px;border-radius:var(--chip);border:1px solid #ffffff27;background:var(--shade);backdrop-filter:var(--frost);color:var(--ink);font-size:clamp(12px,1.45cqw,16px);letter-spacing:.06em;padding:6px 14px;margin-bottom:1.6cqh}
 .intro h2,.gameLoading b{font-size:clamp(22px,min(7.4cqw,11cqh),84px);font-weight:800;line-height:1.22;text-wrap:balance;overflow-wrap:anywhere;letter-spacing:.04em}

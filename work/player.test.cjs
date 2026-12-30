@@ -31,14 +31,138 @@ async function player(t, options={}, file=url, browser=null) {
   return p
 }
 
+const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
+const run=async p=>{
+  await click(p,'run')
+  await p.waitForSelector('#board[data-state=run]')
+}
+async function publish(p,allow,name){
+  await click(p,'publish')
+  await p.setChecked('#publishForm [name=allow]',allow)
+  await p.check('#publishForm [name=confirm]')
+  await p.click('#publishForm [type=submit]')
+  const [dl]=await Promise.all([p.waitForEvent('download'),click(p,'export')])
+  const file=resolve('work/shots',name+'.html')
+  await dl.saveAs(file)
+  const snapshot=JSON.parse(readFileSync(file,'utf8').match(/<script[^>]*id="gift"[^>]*>(.*?)<\/script>/s)[1])
+  assert.equal('versions' in snapshot,false)
+  assert.equal('q' in snapshot,false)
+  return pathToFileURL(file).href
+}
+
+async function digChannel(p,points){
+  const box=await p.locator('#surface').boundingBox()
+  const [start,...path]=points.map(([x,y])=>({x:box.x+x*box.width/960,y:box.y+y*box.height/540}))
+  if(await p.evaluate(()=>navigator.maxTouchPoints>0)){
+    // Playwright's touchscreen.tap cannot exercise pointer capture across a drag.
+    const client=await p.context().newCDPSession(p)
+    const touch=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints})
+    try{
+      await touch('touchStart',[start])
+      for(const point of path)await touch('touchMove',[point])
+      await touch('touchEnd',[])
+    }finally{await client.detach()}
+  }else{
+    await p.mouse.move(start.x,start.y)
+    await p.mouse.down()
+    for(const point of path)await p.mouse.move(point.x,point.y)
+    await p.mouse.up()
+  }
+}
+
+const firstChannel=[[264,100],[660,420]]
+const secondChannel=[[720,108],[642,296],[276,360],[276,420]]
+
+test('water puzzle plays from the home card, pauses, retries the current level and clears both springs',async t=>{
+  const p=await player(t,{reducedMotion:'reduce'})
+  await p.click('[data-a=play][data-id=spring]')
+  await p.waitForSelector('#playWindow [data-a=run]')
+  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await run(p)
+  await digChannel(p,firstChannel)
+  await click(p,'pause')
+  await p.clock.runFor(5000)
+  assert.equal(await p.innerText('#time'),'60s')
+  assert.equal(await p.innerText('#score'),'0 / 30')
+  await run(p)
+  await p.clock.runFor(5000)
+  assert.match(await p.innerText('.result'),/第 1 关完成/)
+  await run(p)
+  await digChannel(p,secondChannel)
+  await p.clock.runFor(3100)
+  assert.ok(parseInt(await p.innerText('#score'),10)>0)
+  await click(p,'retry')
+  assert.equal(await p.innerText('#level'),'第 2 关')
+  assert.equal(await p.innerText('#time'),'60s')
+  await p.clock.runFor(7000)
+  assert.equal(await p.innerText('#score'),'0 / 30')
+  await digChannel(p,secondChannel)
+  await p.clock.runFor(7000)
+  assert.match(await p.innerText('.result'),/第 2 关完成/)
+  await run(p)
+  for(const x of [192,768]){
+    await digChannel(p,[[x,84],[x,308],[480,360],[480,426]])
+    await p.clock.runFor(5000)
+  }
+  assert.match(await p.innerText('.result'),/小水獭泡上温泉/)
+  assert.equal(await p.innerText('#score'),'30 / 30')
+  await run(p)
+  assert.equal(await p.innerText('#level'),'第 1 关')
+  assert.equal(await p.innerText('#score'),'0 / 30')
+})
+
+test('water puzzle requires digging to publish and keeps the original rules and credits after an offline touch remix',async t=>{
+  const author=await player(t,{reducedMotion:'reduce'})
+  const browser=author.context().browser()
+  await author.fill('#idea','小水獭泡温泉，每关 45 秒')
+  await click(author,'create')
+  await click(author,'params')
+  await author.fill('#params [name=target]','24')
+  await author.click('#params [type=submit]')
+  await run(author)
+  await digChannel(author,[[600,209],[680,209]]) // Solid rock.
+  await click(author,'exitGame')
+  await click(author,'publish')
+  await author.waitForSelector('[data-a=tryRevision]')
+  await click(author,'tryRevision')
+  await digChannel(author,firstChannel)
+  await click(author,'exitGame')
+  const original=await publish(author,true,'water')
+  const mobile={hasTouch:true,viewport:{width:844,height:390},reducedMotion:'reduce'}
+  const guest=await player(t,mobile,original,browser)
+  const source=await guest.evaluate(()=>gift)
+  assert.equal(source.cfg.time,45)
+  assert.equal(source.cfg.target,24)
+  await run(guest)
+  await digChannel(guest,firstChannel)
+  await guest.waitForSelector('#board[data-state=cleared]',{timeout:8000})
+  assert.equal(await guest.innerText('#score'),'24 / 24')
+  await click(guest,'exitGame')
+  await click(guest,'remix')
+  await guest.fill('#forkidea','从第 2 关开始，目标改为 20 滴')
+  await guest.click('#fork [type=submit]')
+  await run(guest)
+  await digChannel(guest,secondChannel)
+  await click(guest,'exitGame')
+  const child=await publish(guest,false,'water-child')
+  const first=await player(t,mobile,original,browser)
+  const second=await player(t,mobile,child,browser)
+  assert.deepEqual(await first.evaluate(()=>gift),source)
+  const copy=await second.evaluate(()=>gift)
+  assert.deepEqual(copy.cfg,{...source.cfg,level:2,target:20})
+  assert.deepEqual(copy.line,[{id:source.id,title:source.title,v:source.v,author:source.author}])
+  assert.notEqual(copy.author,source.author)
+  await run(second)
+  assert.equal(await second.innerText('#level'),'第 2 关')
+  await digChannel(second,secondChannel)
+  await second.waitForSelector('#board[data-state=cleared]',{timeout:8000})
+  assert.equal(await second.innerText('#score'),'20 / 20')
+})
+
 test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
   const author=await player(t)
   const browser=author.context().browser()
-  const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
-  const run=async p=>{
-    await click(p,'run')
-    await p.waitForSelector('#board[data-state=run]')
-  }
   async function solve(p,cfg,touch=false){
     const goal=cfg.rules.find(r=>r.event==='count')
     const exit=cfg.entities.find(e=>e.id===goal.target)
@@ -53,19 +177,6 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
     await tap(exit)
     assert.match(await p.innerText('.result'),/挑战成功/)
     await click(p,'exitGame')
-  }
-  async function publish(p,allow,name){
-    await click(p,'publish')
-    await p.setChecked('#publishForm [name=allow]',allow)
-    await p.check('#publishForm [name=confirm]')
-    await p.click('#publishForm [type=submit]')
-    const [dl]=await Promise.all([p.waitForEvent('download'),click(p,'export')])
-    const file=resolve('work/shots',name+'.html')
-    await dl.saveAs(file)
-    const snapshot=JSON.parse(readFileSync(file,'utf8').match(/<script[^>]*id="gift"[^>]*>(.*?)<\/script>/s)[1])
-    assert.equal('versions' in snapshot,false)
-    assert.equal('q' in snapshot,false)
-    return pathToFileURL(file).href
   }
   await author.fill('#idea','集齐三把钥匙开门，限时45秒')
   await click(author,'create')
