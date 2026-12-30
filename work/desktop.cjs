@@ -38,11 +38,12 @@ async function prepareIcon() {
 
 async function main() {
   execFileSync(process.platform === 'win32' ? 'node.exe' : 'node', [
-    path.join(__dirname, 'build.cjs'), output
+    path.join(__dirname, 'build.cjs')
   ], {cwd: root, stdio: 'inherit'})
 
   fs.mkdirSync(dist, {recursive: true})
   fs.copyFileSync(output, index)
+  fs.copyFileSync(path.join(root,'outputs','ThinkBeyond-Key.html'), path.join(dist,'key.html'))
   await prepareIcon()
   console.log('Prepared desktop assets', path.relative(root, index))
 }

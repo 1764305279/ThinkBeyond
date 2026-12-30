@@ -1,6 +1,6 @@
 [package]
 name = "thinkbeyond-desktop"
-version = "0.2.0"
+version = "0.3.0"
 edition.workspace = true
 publish = false
 
@@ -12,6 +12,7 @@ tauri = { version = "2.13.1", features = ["wry"] }
 serde.workspace = true
 serde_json.workspace = true
 weft-spec.workspace = true
+weft-engine.workspace = true
 weft-rules.workspace = true
 tempfile = "3"
 

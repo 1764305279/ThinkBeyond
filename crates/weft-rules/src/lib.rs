@@ -1,5 +1,8 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
+mod coverage;
 mod numbers;
+mod platform;
+pub mod spatial;
 mod text;
 
 use weft_spec::{GameSpec, Item, Mode, Theme};
@@ -13,33 +16,96 @@ const UNSUPPORTED: &str =
 /// A template selector can override the mode, but it cannot make an empty
 /// description count as a recognized edit.
 pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSpec, String> {
-    let q = text::normalize(text);
+    let folded = text::fold(text);
+    let q = text::normalize(&folded);
     let mut next = *old;
     let mut recognized = false;
-    if let Some(theme) = theme(&q) {
+    let scene = theme(&q);
+    if let Some(theme) = scene {
         next.theme = theme;
         recognized = true;
     }
-    if let Some(item) = item(&q) {
+    if let Some(item) = items(&q).next() {
         next.item = item;
         recognized = true;
     }
-    let requested = mode(&q);
+    // In a chopping game it is the fish that jumps and dodges. "点击" in a
+    // description of the controls must not turn it into a treasure hunt.
+    let chop = contains(&q, &["剁鱼", "切鱼", "砍鱼", "这鱼会躲", "chop"])
+        || (q.contains('鱼') && contains(&q, &["砧板", "菜刀", "躲刀"]));
+    let platform_mode = platform::intent(&q);
+    let requested = chop.then_some(Mode::Chop).or(platform_mode).or_else(|| {
+        // An edit such as “收集三封信” changes the jump collectible.
+        // Explicit flight and tap requests can still leave platform mode.
+        mode(&q).filter(|m| {
+            if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"]) {
+                return false;
+            }
+            !(old.mode == Mode::Jump
+                && *m == Mode::Collect
+                && !contains(&q, &["飞行", "飞机", "collect"]))
+        })
+    });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
+    coverage::check(&folded, next.mode)?;
+    if next.mode == Mode::Chop {
+        if items(&q).next().is_some()
+            || contains(
+                &q,
+                &[
+                    "双人",
+                    "机关",
+                    "生命",
+                    "条命",
+                    "次机会",
+                    "闯关",
+                    "收集",
+                    "寻宝",
+                ],
+            )
+        {
+            return Err("剁鱼是单人限时挑战，可调整命中刀数、速度和时间。整条要求未应用。".into());
+        }
+    } else if next.mode.is_platform() || platform_mode.is_some() {
+        if arcade_mode(&q).is_some() {
+            return Err("请在横版闯关和街机游戏中选择一种玩法，整条要求未应用。".into());
+        }
+        platform::check(&q, next.mode, platform_mode)?;
+    } else if contains(&q, &["闯关", "关卡", "关数"]) {
+        return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
+    }
+    if next.mode == Mode::Fish && old.mode != Mode::Fish && scene.is_none() {
+        next.theme = Theme::Sea;
+    }
     if let Some(speed) = speed(&q, old.speed) {
         next.speed = speed;
         recognized = true;
     }
-    recognized |= numbers::apply(&q, &mut next);
+    recognized |= numbers::apply(&q, old.mode, &mut next)?;
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&q) {
+    if unsupported(&folded, next.mode) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
     Ok(next)
+}
+
+// This limit is used both to validate explicit goals and to select a playable
+// starting quantity when the previous target measured stages instead.
+fn collection_cap(mode: Mode, time: i32) -> i32 {
+    let available = time.clamp(10, 120) - 3;
+    match mode {
+        Mode::Tap => available * 13 / 10,
+        Mode::Collect => available * 3 / 4,
+        Mode::Memory | Mode::Snake => time / 2,
+        Mode::Mole => time,
+        Mode::Bricks | Mode::Fish => time * 3 / 4,
+        Mode::Chop => time.clamp(10, 120).min(50),
+        _ => 50,
+    }
 }
 
 /// Check the draft before play and publication. Survival has no collection
@@ -54,11 +120,22 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
     }
-    let cap = match c.mode {
-        Mode::Avoid => return Ok(()),
-        Mode::Tap => (c.time - 3) * 13 / 10,
-        Mode::Collect => (c.time - 3) * 3 / 4,
-    };
+    if c.mode == Mode::Avoid {
+        return Ok(());
+    }
+    if c.mode.is_platform() {
+        return platform::validate(c);
+    }
+    if c.mode == Mode::Chop {
+        let cap = collection_cap(c.mode, c.time);
+        if !(1..=cap).contains(&c.target) {
+            return Err(format!(
+                "当前时限请设置为命中 1 到 {cap} 刀，或增加游戏时间。"
+            ));
+        }
+        return Ok(());
+    }
+    let cap = collection_cap(c.mode, c.time);
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
     }
@@ -94,29 +171,60 @@ fn theme(q: &str) -> Option<Theme> {
         &["森林", "树林", "林间", "丛林", "草地", "萤火", "forest"],
     ) {
         Some(Theme::Wood)
-    } else if contains(q, &["云", "天空", "天际", "飞岛", "灯塔", "白天", "sky"]) {
+    } else if contains(q, &["云", "天空", "天际", "飞岛", "白天", "sky"]) {
         Some(Theme::Sky)
     } else {
         None
     }
 }
 
-fn item(q: &str) -> Option<Item> {
-    if contains(q, &["萤火", "萤光"]) {
-        Some(Item::Light)
-    } else if contains(q, &["钻石", "宝石", "水晶"]) {
-        Some(Item::Gem)
-    } else if contains(q, &["信封", "封信", "邮件", "信件"]) {
-        Some(Item::Mail)
-    } else if contains(q, &["星", "star"]) {
-        Some(Item::Star)
+fn items(q: &str) -> impl Iterator<Item = Item> + '_ {
+    [
+        (Item::Light, &["萤火", "萤光"][..]),
+        (Item::Gem, &["钻石", "宝石", "水晶"]),
+        (Item::Mail, &["信封", "封信", "邮件", "信件"]),
+        (Item::Star, &["星", "star"]),
+    ]
+    .into_iter()
+    .filter_map(move |(kind, words)| contains(q, words).then_some(kind))
+}
+
+fn arcade_mode(q: &str) -> Option<Mode> {
+    // Explicit game names take priority over general verbs such as 点击 and 收集.
+    if contains(
+        q,
+        &[
+            "大鱼吃小鱼",
+            "大鱼吞小鱼",
+            "吃小鱼",
+            "吞小鱼",
+            "珊瑚湾",
+            "条小鱼",
+            "条鱼",
+            "fish",
+        ],
+    ) {
+        Some(Mode::Fish)
+    } else if contains(q, &["贪吃蛇", "青芽巡游", "snake"]) {
+        Some(Mode::Snake)
+    } else if contains(q, &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"]) {
+        Some(Mode::Bricks)
+    } else if contains(
+        q,
+        &["翻牌", "翻卡", "记忆配对", "配对游戏", "潮汐图鉴", "memory"],
+    ) {
+        Some(Mode::Memory)
+    } else if contains(q, &["打地鼠", "敲地鼠", "打鼹鼠", "云田鼹鼠", "mole"]) {
+        Some(Mode::Mole)
     } else {
         None
     }
 }
 
 fn mode(q: &str) -> Option<Mode> {
-    if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
+    if let Some(arcade) = arcade_mode(q) {
+        Some(arcade)
+    } else if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
         Some(Mode::Tap)
     } else if contains(
         q,
@@ -167,54 +275,50 @@ fn speed(q: &str, previous: i32) -> Option<i32> {
     }
 }
 
-fn unsupported(q: &str) -> bool {
-    contains(
-        q,
-        &[
-            "多人",
-            "联网",
-            "联机",
-            "3d",
-            "射击",
-            "建造",
-            "跑酷",
-            "回合制",
-            "角色扮演",
-            "益智",
-            "消除",
-            "跳跃",
-            "跳台",
-            "闯关",
-            "太空",
-            "赛车",
-            "对战",
-            "攻击",
-            "打怪",
-            "音效",
-            "配乐",
-            "音乐",
-            "主角换",
-            "换成猫",
-            "小猫",
-            "小狗",
-            "皮肤",
-            "关卡",
-            "boss",
-            "鼠标速度",
-            "无敌",
-            "无限",
-            "不要",
-            "取消",
-            "移除",
-            "禁止",
-            "没有",
-            "去掉",
-            "删掉",
-            "别改",
-        ],
-    ) || q
-        .split_once("保持")
-        .is_some_and(|(_, tail)| tail.contains("不变"))
+fn unsupported(q: &str, mode: Mode) -> bool {
+    (q.contains("益智") && mode != Mode::Memory)
+        || contains(
+            q,
+            &[
+                "多人",
+                "联网",
+                "联机",
+                "3d",
+                "射击",
+                "建造",
+                "跑酷",
+                "回合制",
+                "角色扮演",
+                "消除",
+                "太空",
+                "赛车",
+                "对战",
+                "攻击",
+                "打怪",
+                "音效",
+                "配乐",
+                "音乐",
+                "主角换",
+                "换成猫",
+                "小猫",
+                "小狗",
+                "皮肤",
+                "boss",
+                "鼠标速度",
+                "无敌",
+                "无限",
+                "不要",
+                "取消",
+                "移除",
+                "禁止",
+                "没有",
+                "去掉",
+                "删掉",
+                "别改",
+            ],
+        )
+        || q.split_once("保持")
+            .is_some_and(|(_, tail)| tail.contains("不变"))
         || q.as_bytes()
             .windows(3)
             .any(|w| w[1] == b'.' && w[0].is_ascii_digit() && w[2].is_ascii_digit())

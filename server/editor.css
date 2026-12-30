@@ -1,0 +1,46 @@
+.modelBar{min-width:0;font-size:12px;color:#acb8d5}
+.modelBar.editor{flex:auto}
+.modelBar.remix{padding:8px 0 0}
+.modelLine,.modelPick,.accountBtn,.accountLinks{display:flex;align-items:center;gap:8px;min-width:0}
+.modelLine{justify-content:space-between}
+.modelPick{position:relative;color:#d1dcff;margin:0;gap:5px;max-width:100%}
+.modelPick select{color:inherit;font-size:13px;appearance:none;max-width:320px;width:100%;text-overflow:ellipsis;background:#94adff12;border:1px solid #b9caff33;border-radius:8px;padding:6px 23px 6px 28px;margin:0;min-height:33px}
+.modelPick select:hover,.modelPick select:focus{border-color:#a3b7ff}
+.modelPick svg{position:absolute;left:8px;pointer-events:none;color:var(--accent)}
+.modelPick svg:last-child{left:auto;right:7px}
+.modelHint{color:#bdc9ea;flex-shrink:0;font-size:12px}
+.modelBar:not(.home) .modelNote,.generationState:not(:empty){display:block;padding:6px 0 1px;overflow-wrap:anywhere}
+.modelNote b{color:#ffbaae}
+.generationState{color:#94edce}
+.say .row{margin-top:5px;align-items:flex-start;gap:9px}
+.say .modelPick select{font-size:12px}
+.say .btn{flex-shrink:0}
+.say .modelLine{flex-wrap:wrap;gap:5px}
+.say .modelHint{font-size:11px}
+.accountBtn{color:#dce6ff;font-size:13px;border:1px solid #99abed4a;padding:6px 12px;border-radius:22px;background:#10163369}
+.adminLink,.accountLinks,footer a{font-size:13px;color:var(--accent);text-decoration:none}
+.accountLinks{gap:14px;margin-top:18px;flex-wrap:wrap}
+.accountLinks a{color:inherit;text-decoration:none}
+.wallet{overflow-wrap:anywhere;color:#cfdbff}
+.wallet p{font-size:13px;margin:4px 0 16px}
+.wallet+.filters{margin-bottom:15px}
+.reviewRow{padding:15px 0;border-bottom:1px solid #9da7ce33;overflow-wrap:anywhere}
+.reviewRow .row,.reviewRow .accountLinks{flex-wrap:wrap;gap:9px;margin-top:6px}
+.reviewRow .row b{flex:1;min-width:100px}
+.reviewRow p,.reviewRow small{margin:4px 0;font-size:13px}
+.reviewRow .reason{color:#ffc6a9;white-space:pre-wrap}
+.reviewState{color:#ffda97;background:#ffb76115;padding:4px 9px;border-radius:8px;font-size:12px}
+.reviewState.approved{color:#92f4ce;background:#48dcab15}
+.reviewState.rejected,.reviewState.removed{color:#ffb9bc;background:#ff656b1a}
+.reviewState.withdrawn{color:#c3cce1;background:#9da7ce15}
+.reviewSheet .reviewRow a{color:inherit}
+.reviewSheet p{overflow-wrap:anywhere}
+.reportLink{margin-top:18px;color:#afbad1;font-size:13px}
+.reviewSheet .accountLinks .btn{min-height:36px;font-size:13px;padding:7px 12px}
+.receipt{display:block;margin:0 0 8px 30px;font-size:12px;overflow-wrap:anywhere}
+dialog a.btn{text-decoration:none}
+#accountForm .btn+.btn{margin-top:10px}
+@media(max-width:1100px){.adminLink{display:none}}
+@media(max-width:760px){.accountBtn{font-size:12px;padding:5px 8px}.accountBtn .avatar{width:19px}.say .modelLine{flex-wrap:nowrap}.modelPick select{font-size:12px}}
+@media(max-width:540px){.accountBtn:has(svg) span{display:none}.accountBtn:has(svg){padding:2px}.accountBtn .avatar{width:25px}}
+@media(max-width:380px){.modelHint{font-size:11px}.accountBtn{font-size:11px;padding:4px 6px}.say .modelLine{flex-wrap:wrap}}

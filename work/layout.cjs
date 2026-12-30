@@ -17,15 +17,30 @@ let b
       if(bad.length||document.body.scrollWidth>innerWidth)findings.push([where,bad.slice(0,6)])
     }
     go('home');check('home')
+    const center=document.documentElement.clientWidth/2
+    const checkCenter=selector=>{
+      const rect=document.querySelector(selector)?.getBoundingClientRect()
+      if(!rect||!rect.width||Math.abs(rect.left+rect.width/2-center)>1)findings.push(['off center',selector])
+    }
+    for(const selector of ['.hero h1','.composer','.modelTrigger'])checkCenter(selector)
+    $('.modelTrigger')?.click()
+    checkCenter('.modelPopup')
+    const popup=$('.modelPopup')?.getBoundingClientRect()
+    if(!popup||popup.left<0||popup.right>innerWidth||popup.top<0||popup.bottom>innerHeight)findings.push(['menu out of view'])
+    $('.modelTrigger')?.click()
     go('discover');check('discover')
-    go('player','sky');check('play')
+    go('player','sky');game.exit();check('play')
     remix(lookup('sky'));check('fork')
     makeProject(hints[0],defaults);check('studio')
     let stage=$('.board').getBoundingClientRect()
     let bg=$('.stage').getBoundingClientRect()
     if(stage.top<bg.top-1)findings.push(['clippedTop',Math.round(bg.top-stage.top)])
-    publish();check('publish')
-    actions.cancel();actions.params();check('params');go('mine');check('mine')
+    publish();check('playtest required')
+    actions.cancel();playtested.add(project().versions[0]);publish();check('publish')
+    actions.cancel();actions.params();check('params');actions.design();check('design');go('mine');check('mine')
+    makeProject(sceneExamples[1],decode(sceneExamples[1]).cfg);check('scene studio')
+    actions.sceneEdit();check('scene editor')
+    actions.cancel();go('mine');check('scene cards')
     return findings
   })
   if(res.length)flags.push([w,res])

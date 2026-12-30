@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1480" height="810" viewBox="0 0 1480 810" role="img" aria-labelledby="title desc">
+  <title id="title">思无界场景编辑设计提案 · 三把钥匙开门</title>
+  <desc id="desc">二维密室。钥匙 2 原位为 398、370。尝试移动到 250、212 后距离钥匙 1 仅 64 像素。属性面板和画布同步标出错误，允许撤销移动。</desc>
+  <defs>
+    <style>
+      text { font: 15px "Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill: #edf1ff }
+      .title { font-size: 18px; font-weight: 650 }
+      .bold { font-weight: 650 }
+      .sm { font-size: 13px }
+      .muted { fill: #a6b0c9 }
+      .accent { fill: #bfccff }
+      .mint { fill: #7deac5 }
+      .warn { fill: #ffa7a9 }
+      .line { fill: none; stroke: #303747 }
+      .icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+      .field { fill: #1b2130; stroke: #3a4357 }
+    </style>
+    <pattern id="tile" width="60" height="60" patternUnits="userSpaceOnUse">
+      <rect width="60" height="60" fill="#1a2033"/>
+      <rect x="1" y="1" width="58" height="58" rx="4" fill="#292f47"/>
+      <path d="M5 2H55" stroke="#373d59" stroke-width="2"/>
+      <path d="M5 58H55" stroke="#22283e" stroke-width="2"/>
+    </pattern>
+    <pattern id="stone" width="60" height="30" patternUnits="userSpaceOnUse">
+      <rect width="60" height="30" rx="2" fill="#454f70" stroke="#1d2338" stroke-width="3"/>
+      <path d="M4 3H56" stroke="#657397" stroke-width="2"/>
+    </pattern>
+    <radialGradient id="lamp">
+      <stop stop-color="#96ffe4" stop-opacity=".6"/><stop offset="1" stop-color="#39dbc5" stop-opacity="0"/>
+    </radialGradient>
+    <g id="key">
+      <path d="M-4 3 16 23M7 14 14 7M13 20 19 14" stroke="#ffd275" stroke-width="6" stroke-linejoin="round" fill="none"/>
+      <circle cx="-9" cy="-4" r="10" stroke="#ffd275" stroke-width="6" fill="#302e40"/>
+      <path d="M-16 -8Q-13 -14 -6 -12" stroke="#fff0b5" stroke-width="2.5" fill="none"/>
+    </g>
+    <g id="light">
+      <circle r="75" fill="url(#lamp)"/>
+      <path d="M-13 8H13L8 17H-8Z" fill="#152437" stroke="#69839a" stroke-width="3"/>
+      <path d="M0 -19Q-19 5 0 8Q17 5 0 -19Z" fill="#79ebd5"/>
+      <path d="M1 -7Q-7 5 1 6Q7 4 1 -7Z" fill="#e1fffa"/>
+    </g>
+    <g id="door">
+      <path d="M-52 66V-7A52 52 0 0 1 52 -7V66Z" fill="#151a2b" stroke="#67769b" stroke-width="12"/>
+      <path d="M-37 65V-7A37 37 0 0 1 37 -7V65Z" fill="#654945" stroke="#d1a77e" stroke-width="5"/>
+      <path d="M0 -43V65M-18 -39V65M18 -39V65M-36 -6H36M-36 49H36" stroke="#362e3d" stroke-width="5"/>
+      <rect x="-14" y="10" width="28" height="24" rx="4" fill="#ffc96c"/>
+      <path d="M-8 11V5A8 8 0 1 1 8 5V11" stroke="#ffc96c" stroke-width="5" fill="none"/>
+      <circle cy="19" r="4" fill="#483648"/><path d="M0 19V27" stroke="#483648" stroke-width="4"/>
+    </g>
+  </defs>
+
+  <rect width="1480" height="810" fill="#0c1019"/>
+  <path fill="#121722" d="M0 0H1480V108H0ZM0 108H220V774H0ZM1220 108H1480V774H1220ZM0 774H1480V810H0Z"/>
+  <path class="line" d="M0 56H1480M0 108H1480M220 56V774M1220 56V774M0 774H1480"/>
+  <path class="icon" color="#b3bed7" d="M35 28H19M26 21 19 28 26 35"/>
+  <text x="57" y="34" class="title accent">思无界</text>
+  <path class="line" d="M131 15V41"/>
+  <text x="155" y="34" class="title">月光密室</text>
+  <text x="255" y="33" class="sm muted">草稿 v3 已保存到本机</text>
+  <rect x="1238" y="9" width="108" height="38" rx="8" class="field"/>
+  <text x="1292" y="34" text-anchor="middle" class="muted">试玩</text>
+  <rect x="1358" y="9" width="102" height="38" rx="8" class="field"/>
+  <text x="1409" y="34" text-anchor="middle" class="muted">发布</text>
+
+  <!-- Linked object list and editing controls -->
+  <text x="20" y="88" class="title">场景对象</text>
+  <text x="200" y="87" text-anchor="end" class="sm accent">＋ 添加</text>
+  <path class="icon" color="#b3bed7" d="M259 76 252 82 259 88M253 82H265Q273 82 273 91"/>
+  <text x="285" y="87">撤销</text>
+  <text x="345" y="87" class="muted">重做</text>
+  <path class="line" d="M398 69V95"/>
+  <rect x="421" y="66" width="70" height="32" rx="6" fill="#293558"/>
+  <text x="456" y="87" text-anchor="middle" class="accent bold">移动</text>
+  <text x="515" y="87" class="muted">选择</text>
+  <text x="588" y="87" class="muted">关卡规则</text>
+  <text x="1198" y="87" text-anchor="end" class="sm muted">二维场景　960 × 540 像素</text>
+  <rect x="16" y="126" width="188" height="40" rx="7" class="field"/>
+  <g class="icon" color="#a6b0c9"><circle cx="36" cy="145" r="6"/><path d="m41 150 5 5"/></g>
+  <text x="57" y="151" class="muted sm">搜索名称或编号</text>
+  <path class="icon" color="#a6b0c9" d="m21 200 5 5 5 -5m-10 192 5 5 5 -5"/>
+  <text x="43" y="208" class="bold">收集目标</text>
+  <text x="190" y="208" class="sm muted">3</text>
+  <path class="line" d="M27 222V347M27 249H41M27 344H41M27 416V441H41"/>
+  <rect x="12" y="274" width="196" height="42" rx="7" fill="#293558" stroke="#647ac2"/>
+  <use xlink:href="#key" transform="translate(58 247) scale(.46)"/>
+  <use xlink:href="#key" transform="translate(58 294) scale(.46)"/>
+  <use xlink:href="#key" transform="translate(58 342) scale(.46)"/>
+  <text x="81" y="254">钥匙 1</text>
+  <text x="81" y="301" class="accent bold">钥匙 2</text>
+  <circle cx="186" cy="295" r="9" fill="#ffa7a9"/><path d="M186 290V296M186 298V300" stroke="#311c2b" stroke-width="2"/>
+  <text x="81" y="349">钥匙 3</text>
+  <text x="43" y="401" class="bold">出口</text>
+  <text x="190" y="401" class="sm muted">1</text>
+  <use xlink:href="#door" transform="translate(58 440) scale(.16)"/>
+  <text x="81" y="446">大门</text>
+  <path class="line" d="M18 679H201"/>
+  <text x="21" y="715" class="muted">对话创作</text>
+  <text x="21" y="752" class="muted">版本记录</text>
+
+  <!-- Scene coordinates match the two-dimensional example in the plan -->
+  <g transform="translate(240 128)">
+    <rect width="960" height="540" rx="8" fill="url(#tile)"/>
+    <path fill="url(#stone)" fill-rule="evenodd" d="M0 0H960V540H0ZM30 30V510H930V30Z"/>
+    <path d="M31 32H929V506H31Z" fill="none" stroke="#171d31" stroke-width="5"/>
+    <path d="M362 30V191H423V30M533 510V324H716V383H596V510" fill="#191e30"/>
+    <path d="M360 30V180H420V30M540 510V300H720V360H600V510" fill="url(#stone)"/>
+    <use xlink:href="#light" x="150" y="54"/><use xlink:href="#light" x="810" y="54"/>
+    <use xlink:href="#light" x="148" y="474"/><use xlink:href="#light" x="810" y="474"/>
+    <use xlink:href="#door" x="803" y="282"/>
+    <rect x="735" y="378" width="136" height="32" rx="6" fill="#151b2e"/>
+    <text x="803" y="400" text-anchor="middle" class="sm">大门 · 开局锁定</text>
+    <use xlink:href="#key" x="558" y="166"/>
+    <text x="558" y="215" text-anchor="middle" class="sm">钥匙 3</text>
+    <circle cx="398" cy="370" r="30" fill="#171c2d" stroke="#abb7d0" stroke-width="2" stroke-dasharray="5 5"/>
+    <use xlink:href="#key" x="398" y="370" opacity=".48"/>
+    <text x="398" y="427" text-anchor="middle" class="muted sm">原位置</text>
+    <path d="M368 358Q286 326 274 241" stroke="#b6c7ff" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+    <path d="M269 255 273 237 285 252Z" fill="#b6c7ff"/>
+    <circle cx="186" cy="212" r="88" stroke="#ff9da2" stroke-width="1.5" stroke-dasharray="6 5" fill="#ff868f" fill-opacity=".08"/>
+    <use xlink:href="#key" x="186" y="212"/>
+    <rect x="220" y="182" width="60" height="60" rx="7" fill="#273860" stroke="#bdcaff" stroke-width="2.5"/>
+    <use xlink:href="#key" x="250" y="212"/>
+    <rect x="214" y="140" width="72" height="29" rx="6" fill="#344771"/>
+    <text x="250" y="160" text-anchor="middle" class="sm bold">钥匙 2</text>
+    <text x="153" y="161" class="sm">钥匙 1</text>
+    <path d="M186 251V269M250 251V269M186 260H250" stroke="#ffa7a9" stroke-width="2"/>
+    <rect x="178" y="276" width="80" height="28" rx="5" fill="#492935"/>
+    <text x="218" y="295" class="warn sm bold" text-anchor="middle">64 像素</text>
+  </g>
+  <rect x="240" y="688" width="960" height="66" rx="8" fill="#2a1d2a" stroke="#604054"/>
+  <circle cx="269" cy="721" r="11" fill="#ffa7a9"/>
+  <path d="M269 715V722M269 725V727" stroke="#341d28" stroke-width="2.5"/>
+  <text x="296" y="716" class="bold warn">钥匙 2 离钥匙 1 太近</text>
+  <text x="296" y="739" class="sm">两把钥匙相距 64 像素，至少需要 88 像素。请拉开距离或撤销这次移动。</text>
+  <rect x="1068" y="701" width="112" height="40" rx="7" fill="#483042" stroke="#925562"/>
+  <text x="1124" y="726" text-anchor="middle" class="warn bold">撤销移动</text>
+
+  <!-- The proposed position stays in the editor until validation passes -->
+  <text x="1240" y="88" class="title">对象属性</text>
+  <use xlink:href="#key" transform="translate(1254 151) scale(.62)"/>
+  <text x="1281" y="157" class="title">钥匙 2</text>
+  <text x="1240" y="194" class="sm muted">编号　key-2</text>
+  <path class="line" d="M1240 216H1460M1240 411H1460M1240 590H1460"/>
+  <text x="1240" y="252" class="bold">位置</text>
+  <text x="1460" y="252" text-anchor="end" class="sm muted">像素</text>
+  <text x="1240" y="286" class="sm muted">横向 X</text>
+  <text x="1357" y="286" class="sm muted">纵向 Y</text>
+  <rect x="1240" y="299" width="103" height="43" rx="6" fill="#302231" stroke="#ff949d"/>
+  <rect x="1357" y="299" width="103" height="43" rx="6" fill="#302231" stroke="#ff949d"/>
+  <text x="1255" y="326">250</text>
+  <text x="1372" y="326">212</text>
+  <text x="1240" y="376" class="sm warn">与钥匙 1 的间距不足</text>
+  <text x="1240" y="447" class="bold">关联规则</text>
+  <text x="1240" y="485">收集 3 把不同的钥匙</text>
+  <text x="1240" y="513">开门后点击大门过关</text>
+  <text x="1240" y="557" class="accent">查看关卡规则　→</text>
+  <text x="1240" y="664" class="sm muted">修正位置后即可应用并试玩</text>
+  <rect x="1240" y="697" width="220" height="46" rx="8" class="field"/>
+  <text x="1350" y="726" text-anchor="middle" class="muted">应用修改</text>
+  <text x="20" y="797" class="mint sm">本地规则</text>
+  <text x="117" y="797" class="sm muted">场景编辑　/　钥匙 2</text>
+  <text x="1460" y="797" text-anchor="end" class="sm warn">1 处问题 · 尚未写入草稿</text>
+</svg>

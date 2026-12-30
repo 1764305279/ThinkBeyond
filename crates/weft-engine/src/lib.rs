@@ -1,8 +1,26 @@
 //! Headless simulation in a 960 x 540 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
+pub mod model;
+pub mod render;
+pub mod scene;
+pub mod spatial;
+
+pub mod fish;
+mod levels;
+pub mod platform;
+
+use platform::Stage;
 use serde::Serialize;
-use weft_spec::{GameSpec, Mode};
+use weft_spec::{GameSpec, MAX_STAGES, Mode};
+
+mod arcade;
+mod bricks;
+mod memory;
+mod mole;
+mod reef;
+mod snake;
+pub use arcade::Arcade;
 
 const MAX_STEP: f64 = 0.06;
 const INVINCIBILITY: f64 = 1.1;
@@ -54,6 +72,9 @@ pub struct Hit {
 /// Read-only view. Objects and events are not duplicated on every frame.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Snapshot<'a> {
+    /// Additional drawing data for arcade boards. Legacy snapshots are unchanged.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arcade: Option<&'a Arcade>,
     pub player: Point,
     pub objects: &'a [Object],
     pub time: f64,
@@ -63,12 +84,23 @@ pub struct Snapshot<'a> {
     pub outcome: Outcome,
     /// Hits caused by the most recent step or tap. Reading does not drain them.
     pub events: &'a [Hit],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<&'a Stage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fish: Option<&'a fish::Fish>,
 }
 
 // SplitMix64 keeps object placement independent of cosmetic randomness in the UI.
 struct Random(u64);
 
 impl Random {
+    fn shuffle<T>(&mut self, values: &mut [T]) {
+        for i in (1..values.len()).rev() {
+            let j = self.range(0., (i + 1) as f64) as usize;
+            values.swap(i, j);
+        }
+    }
+
     fn range(&mut self, low: f64, high: f64) -> f64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -81,6 +113,7 @@ impl Random {
 
 pub struct Game {
     spec: GameSpec,
+    arcade: Option<Arcade>,
     rng: Random,
     player: Point,
     objects: Vec<Object>,
@@ -92,6 +125,8 @@ pub struct Game {
     inv: f64,
     outcome: Outcome,
     events: Vec<Hit>,
+    stage: Option<Stage>,
+    fish: Option<fish::Fish>,
 }
 
 impl Game {
@@ -100,10 +135,18 @@ impl Game {
         // Keep the low-level simulation bounded even for direct Rust callers.
         spec.speed = spec.speed.clamp(1, 3);
         spec.time = spec.time.clamp(10, 120);
-        spec.target = spec.target.clamp(1, 50);
+        spec.target = spec.target.clamp(
+            1,
+            if spec.mode.is_platform() {
+                MAX_STAGES
+            } else {
+                50
+            },
+        );
         spec.lives = spec.lives.clamp(1, 9);
         let mut game = Self {
             spec,
+            arcade: None,
             rng: Random(seed.into()),
             player: Point { x: 200.0, y: 267.0 },
             objects: Vec::with_capacity(16),
@@ -115,8 +158,22 @@ impl Game {
             inv: 0.0,
             outcome: Outcome::Running,
             events: Vec::new(),
+            stage: None,
+            fish: None,
         };
 
+        if spec.mode == Mode::Chop {
+            game.fish = Some(fish::Fish::new(&mut game.rng));
+            return game;
+        }
+        if spec.mode.is_platform() {
+            game.stage = Some(levels::load(spec.mode, 1));
+            return game;
+        }
+        game.arcade = Arcade::new(spec, &mut game.rng);
+        if game.arcade.is_some() {
+            return game;
+        }
         let avoid = spec.mode == Mode::Avoid;
         let initial = if spec.mode == Mode::Tap {
             [(290., 280., false), (720., 177., false), (456., 368., true)]
@@ -131,39 +188,66 @@ impl Game {
     }
 
     pub fn snapshot(&self) -> Snapshot<'_> {
+        let first = self.stage.as_ref().map(|stage| &stage.actors[0]);
         Snapshot {
-            player: self.player,
+            arcade: self.arcade.as_ref(),
+            player: first.map_or(self.player, |a| Point { x: a.x, y: a.y }),
             objects: &self.objects,
             time: self.time,
             count: self.count,
             hp: self.hp,
-            inv: self.inv,
+            inv: first.map_or(self.inv, |a| a.inv),
             outcome: self.outcome,
             events: &self.events,
+            stage: self.stage.as_ref(),
+            fish: self.fish.as_ref(),
         }
     }
 
     /// Advances one browser frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
-        self.events.clear();
-        if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0.0 {
+        if self.stage.is_some() {
+            self.step_platform(dt, dx, dy < 0, 0, false);
             return;
         }
-        let deadline = f64::from(self.spec.time);
-        let dt = dt.min(MAX_STEP).min(deadline - self.time);
-        self.time += dt;
+        let Some(dt) = self.begin_step(dt) else {
+            return;
+        };
+        if self.fish.is_some() {
+            self.step_fish();
+            self.check_deadline();
+            return;
+        }
         self.inv -= dt;
         if self.inv < EPS {
             self.inv = 0.0;
         }
-        if self.spec.mode != Mode::Tap {
-            self.move_player(dt, dx, dy, touch);
+        if self.arcade.is_some() {
+            self.advance_arcade(dt, dx, dy, touch);
+        } else {
+            if self.spec.mode != Mode::Tap {
+                self.move_player(dt, dx, dy, touch);
+            }
+            self.spawn_due();
+            self.advance_objects(dt);
         }
-        self.spawn_due();
-        self.advance_objects(dt);
+        self.check_deadline();
+    }
 
-        // A hit at the deadline takes precedence over the clock.
+    fn begin_step(&mut self, dt: f64) -> Option<f64> {
+        self.events.clear();
+        if self.outcome != Outcome::Running || !dt.is_finite() || dt <= 0.0 {
+            return None;
+        }
+        let dt = dt.min(MAX_STEP).min(f64::from(self.spec.time) - self.time);
+        self.time += dt;
+        Some(dt)
+    }
+
+    // A hit at the deadline takes precedence over the clock.
+    fn check_deadline(&mut self) {
+        let deadline = f64::from(self.spec.time);
         if self.time + EPS >= deadline {
             self.time = deadline;
             if self.outcome == Outcome::Running {
@@ -176,15 +260,23 @@ impl Game {
         }
     }
 
-    /// Resolve a single tap immediately. A collectible takes precedence when
-    /// the edges of two hit circles overlap.
+    /// A cleaver lands after its wind-up. Other tap targets resolve immediately.
     pub fn tap(&mut self, x: f64, y: f64) {
         self.events.clear();
-        if self.spec.mode != Mode::Tap
-            || self.outcome != Outcome::Running
-            || !x.is_finite()
-            || !y.is_finite()
-        {
+        if self.outcome != Outcome::Running || !x.is_finite() || !y.is_finite() {
+            return;
+        }
+        if let Some(board) = &mut self.arcade {
+            if let Some(event) = board.tap(x, y) {
+                self.resolve(event);
+            }
+            return;
+        }
+        if let Some(fish) = &mut self.fish {
+            fish.chop(self.time, Point { x, y }, self.spec.speed, &mut self.rng);
+            return;
+        }
+        if self.spec.mode != Mode::Tap {
             return;
         }
         let selected = self
@@ -240,6 +332,15 @@ impl Game {
                     Mode::Avoid => 1.05 - speed * 0.15,
                     Mode::Tap => 1.9,
                     Mode::Collect => 2.3 - speed * 0.21,
+                    Mode::Jump
+                    | Mode::Traps
+                    | Mode::Duo
+                    | Mode::Snake
+                    | Mode::Bricks
+                    | Mode::Memory
+                    | Mode::Mole
+                    | Mode::Fish
+                    | Mode::Chop => unreachable!(),
                 };
         }
     }
@@ -284,21 +385,28 @@ impl Game {
 
     fn hit(&mut self, i: usize) {
         let obj = &mut self.objects[i];
-        if obj.bad {
-            if self.inv > 0.0 {
-                return;
-            }
-            self.hp -= 1;
-            self.inv = INVINCIBILITY;
-        } else {
-            self.count += 1;
+        if obj.bad && self.inv > 0.0 {
+            return;
         }
         obj.ttl = 0.0;
-        self.events.push(Hit {
+        let event = Hit {
             x: obj.x,
             y: obj.y,
             bad: obj.bad,
-        });
+        };
+        self.resolve(event);
+    }
+
+    fn resolve(&mut self, event: Hit) {
+        if event.bad {
+            self.hp -= 1;
+            if self.arcade.is_none() || self.spec.mode == Mode::Fish {
+                self.inv = INVINCIBILITY;
+            }
+        } else {
+            self.count += 1;
+        }
+        self.events.push(event);
         if self.hp == 0 {
             self.outcome = Outcome::Lost;
         } else if self.spec.mode != Mode::Avoid && self.count >= self.spec.target {

@@ -2,11 +2,12 @@ const path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),asser
 let b
 ;(async()=>{
  b=await require('./browser.cjs')()
- const p=await b.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ const p=await b.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  await p.context().setOffline(true)
  const faults=[];p.on('pageerror',e=>faults.push(e.message))
  await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
- await p.clock.install()
+ await p.clock.install({time:new Date('2026-01-01T10:00:00Z')})
+ await p.clock.pauseAt(new Date('2026-01-01T10:00:03Z'))
  const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap({timeout:3500})
  const test=await p.evaluate(()=>{
     let issues=[]
@@ -34,15 +35,18 @@ let b
  await p.locator('#say').fill('改成森林点击一只萤火虫，限时10秒')
  await doit('send')
  await doit('run')
+ await p.waitForSelector('#board[data-state=run]')
  const r=await p.locator('canvas').boundingBox()
  await p.touchscreen.tap(r.x+290*r.width/960,r.y+280*r.height/540)
  assert.match(await p.locator('.result').innerText(),/挑战成功/)
  await doit('run')
  await p.clock.runFor(11000)
  assert.match(await p.locator('.result').innerText(),/时间到/)
+ await doit('exitGame')
  await p.locator('#say').fill('改成生存模式，坚持 10 秒，9 条命')
  await doit('send')
  await doit('run')
+ await p.waitForSelector('#board[data-state=run]')
  await p.clock.runFor(10600)
  assert.match(await p.locator('.result').innerText(),/挑战成功/)
  assert.deepEqual(faults,[])

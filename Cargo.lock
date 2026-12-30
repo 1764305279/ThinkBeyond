@@ -3035,7 +3035,7 @@ dependencies = [
 
 [[package]]
 name = "thinkbeyond-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rfd",
  "serde",
@@ -3044,6 +3044,7 @@ dependencies = [
  "tauri-build",
  "tempfile",
  "tokio",
+ "weft-engine",
  "weft-rules",
  "weft-spec",
 ]
@@ -3622,6 +3623,8 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
+ "weft-rules",
  "weft-spec",
 ]
 

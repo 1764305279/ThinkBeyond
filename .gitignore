@@ -1,5 +1,6 @@
 # Local task state and machine-specific settings
 /HANDOFF.md
+/var/
 /.worktrees/
 .env
 .env.*
@@ -26,6 +27,7 @@ coverage/
 /outputs/
 /work/ThinkBeyond.html
 /work/tmp/
+/work/models/generated/
 /work/verified-unpack/
 /work/print-images/
 /work/shots/

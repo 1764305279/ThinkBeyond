@@ -1,0 +1,313 @@
+// The server marks its own copy of the HTML. Offline releases and exported
+// snapshots never discover services, sign in or make requests on their own.
+let cloud=null, selectedModel='', generating=false, loginContext=null
+const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
+const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
+const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
+async function service(path,body) {
+ let res
+ try {
+  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  const data=await res.json()
+  if(!res.ok)throw Object.assign(new Error(data.error),{code:data.code,status:res.status})
+  return data
+ }catch(e){
+  if(e.status)throw e
+  throw new Error('无法确认服务状态，请检查连接。已提交的任务可在生成记录中查看。')
+ }
+}
+function useAccount(next) {
+ const changed=cloud?.user?.id!==next.user?.id
+ cloud=next
+ if(!changed)return
+ dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
+ // Public release bylines must never expose an account's login name.
+ me='星野'
+ loadDrafts()
+}
+async function startEditor() {
+ if(document.documentElement.dataset.service==='yes'){
+  try{useAccount(await service('catalog'))}
+  catch{toast('暂时无法连接，仍可使用本地规则。')}
+ }
+ render()
+}
+function accountTools() {
+ if(!cloud)return btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
+ const admin=cloud.user?.role==='admin'?'<a class="adminLink" href="/admin">管理后台</a>':''
+ const account=cloud.user ? `${avatar()}<span>${available()} 积分</span>` : cloud.demo?'登录体验':'登录'
+ return admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
+}
+function modelBar(place) {
+ const m=activeModel()
+ if(place==='home')return homeModelPicker('modelsInfo',m,available())
+ const options=(cloud?.models||[]).map(row=>{
+  const disabled=!row.ready||!cloud.online
+  return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
+ }).join('')
+ const hint=!cloud?'了解云端模型':!cloud.online?'服务暂停':m && !cloud.user?'登录使用':cloud.user?`余额 ${available()}`:cloud.demo?'模拟体验':'模型说明'
+ const note=m?`<div class="modelNote">${m.price} 积分/次 · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
+ return `<div class="modelBar ${place}">
+  <div class="modelLine"><label class="modelPick">${icon('star',15)}<select class="modelSelector" aria-label="选择创作模型">
+  <option value="">本地规则 · 免费</option>${options}</select>${icon('down',12)}</label>
+  ${place==='remix' && (cloud?.user||!m)?`<span class="modelHint">${esc(hint)}</span>`:btn(!cloud||!cloud.online||(!m&&!cloud.user)?'modelsInfo':'account',esc(hint),'modelHint')}</div>
+  ${note}<span class="generationState" role="status"></span></div>`
+}
+function refreshBars() {
+ for(const b of $$('.modelBar'))b.outerHTML=modelBar(b.classList[1])
+ const tools=$('.tools')
+ if(tools)tools.innerHTML=accountTools()
+}
+document.addEventListener('change',e=>{
+ if(!e.target.matches('.modelSelector'))return
+ selectedModel=e.target.value
+ refreshBars()
+ $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
+})
+function modelsInfo() {
+ if(!cloud)return modal('使用云端模型',`<div class="details"><p>当前是离线版，本地规则免费使用。云端模型、账号和积分由思无界服务端管理。</p>
+ <h3>在本机体验</h3><p>在项目目录运行 <code>pnpm demo</code>，然后打开演示创作台。模拟使用本地规则，无真实费用。</p>
+ <a class="btn wide" href="http://127.0.0.1:4174/">打开演示创作台</a><p>已运行 <code>pnpm start</code> 时，可进入服务版选择已配置的模型。两个版本的草稿分开保存。</p>
+ <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
+ modal('模型与计费',`<div class="details"><p>本地规则免费。选择模型后，仅发送本轮描述和当前游戏规则。新建、修改、二创按成功次数结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
+ ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
+ ${cloud.online?'':'<p>生成服务已暂停。</p>'}
+ ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
+ <p>每日上限 ${cloud.daily} 次，包含失败请求。以北京时间零点为界。</p>
+ ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
+}
+function captureContext() {
+ const fork=$('#fork')
+ return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
+  draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
+}
+function login(register=false) {
+ const setup=cloud.setup
+ modal(register?'注册创作者':'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
+ ${cloud.demo?'<p class="disclaimer">本机演示使用模拟模型和独立积分。重启后重置，不会调用付费服务。</p>':
+ setup?'<p class="disclaimer">请先在本机后台初始化管理员账号。</p><a class="btn wide primary" href="/admin">进入管理后台</a>':
+ `<label>账号<input name="name" required minlength="2" maxlength="24" autocomplete="username"></label>
+ <label>密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="至少 10 个字符"></label>`}
+ ${register&&cloud.gift?`<p>注册后赠送 ${cloud.gift} 积分。</p>`:''}
+ ${loginContext?.draft?'<p class="disclaimer">登录后将当前访客草稿复制到此账号的本机作品，原草稿保留。</p>':''}
+ <div class="error" id="err" role="alert"></div>
+ ${setup?'':`<button class="btn wide primary">${cloud.demo?'使用演示账号进入':register?'创建账号':'登录'}</button>`}
+ ${cloud.registration&&!cloud.demo&&!setup?btn(register?'login':'register',register?'已有账号，去登录':'注册创作者账号','btn wide'):''}</form>`)
+}
+async function authenticate(f) {
+ if(f.inert)return
+ const body=Object.fromEntries(new FormData(f))
+ f.inert=true
+ try{
+  const next=await service(f.dataset.action,body)
+  const ctx=loginContext
+  loginContext=null
+  useAccount(next)
+  if(ctx?.draft){
+   const p=copy(ctx.draft)
+   p.id=uid()
+   db.projects.unshift(p)
+   if(ctx.release)db.releases.unshift({...copy(ctx.release),pid:p.id})
+   save()
+   go('studio',p.id)
+   if(ctx.release)return review(ctx.release.id)
+   if(ctx.say)$('#say').value=ctx.say
+  }else if(ctx?.report){
+   go('player',ctx.report)
+   game.exit()
+   return report(ctx.report)
+  }else if(ctx?.reviews){
+   go('mine')
+   return reviews()
+  }else{
+   go('home')
+   $('#idea').value=ctx?.idea||''
+   $('#mode').value=ctx?.mode||''
+   if(ctx?.fork && lookup(ctx.fork.id)?.allow){
+    remix(lookup(ctx.fork.id))
+    $('#forkidea').value=ctx.text
+   }
+  }
+  toast('已登录，提交前请核对模型和价格。')
+ }catch(e){error(e.message)}
+ finally{f.inert=false}
+}
+
+const recordDate=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+async function accountPage(type='history',page=1) {
+ if(!cloud.user){loginContext=captureContext();return login()}
+ try {
+  const fresh=await service('catalog')
+  if(fresh.user?.id!==cloud.user.id)throw new Error('登录状态已变化，请刷新页面。')
+  cloud=fresh
+  if(!activeModel()?.ready||!cloud.online)selectedModel=''
+  refreshBars()
+  const {rows,total,size}=await service(type+'?size=6&page='+page)
+  const history=type==='history'
+  const renderRow=r=> {
+   const label=history?`#${r.id} · ${esc(r.name)}`:esc(r.note)
+   const detail=history?(r.status==='success'?`成功 · ${r.price} 积分`:r.status==='pending'?'生成中':'失败 · 未扣费'):
+    `${r.delta>0?'+':''}${r.delta} · 余额 ${r.balance}`
+   return `<div class="ver"><div><b>${label}</b><p>${recordDate(r.created)} · ${detail}</p></div>
+    ${history&&r.status==='success'&&r.kind!=='probe'?btn('recover','另存草稿','btn',r.id):''}</div>`
+  }
+  modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
+   <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p></div>
+   <div class="filters">${btn('historyList','生成记录',history?'on':'','1')}${btn('ledgerList','积分流水',history?'':'on','1')}</div>
+   <div class="listing">${rows.map(renderRow).join('')||'<p>暂无记录</p>'}</div>
+   <div class="accountLinks">${page>1?btn(type+'List','上一页','textLink',page-1):''}${total>page*size?btn(type+'List','下一页','textLink',page+1):''}
+    <div class="push"></div>${cloud.user.role==='admin'?'<a href="/admin">管理后台</a>':''}${btn('logout','退出登录','textLink')}</div>`)
+ }catch(e){toast(e.message)}
+}
+const reviewNames={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
+function reviewForm(title,content,label,send){
+ modal(title,`<form id="reviewForm">${content}<div class="error" id="err" role="alert"></div>
+  <button type="submit" class="btn primary wide">${label}</button></form>`,'reviewSheet')
+ const form=$('#reviewForm')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(form.inert)return
+  form.inert=true
+  try{
+   const message=await send(Object.fromEntries(new FormData(form)))
+   if(!form.isConnected||!$('#dialog').open)return
+   if(message){$('#dialog').close();toast(message)}
+   else await reviews()
+  }catch(e){if(form.isConnected)error(e.message)}
+  finally{form.inert=false}
+ }
+}
+function review(id){
+ const r=db.releases.find(item=>item.id===id)
+ if(!r)return toast('找不到本机发布版本。')
+ if(!cloud.user){
+  loginContext={draft:db.projects.find(p=>p.id===r.pid),release:r}
+  return login()
+ }
+ if(!cloud.demo&&cloud.user.role==='admin')return modal('请使用创作者账号', '<p>管理员负责审核。请用独立的创作者账号创作和送审。</p>')
+ const {v,title,intro,allow,cfg,ui}=r
+ const owner=cloud.user.id
+ reviewForm('提交在线审核',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div>
+  <div><b>${esc(title)} · v${v}</b><p>${esc(desc(cfg))} · ${allow?'允许二创':'仅游玩'}</p></div></div>
+  <p>${esc(intro)}</p>${lineage(r)}
+  <label>公开署名<input name="author" maxlength="24" required value="${esc(r.author)}"></label>
+  <p class="disclaimer">只上传这一版的名称、简介、署名、规则、界面、二创许可和来源。审核通过后，任何拿到链接的人都能打开。草稿和对话保留在本机。</p>
+  ${btn('reviews','查看审核记录','textLink')}`,'确认送审',async({author})=>{
+   await service('reviews',{owner,release:{id,v,title,intro,author,allow,cfg,ui,source:r.line.at(-1)?.id}})
+  })
+}
+let reviewRequest=0
+async function reviews(page=1){
+ if(!cloud.user){loginContext={reviews:true};return login()}
+ const request=++reviewRequest, owner=cloud.user.id
+ modal('审核记录','<p role="status">正在读取审核结果…</p>','reviewSheet')
+ const loading=$('#dialog [role=status]')
+ try{
+  const data=await service('reviews?size=6&page='+(Number(page)||1))
+  if(request!==reviewRequest||!loading.isConnected||!$('#dialog').open||cloud.user?.id!==owner)return
+  const rows=data.rows.map(r=>{
+   const local=db.releases.find(item=>item.id===r.release)
+   const edit=local&&['rejected','removed','withdrawn'].includes(r.status)
+   return `<section class="reviewRow"><div class="row"><b>${esc(r.title)} · v${r.v}</b><span class="reviewState ${r.status}">${reviewNames[r.status]}</span></div>
+    <small>#${r.id} · ${recordDate(r.created)} 送审</small>
+    ${r.reason?'<p class="reason">'+esc(r.reason)+'</p>':''}
+    ${edit?'<p>修改草稿后请重新试玩、发布并送审新版本。</p>':''}
+    <div class="accountLinks">
+    ${r.url?`<a class="btn" target="_blank" rel="noopener" href="${esc(r.url)}">打开分享页</a>${btn('copyLink','复制链接','btn',r.url)}`:''}
+    ${edit?btn('open','编辑草稿','btn',local.pid):''}
+    ${['pending','approved'].includes(r.status)?btn('withdraw','撤回','textLink',r.id+'-'+r.status):''}
+    </div></section>`
+  }).join('')
+  modal('审核记录',`<p class="disclaimer">在线分享仅限通过审核的版本。本机发布记录和导出文件不受影响。</p>
+   ${rows||'<p>还没有送审作品。在「发布记录」打开版本，选择「提交在线审核」。</p>'}
+   <div class="accountLinks">${btn('reviews','刷新','textLink',data.page)}<div class="push"></div>
+    ${data.page>1?btn('reviews','上一页','textLink',data.page-1):''}
+    ${data.total>data.page*data.size?btn('reviews','下一页','textLink',data.page+1):''}</div>`,'reviewSheet')
+ }catch(e){if(loading.isConnected)loading.textContent=e.message}
+}
+async function copyLink(path){
+ const url=new URL(path,location.origin).href
+ try{await navigator.clipboard.writeText(url);toast('已复制分享链接。')}
+ catch{modal('复制分享链接',`<label>请手动复制<input readonly value="${esc(url)}"></label>`);$('#dialog input').select()}
+}
+function withdraw(key){
+ const [id,status]=key.split('-'),owner=cloud.user.id
+ reviewForm('撤回版本 #'+id,'<p>撤回后将停止审核或关闭在线链接。本机版本仍保留，再次送审需要发布新版本。</p>','确认撤回',
+  async()=>{await service('reviews/withdraw',{owner,id:+id,status})})
+}
+function report(id){
+ if(!cloud.user){loginContext={report:id};return login()}
+ const owner=cloud.user.id
+ reviewForm('举报这个版本',`<p>${esc(gift.title)} · v${gift.v}</p>
+  <label>问题说明<textarea name="reason" rows="4" required minlength="2" maxlength="240" placeholder="请说明问题出现的位置和具体内容"></textarea></label>
+  <p class="disclaimer">仅管理员可查看说明。请勿填写个人联系方式。</p>`,'提交举报',async({reason})=>{
+   const result=await service('reviews/report',{owner,id,reason})
+   return result.duplicate?'你已举报过此版本。':'已提交举报，感谢反馈。'
+  })
+}
+const serviceActions={
+ chooseModel(id){
+  if(id&&(!cloud?.online||!cloud.models.some(m=>String(m.id)===id&&m.ready)))return
+  selectedModel=id
+  refreshBars()
+ },
+ review,reviews,report,withdraw,copyLink,
+ modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
+ historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
+ async logout(){
+  try{useAccount(await service('logout',{}));selectedModel='';go('home')}
+  catch(e){toast(e.message)}
+ },
+ async recover(id){
+  try{
+   const result=await service('result?id='+id)
+   if(result.user.id!==cloud.user.id||!result.cfg||validate(result.cfg))return toast('无法恢复，请刷新后再试。')
+   makeProject('从生成记录 #'+id+' 另存',result.cfg,null,receiptText(result)+' · 免费另存')
+  }catch(e){toast(e.message)}
+ }
+}
+function pending(value) {
+ generating=value
+ $('#app').inert=value
+ const fork=$('#fork')
+ if(fork)fork.inert=value
+ for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
+}
+$('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
+async function submitIdea(prompt,kind,source=null) {
+ if(generating)return
+ const base=source?source.cfg:kind==='create'?defaults:newest(project())
+ const forced=kind==='create'?$('#mode').value:''
+ const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
+ if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
+  return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(!selectedModel){
+  const result=decode(prompt,base,forced)
+  if(result.error)return error(result.error)
+  return apply(result.cfg,'')
+ }
+ const model=activeModel()
+ if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
+ if(!cloud.user)return accountPage()
+ // The server knows about credits granted and prices changed in other tabs.
+ const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ pending(true)
+ try{
+  const result=await service('generate',payload)
+  if(result.user.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
+   throw new Error('请从生成记录中核对本次结果。')
+  cloud.user=result.user
+  apply(result.cfg,receiptText(result))
+ }catch(e){
+  if(['stale','balance','paused','unavailable'].includes(e.code)){
+   const fresh=await service('catalog').catch(()=>null)
+   if(fresh?.user?.id===cloud.user.id){
+    cloud=fresh
+    if(!activeModel()?.ready||!cloud.online)selectedModel=''
+    refreshBars()
+   }
+  }
+  error(e.message)
+ }finally{pending(false)}
+}

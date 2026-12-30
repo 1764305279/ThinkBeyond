@@ -1,0 +1,106 @@
+/* Ready-to-play templates */
+.arcadeShelf{margin-bottom:42px}
+.arcadeRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(15px,1.55vw,26px)}
+.arcadeCard{position:relative;min-width:0;container-type:inline-size}
+.arcadeCard .titleRow{margin:12px 0 0;min-height:38px;justify-content:start;gap:10px;padding-right:130px}
+.arcadeCard .titleRow small{display:block}
+.useTemplate{min-height:36px;padding:0 12px;font-size:13px;gap:6px;color:#c4d0ff;background:#1e253c;border-radius:10px;position:absolute;right:0;bottom:1px}
+.useTemplate:hover{background:#2c385e}
+@container (max-width:275px){
+ .arcadeCard .titleRow{flex-direction:column;align-items:start;gap:2px}
+}
+@media(max-width:760px){
+ .arcadeShelf{margin-bottom:28px}
+ .arcadeRow{grid-template-columns:minmax(0,1fr);gap:18px}
+ .arcadeCard{--cover:min(51%,212px)}
+ .arcadeCard .card{display:flex;gap:15px;align-items:start;justify-content:start}
+ .arcadeCard .poster{flex:0 0 var(--cover)}
+ .arcadeCard .titleRow{padding:0;margin:0;flex-direction:column;gap:2px;align-items:start;min-height:0}
+ .arcadeCard .titleRow strong{font-size:16px}
+ .arcadeCard .titleRow small{font-size:12px}
+ .arcadeCard .useTemplate{right:auto;left:calc(var(--cover) + 15px);bottom:0;font-size:12px;min-height:34px}
+}
+/* Keep the playing field at 16:9. No finger has to cover a landing spot. */
+.platformShell{container-type:inline-size;aspect-ratio:auto}
+.platformShell .platformBoard{height:calc(56.25cqw + 120px)}
+.platformBoard{--edge:8px;--head:60px;--deck:60px;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px)}
+.platformShell .platformBoard{--safeT:0px;--safeB:0px}
+.platformBoard .arena{
+ --top:calc(var(--head) + var(--safeT));
+ --bottom:calc(var(--deck) + var(--safeB));
+ inset:var(--top) 0 var(--bottom);
+ width:min(100cqw,calc((100cqh - var(--top) - var(--bottom)) * 16 / 9))
+}
+.platformBoard .curtain{inset:calc(var(--head) + var(--safeT)) 0 calc(var(--deck) + var(--safeB));gap:clamp(8px,2.5cqh,20px)}
+.platformBoard .hud,.platformBoard .gameControls{top:calc(8px + var(--safeT));white-space:nowrap}
+.platformBoard[data-dock^=b] .gameControls{bottom:calc(var(--deck) + var(--safeB) + 8px)}
+.platformBoard[data-dock^=b] .arena{--bottom:calc(var(--deck) + 60px + var(--safeB))}
+.platformBoard[data-dock^=b] .curtain{bottom:calc(var(--deck) + 60px + var(--safeB))}
+.platformShell .platformBoard[data-dock^=b]{height:calc(56.25cqw + 180px)}
+.platformBoard[data-state=run] canvas{cursor:default}
+.platformBoard #task.open{color:#9effd7}
+.platformBoard #fps{position:static}
+.controlDeck{position:absolute;inset:auto max(8px,env(safe-area-inset-right)) calc(10px + var(--safeB)) max(8px,env(safe-area-inset-left));justify-content:space-between;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.controlDeck,.controlGroup{display:flex;align-items:center;gap:8px}
+.controlGroup{--pad:#67eddb;--tint:#183337;--stroke:#2e565b;color:var(--pad)}
+.controlGroup.p2{--pad:#ffb571;--tint:#392923;--stroke:#694431;order:4}
+.controlGroup b{font-size:12px;letter-spacing:1px;margin:0 3px}
+.p2 b{order:1}
+.controlDeck button{height:44px;min-width:40px;touch-action:none;border-radius:11px;-webkit-tap-highlight-color:transparent}
+.controlGroup button{width:clamp(46px,9cqw,78px);background:var(--tint);border:1px solid var(--stroke);box-shadow:0 3px var(--stroke);gap:5px;transition:transform .06s}
+.controlGroup [data-control$="-left"] svg{transform:scaleX(-1)}
+.controlGroup [data-control$="-up"],.controlGroup button.pressed{background:var(--pad);color:#0c1a26;border-color:transparent}
+.controlGroup button.pressed{transform:translateY(3px);box-shadow:none;filter:brightness(1.24)}
+.controlGroup kbd{font:600 12px var(--font)}
+.controlDeck>button{color:#aab5cf}
+.controlDeck>button:hover{background:#ffffff0e;color:white}
+.soundToggle{position:relative;width:40px}
+.soundToggle[aria-pressed="false"]::after{content:"";position:absolute;width:22px;height:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 1px 1px #080b18}
+.stageIn:has(.platformShell){width:min(92%,calc((100dvh - 337px)*16/9));min-width:min(390px,94%);padding:14px 0}
+.stageIn:has(.platformShell) .goal{margin-top:13px}
+#stageNote[hidden]{display:none}
+@media(max-width:760px){
+ .stageIn:has(.platformShell){width:92%;min-width:0;padding:9px 0 13px}
+ .platformShell+.instructions{line-height:1.6}
+}
+@media(pointer:coarse){
+ .solo .controlGroup{display:contents}
+ .solo .controlGroup [data-control$="-up"]{order:4;margin-left:auto}
+}
+@container (max-width:640px){
+ .controlGroup kbd,.controlGroup b{display:none}
+ .controlDeck,.controlGroup{gap:5px}
+ .controlGroup button{width:clamp(38px,11cqw,56px);min-width:0}
+ .solo .controlGroup button{width:clamp(48px,21cqw,68px)}
+}
+@container (max-height:440px){
+ .platformBoard .intro .playGuide,.platformBoard .gameMode{display:none}
+ .platformBoard .intro h2{font-size:clamp(18px,7cqh,30px)}
+ .platformBoard .intro p{font-size:13px}
+}
+@container (max-height:355px){
+ .platformBoard .introText p,.platformBoard .result p{display:none}
+ .platformBoard .result h2{font-size:20px}
+}
+@container (max-width:640px){
+ .platformBoard .hud{font-size:12px;gap:3px}
+ .platformBoard .hud>*{padding:0 5px;gap:3px}
+ .platformBoard .exitGame{width:44px;padding:0}
+ .platformBoard .exitGame span{display:none}
+}
+@container (max-width:480px){
+ .platformBoard .hud>*{height:28px}
+ .platformBoard .hud .time svg{display:none}
+ #playWindow .platformBoard .arena{--top:calc(96px + var(--safeT))}
+ #playWindow .platformBoard .curtain{top:calc(96px + var(--safeT))}
+ #playWindow .platformBoard .hud{top:calc(58px + var(--safeT))}
+ .platformBoard .hud{font-size:11px}
+ .platformBoard #fps{position:absolute;top:30px;height:19px}
+}
+@container (max-width:370px){
+ .controlDeck,.controlGroup{gap:3px}
+ .twoPlayers .controlGroup{flex:1}
+ .twoPlayers .controlGroup button{flex:1;min-width:0;padding:0}
+ .twoPlayers .soundToggle{min-width:28px;width:10cqw}
+ .platformBoard .hud>*{padding:0 3px}
+}

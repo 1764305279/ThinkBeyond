@@ -6,7 +6,9 @@ publish.workspace = true
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
 weft-spec.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+weft-rules.workspace = true

@@ -1,39 +1,56 @@
 // The standalone browser page, shared games and hosted editor stay independent
 // of the native picker. Only a packaged, local editor gets file actions.
-// Preserve visual settings from compatible desktop projects when saving their history.
-const designOptions={
- skin:{glass:'柔光',pixel:'像素',clean:'简约'},
- tone:{mint:'薄荷绿',blue:'天蓝',lilac:'丁香紫',peach:'珊瑚橙',gold:'日光黄'},
- dock:{tr:'右上',tl:'左上',br:'右下',bl:'左下'},
- align:{center:'居中',left:'靠左',right:'靠右'},
- loader:{beam:'流光',dots:'跳动方块',off:'关闭动画'},
- display:{fill:'界面内全屏',inline:'嵌入页面'}
-}
-const designDefaults={skin:'glass',tone:'mint',dock:'tr',align:'center',loader:'beam',display:'fill'}
-function gameDesign(value){
- const design={}
- for(const [key,choices] of Object.entries(designOptions)){
-  const v=value?.[key]
-  design[key]=typeof v==='string'&&Object.hasOwn(choices,v)?v:designDefaults[key]
- }
- return design
-}
 const projectFiles=(()=>{
  const native=!gift&&!document.documentElement.hasAttribute('data-service')&&window.__TAURI__?.core
  if(!native?.invoke)return {tools:()=>'',actions:{}}
  let busy=false
  function tools(studio=false){
   const open=btn('openProject',icon('folder',17)+'<span>打开工程</span>','history openFile','','打开工程 (Ctrl+O)')
-  if(!studio)return open
+  if(!studio)return btn('openGame',icon('game',17)+'<span>导入游戏</span>','history openFile','','导入 .tbgame 游戏包')+open
   return open+btn('saveProject',icon('download',17)+'<span>保存工程</span>','history saveFile','','保存工程 (Ctrl+S)')
  }
- async function choose(action){
-  if(busy||$('dialog[open]'))return
+ async function choose(action,fromPublish=false){
+  if(busy||generating||(!fromPublish&&$('dialog[open]')))return
   busy=true
   game?.blur()
   try{await action()}
   catch(err){toast(typeof err==='string'?err:'工程操作失败，原有草稿已保留。')}
   finally{busy=false}
+ }
+ // Use an explicit public projection. Local revisions, statistics and prompts stay here.
+ function published({id,v,title,intro,author,allow,line,cfg,ui}){
+  return {id,v,title,intro,author,allow,line:line.map(({id,title,author,v})=>({id,title,author,v})),cfg,ui:gameDesign(ui)}
+ }
+ function share(r){
+  return choose(async()=>{
+   const data=JSON.stringify({format:'ThinkBeyond.Game',version:1,release:published(r)})
+   if(await native.invoke('save_game',{data}))toast('游戏包已保存。朋友可以在思无界中导入游戏。')
+  },true)
+ }
+ // Rust serializes fields in schema order, which can differ from editor insertion order.
+ function canonical(r){
+  return JSON.stringify(published(r),(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
+   ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
+ }
+ function openGame(){
+  return choose(async()=>{
+   const file=await native.invoke('open_game')
+   if(!file)return
+   const r=file.release
+   const problem=validate(r.cfg)||verifySpatial(r.cfg)
+   if(problem)return toast(problem)
+   const existing=lookup(r.id)
+   if(existing){
+    if(canonical(existing)!==canonical(r))
+     return toast('游戏版本标识冲突，已保留原作品。')
+   }else{
+    db.imports??=[]
+    db.imports.unshift({...r,pid:'import:'+r.id,avatar:0})
+    save()
+   }
+   go('player',r.id)
+   if(volatile)toast('本次导入仅在会话内有效，请保留游戏包。')
+  })
  }
  function saveProject(){
   if(screen!=='studio')return toast('请先进入要保存的创作台。')
@@ -52,6 +69,15 @@ const projectFiles=(()=>{
   return choose(async()=>{
    const file=await native.invoke('open_project')
    if(!file)return
+   const checked=new Set()
+   for(const cfg of file.versions){
+    if(cfg.mode!=='scene3d')continue
+    const refs=[...modelRefs(cfg).keys()].sort().join(',')
+    if(checked.has(refs))continue
+    const problem=verifySpatial(cfg)
+    if(problem)return toast(problem)
+    checked.add(refs)
+   }
    // The Rust reader checks the entire document before any draft is created.
    const versions=file.versions.map((cfg,i)=>({
     cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg)
@@ -71,5 +97,5 @@ const projectFiles=(()=>{
   event.stopPropagation()
   if(!event.repeat)(key==='o'?openProject:saveProject)()
  },true)
- return {tools,actions:{openProject,saveProject},enabled:true}
+ return {tools,share,actions:{openGame,openProject,saveProject},enabled:true}
 })()
