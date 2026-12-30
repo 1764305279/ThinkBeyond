@@ -38,12 +38,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   check(!publicOrigin || (new URL(publicOrigin).protocol === 'https:' && new URL(publicOrigin).origin === publicOrigin),
     '外部站点必须配置 HTTPS 来源。')
   const html = read('outputs/ThinkBeyond.html')
-  const engine = loadEngine(html)
-  const offline = read('work/src/service.js')
-  check(html.includes(offline), '请重新构建创作台，以匹配离线接口。')
-  const online = html.replace(offline, () => read('server/editor.js'))
-    .replace('</style>', () => read('server/editor.css') + '</style>')
-    .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-service="yes">')
+  const engine = loadEngine(read('desktop/src-tauri/dist/index.html'))
   const channels = routes(env, demo)
   const store = openStore(file, channels, demo)
   const demoId = demo && require('./demo.cjs').seed(store)
@@ -51,7 +46,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   const jobs = jobService(store, channels, engine, makeAdapter(channels, engine, send, timeout))
   const cookie = demo ? 'wa_demo' : publicOrigin ? '__Host-weft' : 'wa_local'
   const files = new Map([
-    ['/', ['text/html', online]],
+    ['/', ['text/html', html]],
     ['/admin', ['text/html', read('server/admin/index.html')]],
     ['/admin/', ['text/html', read('server/admin/index.html')]],
     ['/admin/ThinkBeyond.svg', ['image/svg+xml', read('work/art/ThinkBeyond.svg')]],

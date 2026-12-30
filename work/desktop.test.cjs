@@ -25,9 +25,10 @@ test('Windows icon has valid small and large PNG frames', async()=>{
   }
 })
 
-test('desktop and offline editors have identical embedded content', () => {
+test('the desktop editor is separate from the public catalog', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
-  assert.ok(fs.readFileSync(index).equals(html))
+  assert.ok(!html.includes('createWeft('))
+  assert.ok(fs.readFileSync(index,'utf8').includes('createWeft('))
   const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../desktop/src-tauri/tauri.conf.json')))
   assert.equal(config.app.withGlobalTauri, true)
   assert.equal(config.build.frontendDist, 'dist')
@@ -191,7 +192,10 @@ test('offline project picker, independent histories, cancellation and browser is
   assert.deepEqual(await page.evaluate(() => window.saved.versions.map(c => c.target)), [12,8,8,12])
   assert.deepEqual(await page.evaluate(() => window.saved.designs[0]), file.designs[2])
   assert.deepEqual((await projects())[1], original)
+  await page.clock.install({time:new Date(0)})
+  await page.clock.pauseAt(new Date(60000))
   await press('run')
+  await page.clock.runFor(900)
   await page.waitForSelector('#board[data-state=run]')
   const surface=await page.locator('#surface').boundingBox()
   await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
@@ -207,7 +211,8 @@ test('offline project picker, independent histories, cancellation and browser is
   t.after(() => fs.rmSync(exported, {force:true}))
   assert.equal(fs.readFileSync(exported,'utf8').includes(prompt), false)
   await page.goto(pathToFileURL(exported).href)
-  await page.locator('.gameGrid').waitFor()
+  await page.locator('article #download').waitFor()
+  assert.equal(await page.locator('canvas').count(),0)
   assert.equal(await page.locator(pick('openProject')).count(), 0)
   assert.deepEqual(errors, [])
 })

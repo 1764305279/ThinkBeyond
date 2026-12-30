@@ -4,14 +4,14 @@ const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const test = require('node:test')
-const html = readFileSync(join(__dirname, '..', 'outputs', 'ThinkBeyond.html'), 'utf8')
+const html = readFileSync(join(__dirname, '..', 'desktop', 'src-tauri', 'dist', 'index.html'), 'utf8')
 const src = readFileSync(join(__dirname, 'src', 'bridge.js'), 'utf8')
 const payload = html.match(/const weft = createWeft\('([A-Za-z0-9+/=]+)'\)/)?.[1]
 assert.ok(payload, 'The offline file must include a WebAssembly engine')
 const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
-const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
+const client = ['scenes.js','authoring.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
 const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
 
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{

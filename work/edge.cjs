@@ -5,8 +5,9 @@ let b
  const p=await b.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  await p.context().setOffline(true)
  const faults=[];p.on('pageerror',e=>faults.push(e.message))
- await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
- await p.clock.install()
+ await require('./test-clients.cjs').openPC(p)
+ await p.clock.install({time:new Date(0)})
+ await p.clock.pauseAt(new Date(60000))
  const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap({timeout:3500})
  const test=await p.evaluate(()=>{
     let issues=[]
@@ -34,6 +35,7 @@ let b
  await p.locator('#say').fill('改成森林点击一只萤火虫，限时10秒')
  await doit('send')
  await doit('run')
+ await p.clock.runFor(900) // Advance the intro timer while gameplay time is controlled.
  await p.waitForSelector('#board[data-state=run]')
  const r=await p.locator('canvas').boundingBox()
  await p.touchscreen.tap(r.x+290*r.width/960,r.y+280*r.height/540)
@@ -45,9 +47,10 @@ let b
  await p.locator('#say').fill('改成生存模式，坚持 10 秒，9 条命')
  await doit('send')
  await doit('run')
+ await p.clock.runFor(900) // Advance the intro timer while gameplay time is controlled.
  await p.waitForSelector('#board[data-state=run]')
  await p.clock.runFor(10600)
  assert.match(await p.locator('.result').innerText(),/挑战成功/)
  assert.deepEqual(faults,[])
- console.log('PASS mobile creation, touch win, timeout, survival win')
+ console.log('PASS PC touch creation, touch win, timeout, survival win')
 })().catch(e=>{console.log('FAIL',e.message.slice(0,300));process.exitCode=1}).finally(async()=>b?.close())

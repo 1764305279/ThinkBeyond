@@ -1,13 +1,11 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {resolve} = require('node:path')
-const {pathToFileURL} = require('node:url')
+const {openAndroid}=require('./test-clients.cjs')
 const launchBrowser = require('./browser.cjs')
 
 const portrait = {width:320,height:568}
 const landscape = {width:568,height:320}
-const url = pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
 const control = (p,action)=>p.locator('#playWindow [data-a='+action+']')
 const state = (p,value)=>p.waitForSelector('#playWindow [data-state='+value+']')
 
@@ -28,7 +26,7 @@ async function openPlayer(t,id='sky'){
   // Keep slow test hosts from accidentally triggering the long-frame auto-pause.
   await p.clock.install({time:new Date(0)})
   await p.clock.pauseAt(new Date(60000))
-  await p.goto(url)
+  await openAndroid(p)
   await p.locator('[data-a=play][data-id='+id+']').first().tap()
   await control(p,'run').tap()
   await state(p,'run')

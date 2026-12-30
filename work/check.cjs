@@ -1,5 +1,5 @@
 const sharp=require('sharp'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('assert/strict')
-const url=pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href
+const url=pathToFileURL(path.resolve('desktop/src-tauri/dist/index.html')).href
 const errors=[],shots=[]
 fs.mkdirSync('work/shots',{recursive:true})
 let br
@@ -10,7 +10,7 @@ await ctx.setOffline(true)
 async function page(url){
  let p=await ctx.newPage();p.setDefaultTimeout(3000)
  p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message.slice(0,200))})
- await p.goto(url);await p.evaluate(()=>document.fonts.ready)
+ await require('./test-clients.cjs').openPC(p,url);await p.evaluate(()=>document.fonts.ready)
  assert.equal(await p.evaluate(()=>typeof weft?.newGame),'function')
  return p
 }

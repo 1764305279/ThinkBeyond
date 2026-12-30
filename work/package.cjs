@@ -32,6 +32,8 @@ async function buildArchive() {
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
+    'android/AndroidManifest.xml','android/MainActivity.java','work/android.cjs',
+    'work/test-clients.cjs','work/client-roles.test.cjs','docs/CLIENTS.md',
     'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
@@ -83,6 +85,9 @@ async function verify(data) {
       {cwd: temp, stdio: 'inherit'})
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const file of ['desktop/src-tauri/dist/index.html','desktop/src-tauri/dist/service-init.js','android/dist/index.html']) {
+      if (!read(file).equals(fs.readFileSync(path.join(temp,file)))) throw new Error('Client rebuild mismatch: '+file)
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

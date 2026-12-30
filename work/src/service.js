@@ -4,14 +4,18 @@
 const cloud=null
 let generating=false
 const serviceActions={
+ async connectService(mode){
+  try{await window.__TAURI__.core.invoke('open_service',{demo:mode==='demo'})}
+  catch{toast('无法打开本机服务，请确认服务已启动。')}
+ },
  onlineGuide(){
   modal('选择云端模型',`<div class="details">
    <p>当前使用免费的本地规则。切换至服务版后，可登录账号、选择模型并查看单价和积分余额。离线草稿保留在当前应用中。</p>
    <h3>本机体验</h3><p>运行 <code>pnpm demo</code> 后，可以用本地规则演练不同档位的计费。</p>
-   <a class="btn wide" href="http://127.0.0.1:4174/">打开演示创作台</a>
+   ${btn('connectService','打开演示创作台','btn wide','demo')}
    <h3>正式服务</h3><p>运行 <code>pnpm start</code> 并在后台配置模型后，可调用云端算力。</p>
-   <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a>
-   <a class="btn wide" href="http://127.0.0.1:4173/admin">管理后台</a></div>`)
+   ${btn('connectService','打开服务版','btn wide primary','live')}
+   <p>管理后台请在浏览器访问 http://127.0.0.1:4173/admin。</p></div>`)
  }
 }
 

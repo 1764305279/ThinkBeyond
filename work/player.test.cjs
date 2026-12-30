@@ -6,7 +6,7 @@ const {pathToFileURL} = require('node:url')
 const {readFileSync,mkdirSync} = require('node:fs')
 const launchBrowser = require('./browser.cjs')
 
-const url = pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
+const url = pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href
 async function hitFirstFirefly(page) {
   const box=await page.locator('#surface').boundingBox()
   await page.mouse.click(box.x+290*box.width/960,box.y+280*box.height/540)
@@ -27,7 +27,7 @@ async function player(t, options={}, file=url, browser=null) {
   t.after(()=>assert.deepEqual(faults,[]))
   await p.context().setOffline(true)
   p.setDefaultTimeout(4000)
-  await p.goto(file)
+  await require('./test-clients.cjs').openPC(p,file)
   return p
 }
 
@@ -401,7 +401,7 @@ test('design-only versions survive publish, offline export and remix independent
   assert.equal(snap.cfg.target,8)
   assert.ok(!html.includes('目标改为8只萤火虫'))
   assert.doesNotMatch(JSON.stringify(snap),/volume|muted|fps|resolution|showFps/)
-  await p.goto(pathToFileURL(file).href)
+  await require('./test-clients.cjs').openPC(p,pathToFileURL(file).href)
   await p.waitForSelector('#playWindow [data-a=run]')
   const controls=await p.locator('.gameControls').boundingBox()
   assert.ok(controls.x<60&&controls.y>600)
@@ -561,6 +561,6 @@ test('small portrait and landscape windows keep the controls, title and play sur
 
 test('the embedded favicon matches the editable vector source',()=>{
   const svg=readFileSync(resolve('work/art/ThinkBeyond.svg'))
-  const html=readFileSync(resolve('outputs/ThinkBeyond.html'),'utf8')
+  const html=readFileSync(resolve('desktop/src-tauri/dist/index.html'),'utf8')
   assert.ok(html.includes('data:image/svg+xml;base64,'+svg.toString('base64')))
 })
