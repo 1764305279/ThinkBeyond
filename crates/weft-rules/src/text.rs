@@ -1,0 +1,115 @@
+//! Normalize the template grammar without loading a regex engine in WASM.
+
+pub(super) fn normalize(text: &str) -> String {
+    let folded: String = text
+        .chars()
+        .filter(|ch| !ch.is_whitespace() && *ch != '\u{feff}')
+        .map(|ch| match ch {
+            '０'..='９' => (b'0' + (ch as u32 - '０' as u32) as u8) as char,
+            _ => ch.to_ascii_lowercase(),
+        })
+        .collect();
+    let mut q = folded.as_str();
+    let mut out = String::with_capacity(q.len());
+    while let Some(ch) = q.chars().next() {
+        if let Some(tail) = after_creation(q) {
+            // "做一个森林游戏" describes a single game, not a target of 1.
+            q = tail;
+        } else if let Some((field, tail)) = replacement(q) {
+            // Drop the old value in "把霓虹换成云海", but preserve the field
+            // name in "把目标从8个改成12".
+            out.push_str(field);
+            q = tail;
+        } else {
+            out.push(ch);
+            q = &q[ch.len_utf8()..];
+        }
+    }
+    normalize_quantities(&out)
+}
+
+fn after_creation(q: &str) -> Option<&str> {
+    [
+        "做", "制作", "生成", "来", "想要", "设计", "创建", "开发", "弄", "打造", "玩", "要",
+    ]
+    .iter()
+    .find_map(|word| q.strip_prefix(word))
+    .and_then(|s| s.strip_prefix("一个").or_else(|| s.strip_prefix("1个")))
+}
+
+fn replacement(q: &str) -> Option<(&'static str, &str)> {
+    let rest = q.strip_prefix(['从', '把', '将'])?;
+    // Match the shortest source phrase, within one clause and 16 characters.
+    for (index, ch) in rest.char_indices().take(16) {
+        if "，。；、,".contains(ch) {
+            break;
+        }
+        let end = index + ch.len_utf8();
+        if let Some(tail) = [
+            "替换成",
+            "换为",
+            "换成",
+            "改成",
+            "改为",
+            "变成",
+            "调到",
+            "修改为",
+            "改到",
+        ]
+        .iter()
+        .find_map(|verb| rest[end..].strip_prefix(verb))
+        {
+            let field = ["目标", "时间", "时长", "生命", "数量", "限时", "速度"]
+                .into_iter()
+                .find(|field| rest[..end].starts_with(field))
+                .unwrap_or_default();
+            return Some((field, tail));
+        }
+    }
+    None
+}
+
+fn normalize_quantities(mut q: &str) -> String {
+    const DIGITS: &str = "零一二两三四五六七八九十百";
+    let mut out = String::with_capacity(q.len());
+    while let Some(start) = q.find(|ch| DIGITS.contains(ch)) {
+        out.push_str(&q[..start]);
+        let part = &q[start..];
+        q = part.trim_start_matches(|ch| DIGITS.contains(ch));
+        let digits = &part[..part.len() - q.len()];
+        if q.starts_with(['秒', '个', '只', '封', '颗', '条', '次', '命', '枚'])
+            || q.starts_with("分钟")
+            || q.starts_with("点生命")
+        {
+            out.push_str(&chinese_integer(digits).to_string());
+        } else {
+            out.push_str(digits);
+        }
+    }
+    out.push_str(q);
+    out
+}
+
+fn chinese_integer(s: &str) -> usize {
+    // The original templates accept Chinese values below 100. An out-of-range
+    // sentinel goes through the ordinary field-specific validation feedback.
+    if s.contains('百') || s.chars().count() > 3 {
+        return 999;
+    }
+    let digit = |v: &str| match v {
+        "一" => 1,
+        "二" | "两" => 2,
+        "三" => 3,
+        "四" => 4,
+        "五" => 5,
+        "六" => 6,
+        "七" => 7,
+        "八" => 8,
+        "九" => 9,
+        _ => 0,
+    };
+    match s.split_once('十') {
+        Some((left, right)) => (if left.is_empty() { 1 } else { digit(left) }) * 10 + digit(right),
+        None => digit(s),
+    }
+}
