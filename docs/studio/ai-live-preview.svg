@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="584" viewBox="0 0 1200 584" role="img" aria-labelledby="title desc">
+  <title id="title">思无界 · 森林寻宝的两次实时预览</title>
+  <desc id="desc">同一画布的两个时刻。先看到薄荷绿色的开始游戏按钮，30 秒内仍要点亮 12 只萤火虫。随后游戏显示 0 / 8，时间保持 30 秒。配色和目标可以分别选择，确认前原稿不变。</desc>
+  <defs>
+    <style>
+      text { font: 18px "Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill: #f0f3ff }
+      .heading { font-size: 24px; font-weight: 700 }
+      .label { font-size: 20px; font-weight: 600 }
+      .soft { fill: #b3bed4 }
+      .mint { fill: #7deac5 }
+      .small { font-size: 16px; font-weight: 600 }
+      .dark { fill: #10192e; font-weight: 700 }
+      .mid { text-anchor: middle }
+    </style>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#182655"/><stop offset=".35" stop-color="#356e98"/>
+      <stop offset=".64" stop-color="#90cfad"/><stop offset="1" stop-color="#183954"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".1" y2="1">
+      <stop stop-color="#b2efd1"/><stop offset=".3" stop-color="#55a4b1"/><stop offset="1" stop-color="#233c74"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#f5faaf" stop-opacity=".9"/><stop offset=".3" stop-color="#c8f5b7" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#85eeed" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff696"/><stop offset=".24" stop-color="#ffeb45" stop-opacity=".64"/>
+      <stop offset="1" stop-color="#ffca24" stop-opacity="0"/>
+    </radialGradient>
+    <path id="fir" d="M0 0l-12 36 6-2-15 32 10-4-18 36 16-6-20 37 29-6v17h8v-17l29 6-20-37 16 6-18-36 10 4-15-32 6 2z"/>
+    <g id="grove">
+      <use xlink:href="#fir" transform="scale(.76)"/>
+      <use xlink:href="#fir" transform="translate(25 18) scale(.61)"/>
+      <use xlink:href="#fir" transform="translate(54 -28)"/>
+      <use xlink:href="#fir" transform="translate(85 23) scale(.65)"/>
+      <use xlink:href="#fir" transform="translate(110 7) scale(.76)"/>
+    </g>
+    <g id="firefly">
+      <circle r="34" fill="url(#glow)"/>
+      <g fill="#fcffcc" opacity=".85">
+        <ellipse cx="-7" cy="-7" rx="4" ry="9" transform="rotate(-46 -7 -7)"/>
+        <ellipse cx="7" cy="-7" rx="4" ry="9" transform="rotate(46 7 -7)"/>
+      </g>
+      <ellipse cy="1" rx="5" ry="7" fill="#fff977"/>
+      <circle cy="-4" r="3.5" fill="#48384a"/>
+      <circle cy="2" r="3.2" fill="#ffffed"/>
+    </g>
+    <clipPath id="window"><rect width="544" height="306" rx="14"/></clipPath>
+    <g id="forest" clip-path="url(#window)">
+      <rect width="544" height="306" fill="url(#sky)"/>
+      <circle cx="383" cy="89" r="111" fill="url(#light)"/>
+      <circle cx="383" cy="89" r="31" fill="#e9ffe4"/>
+      <path fill="#a2e2e3" opacity=".7" d="M330 92q16-5 29-3 9-6 23 2l17 3zM371 106q21-7 32-5 16-11 41 5z"/>
+      <path fill="#40839a" d="M0 118L90 81l64 48 31-18 87 39 47-22 40 13 99-47 86 22v110H0z"/>
+      <g fill="#246377">
+        <use xlink:href="#grove" transform="translate(82 113) scale(.6)"/>
+        <use xlink:href="#grove" transform="translate(154 139) scale(.45)"/>
+        <use xlink:href="#grove" transform="translate(202 159) scale(.28)"/>
+        <use xlink:href="#grove" transform="translate(242 163) scale(.25)"/>
+        <use xlink:href="#grove" transform="translate(305 157) scale(.36)"/>
+        <use xlink:href="#grove" transform="translate(355 139) scale(.55)"/>
+        <use xlink:href="#grove" transform="translate(433 100) scale(.93)"/>
+      </g>
+      <path fill="#184457" d="M0 92Q113 167 271 183q119 4 273-66v189H0z"/>
+      <path fill="url(#water)" d="M277 183q77 5 16 16t28 22q127 10 43 40t107 45H153q211-61 105-75t-16-28q98-13 35-20z"/>
+      <path fill="none" stroke="#b5fbde" stroke-width="2" stroke-linecap="round" opacity=".62" d="M284 193h13m-44 14h27m-8 9h16m6 14h53m-24 8h45m-80 28h28m-69 23h31m12-9h45"/>
+      <g fill="#103547">
+        <use xlink:href="#grove" transform="translate(65 73) scale(1.18)"/>
+        <use xlink:href="#grove" transform="translate(410 108) scale(.85)"/>
+        <use xlink:href="#fir" transform="translate(507 34) scale(1.45)"/>
+      </g>
+      <g fill="#0a1f35">
+        <use xlink:href="#fir" transform="translate(36 -51) scale(2.4)"/>
+        <use xlink:href="#fir" transform="translate(109 88) scale(1.26)"/>
+        <use xlink:href="#fir" transform="translate(554 -46) scale(2.4)"/>
+        <use xlink:href="#fir" transform="translate(462 105) scale(1.08)"/>
+        <path d="M0 204q119 4 225 69l-90 33H0zm544-10q-60 31-123 39l-47 38 45 35h125z"/>
+      </g>
+      <path fill="#155052" d="M0 240l56 34-16-38 42 47-6-23 29 24q28-8 70 9l-20 13H0zm544-3-41 31 8-32-42 46 1-22-30 33-29-3 28 16h105z"/>
+      <path fill="#08172c" d="M0 271l33 24 2-20 22 22 40-4 41 13H0zm544-6-37 27-6-7-37 21h80z"/>
+      <g fill="#e4ffed">
+        <circle cx="181" cy="44" r="1.5"/><circle cx="252" cy="28" r="1"/><circle cx="310" cy="57" r="1.6"/>
+        <circle cx="430" cy="29" r="1.3"/><circle cx="126" cy="70" r="1"/>
+      </g>
+      <g fill="#fff6a3">
+        <circle cx="55" cy="194" r="2"/><circle cx="112" cy="156" r="3"/><circle cx="218" cy="249" r="2"/>
+        <circle cx="355" cy="170" r="2"/><circle cx="450" cy="218" r="3"/><circle cx="511" cy="91" r="2"/>
+        <circle cx="175" cy="186" r="2"/><circle cx="199" cy="124" r="1.5"/><circle cx="90" cy="239" r="2.5"/>
+      </g>
+      <use xlink:href="#firefly" transform="translate(80 133) rotate(-22)"/>
+      <use xlink:href="#firefly" transform="translate(160 216) rotate(15) scale(.88)"/>
+      <use xlink:href="#firefly" transform="translate(465 164) rotate(26)"/>
+    </g>
+    <g id="tick">
+      <rect width="21" height="21" rx="5" fill="#bac6ff"/>
+      <path d="M5 10l4 4 7-8" fill="none" stroke="#171e39" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <rect width="1200" height="584" rx="20" fill="#101522"/>
+  <path d="M0 74H1200M0 504H1200" stroke="#2d3549"/>
+  <g transform="translate(36 22)" fill="#bbc6ff">
+    <path d="M12 0q0 13 12 14-12 1-12 15Q11 16 0 14 11 13 12 0"/>
+    <path d="M25-3q0 6 6 7-6 1-6 7-1-6-6-7 5-1 6-7"/>
+  </g>
+  <text x="80" y="46" class="heading">森林寻宝</text>
+  <rect x="196" y="20" width="166" height="34" rx="17" fill="#302c29"/>
+  <text x="279" y="43" class="small mid" style="fill:#ffd095">AI 预览 · 未应用</text>
+  <text x="1164" y="43" text-anchor="end" class="soft">原稿　30 秒内点亮 12 只萤火虫</text>
+
+  <g transform="translate(36 94)">
+    <rect width="38" height="30" rx="8" fill="#283354"/>
+    <text x="19" y="21" class="mid small">01</text>
+    <text x="52" y="22" class="label">开场页换了颜色</text>
+    <g transform="translate(0 46)">
+      <use xlink:href="#forest"/>
+      <rect width="544" height="306" rx="14" fill="#060f25" opacity=".39"/>
+      <rect x="122" y="57" width="300" height="192" rx="24" fill="#0a142a" opacity=".85"/>
+      <text x="272" y="113" class="mid" style="font-size:34px;font-weight:700">森林寻宝</text>
+      <text x="272" y="149" class="mid">30 秒内点亮 12 只萤火虫</text>
+      <rect x="181" y="170" width="182" height="62" rx="20" fill="none" stroke="#7deac5" stroke-width="2" stroke-dasharray="5 4"/>
+      <rect x="188" y="177" width="168" height="48" rx="14" fill="#7deac5"/>
+      <text x="272" y="208" class="mid dark">开始游戏</text>
+      <path d="M331 211l7 32 7-10 10 13 6-5-10-13 12-3z" fill="#fff" stroke="#15213c" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+    <circle cx="9" cy="382" r="8" fill="#bac6ff"/>
+    <path d="M26 382h20m-6-6 6 6-6 6" fill="none" stroke="#a7b4cf" stroke-width="2"/>
+    <circle cx="63" cy="382" r="8" fill="#7deac5"/>
+    <text x="89" y="388" class="soft">按钮已换色。目标还在调整，现在玩仍需 12 只。</text>
+  </g>
+  <path d="M595 283l10 10-10 10" fill="none" stroke="#979fbd" stroke-width="3" stroke-linejoin="round"/>
+
+  <g transform="translate(620 94)">
+    <rect width="38" height="30" rx="8" fill="#283354"/>
+    <text x="19" y="21" class="mid small">02</text>
+    <text x="52" y="22" class="label">游戏目标变成 8 只</text>
+    <g transform="translate(0 46)">
+      <use xlink:href="#forest"/>
+      <use xlink:href="#firefly" transform="translate(244 114) rotate(15) scale(1.18)"/>
+      <use xlink:href="#firefly" transform="translate(367 201) rotate(-15) scale(1.25)"/>
+      <rect x="14" y="14" width="120" height="46" rx="14" fill="#111c35" stroke="#7deac5" stroke-width="2"/>
+      <use xlink:href="#firefly" transform="translate(41 38) scale(.77)"/>
+      <text x="68" y="45" class="heading mint">0 / 8</text>
+      <rect x="418" y="14" width="112" height="46" rx="14" fill="#111c35"/>
+      <circle cx="444" cy="37" r="10" fill="none" stroke="#d1daf4" stroke-width="2"/>
+      <path d="M444 30v7l5 3" fill="none" stroke="#d1daf4" stroke-width="2" stroke-linecap="round"/>
+      <text x="467" y="44" class="label">30 秒</text>
+      <rect x="180" y="236" width="184" height="50" rx="14" fill="#bac6ff"/>
+      <path d="M209 252v18l14-9z" fill="#141a34"/>
+      <text x="237" y="268" class="dark">试玩这一步</text>
+    </g>
+    <text y="388" class="mint" style="font-weight:700">12 → 8 只</text>
+    <text x="103" y="388" class="soft">时间仍是 30 秒。点「试玩这一步」才开始计时。</text>
+  </g>
+
+  <text x="36" y="551" class="soft">保留改动</text>
+  <use xlink:href="#tick" x="142" y="534"/>
+  <text x="176" y="551">薄荷绿按钮</text>
+  <use xlink:href="#tick" x="300" y="534"/>
+  <text x="334" y="551">目标 8 只</text>
+  <text x="926" y="551" class="mid soft">放弃全部</text>
+  <rect x="1004" y="521" width="160" height="46" rx="12" fill="#bac6ff"/>
+  <text x="1084" y="551" class="mid dark">应用到草稿</text>
+</svg>
