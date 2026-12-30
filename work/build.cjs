@@ -36,7 +36,7 @@ function build(wasm) {
 }
 
 if (require.main === module) {
-  const out = process.argv[2] || path.join(root, 'outputs', 'WeftArc.html')
+  const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})

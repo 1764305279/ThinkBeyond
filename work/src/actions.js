@@ -76,10 +76,10 @@ function submitRelease(f){
 function exportGame(r){
  const documentCopy=shell.cloneNode(true)
  documentCopy.querySelector('#gift').textContent=JSON.stringify(r).replace(/</g,'\\u003c')
- documentCopy.querySelector('title').textContent=r.title+' · 境梭 WeftArc'
+ documentCopy.querySelector('title').textContent=r.title+' · 思无界 ThinkBeyond'
  const blob=new Blob(['<!DOCTYPE html>\n'+documentCopy.outerHTML],{type:'text/html;charset=utf-8'})
  const a=document.createElement('a')
- a.href=URL.createObjectURL(blob);a.download='WeftArc-'+r.title.replace(/[\\/:*?"<>|]/g,'_')+'-v'+r.v+'.html'
+ a.href=URL.createObjectURL(blob);a.download='ThinkBeyond-'+r.title.replace(/[\\/:*?"<>|]/g,'_')+'-v'+r.v+'.html'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function versions(){

@@ -1,6 +1,6 @@
-# 境梭并行开发约定
+# 思无界并行开发约定
 
-主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。Git 仓库保存在本地，分支不会自动同步到其他电脑。
+主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。本机启用 [GitHub 同步](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/CONTRIBUTING.md) 后，提交会推送到同名分支。其他电脑需自行获取更新。
 
 ## 分工
 
@@ -27,8 +27,8 @@ git -C .worktrees/engine log -1 --oneline
 需要在另一台电脑保留历史时，可复制离线 Git 包，在该文件所在目录执行以下操作。请使用新的目标目录。
 
 ```sh
-git clone -b main WeftArc.bundle WeftArc
-cd WeftArc
+git clone -b main ThinkBeyond.bundle ThinkBeyond
+cd ThinkBeyond
 git log --graph --oneline --all
 ```
 

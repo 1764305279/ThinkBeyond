@@ -2,13 +2,13 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
 const root=__dirname,src=path.join(root,'src'),read=f=>fs.readFileSync(path.join(src,f),'utf8')
 const mark=read('core.js').split('const mark=`')[1].split('`')[0]
 const pages=[],num=n=>('0'+n).slice(-2)
-const brand=`<div class="brand">${mark}境梭 <b>WeftArc</b></div>`
+const brand=`<div class="brand">${mark}思无界 <b>ThinkBeyond</b></div>`
 const pic=(file,cls='')=>`<img class="${cls}" src="${file.startsWith('art/')?file:'print-images/'+file+'.jpg'}" alt="">`
 const page=(section,title,desc,html,cls='')=>{
  const n=pages.length+1
  pages.push(`<section class="page ${cls}"><header>${brand}<div>${section}</div></header>
  <div class="heading"><h1>${title}</h1><p>${desc}</p></div><main>${html}</main>
- <footer><span>WEFTARC &nbsp; / &nbsp; 产品与交互设计 &nbsp; · &nbsp; V1.0</span><span>${num(n)} &nbsp; / &nbsp; XXTOTAL</span></footer></section>`)
+ <footer><span>THINKBEYOND &nbsp; / &nbsp; 产品与交互设计 &nbsp; · &nbsp; V1.0</span><span>${num(n)} &nbsp; / &nbsp; XXTOTAL</span></footer></section>`)
 }
 const grid=(...arr)=>`<div class="grid" style="--cols:${arr.length}">${arr.join('')}</div>`
 const block=(tag,title,p,cls='')=>`<article class="block ${cls}"><small>${tag}</small><h3>${title}</h3><p>${p}</p></article>`
@@ -25,7 +25,7 @@ let b
  for(const file of fs.readdirSync(path.join(root,'shots')).filter(f=>f.endsWith('.png')&&!f.endsWith('-sm.png'))){
    await sharp(path.join(root,'shots',file)).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toFile(path.join(target,file.replace('.png','.jpg')))
  }
- const css=read('paper.css'),html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>境梭 WeftArc ｜产品规划与 UI 设计</title><style>${css}</style></head><body>${pages.join('').replaceAll('XXTOTAL',num(pages.length))}</body></html>`
+ const css=read('paper.css'),html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>思无界 ThinkBeyond ｜产品规划与 UI 设计</title><style>${css}</style></head><body>${pages.join('').replaceAll('XXTOTAL',num(pages.length))}</body></html>`
  const url=path.join(root,'review.html')
  fs.writeFileSync(url,html)
  b=await require('./browser.cjs')()
@@ -43,7 +43,7 @@ let b
    return {n:i+1,bottom:m?Math.round(r(f).top-Math.max(...Array.from(m.children,x=>r(x).bottom))):0,issues:[...new Set(issues)]}
  }))
  console.log('pages',pages.length,'bottom gaps',status.map(v=>v.bottom).join(','),'warnings',JSON.stringify(status.filter(s=>s.issues.length)))
- const dest=process.argv[2]||path.join(root,'WeftArc-Plan.pdf')
+ const dest=process.argv[2]||path.join(root,'ThinkBeyond-Plan.pdf')
  await p.pdf({path:dest,printBackground:true,preferCSSPageSize:true,tagged:true})
  console.log('PDF',fs.statSync(dest).size,'bytes')
 })().catch(e=>{console.log(e.message.slice(0,240));process.exitCode=1}).finally(async()=>b?.close())

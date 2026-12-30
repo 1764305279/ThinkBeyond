@@ -1,5 +1,5 @@
 const sharp=require('sharp'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('assert/strict')
-const url=pathToFileURL(path.resolve('outputs/WeftArc.html')).href
+const url=pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href
 const errors=[],shots=[]
 fs.mkdirSync('work/shots',{recursive:true})
 let br

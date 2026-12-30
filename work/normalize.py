@@ -3,7 +3,7 @@ from pypdf.generic import DecodedStreamObject,NameObject
 import unicodedata as ud,re,sys
 from pathlib import Path
 raw=Path('work/plan-raw.pdf')
-dest=Path('outputs/WeftArc-Plan.pdf')
+dest=Path('outputs/ThinkBeyond-Plan.pdf')
 doc=PdfWriter(clone_from=PdfReader(raw))
 counts=[0,0]
 more=str.maketrans('⻚⻜⻓⻅⻆⻬⻛⻋','页飞长见角齐风车')

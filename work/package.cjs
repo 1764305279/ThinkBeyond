@@ -42,7 +42,7 @@ async function buildArchive() {
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
-  zip.file('work/art/WeftArc.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
+  zip.file('work/art/ThinkBeyond.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {
     for (const file of fs.readdirSync(path.join(root, 'work/shots'))) {
@@ -60,7 +60,7 @@ async function buildArchive() {
 
 async function verify(data) {
   const files = await Zip.loadAsync(data, {checkCRC32: true})
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'weftarc-rebuild-'))
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-rebuild-'))
   try {
     for (const [name, file] of Object.entries(files.files)) {
       if (file.dir) continue
@@ -70,8 +70,8 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'WeftArc.html'))
-    if (!read('outputs/WeftArc.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
+    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})
@@ -81,7 +81,7 @@ async function verify(data) {
 ;(async () => {
   const data = await buildArchive()
   await verify(data)
-  fs.writeFileSync(path.join(root, 'outputs', 'WeftArc-Source.zip'), data)
+  fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Source.zip'), data)
 })().catch(error => {
   console.error('Packaging failed:', error.message.slice(0, 180))
   process.exitCode = 1

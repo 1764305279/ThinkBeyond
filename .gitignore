@@ -22,7 +22,7 @@ dist/
 coverage/
 # Rebuildable releases, proof copies and test scratch space
 /outputs/
-/work/WeftArc.html
+/work/ThinkBeyond.html
 /work/tmp/
 /work/verified-unpack/
 /work/print-images/

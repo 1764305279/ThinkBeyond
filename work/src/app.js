@@ -18,9 +18,9 @@ function toast(s){let n=$('#notice');n.textContent=s;n.classList.add('visible');
 const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" data-a="${a}" ${id?`data-id="${esc(id)}"`:''} ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${t}</button>`
 const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
-const brand=()=>btn('home',`${mark}<span>境梭</span><b>WeftArc</b>`,'brand','','境梭 WeftArc 首页')
-const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t,screen===a?'sel':'')).join('')}</nav><div class="push"></div><div class="tools">${btn('help','<i></i>本地演示','demo')}${ib('help','help','原型说明')}${btn('mine',avatar(),'user','','查看我的作品')}</div></div></header>`
-const minor=()=>`<footer class="wrap"><span>境梭 WeftArc</span><span>离线交互原型 · 社区作品与数据均为示例</span></footer>`
+const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','思无界 ThinkBeyond 首页')
+const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${btn('help','<i></i>本地演示','demo')}${ib('help','help','原型说明')}${btn('mine',avatar(),'user','','查看我的作品')}</div></div></header>`
+const minor=()=>`<footer class="wrap"><span>思无界 ThinkBeyond</span><span>离线交互原型 · 社区作品与数据均为示例</span></footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
 const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
@@ -41,7 +41,7 @@ function home(){
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}
  <main class="wrap hero"><div class="composeArea">
  <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
- <h1>今天，想做什么游戏？</h1>
+ <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
  <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}</div><div class="error" id="err" role="alert"></div></div>
@@ -93,7 +93,7 @@ function params(c){
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
 }
 function chat(p){
- const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}境梭助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
+ const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}思无界助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const arr=[0,1,2,3,4].filter(i=>!examples[i].includes(themes[newest(p).theme])).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
  <div class="chatBox"><div class="suggest">${arr.map(i=>btn('suggest',examples[i],'chip',String(i))).join('')}</div>

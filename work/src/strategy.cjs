@@ -1,12 +1,12 @@
 module.exports=({pages,page,pic,brand,grid,block,note,list,table})=>{
-pages.push(`<section class="page cover night"><header>${brand}<div>PRODUCT &amp; INTERFACE DESIGN &nbsp; / &nbsp; V1.0</div></header><div class="intro"><small>AI 游戏创作引擎与社区</small><h1>境梭 WeftArc</h1><h2>一句话，织出可玩的世界。</h2><p>描述想法，边玩边改。<br>把作品交给玩家，让下一位创作者接着做。</p></div><footer><span>产品规划 &nbsp; / &nbsp; 界面设计 &nbsp; / &nbsp; 工程路线</span><span>首期提案 &nbsp; · &nbsp; 12 周封闭试点</span></footer></section>`)
+pages.push(`<section class="page cover night"><header>${brand}<div>PRODUCT &amp; INTERFACE DESIGN &nbsp; / &nbsp; V1.0</div></header><div class="intro"><small>AI 游戏创作引擎与社区</small><h1>思无界 ThinkBeyond</h1><h2>思无界，造万物</h2><p>描述想法，边玩边改。<br>把作品交给玩家，让下一位创作者接着做。</p></div><footer><span>产品规划 &nbsp; / &nbsp; 界面设计 &nbsp; / &nbsp; 工程路线</span><span>首期提案 &nbsp; · &nbsp; 12 周封闭试点</span></footer></section>`)
 page('01 &nbsp; / &nbsp; 品牌与定位','从“我想玩”到“我想把它改成……”','面向没有编程经验的创作者和轻度玩家，先把创作、游玩、再创作连成一条可以重复走通的路径。',
-`<div class="quote"><div><small>品牌提案 &nbsp; / &nbsp; WEFTARC</small><h2>境梭 WeftArc</h2></div><p>“境”是可以进入的世界，“梭”是把一根根线织在一起的工具。Weft 取纬线之意，Arc 指故事弧。每一次改写都能成为一个分支，也能追溯它从哪里开始。</p></div>`+
+`<div class="quote"><div><small>品牌名称 &nbsp; / &nbsp; ThinkBeyond</small><h2>思无界 ThinkBeyond</h2></div><p>“思无界，造万物”。在 ThinkBeyond，创作者用一句话描述想法，试玩后随时调整规则。玩家也可以从喜欢的版本出发，做出自己的游戏。</p></div>`+
 grid(block('创作者 &nbsp; / &nbsp; CREATE','先做出能玩的一局','输入玩法和目标，系统补齐操作、时长和失败条件。先用内置素材运行，再用一句话或参数面板微调。'),
 block('玩家 &nbsp; / &nbsp; PLAY','打开链接就能玩','访客免登录试玩。进入作品页先看到目标和操作，结束后可再来一局、查看原作或二创。'),
 block('二创者 &nbsp; / &nbsp; REMIX','从确定的版本出发','用户只描述想改变的部分。平台保留来源，把改动放入独立草稿，发布时展示原作者和变化。'))+
 note('先做面向中文用户的浏览器端 2D 作品。电脑优先创作，手机优先游玩。首期验证目标是让陌生玩家完成二创，再让另一位玩家实际玩到它。','首发假设')+
-`<p style="font-size:15px">建议命名体系沿用“境梭引擎 WeftArc Engine”“境梭创作台 WeftArc Studio”和“发现游戏”。品牌名仍需在目标市场核验商标、域名和账号可用性。</p>`)
+`<p style="font-size:15px">项目中文名为“思无界”，应用内使用英文名“ThinkBeyond”。品牌名仍需在目标市场核验商标、域名和账号可用性。</p>`)
 const way=(i,k,t,d)=>`<article>${pic('art/'+k+'.webp')}<small>${i}</small><h3>${t}</h3><p>${d}</p></article>`
 page('02 &nbsp; / &nbsp; 核心体验','两位创作者，两个互不覆盖的版本','沿着《星屿邮差》走一遍。玩家知道作品从哪来，原作者也能看到自己的作品衍生出了什么。',
 `<div class="loop">${way('01 &nbsp; / &nbsp; 创建草稿','sky','阿洛做了一个飞行游戏','“驾驶纸飞机飞过云海，45 秒收集 10 颗星星，给我 3 条命。”')}<b>→</b>${way('02 &nbsp; / &nbsp; 发布 v1','hero','试玩后开放二创','阿洛确认规则，发布固定版本。玩家从发现页点开，拖动飞机或按方向键就能玩。')}<b>→</b>${way('03 &nbsp; / &nbsp; 派生副本','wood','星野把飞行改成点选','“换成森林，30 秒内点击 12 只萤火虫。”星野试玩并发布《林间微光》，来源仍是阿洛的 v1。')}</div>`+

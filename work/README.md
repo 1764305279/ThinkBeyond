@@ -1,10 +1,10 @@
-# 境梭 WeftArc
+# 思无界 ThinkBeyond
 
-一句话，织出可玩的世界。
+思无界，造万物
 
 ## 打开与重建
 
-直接用桌面浏览器打开交付的 WeftArc.html。它内嵌了所需的脚本和图片，不依赖外部接口。若浏览器限制本地存储，请导出已发布的游玩文件，离开页面可能丢失草稿。
+先按下方步骤构建，再用桌面浏览器打开 `outputs/ThinkBeyond.html`。它内嵌了所需的脚本和图片，不依赖外部接口。若浏览器限制本地存储，请导出已发布的游玩文件，离开页面可能丢失草稿。
 
 解压后从项目根目录执行以下命令。核心构建需要 Rust 与 Node.js，完整环境和测试命令见[根目录说明](../README.md)。
 
@@ -38,7 +38,7 @@ node work/build.cjs
 | crates/weft-wasm、work/src/bridge.js | Rust 与浏览器的同步接口 |
 | work/src/core.js、game.js | 虚构样例、Canvas 绘制、键盘与触摸输入 |
 | work/src/app.js、actions.js | 页面、交互、版本与发布快照、独立游玩页导出 |
-| work/art/ | hero、sky、neon、wood、sea 共五张 WebP 场景及品牌矢量文件 |
+| work/art/ | hero、sky、neon、wood、sea 共五张 WebP 场景及打包时生成的品牌矢量文件 |
 | work/src/prompts.md | 使用内置 image_gen 生成原创场景的完整提示词 |
 | work/review.html | 生成后的 22 页原始产品评审稿，保留其同级资源文件夹。当前实现架构以根目录说明为准 |
 | work/src/paper.css、四个 .cjs 章节 | 评审稿版式与文案源文件 |
@@ -49,16 +49,16 @@ node work/build.cjs
 
 交付时以 Windows 无头 Edge 和浏览器模拟触屏完成验证。23 条中文请求与边界用例、14 个窗口宽度、草稿恢复、发布快照、独立导出、换身份二创、手机点击成功与失败结算均已测试。尚未做实体手机、并发服务器与真实模型评测。
 
-复测和生成评审稿前运行 `pnpm install --frozen-lockfile`。脚本可通过 EDGE_PATH 选择本机浏览器程序。测试入口按项目目录查找 outputs/WeftArc.html。生成 PDF 还需 Python 和 pypdf。
+复测和生成评审稿前运行 `pnpm install --frozen-lockfile`。脚本可通过 EDGE_PATH 选择本机浏览器程序。测试入口按项目目录查找 outputs/ThinkBeyond.html。生成 PDF 还需 Python 和 pypdf。
 
 ```sh
-node work/build.cjs outputs/WeftArc.html
+node work/build.cjs outputs/ThinkBeyond.html
 node work/check.cjs
 node work/edge.cjs
 node work/layout.cjs
-node work/board.cjs outputs/WeftArc-UI.png
+node work/board.cjs outputs/ThinkBeyond-UI.png
 node work/book.cjs work/plan-raw.pdf
 python work/normalize.py
 ```
 
-最后一步使用 pypdf 修正某些中文字体导出时的部首映射，写入 outputs/WeftArc-Plan.pdf。重建评审稿会更新 work/review.html，如直接编辑该 HTML 请先保留副本。
+最后一步使用 pypdf 修正某些中文字体导出时的部首映射，写入 outputs/ThinkBeyond-Plan.pdf。重建评审稿会更新 work/review.html，如直接编辑该 HTML 请先保留副本。

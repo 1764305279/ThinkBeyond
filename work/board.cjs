@@ -23,10 +23,10 @@ let b
  section b{font-size:29px;font-weight:600}section span{margin-left:auto;font-size:22px;color:#b4bfda}
  img{display:block;width:100%;height:647px;object-fit:cover;object-position:top;border-radius:17px;box-shadow:0 16px 32px #060b202b;outline:1.5px solid #61719872}
  footer{height:114px;justify-content:space-between;color:#9eadd0;letter-spacing:1px;font-size:19px}
- </style></head><body><header><strong>${mark}境梭 WeftArc</strong><div><small>PRODUCT DESIGN &nbsp; / &nbsp; V1.0</small>AI 游戏创作引擎</div></header><main>${items.map(([i,t,s,n])=>`<article><section><small>${i}</small><b>${t}</b><span>${s}</span></section><img src="shots/${n}.png"></article>`).join('')}</main><footer><span>一句话，织出可玩的世界。</span><span>桌面端交互原型 &nbsp; / &nbsp; 本地演示</span></footer></body></html>`)
+ </style></head><body><header><strong>${mark}思无界 ThinkBeyond</strong><div><small>PRODUCT DESIGN &nbsp; / &nbsp; V1.0</small>AI 游戏创作引擎</div></header><main>${items.map(([i,t,s,n])=>`<article><section><small>${i}</small><b>${t}</b><span>${s}</span></section><img src="shots/${n}.png"></article>`).join('')}</main><footer><span>思无界，造万物</span><span>桌面端交互原型 &nbsp; / &nbsp; 本地演示</span></footer></body></html>`)
  await p.goto(pathToFileURL(file).href)
  await p.evaluate(()=>document.fonts.ready)
  let ok=await p.evaluate(()=>[document.body.scrollHeight,Array.from(document.images,x=>x.naturalWidth)])
  console.log('UI',ok)
- await p.screenshot({path:process.argv[2]||path.join(__dirname,'WeftArc-UI.png'),fullPage:true})
+ await p.screenshot({path:process.argv[2]||path.join(__dirname,'ThinkBeyond-UI.png'),fullPage:true})
 })().catch(e=>{console.log(e.message.slice(0,220));process.exitCode=1}).finally(async()=>b?.close())
