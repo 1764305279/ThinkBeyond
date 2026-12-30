@@ -7,4 +7,5 @@ module.exports = [
   {dir: 'starfall', ...require('./starfall/build.cjs'), build: require('./starfall/build.cjs').buildStarfall},
   {dir: 'sausage', ...require('./sausage/build.cjs'), build: require('./sausage/build.cjs').buildDefense},
   {dir: 'snack', name: 'ThinkBeyond-Snack.html', build: require('./snack/build.cjs')},
+  {dir: 'heist', ...require('./heist/build.cjs'), build: require('./heist/build.cjs').buildHeist},
 ]

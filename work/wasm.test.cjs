@@ -386,3 +386,18 @@ test('starfall validates stages, tracks independent inputs, and frees sessions',
   assert.equal(b.snapshot().level,5)
   b.free()
 })
+
+test('heist uses independent handles, remote bells and fixed 60 Hz steps', () => {
+  assert.throws(() => weft.newHeist(7))
+  const a = weft.newHeist(1), b = weft.newHeist(1)
+  const bell = {type:'use', index:a.step().spots.findIndex(s => s.kind === 'bell')}
+  assert.equal(a.step(1, bell).event, 'bell')
+  assert.equal(b.step().event, '')
+  b.step(0, bell)
+  assert.deepEqual(a.step(39), b.step(40))
+  assert.throws(() => b.step(256))
+  a.free()
+  assert.throws(() => a.step())
+  assert.equal(b.step().tick, 40)
+  b.free()
+})
