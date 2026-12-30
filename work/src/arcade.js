@@ -37,7 +37,7 @@ const arcadeInfo={
     intro:'云端菜园的小矿工们轮流探头。每轮找出两只戴黄帽的鼹鼠，留意出洞倒计时，小心红色尖刺。',
     guide:'点戴黄帽的鼹鼠，点到红刺会扣一条命',
     progress:'点中',unit:'只鼹鼠',
-    hints:['改成 10 只鼹鼠','换成森林，速度快一点','时间改为 45 秒'],
+    hints:['命中数改为 10','时间改为 45 秒','换成森林，速度快一点'],
     cfg:{theme:'sky',time:25,target:16,lives:3,speed:2,item:'light'}
   }
 }

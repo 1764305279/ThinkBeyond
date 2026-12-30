@@ -2,6 +2,24 @@ use weft_rules::{decode, validate};
 use weft_spec::{GameSpec, Mode};
 
 #[test]
+fn mole_hit_count_and_time_are_edited_together() {
+    let recipe = decode(
+        "云海打地鼠，25 秒内命中 16 只鼹鼠",
+        &GameSpec::default(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        (recipe.mode, recipe.target, recipe.time),
+        (Mode::Mole, 16, 25)
+    );
+    let copy = decode("命中数改为 8，限时 20 秒", &recipe, None).unwrap();
+    assert_eq!((copy.mode, copy.target, copy.time), (Mode::Mole, 8, 20));
+    assert!(decode("命中数改为 0，限时 20 秒", &recipe, None).is_err());
+    assert_eq!((recipe.target, recipe.time), (16, 25));
+}
+
+#[test]
 fn arcade_names_override_generic_verbs_and_accept_specific_units() {
     for (description, mode, target) in [
         ("做一个森林贪吃蛇，收集八颗星星", Mode::Snake, 8),

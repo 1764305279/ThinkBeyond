@@ -24,6 +24,16 @@ pub(super) fn stage_label(before: &str) -> bool {
     )
 }
 
+fn target_label(before: &str, mode: Mode) -> bool {
+    // Accept the editor's own field names without changing another game's goal.
+    let local: &[&str] = match mode {
+        Mode::Mole => &["命中数", "鼹鼠数", "命中"],
+        _ => &[],
+    };
+    let verbs = &["改为", "改成", "设为", "变成", "为"];
+    labelled(before, &["收集", "数量", "目标", "点击"], verbs) || labelled(before, local, verbs)
+}
+
 fn seconds(unit: &str) -> bool {
     unit.strip_prefix('s')
         .is_some_and(|tail| !tail.starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_'))
@@ -159,13 +169,7 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             } else if starts(rest, &["条鱼", "只鱼"]) && n != 1 {
                 return Err("砧板上只有一条鱼，请用“命中 8 刀”设置目标。".into());
             }
-        } else if !rest.starts_with(['秒', '条', '分'])
-            && labelled(
-                before,
-                &["收集", "数量", "目标", "点击"],
-                &["改为", "改成", "设为", "变成", "为"],
-            )
-        {
+        } else if !rest.starts_with(['秒', '条', '分']) && target_label(before, next.mode) {
             super::coverage::check_noun(rest, next.mode)?;
             target.label.get_or_insert(n);
         }

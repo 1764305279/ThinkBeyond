@@ -205,10 +205,10 @@ async function desktopGames(browser){
   await p.context().close()
   console.log('PASS five offline game downloads, keyboard, drag, Chinese creation and five playable victories')
 }
-async function publish(p){
+async function publish(p,allow=true){
   await button(p,'publish').click()
   await p.locator('[name="confirm"]').check()
-  await p.locator('[name="allow"]').check()
+  await p.locator('[name="allow"]').setChecked(allow)
   await p.locator('#publishForm button[type="submit"]').click()
 }
 async function fork(p,goal,unit){
@@ -266,10 +266,115 @@ async function sharing(browser,mode,unit,source){
   console.log('PASS '+mode+' offline remix '+source+' → 4 → 2, retained authors, immutable snapshots and private prompt isolation')
 }
 
+// Each file is opened in a fresh offline context. Read only the public board
+// sent to the canvas and play via real pointer or keyboard events.
+async function hit(p,tile){
+  const input=touchPages.has(p)?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse)
+  await input(...await point(p,tile.x,tile.y))
+}
+async function advance(p,ms){
+  for(;ms>0;ms-=400)await p.clock.fastForward(Math.min(ms,400))
+}
+async function playMole(p,cfg,trial){
+  const initial=await board(p)
+  const bad=initial.holes.find(h=>h.open&&h.bad)
+  await hit(p,bad);await hit(p,bad)
+  assert.equal(await p.innerText('#life'),String(cfg.lives-1))
+  for(let n=1;n<=cfg.target;n++){
+    let good=(await board(p)).holes.find(h=>h.open&&!h.bad)
+    if(!good){
+      await advance(p,initial.period*1000)
+      good=(await board(p)).holes.find(h=>h.open&&!h.bad)
+    }
+    await hit(p,good)
+    if(n===1)await hit(p,good)
+    assert.equal(await score(p),n+' / '+cfg.target)
+    if(trial)return
+    assert.equal(await p.getAttribute('#board','data-state'),n===cfg.target?'over':'run')
+  }
+}
+const recipes=[
+  {title:'云田鼹鼠',prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠',play:playMole,
+    cfg:{mode:'mole',theme:'sky',target:16,time:25,speed:2,lives:3,item:'star'},
+    edit:'命中数改为 8，限时 20 秒',patch:{target:8,time:20}}
+]
+async function exportRevision(p,cfg,play,allow){
+  await observe(p)
+  assert.deepEqual(await p.evaluate(()=>newest(project())),cfg)
+  await start(p)
+  await play(p,cfg,true)
+  await exitGame(p)
+  await publish(p,allow)
+  const pending=p.waitForEvent('download')
+  await p.locator('#dialog [data-a=export]').click()
+  const file=path.join(__dirname,'shots','classic-'+cfg.mode+(allow?'-original':'-remix')+'.html')
+  await (await pending).saveAs(file)
+  return url(file)
+}
+async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
+  const author=await pageFor(browser)
+  await author.selectOption('#mode','avoid')
+  await author.getByRole('button',{name:title,exact:true}).click()
+  assert.equal(await author.inputValue('#idea'),prompt)
+  assert.equal(await author.inputValue('#mode'),'')
+  assert.ok(await author.locator('#idea').evaluate(el=>!el.readOnly&&document.activeElement===el))
+  assert.equal(await author.evaluate(()=>db.projects.length),0)
+  await button(author,'create').click()
+  await author.fill('#say','目标改为 0，限时 10 秒')
+  await button(author,'send').click()
+  assert.ok(await author.innerText('#err'))
+  assert.equal(await author.evaluate(()=>project().versions.length),1)
+  const original=await exportRevision(author,cfg,play,true)
+  const source=await author.evaluate(()=>db.releases[0])
+  assert.equal(source.title,title)
+  const guest=await pageFor(browser,true,original)
+  await guest.locator('#playWindow [data-a=remix]').tap()
+  await guest.fill('#forkidea',edit)
+  await guest.tap('#fork [type=submit]')
+  const revised={...cfg,...patch}
+  const child=await exportRevision(guest,revised,play,false)
+  await author.reload()
+  assert.deepEqual(await author.evaluate(()=>db.releases),[source])
+  await guest.context().close()
+  await author.context().close()
+  const credit={id:source.id,title,v:source.v,author:source.author}
+  for(const [file,rules,allow] of [[original,cfg,true],[child,revised,false]]){
+    const p=await pageFor(browser,!allow,file)
+    const snap=await p.evaluate(()=>gift)
+    assert.equal(await p.evaluate(()=>navigator.onLine),false)
+    assert.equal(await p.evaluate(()=>db.projects.length+db.releases.length),0)
+    assert.deepEqual(snap.cfg,rules)
+    assert.equal(snap.allow,allow)
+    assert.deepEqual(snap.line,allow?[]:[credit])
+    assert.equal(snap.id===source.id,allow)
+    assert.equal(snap.author===source.author,allow)
+    assert.equal('versions' in snap||'q' in snap,false)
+    assert.ok(!(await p.content()).includes(edit))
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(document.querySelector('#models').textContent)),{})
+    assert.equal(await p.locator('[data-a=remix]').count(),allow?2:0)
+    await observe(p)
+    await start(p)
+    await advance(p,400)
+    await button(p,'pause').click()
+    const frozen=await board(p)
+    await advance(p,800)
+    assert.deepEqual(await board(p),frozen)
+    await p.locator('#board .curtain [data-a=restart]').click()
+    assert.equal(await score(p),'0 / '+rules.target)
+    assert.equal(await p.innerText('#life'),String(rules.lives))
+    assert.equal(await p.innerText('#time'),rules.time+'s')
+    await play(p,rules,false)
+    assert.match(await p.innerText('.result'),/挑战成功/)
+    await p.context().close()
+  }
+  console.log('PASS '+title+' editable recipe, separate offline wins, private edits and remix attribution')
+}
+
 ;(async()=>{
   fs.mkdirSync(path.join(__dirname,'shots'),{recursive:true})
   const browser=await launch()
   try{
+    for(const recipe of recipes)await independentReleases(browser,recipe)
     await mobileGames(browser)
     await desktopGames(browser)
     await sharing(browser,'memory','对',6)

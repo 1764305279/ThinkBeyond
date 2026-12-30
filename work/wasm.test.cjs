@@ -146,6 +146,46 @@ test('arcade snapshots, inputs and replay work in the embedded module', () => {
   }
 })
 
+// Send the same controls to two real embedded sessions and compare every frame.
+function arcadeReplay(t,prompt,seed=417){
+  const {cfg,error}=weft.decode(prompt,weft.defaults())
+  assert.equal(error,'')
+  const a=weft.newGame(cfg,seed),b=weft.newGame(cfg,seed)
+  t.after(()=>{a.free();b.free()})
+  function both(method,...args){
+    const frame=a[method](...args)
+    assert.deepEqual(b[method](...args),frame)
+    return frame
+  }
+  return {
+    read:()=>both('snapshot'),
+    tap:({x,y})=>both('tap',x,y),
+    step:(frames,dx=0,dy=0,touch=null)=>{
+      let frame
+      for(let i=0;i<frames;i++)frame=both('step',.05,dx,dy,touch)
+      return frame
+    }
+  }
+}
+
+test('云田鼹鼠 counts each hole once and freezes hits at the deadline',t=>{
+  for(const finish of ['won','lost']){
+    const game=arcadeReplay(t,'云海打地鼠，10 秒内命中 2 只鼹鼠')
+    const holes=game.read().arcade.holes.filter(h=>h.open)
+    for(const h of [holes.find(h=>h.bad),holes.find(h=>!h.bad)]){
+      game.tap(h)
+      assert.deepEqual(game.tap(h).events,[])
+    }
+    const last=game.step(199)
+    assert.deepEqual([last.outcome,last.count,last.hp],['running',1,2])
+    const tile=last.arcade.holes.find(h=>h.open&&!h.bad)
+    const end=finish==='won'?game.tap(tile):game.step(1)
+    assert.deepEqual([end.outcome,end.count],[finish,finish==='won'?2:1])
+    assert.deepEqual(game.tap(tile),{...end,events:[]})
+    assert.deepEqual(game.step(1),{...end,events:[]})
+  }
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])
