@@ -571,6 +571,146 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
   assert.deepEqual(await author.evaluate(()=>db.releases),[source])
 })
 
+test('damaged storage keeps the original bytes and still opens intact drafts',async t=>{
+  const p=await player(t)
+  const good=await p.evaluate(()=>{
+    makeProject('旧草稿',defaults)
+    delete project().versions[0].ui
+    save()
+    return JSON.parse(localStorage.getItem(dbkey))
+  })
+  const mixed={...good,projects:[{...good.projects[0],versions:[]},...good.projects],
+    releases:[null],imports:{},stats:null}
+  for(const raw of ['{"projects":','null',JSON.stringify(mixed)]){
+    await p.evaluate(raw=>localStorage.setItem(dbkey,raw),raw)
+    await p.reload()
+    await p.click('[data-a=mine]')
+    if(raw===JSON.stringify(mixed)){
+      assert.equal(await p.locator('[data-a=open]').count(),1)
+      await p.click('[data-a=open]')
+      assert.equal(await p.evaluate(()=>project().versions[0].q),'旧草稿')
+    }
+    await p.evaluate(()=>{
+      countUp(seeds[0],'plays')
+      makeProject('临时作品',defaults)
+    })
+    assert.equal(await p.evaluate(()=>localStorage.getItem(dbkey)),raw)
+    assert.match(await p.innerText('[role=alert].storageWarning'),/本机.*未覆盖/)
+    assert.match(await p.innerText('.saved'),/仅本次会话/)
+  }
+  await p.evaluate(raw=>localStorage.setItem(dbkey,raw),JSON.stringify(good))
+  await p.reload()
+  await p.evaluate(()=>makeProject('恢复后',defaults))
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(dbkey)).projects.length),2)
+})
+
+test('a storage read error cannot overwrite unseen drafts and is isolated to its key',async t=>{
+  const p=await player(t)
+  const result=await p.evaluate(()=>{
+    makeProject('保留的访客草稿',defaults)
+    const raw=localStorage.getItem(dbkey)
+    const read=Storage.prototype.getItem
+    try{
+      Storage.prototype.getItem=()=>{throw new DOMException('test','SecurityError')}
+      loadDrafts()
+    }finally{Storage.prototype.getItem=read}
+    makeProject('临时草稿',defaults)
+    const protectedGuest=volatile&&localStorage.getItem(guestKey)===raw
+    dbkey=guestKey+'.account.example'
+    loadDrafts()
+    makeProject('模拟账号草稿',defaults)
+    const saved=!volatile&&JSON.parse(localStorage.getItem(dbkey)).projects.map(p=>p.versions[0].q)
+    dbkey=guestKey
+    loadDrafts()
+    return [protectedGuest,saved,db.projects.map(p=>p.versions[0].q)]
+  })
+  assert.deepEqual(result,[true,['模拟账号草稿'],['保留的访客草稿']])
+})
+
+test('play counters from two pages are combined without blocking edits',async t=>{
+  const browser=await launchBrowser()
+  t.after(()=>browser.close())
+  const context=await browser.newContext({offline:true})
+  const p=await context.newPage(),other=await context.newPage()
+  await Promise.all([p.goto(url),other.goto(url)])
+  await p.evaluate(()=>countUp(seeds[0],'plays'))
+  // Wait for the other renderer to see the write, not just the first page to return.
+  const observed=n=>JSON.parse(localStorage.getItem(dbkey))?.stats[seeds[0].id]?.plays===n
+  await other.waitForFunction(observed,1)
+  await other.evaluate(()=>countUp(seeds[0],'plays'))
+  await p.waitForFunction(observed,2)
+  await p.evaluate(()=>makeProject('计数更新后的新作',defaults))
+  assert.deepEqual(await p.evaluate(()=>{
+    const data=JSON.parse(localStorage.getItem(dbkey))
+    return [data.stats[seeds[0].id].plays,data.projects.length,volatile]
+  }),[2,1,false])
+})
+
+test('a stale page cannot overwrite a newer draft or restore a cleared library',async t=>{
+  const browser=await launchBrowser()
+  t.after(()=>browser.close())
+  const context=await browser.newContext({offline:true})
+  const p=await context.newPage()
+  await p.goto(url)
+  await p.evaluate(()=>makeProject('初稿',defaults))
+  const other=await context.newPage()
+  await other.goto(url)
+  await other.evaluate(()=>makeProject('另一页的新作',defaults))
+  const latest=await other.evaluate(()=>localStorage.getItem(dbkey))
+  await p.waitForFunction(raw=>localStorage.getItem(dbkey)===raw,latest)
+  await p.evaluate(()=>change('当前页修改',{...newest(project()),time:30}))
+  assert.equal(await p.evaluate(()=>localStorage.getItem(dbkey)),latest)
+  assert.match(await p.innerText('.storageWarning'),/其他页面/)
+  assert.equal(await p.evaluate(()=>newest(project()).time),30)
+  await p.evaluate(()=>localStorage.removeItem(dbkey))
+  await other.waitForFunction(()=>localStorage.getItem(dbkey)===null)
+  await other.evaluate(()=>countUp(seeds[0],'plays'))
+  assert.equal(await p.evaluate(()=>localStorage.getItem(dbkey)),null)
+})
+
+test('a failed publish offers a public export and retries without phantom versions',async t=>{
+  const p=await player(t)
+  const before=await p.evaluate(()=>{
+    makeProject('不应导出的测试对话',defaults)
+    playtested.add(project().versions[0])
+    const write=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      if(key===dbkey)throw new DOMException('test','QuotaExceededError')
+      return write.call(this,key,value)
+    }
+    window.restoreWrite=()=>{Storage.prototype.setItem=write}
+    publish()
+    return localStorage.getItem(dbkey)
+  })
+  await p.fill('#publishForm [name=title]','纸船试航')
+  await p.check('#publishForm [name=confirm]')
+  const submit=p.locator('#publishForm button[type=submit]').first()
+  await submit.click()
+  assert.equal(await p.locator('#publishForm').count(),1)
+  assert.match(await p.innerText('#publishForm #err'),/未发布/)
+  assert.match(await p.innerText('.saved'),/仅本次会话/)
+  assert.equal(await p.evaluate(()=>JSON.stringify(db)),before)
+  assert.equal(await p.evaluate(()=>localStorage.getItem(dbkey)),before)
+  await p.fill('#publishForm [name=title]','纸船出发')
+  await p.check('#publishForm [name=allow]')
+  const [download]=await Promise.all([p.waitForEvent('download'),p.click('#publishForm [name=exportOnly]')])
+  const file=resolve('outputs/storage-export.html')
+  await download.saveAs(file)
+  const html=readFileSync(file,'utf8')
+  assert.ok(!html.includes('不应导出的测试对话'))
+  const opened=await player(t,{},pathToFileURL(file).href,p.context().browser())
+  assert.deepEqual(await opened.evaluate(()=>[gift.title,gift.v,gift.allow]),['纸船出发',1,true])
+  assert.equal(await p.evaluate(()=>JSON.stringify(db)),before)
+  await p.evaluate(()=>window.restoreWrite())
+  await submit.click()
+  assert.match(await p.innerText('#dialog h2'),/已发布/)
+  assert.match(await p.innerText('.saved'),/已保存到本机/)
+  assert.equal(await p.locator('.storageWarning').count(),0)
+  assert.equal(await p.innerText('.projectName strong'),'纸船出发')
+  await p.reload()
+  assert.deepEqual(await p.evaluate(()=>[db.projects[0].title,...db.releases.map(r=>r.v)]),['纸船出发',1])
+})
+
 test('older drafts, invalid preferences, failed decoding and interrupted loads remain playable',async t=>{
   const p=await player(t)
   await freezePlayClock(p)

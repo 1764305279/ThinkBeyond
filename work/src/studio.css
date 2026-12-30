@@ -6,6 +6,7 @@
 .projectName strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .projectName svg,.saved{color:var(--muted)}
 .saved,.status{font-size:12px}
+.storageWarning{position:relative;z-index:1;flex:none;padding:9px 16px;background:#3c3029;color:#ffdcaa;font-size:14px;line-height:1.5;text-align:center}
 .tools .openFile,.studio .saveFile{color:var(--accent);border:1px solid #acbaff35;background:#9cabff0d}
 .tools .openFile:hover,.studio .saveFile:hover{background:#9cabff1f}
 @media(max-width:1180px){.studio .openFile span{display:none}.studio .openFile{padding:0 6px}}
