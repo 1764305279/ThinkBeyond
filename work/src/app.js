@@ -14,12 +14,12 @@ const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatil
 const playtested=new WeakSet()
 const project=()=>db.projects.find(p=>p.id===pid)
 const newest=p=>p.versions[0].cfg
-const allReleases=()=>[...db.releases,...(gift?[gift]:[]),...seeds]
+const allReleases=()=>[...db.releases,...(projectFiles.enabled?db.imports||[]:[]),...(gift?[gift]:[]),...seeds]
 const showList=()=>allReleases().filter((r,i,a)=>a.findIndex(x=>x.pid===r.pid)===i)
 const lookup=id=>allReleases().find(r=>r.id===id)
 const current=p=>db.releases.find(r=>r.pid===p.id)
 const stat=(r,k)=>(r[k]||0)+(db.stats[r.id]?.[k]||0)
-function countUp(r,k){let s=db.stats[r.id]??={};s[k]=(s[k]||0)+1;save()}
+function countUp(r,k){if(!Object.hasOwn(db.stats,r.id))db.stats[r.id]={};const s=db.stats[r.id];s[k]=(s[k]||0)+1;save()}
 function toast(s){let n=$('#notice');n.textContent=s;n.classList.add('visible');clearTimeout(noteTimer);noteTimer=setTimeout(()=>n.classList.remove('visible'),3200)}
 const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" data-a="${a}" ${id?`data-id="${esc(id)}"`:''} ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${t}</button>`
 const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
@@ -33,7 +33,7 @@ const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
 function card(r,draft=false){
  let c=draft?newest(r):r.cfg,rel=draft?current(r):r
  const badge=draft?(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿'):r.allow?'可二创':'仅游玩'
- return `<button class="card" data-a="${draft?'open':'play'}" data-id="${r.id}">
+ return `<button class="card" data-a="${draft?'open':'play'}" data-id="${esc(r.id)}">
  <span class="poster" style="background-image:url(${art[c.theme]})">
  ${badgeArt(c)}<span class="stamp">${icon(draft?'folder':r.allow?'branch':'lock',13)}${badge}</span>
  ${draft?'':`<span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
@@ -89,7 +89,7 @@ function player(){
  <div class="numbers"><span>${icon('play',15)}${number(stat(r,'plays'))} 次游玩</span><span>${icon('branch',15)}${stat(r,'forks')} 次二创</span></div>
  ${r.allow?btn('remix',icon('branch')+'二创这个版本','btn primary wide',r.id):`<div class="locked">${icon('lock',16)}作者设置为仅游玩</div>`}
  ${r.allow?'<small class="footnote">保留原作署名，在独立副本中修改</small>':''}
- ${db.releases.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+'导出游玩页','btn',r.id)}${btn('open','编辑草稿','btn',r.pid)}</div>`:''}
+ ${db.releases.includes(r)?`<div class="moreBtns">${btn('export',icon('download',16)+(projectFiles.enabled?'分享游戏包':'导出游玩页'),'btn',r.id)}${btn('open','编辑草稿','btn',r.pid)}</div>`:''}
  ${lineage(r)}</aside></div>
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }

@@ -2,12 +2,46 @@
 
 #[cfg(any(windows, test))]
 mod project;
+#[cfg(any(windows, test))]
+mod publication;
 
 #[cfg(windows)]
 mod files {
     use super::project::{self, Project};
+    use super::publication::{self, Publication};
     use rfd::AsyncFileDialog;
     use tauri::WebviewWindow;
+
+    #[tauri::command]
+    pub async fn open_game(window: WebviewWindow) -> Result<Option<Publication>, &'static str> {
+        let Some(file) = AsyncFileDialog::new()
+            .set_parent(&window)
+            .add_filter("思无界游戏包", &[publication::EXT])
+            .set_title("添加游戏到发现页")
+            .pick_file()
+            .await
+        else {
+            return Ok(None);
+        };
+        Publication::read(file.path()).map(Some)
+    }
+
+    #[tauri::command]
+    pub async fn save_game(window: WebviewWindow, data: String) -> Result<bool, &'static str> {
+        let game = Publication::decode(data.as_bytes())?;
+        let Some(file) = AsyncFileDialog::new()
+            .set_parent(&window)
+            .add_filter("思无界游戏包", &[publication::EXT])
+            .set_title("分享游戏包")
+            .set_file_name(game.file_name())
+            .save_file()
+            .await
+        else {
+            return Ok(false);
+        };
+        game.write(file.path())?;
+        Ok(true)
+    }
 
     fn dialog(window: &WebviewWindow) -> AsyncFileDialog {
         AsyncFileDialog::new()
@@ -48,6 +82,8 @@ fn main() {
     let app = tauri::Builder::default();
     #[cfg(windows)]
     let app = app.invoke_handler(tauri::generate_handler![
+        files::open_game,
+        files::save_game,
         files::open_project,
         files::save_project
     ]);
