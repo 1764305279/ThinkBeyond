@@ -1,6 +1,7 @@
 // Keep a pristine scaffold so only a single published snapshot travels in a shared file.
 const shell=document.documentElement.cloneNode(true)
 shell.removeAttribute('data-service')
+shell.querySelectorAll('[data-modeling]').forEach(node=>node.remove())
 function go(dest,id,back=false){
  if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
  else if(!back&&dest!=='player')historyStack=[]
@@ -96,6 +97,7 @@ const actions={
  ...serviceActions,
  ...projectFiles.actions,
  home(){go('home')},discover(){go('discover')},mine(){go('mine')},help,
+ modeling(){if(screen!=='modeling'&&$('#modelScript'))go('modeling')},
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},

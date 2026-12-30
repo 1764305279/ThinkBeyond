@@ -2,7 +2,7 @@
 
 思无界，造万物
 
-在浏览器里用中文描述一局游戏，试玩、调整并导出可二创的离线 HTML。Rust 负责规则与模拟，JavaScript 负责编辑器、输入和 Canvas 绘制。短语识别使用本地模板，所有发布与草稿都保存在当前浏览器。
+在浏览器里用中文描述一局游戏，试玩、调整并导出可二创的离线 HTML。也可以进入「游戏建模」制作 3D 人物和场景。Rust 负责规则、模拟和模型预览，JavaScript 负责编辑器、平台事件和 2D Canvas 绘制。短语识别使用本地模板，发布与草稿都保存在本机。
 
 ## AI 算力与管理后台
 
@@ -15,6 +15,12 @@
 新版本沿用原有的浏览器草稿存储键。部分浏览器会按本地 HTML 文件路径隔离数据。如果新页面中没有旧草稿，请在同一浏览器中从原路径打开旧文件。
 
 有交付文件时，直接打开 [outputs/ThinkBeyond.html](outputs/ThinkBeyond.html)。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
+
+### 制作 3D 人物和场景
+
+在创作台顶部点「游戏建模」，窄屏上显示「建模」。选择「人物建模」调整发型、服装配色、背包和比例，再切到「场景建模」。营地中的「我的人物」会采用当前外观。可以拖动物件、旋转视角，或清空物件后自己搭建场景。
+
+「保存工程」下载同时包含人物和场景的 JSON，之后用「打开工程」继续编辑。「导出 GLB」只导出当前选项卡里的静态模型。当前建模区独立于 2D 游戏草稿，3D 走动与游戏规则接入仍在开发计划中。详见[建模操作和重建步骤](work/README.md#游戏建模)。
 
 ### 用同一套规则做两款游戏
 
@@ -49,14 +55,15 @@ pnpm run desktop:build
 
 安装包会输出到 `target/release/bundle/nsis` 和 `target/release/bundle/msi`。Windows 构建需要 Rust、WebView2 Runtime 和 Tauri 所需的构建工具。
 
-从代码构建需要 Rust 工具链（2024 edition）、rustup 和 Node.js。已在 Rust 1.100、Node.js 24 上验证。初次下载编译目标与依赖需要联网，生成的 HTML 可离线使用。
+从代码构建需要 Rust 工具链（2024 edition）、rustup、Node.js 和 pnpm。已在 Rust 1.100、Node.js 24 上验证。初次下载编译目标与依赖需要联网，生成的 HTML 可离线使用。
 
 ```sh
 rustup target add wasm32-unknown-unknown
+pnpm install --frozen-lockfile
 node work/build.cjs
 ```
 
-脚本使用 Cargo 锁文件编译 `weft-wasm`，把引擎、样式、脚本和五张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。核心构建仅使用 Node.js 内置模块。
+脚本使用 Cargo 锁文件编译 `weft-wasm` 和 `weft-model`，用 esbuild 打包 Three.js 建模工具，把引擎、样式、脚本和五张场景图嵌入 `outputs/ThinkBeyond.html`。可传入第一个参数指定其他输出文件。进入建模区时才运行建模脚本和预览模块，导出 2D 游玩页时会移除这两项资源。
 
 ## 代码与测试
 
@@ -66,6 +73,7 @@ node work/build.cjs
 | `crates/weft-rules` | 中文模板解析、增量修改和合法性检查 |
 | `crates/weft-engine` | 输入、移动、生成、碰撞、计时、经典玩法与互动场景的规则执行 |
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
+| `crates/weft-model`、`work/models/` | Three.js 参数建模与 GLB 回读，Rust 加载、渲染、拾取和建模工作区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
 | `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
@@ -100,4 +108,4 @@ pnpm run package
 
 参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。本地支持飞行收集、极限躲避、点选寻宝和带一个计数条件的互动场景。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持经典的七字段玩法，互动场景需选本地规则。多人服务和服务端作品发布尚未接入。离线二创开关只表达作者意愿。
 
-源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 技术验证计划](docs/3D-VALIDATION.md)。评估记录对应文中注明的历史版本，3D 仍在规划阶段。
+源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)、[早期 3D 技术验证计划](docs/3D-VALIDATION.md)和 [Rust 引擎与 Three.js 模型实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。

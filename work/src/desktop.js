@@ -46,6 +46,7 @@ const projectFiles=(()=>{
   })
  }
  document.addEventListener('keydown',event=>{
+  if(screen==='modeling')return
   if(!event.ctrlKey||event.shiftKey||event.altKey||event.isComposing)return
   const key=event.key.toLowerCase()
   if(key!=='o'&&key!=='s')return

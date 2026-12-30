@@ -6,10 +6,11 @@
 
 直接用桌面浏览器打开交付的 ThinkBeyond.html。它内嵌了所需的脚本和图片，不依赖外部接口。若浏览器限制本地存储，请导出已发布的游玩文件，离开页面可能丢失草稿。
 
-解压后从项目根目录执行以下命令。核心构建需要 Rust 与 Node.js，完整环境和测试命令见[根目录说明](../README.md)。
+解压后从项目根目录执行以下命令。核心构建需要 Rust、Node.js 和 pnpm，完整环境和测试命令见[根目录说明](../README.md)。
 
 ```sh
 rustup target add wasm32-unknown-unknown
+pnpm install --frozen-lockfile
 node work/build.cjs
 ```
 
@@ -20,6 +21,23 @@ node work/build.cjs
 3. 在标题处改名。试玩后点击发布，填写简介，主动勾选“允许其他玩家二创”，确认内容后提交至本机发现页。
 4. 从成功弹窗导出游玩页。将文件交给测试对象，用另一浏览器打开。游玩后选择“二创这个版本”，输入“森林里点击 12 只萤火虫，限时 30 秒”。进入创作台即可看到来源。
 5. 用点选操作试玩新版本，再发布。原作不受影响。发现页中的《深蓝回声》可查看仅游玩状态。
+
+## 游戏建模
+
+1. 顶部进入「游戏建模」→「人物建模」。选择人物预设，修改发型、帽子、背包、身高、头部大小、体型和配色。身高以米为单位，含帽子。拖动预览旋转，滚轮或加减按钮缩放，切到背面可检查背包。
+2. 进入「场景建模」。点缩略图添加人物、松树、木屋、岩石、篝火、野花、宝箱或灯塔，最多 32 件。拖动物件改变位置，拖动空白处旋转视角。被遮挡的物件可以从列表里选中。用滑块修改位置、朝向和缩放。「我的人物」实例共享当前人物外观，其他物件可以分别调色。可清空物件、改变地面颜色或恢复营地。
+3. 修改自动保存在本机。`Ctrl+Z` 撤销、`Ctrl+Y` 重做，在建模区内最多保留 50 步。用「保存工程」或 `Ctrl+S` 将人物和场景一起保存到 `ThinkBeyond-model.json`。用「打开工程」或 `Ctrl+O` 载入建模 JSON，校验失败时保留当前编辑内容。
+4. 在人物和场景选项卡分别点「导出 GLB」，得到两个自包含的静态模型。可编辑参数保存在 JSON 中。GLB 使用米、右手坐标、Y 轴向上、正面朝 +Z，包含网格、法线和顶点色。建模预览与可发布的 2D 玩法各自独立。
+
+### 从源码重建模型
+
+运行 `pnpm run build:models`，在 `outputs/models/` 生成默认 `character.glb`、`scene.glb`、`model.json` 和 `manifest.json`。重建自己的模型时，按顺序传入输出目录和已保存的工程路径，例如以下命令。
+
+```sh
+node work/models/export.mjs outputs/my-models ThinkBeyond-model.json
+```
+
+[造型源码](models/shapes.mjs)生成几何与颜色，[资源组装与回读](models/assets.mjs)使用 Three.js 导出并复验几何、方向、尺寸、材质和节点。Rust 读取同一份 GLB 并绘制前后视角。清单记录来源、授权说明、对象编号、尺寸、三角形数、版本和 SHA-256 摘要。输出目录中的同名文件会更新，可为每次交付指定独立目录。
 
 ## 编辑互动场景
 
@@ -55,6 +73,7 @@ node work/build.cjs
 | work/src/index.html、style.css、studio.css | HTML 框架、视觉样式、响应式规则 |
 | crates/weft-spec、weft-rules、weft-engine | 配置协议、中文解析、规则校验、碰撞和结算 |
 | crates/weft-wasm、work/src/bridge.js | Rust 与浏览器的同步接口 |
+| crates/weft-model、work/models/、work/modeling.test.cjs | 静态模型导入与预览、人物和场景建模、离线导出回归 |
 | work/src/core.js、game.js | 虚构样例、Canvas 绘制、游戏开场、键盘与触摸输入 |
 | work/src/experience.js、play.css | 游戏界面设计、动画、音效和设备偏好 |
 | work/src/app.js、actions.js | 页面、交互、版本与发布快照、独立游玩页导出 |
@@ -77,7 +96,7 @@ node work/build.cjs outputs/ThinkBeyond.html
 node work/check.cjs
 node work/edge.cjs
 node work/layout.cjs
-node --test work/player.test.cjs work/scene-editor.test.cjs
+node --test work/player.test.cjs work/scene-editor.test.cjs work/modeling.test.cjs
 node work/board.cjs outputs/ThinkBeyond-UI.png
 node work/book.cjs work/plan-raw.pdf
 python work/normalize.py

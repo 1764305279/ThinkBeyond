@@ -6,6 +6,7 @@
 <title>ThinkBeyond · 游戏创作台</title>
 <link id="appIcon" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,__LOGO__">
 <style>/*__STYLE__*/</style>
+<style data-modeling>/*__MODEL_STYLE__*/</style>
 </head>
 <body>
 <div id="app"><p role="status" style="padding:2rem">正在加载 ThinkBeyond 引擎。如果页面未打开，请使用支持 JavaScript 和 WebAssembly 的浏览器。</p></div>
@@ -13,6 +14,8 @@
 <dialog id="dialog"></dialog>
 <div id="notice" aria-live="polite"></div>
 <script type="application/json" id="gift">null</script>
+<script type="application/octet-stream" id="modelWasm" data-modeling>/*__MODEL_WASM__*/</script>
+<script type="text/plain" id="modelScript" data-modeling>/*__MODEL_SCRIPT__*/</script>
 <script>
 'use strict';
 const art = /*__ART__*/{};

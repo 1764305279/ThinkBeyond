@@ -25,7 +25,16 @@ const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" dat
 const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','ThinkBeyond 首页')
-const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${projectFiles.tools()}${accountTools()}</div></div></header>`
+function nav(){
+ const pages=[['home','创作首页']]
+ if(!gift&&$('#modelScript'))pages.push(['modeling','游戏建模'])
+ pages.push(['discover','发现游戏'],['mine','我的作品'])
+ const links=pages.map(([a,t])=>{
+  const label=a==='modeling'?'<span>游戏</span>建模':t.slice(0,2)+'<span>'+t.slice(2)+'</span>'
+  return btn(a,label,screen===a?'sel':'','',t)
+ }).join('')
+ return `<header><div class="wrap bar">${brand()}<nav>${links}</nav><div class="push"></div><div class="tools">${screen==='modeling'?'':projectFiles.tools()}${accountTools()}</div></div></header>`
+}
 const minor=()=>`<footer class="wrap"><span>ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}作品保存在本机 · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
@@ -121,11 +130,31 @@ function studio(){
  <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
  <div class="status"><i></i>预览就绪<span class="push"></span>${themes[c.theme]}场景<span>·</span>${isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
+let closeModeler
+function modeling(){return nav()+'<main id="modeling" class="wrap" aria-label="游戏建模"></main>'}
+function openModeler(){
+ const root=$('#modeling')
+ try{
+  // Defer Three.js and the second WASM instance until the first modeling session.
+  if(!window.ThinkBeyondModeler){
+   const script=document.createElement('script')
+   script.textContent=$('#modelScript').textContent
+   document.head.append(script)
+   script.remove()
+  }
+  const key='ThinkBeyond.model.v1'+dbkey.slice(guestKey.length)
+  closeModeler=window.ThinkBeyondModeler.mount(root,$('#modelWasm').textContent,toast,icon,key)
+ }catch{
+  root.textContent='建模工具加载失败。请使用完整的思无界创作台重新打开。'
+ }
+}
 function render(top=true){
+ closeModeler?.();closeModeler=null
  game?.destroy();game=null
  if($('#dialog').open)$('#dialog').close()
- $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()
- if(screen==='studio'){
+ $('#app').innerHTML=({home,discover,mine,player,studio,modeling})[screen]()
+ if(screen==='modeling')openModeler()
+ else if(screen==='studio'){
   const p=project()
   const revision=p.versions[0]
   mountGame(revision.cfg,p.title,revision.ui,null,()=>playtested.add(revision))
