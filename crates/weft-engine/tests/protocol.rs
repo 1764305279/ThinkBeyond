@@ -1,5 +1,37 @@
 use serde_json::{from_value, json, to_value};
-use weft_spec::{GameSpec, SceneSpec};
+use weft_spec::{GameSpec, SceneSpec, WaterSpec};
+
+#[test]
+fn water_settings_are_distinct_from_old_saves_and_exclude_play_state() {
+    let cfg =
+        json!({"version":1, "mode":"water", "theme":"wood", "time":60, "target":30, "level":1});
+    assert_eq!(to_value(WaterSpec::default()).unwrap(), cfg);
+    assert!(from_value::<GameSpec>(cfg.clone()).is_err());
+    assert!(from_value::<SceneSpec>(cfg.clone()).is_err());
+    let water = from_value::<WaterSpec>(cfg.clone()).unwrap();
+    assert!(water.validate().is_ok());
+    for (key, value) in [
+        ("version", 2),
+        ("level", 0),
+        ("level", 4),
+        ("time", 19),
+        ("time", 181),
+        ("target", 9),
+        ("target", 41),
+    ] {
+        let mut invalid = cfg.clone();
+        invalid[key] = json!(value);
+        assert!(
+            from_value::<WaterSpec>(invalid)
+                .unwrap()
+                .validate()
+                .is_err()
+        );
+    }
+    let mut live = cfg;
+    live["count"] = json!(25);
+    assert!(from_value::<WaterSpec>(live).is_err());
+}
 
 #[test]
 fn legacy_and_scene_documents_are_distinct_and_round_trip() {
