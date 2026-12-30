@@ -77,9 +77,31 @@ test('each rapid click counts, winning and restarting release the old run', asyn
   const p = await open(t, {frozen: true})
   await p.click('.fishGo')
   for (let i = 0; i < 11; i++) await p.mouse.click(558, 329)
-  await p.clock.runFor(800)
+  await p.clock.runFor(1100)
   assert.equal(await score(p), '12')
   assert.match(await p.innerText('.fishReport'), /刀法了得！.*12 \/ 12.*最高连击 12.*100%/s)
+  assert.equal(await p.isVisible('.served .fishAgain'), true)
+  const steak = await p.evaluate(() => {
+    const canvas = document.querySelector('#surface')
+    const [r,g,b] = canvas.getContext('2d').getImageData(canvas.width*.5,canvas.height*.42,1,1).data
+    return r > g && g > b
+  })
+  assert.ok(steak)
+  for (const [width, height] of [[1120,630],[390,844],[844,390],[320,180],[600,580]]) {
+    await p.setViewportSize({width,height})
+    await p.clock.runFor(48)
+    await p.waitForFunction(() => document.querySelector('#surface').width === innerWidth)
+    const check = await p.evaluate(() => {
+      const bounds = s => document.querySelector(s).getBoundingClientRect()
+      const title = bounds('.served h2'), totals = bounds('.fishTotals'), replay = bounds('.fishAgain')
+      const unit = parseFloat(getComputedStyle(document.querySelector('#board')).fontSize)/16
+      return Math.abs(title.left+title.width/2-innerWidth/2)<2 &&
+        totals.top > innerHeight/2+75*unit && totals.bottom < replay.top && replay.bottom < innerHeight
+    })
+    assert.ok(check, 'Plate, title and replay button at '+width+'x'+height)
+  }
+  await p.setViewportSize({width:1120,height:630})
+  await p.clock.runFor(48)
   await p.click('.fishAgain')
   assert.equal(await score(p), '0')
   assert.equal(await p.innerText('#time'), '30')

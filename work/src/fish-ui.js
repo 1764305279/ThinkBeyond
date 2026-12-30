@@ -173,7 +173,8 @@ function mountFish(c,onStart){
   const time=state.time+ending
   const age=time-(swings.findLast(s=>!s.bad)?.at??-1)
   if(age<.13&&!reduced)ctx.translate(Math.sin(age*140)*3,Math.cos(age*91)*3)
-  drawFish(ctx,fish,t,pointer,Math.max(0,1-age/.22))
+  if(state.outcome==='won'&&ending>=.12)serveFish(ctx,fish,reduced?1:ending-.12)
+  else drawFish(ctx,fish,t,pointer,Math.max(0,1-age/.22))
   const {path,group,sparkle,oval,ink}=fishBrush(ctx)
   if(ready){
    const bob=reduced?0:Math.sin(t*2.6)*5
@@ -185,7 +186,8 @@ function mountFish(c,onStart){
    })
    sparkle(707,270,7+bob*.45,'#fffdd8')
    sparkle(682,363,5-bob*.52)
-  }else if(aim&&mode==='run'&&!fish.blades.length){
+  }
+  if(aim&&(ready||mode==='run')&&!fish.blades.length){
    group(aim.x,aim.y,0,1,()=>{
     oval(0,0,15,15,null,'#122c448c',4);oval(0,0,15,15,null,'#fff',2)
     path('M0 -21V-10 M0 21V10 M-21 0H-10 M21 0H10',null,'#fff',2.5)
@@ -202,7 +204,8 @@ function mountFish(c,onStart){
    idle+=dt
   }else if(mode==='ending'){
    ending+=dt
-   if(ending>=.46){report();return}
+   const duration=state.outcome==='won'&&!reduced ? .79 : .46
+   if(ending>=duration){paint();report();return}
   }else{
    const before=state.fish.action
    state=session.step(dt,0,0,null)
@@ -229,6 +232,7 @@ function mountFish(c,onStart){
   state=session.snapshot()
   mode='ready';swings=[];idle=ending=0;aim=null
   go.hidden=false;stats.hidden=true;panel.hidden=true;pauseBtn.disabled=false
+  panel.classList.remove('served')
   setIcon(pauseBtn,'pause','暂停')
   sync();paint();animate()
  }
@@ -253,14 +257,15 @@ function mountFish(c,onStart){
  }
  function report(){
   const paused=mode==='pause',won=state.outcome==='won'
-  if(!paused){mode='over';audio.play(won?'win':'lost')}
+  if(!paused){mode='over';stats.hidden=true;audio.play(won?'win':'lost')}
   root.classList.remove('active')
   panel.hidden=false
-  const title=paused?'先歇一刀':won?'刀法了得！':'时间到！'
+  panel.classList.toggle('served',won)
+  const title=paused?'已暂停':won?'刀法了得！':'时间到！'
   const score=paused?`还差 <b>${c.target-state.count}</b> 刀 · 剩余 <b>${Math.ceil(c.time-state.time)}</b> 秒`:
    `命中 <b>${state.count} / ${c.target}</b> 刀 · 用时 <b>${state.time.toFixed(1)}</b> 秒`
-  find('.fishReport').innerHTML=`<h2>${title}</h2><p>${score}</p>
-   <p>最高连击 <b>${state.fish.best}</b> · 命中率 <b>${rate()}</b></p>
+  find('.fishReport').innerHTML=`<h2>${title}</h2><div class="fishTotals"><p>${score}</p>
+   <p>最高连击 <b>${state.fish.best}</b> · 命中率 <b>${rate()}</b></p></div>
    <button class="fishAgain" type="button">${paused?'继续游戏':'再玩一次'}</button>
    ${paused?'<button class="fishReset" type="button">重新开始</button>':''}`
   find('.fishAgain').onclick=paused?resume:restart
@@ -319,6 +324,7 @@ function mountFish(c,onStart){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()},options)
  window.addEventListener('keydown',e=>{
   if(e.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return
+  if(e.target.matches('button')&&!(mode==='pause'&&root.contains(e.target)))return
   if(e.key==='Escape'&&root.classList.contains('expanded')){
    root.classList.remove('expanded');showFull();return
   }
