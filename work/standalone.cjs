@@ -1,4 +1,4 @@
-// Use the same pages for local builds, the Windows shell, team previews and source checks.
+// Use the same pages for local builds, the Windows shell and source checks.
 function game(dir, title, genre, method, filename) {
   const mod = require('./' + dir + '/build.cjs')
   return {dir, title, genre, name: filename || mod.name, build: method ? mod[method] : mod, threeFiles: mod.threeFiles}

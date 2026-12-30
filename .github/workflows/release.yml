@@ -12,11 +12,15 @@ jobs:
     if: github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: windows-2025
     timeout-minutes: 45
+    env:
+      THINKBEYOND_CHANNEL: main
     outputs:
       artifact: ${{ steps.bundle.outputs.artifact-id }}
+      installer-version: ${{ steps.desktop.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -28,8 +32,11 @@ jobs:
       - run: node --test tools/release.test.cjs
       - run: pnpm test
       - run: pnpm run test:browser
+      - run: pnpm run test:service
+      - run: pnpm run test:team
       - run: pnpm run package
       - name: Build Windows installers when the desktop project is present
+        id: desktop
         if: hashFiles('desktop/src-tauri/tauri.conf.json') != ''
         run: |
           pnpm run test:desktop
@@ -37,17 +44,27 @@ jobs:
           # Give every main build a distinct Windows installer version and release identity.
           $conf = 'desktop/src-tauri/tauri.conf.json'
           $config = Get-Content -Raw $conf | ConvertFrom-Json
-          $config.version = $config.version -replace '\.0$', ".$env:GITHUB_RUN_NUMBER"
-          $config | ConvertTo-Json -Depth 16 | Set-Content -Encoding utf8NoBOM $conf
+          # Keep tracked sources clean for the embedded build identity.
+          $version = $config.version -replace '\.0$', ".$env:GITHUB_RUN_NUMBER"
+          $override = Join-Path $PWD 'outputs/release.config.json'
+          @{version=$version} | ConvertTo-Json | Set-Content -Encoding utf8NoBOM $override
           $env:THINKBEYOND_RELEASE_SHA = $env:GITHUB_SHA
-          pnpm run desktop:build
+          pnpm run desktop:build --config $override
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           foreach ($format in @('nsis', 'msi')) {
             $pattern = if ($format -eq 'nsis') { '*.exe' } else { '*.msi' }
             $files = @(Get-ChildItem "target/release/bundle/$format" -Filter $pattern -File)
-            if ($files.Count -ne 1) { throw "Expected one $format installer" }
+            if ($files.Count -ne 1 -or !$files[0].Name.Contains("_${version}_")) { throw "Expected one $format installer" }
             Copy-Item -LiteralPath $files[0].FullName -Destination "outputs/ThinkBeyond$($files[0].Extension)"
           }
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $db = $installer.OpenDatabase((Resolve-Path outputs/ThinkBeyond.msi).Path, 0)
+          $view = $db.OpenView("SELECT `Value` FROM `Property` WHERE `Property`='ProductVersion'")
+          $view.Execute()
+          $productVersion = $view.Fetch().StringData(1)
+          $view.Close()
+          if ($productVersion -ne $version) { throw "MSI version mismatch" }
+          "version=$productVersion" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: bundle
         with:
@@ -83,5 +100,6 @@ jobs:
           path: outputs
       - name: Verify assets and publish this main commit
         env:
+          THINKBEYOND_INSTALLER_VERSION: ${{ needs.build.outputs.installer-version }}
           GH_TOKEN: ${{ github.token }}
         run: node tools/release.cjs

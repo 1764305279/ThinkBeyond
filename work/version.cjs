@@ -22,7 +22,7 @@ const milestones = [
 function describe() {
   const local = {channel:'local',sha:null,revision:null,features:[]}
   const channel = process.env.THINKBEYOND_CHANNEL || 'local'
-  if (!['develop','main','local'].includes(channel)) throw Error('Invalid build channel')
+  if (!['main','local'].includes(channel)) throw Error('Invalid build channel')
   if (!fs.existsSync(path.join(root,'.git'))) {
     const snapshot = path.join(__dirname,'version.json')
     if (fs.existsSync(snapshot)) return JSON.parse(fs.readFileSync(snapshot,'utf8'))
@@ -59,13 +59,13 @@ function snapshot(html) {
 }
 function status() {
   const build = describe()
-  const target = git('rev-parse','--verify','refs/remotes/origin/develop')
+  const target = git('rev-parse','--verify','refs/remotes/origin/main')
   const heads = git('for-each-ref','--format=%(refname:strip=3)','refs/remotes/origin').split(/\r?\n/)
-  console.log('origin/develop · r'+git('rev-list','--count',target)+' · '+target.slice(0,12))
+  console.log('origin/main · r'+git('rev-list','--count',target)+' · '+target.slice(0,12))
   console.log('本地 '+build.sha.slice(0,12)+(build.dirty?' · 含未提交修改':''))
-  for(const branch of heads.filter(b=>b!=='HEAD' && b!=='develop')){
+  for(const branch of heads.filter(b=>b!=='HEAD' && b!=='main')){
     const [behind,ahead] = git('rev-list','--left-right','--count',target+'...refs/remotes/origin/'+branch).split(/\s+/).map(Number)
-    console.log((ahead?'待集成':'已包含')+'  '+branch+'  待合入 '+ahead+'  缺少体验版提交 '+behind)
+    console.log((ahead?'待集成':'已包含')+'  '+branch+'  待合入 '+ahead+'  缺少主线提交 '+behind)
   }
 }
 if (require.main === module) {

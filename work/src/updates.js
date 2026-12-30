@@ -18,13 +18,6 @@ const desktopUpdates=(()=>{
   pending:'主线对应的正式版尚未就绪，稍后会自动重试。',
   unreachable:'暂时无法读取发布信息。请检查网络和 GitHub 仓库访问权限，稍后会自动重试。'
  }
- if(document.getElementById('buildInfo')&&JSON.parse(document.getElementById('buildInfo').textContent).channel==='develop'){
-  Object.assign(messages,{
-   checking:'正在核对团队体验版…',current:'已是最新体验版。',local:'这是本地构建。',
-   available:'团队体验版已更新。请保存工程，关闭应用后安装同格式体验包。',
-   pending:'体验版尚未就绪或无法核验，请查看最近成功的构建。'
-  })
- }
  function paint(){
   const button=$('[data-a="updates"]')
   if(button){
@@ -65,7 +58,7 @@ const desktopUpdates=(()=>{
  function updates(){
   modal('版本与开发进度',teamBuild.panel()+'<div id="updateInfo" class="details"><strong role="status"></strong><p></p>'+
    '<div class="row">'+btn('refreshUpdate','立即检查','btn')+btn('releasePage','前往 GitHub 下载','btn primary')+'</div>'+
-   '<p class="disclaimer">启动时和运行期间每 10 分钟自动检查。使用有权限的 GitHub 账号下载 EXE 或 MSI 安装包。体验版请在最近成功的构建中下载对应的 Artifacts 压缩包。安装前请保存工程并关闭思无界。</p></div>')
+   '<p class="disclaimer">启动时和运行期间每 10 分钟自动检查。使用有权限的 GitHub 账号下载 EXE 或 MSI 安装包。安装前请保存工程并关闭思无界。</p></div>')
   paint()
  }
  function refreshUpdate(){

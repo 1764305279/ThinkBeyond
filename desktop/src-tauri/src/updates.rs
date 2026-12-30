@@ -122,105 +122,6 @@ async fn query(path: PathBuf, args: &[&str]) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
-const PREVIEW_PAGE: &str =
-    "https://github.com/1764305279/ThinkBeyond/actions?query=branch%3Adevelop+is%3Asuccess";
-const PREVIEW_RUNS: &str = "/repos/1764305279/ThinkBeyond/actions/runs?branch=develop&event=push&status=success&per_page=50";
-
-fn preview_sha() -> Option<&'static str> {
-    option_env!("THINKBEYOND_PREVIEW_SHA").filter(|sha| tag(sha).is_some())
-}
-
-fn preview_run(bytes: &[u8]) -> Option<(u64, String, u64)> {
-    let data: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-    data["workflow_runs"]
-        .as_array()?
-        .iter()
-        .filter_map(|r| {
-            if r["path"] != ".github/workflows/preview.yml"
-                || r["head_branch"] != "develop"
-                || r["event"] != "push"
-                || r["conclusion"] != "success"
-            {
-                return None;
-            }
-            let sha = r["head_sha"].as_str()?;
-            tag(sha)?;
-            Some((r["id"].as_u64()?, sha.to_owned(), r["run_number"].as_u64()?))
-        })
-        .max_by_key(|item| item.2)
-}
-
-fn preview_asset(bytes: &[u8], sha: &str, id: u64) -> bool {
-    let Ok(data) = serde_json::from_slice::<serde_json::Value>(bytes) else {
-        return false;
-    };
-    data["artifacts"].as_array().is_some_and(|items| {
-        items.iter().any(|a| {
-            a["name"] == format!("ThinkBeyond-Preview-{sha}")
-                && a["expired"] == false
-                && a["size_in_bytes"].as_u64().unwrap_or(0) > 0
-                && a["workflow_run"]["id"] == id
-                && a["workflow_run"]["head_sha"] == sha
-        })
-    })
-}
-
-fn preview_result(local: &str, remote: &str, installed: u64, run: u64) -> Result<String, Phase> {
-    if local != remote && run <= installed {
-        return Err(Phase::Pending);
-    }
-    Ok(format!("develop-{}", &remote[..12]))
-}
-
-async fn latest_preview(local: &str, installed: u64) -> Result<String, Phase> {
-    let gh = executable("gh.exe");
-    let git = executable("git.exe");
-    if gh.is_none() && git.is_none() {
-        return Err(Phase::MissingClient);
-    }
-    if let Some(path) = gh
-        && let Some(data) = query(
-            path.clone(),
-            &["api", "--hostname", "github.com", PREVIEW_RUNS],
-        )
-        .await
-    {
-        let (id, remote, run) = preview_run(&data).ok_or(Phase::Pending)?;
-        let api = format!("/repos/1764305279/ThinkBeyond/actions/runs/{id}/artifacts");
-        let assets = query(path, &["api", "--hostname", "github.com", &api])
-            .await
-            .ok_or(Phase::Unreachable)?;
-        if !preview_asset(&assets, &remote, id) {
-            return Err(Phase::Pending);
-        }
-        return preview_result(local, &remote, installed, run);
-    }
-    // Git alone can confirm equality but cannot establish that a new package passed CI.
-    if let Some(path) = git
-        && let Some(data) = query(
-            path,
-            &[
-                "-c",
-                "credential.interactive=false",
-                "ls-remote",
-                "--quiet",
-                "--refs",
-                REMOTE,
-                "refs/heads/develop",
-            ],
-        )
-        .await
-    {
-        let expected = format!("{local}\trefs/heads/develop");
-        return if std::str::from_utf8(&data).is_ok_and(|s| s.trim() == expected) {
-            Ok(format!("develop-{}", &local[..12]))
-        } else {
-            Err(Phase::Pending)
-        };
-    }
-    Err(Phase::Unreachable)
-}
-
 async fn latest() -> Result<String, Phase> {
     let gh = executable("gh.exe");
     let git = executable("git.exe");
@@ -267,11 +168,7 @@ pub fn update_status(updates: State<'_, Updates>, refresh: bool) -> Status {
 pub fn open_release_page() -> Result<(), ()> {
     // No URL, program, or command line from the webview or release metadata.
     std::process::Command::new(windows_dir().ok_or(())?.join("explorer.exe"))
-        .arg(if preview_sha().is_some() {
-            PREVIEW_PAGE
-        } else {
-            LATEST
-        })
+        .arg(LATEST)
         .spawn()
         .map(|_| ())
         .map_err(|_| ())
@@ -288,9 +185,7 @@ async fn wait_for_check(manual: &Notify, next: &mut Instant) {
 pub fn start(app: &AppHandle) {
     app.manage(Updates {
         status: Mutex::new(Status {
-            current: preview_sha()
-                .map(|sha| format!("develop-{}", &sha[..12]))
-                .or_else(|| option_env!("THINKBEYOND_RELEASE_SHA").and_then(tag)),
+            current: option_env!("THINKBEYOND_RELEASE_SHA").and_then(tag),
             version: app.package_info().version.to_string(),
             latest: None,
             phase: Phase::Checking,
@@ -310,10 +205,7 @@ pub fn start(app: &AppHandle) {
                 status.phase = Phase::Checking;
                 let _ = handle.emit("update-status", status.clone());
             }
-            let result = match preview_sha() {
-                Some(sha) => latest_preview(sha, handle.package_info().version.patch).await,
-                None => latest().await,
-            };
+            let result = latest().await;
             let mut status = updates.status.lock().unwrap();
             status.finish(result);
             let _ = handle.emit("update-status", status.clone());
@@ -328,45 +220,6 @@ mod tests {
 
     const SHA: &str = "1234567890abcdef1234567890abcdef12345678";
     const NAME: &str = "main-1234567890ab";
-
-    #[test]
-    fn only_a_newer_successful_preview_with_a_matching_live_artifact_is_available() {
-        let valid = json!({"id":7,"head_sha":SHA,"head_branch":"develop","path":".github/workflows/preview.yml",
-            "event":"push","conclusion":"success","run_number":20});
-        let select = |r| preview_run(json!({"workflow_runs":[r]}).to_string().as_bytes());
-        assert_eq!(select(valid.clone()), Some((7, SHA.to_string(), 20)));
-        for (field, value) in [
-            ("conclusion", "failure"),
-            ("head_branch", "main"),
-            ("event", "pull_request"),
-            ("path", "other"),
-        ] {
-            let mut bad = valid.clone();
-            bad[field] = json!(value);
-            assert_eq!(select(bad), None);
-        }
-        let asset = json!({"name":format!("ThinkBeyond-Preview-{SHA}"),"expired":false,
-            "size_in_bytes":1,"workflow_run":{"id":7,"head_sha":SHA}});
-        let check = |a| preview_asset(json!({"artifacts":[a]}).to_string().as_bytes(), SHA, 7);
-        assert!(check(asset.clone()));
-        for (field, value) in [
-            ("expired", json!(true)),
-            ("size_in_bytes", json!(0)),
-            ("name", json!("other")),
-            ("workflow_run", json!(null)),
-        ] {
-            let mut bad = asset.clone();
-            bad[field] = value;
-            assert!(!check(bad));
-        }
-        assert_eq!(
-            preview_result(SHA, SHA, 20, 20),
-            Ok("develop-1234567890ab".into())
-        );
-        assert_eq!(preview_result("other", SHA, 21, 20), Err(Phase::Pending));
-        assert_eq!(preview_result("other", SHA, 20, 20), Err(Phase::Pending));
-        assert!(preview_result("other", SHA, 19, 20).is_ok());
-    }
 
     #[test]
     fn accepts_only_a_complete_stable_release() {

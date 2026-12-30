@@ -56,7 +56,7 @@ function fixture(t) {
     }
     assert.fail(method + ' ' + path)
   }
-  state.run = () => publish({api, repo: 'example/demo', run: '123', sha, files: state.files})
+  state.run = () => publish({api, repo: 'example/demo', run: '123', sha, files: state.files, installerVersion: state.installerVersion})
   return state
 }
 
@@ -70,6 +70,20 @@ test('only expected files are included and both installers are required for desk
   assert.deepEqual([...collect(dir, true).keys()], [html, zip, 'ThinkBeyond.exe', 'ThinkBeyond.msi', sums])
   writeFileSync(join(dir, zip), '')
   assert.throws(() => collect(dir, false), /Empty release asset/)
+})
+
+test('the single Windows release reports the verified installer version', async t => {
+  const state = fixture(t)
+  for (const file of ['ThinkBeyond.exe', 'ThinkBeyond.msi']) writeFileSync(join(state.dir, file), 'fixture')
+  state.files = collect(state.dir, true)
+  for (const version of [undefined, '0.3', '0.3.0', '0.3.1-preview']) {
+    state.installerVersion = version
+    await assert.rejects(state.run(), /Invalid installer version/)
+  }
+  assert.deepEqual(state.writes, [])
+  state.installerVersion = '0.3.12'
+  await state.run()
+  assert.match(state.release.body, /Windows 版 0\.3\.12/)
 })
 
 test('publishes once and verifies the original checksums on reruns', async t => {
