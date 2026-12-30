@@ -1,4 +1,4 @@
-//! Headless simulation in a 960 x 540 world. Time and player input come only
+//! Headless simulation in a 960 x 540 or 540 x 960 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
 pub mod scene;
@@ -83,6 +83,7 @@ impl Random {
 
 pub struct Game {
     spec: GameSpec,
+    portrait: bool,
     rng: Random,
     player: Point,
     objects: Vec<Object>,
@@ -98,7 +99,16 @@ pub struct Game {
 
 impl Game {
     /// Starts immediately. Hosts should validate drafts before constructing a game.
-    pub fn new(mut spec: GameSpec, seed: u32) -> Self {
+    pub fn new(spec: GameSpec, seed: u32) -> Self {
+        Self::with_layout(spec, seed, false)
+    }
+
+    /// Turn the path of travel upwards. Input, hits and snapshots use screen coordinates.
+    pub fn new_portrait(spec: GameSpec, seed: u32) -> Self {
+        Self::with_layout(spec, seed, true)
+    }
+
+    fn with_layout(mut spec: GameSpec, seed: u32, portrait: bool) -> Self {
         // Keep the low-level simulation bounded even for direct Rust callers.
         spec.speed = spec.speed.clamp(1, 3);
         spec.time = spec.time.clamp(10, 120);
@@ -107,7 +117,12 @@ impl Game {
         let mut game = Self {
             spec,
             rng: Random(seed.into()),
-            player: Point { x: 200.0, y: 267.0 },
+            portrait,
+            player: if portrait {
+                Point { x: 267.0, y: 760.0 }
+            } else {
+                Point { x: 200.0, y: 267.0 }
+            },
             objects: Vec::with_capacity(16),
             next_good: 0.1,
             next_bad: 1.3,
@@ -208,14 +223,19 @@ impl Game {
             p.x += (x - p.x) * follow;
             p.y += (y - p.y) * follow;
         }
-        p.x = (p.x + 440.0 * dt * f64::from(dx.clamp(-1, 1))).clamp(45.0, 915.0);
-        p.y = (p.y + 440.0 * dt * f64::from(dy.clamp(-1, 1))).clamp(57.0, 505.0);
+        let ((left, right), (top, bottom)) = if self.portrait {
+            ((57., 505.), (45., 915.))
+        } else {
+            ((45., 915.), (57., 505.))
+        };
+        p.x = (p.x + 440.0 * dt * f64::from(dx.clamp(-1, 1))).clamp(left, right);
+        p.y = (p.y + 440.0 * dt * f64::from(dy.clamp(-1, 1))).clamp(top, bottom);
     }
 
     fn object(&mut self, x: f64, y: f64, bad: bool) -> Object {
         Object {
-            x,
-            y,
+            x: if self.portrait { y } else { x },
+            y: if self.portrait { 960. - x } else { y },
             bad,
             base: y,
             seed: self.rng.range(0., 6.),
@@ -255,7 +275,11 @@ impl Game {
             let candidate = self.object(x, y, bad);
             // Only relax the spacing on the final attempt.
             let spacing = if attempt == 14 { minimum } else { preferred };
-            if !self.objects.iter().any(|obj| obj.within(x, y, spacing)) {
+            if !self
+                .objects
+                .iter()
+                .any(|obj| obj.within(candidate.x, candidate.y, spacing))
+            {
                 self.objects.push(candidate);
                 break;
             }
@@ -266,12 +290,22 @@ impl Game {
         let speed = [150., 205., 270.][(self.spec.speed - 1) as usize];
         for i in 0..self.objects.len() {
             let obj = &mut self.objects[i];
+            let (across, along) = if self.portrait {
+                (&mut obj.x, &mut obj.y)
+            } else {
+                (&mut obj.y, &mut obj.x)
+            };
             if self.spec.mode == Mode::Tap {
-                obj.y = obj.base + (obj.seed + self.time * f64::from(self.spec.speed)).sin() * 19.;
+                *across =
+                    obj.base + (obj.seed + self.time * f64::from(self.spec.speed)).sin() * 19.;
                 obj.ttl -= dt;
             } else {
-                obj.x -= speed * dt;
-                obj.y = obj.base + (obj.seed + self.time * 2.).sin() * 16.;
+                *along += if self.portrait {
+                    speed * dt
+                } else {
+                    -speed * dt
+                };
+                *across = obj.base + (obj.seed + self.time * 2.).sin() * 16.;
                 let radius = if obj.bad { 31. } else { 44. };
                 if obj.within(self.player.x, self.player.y, radius) {
                     self.hit(i);
@@ -281,7 +315,14 @@ impl Game {
                 }
             }
         }
-        self.objects.retain(|obj| obj.ttl > EPS && obj.x > -40.);
+        self.objects.retain(|obj| {
+            obj.ttl > EPS
+                && if self.portrait {
+                    obj.y < 1000.
+                } else {
+                    obj.x > -40.
+                }
+        });
     }
 
     fn hit(&mut self, i: usize) {

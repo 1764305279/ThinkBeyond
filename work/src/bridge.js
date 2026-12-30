@@ -20,8 +20,9 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
-    newGame(cfg, seed) {
-      const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
+    newGame(cfg, seed, portrait = false) {
+      if (portrait && cfg?.mode==='scene') throw new Error('互动场景暂不支持竖屏。')
+      const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0, portrait})
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),

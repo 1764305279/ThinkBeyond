@@ -152,3 +152,37 @@ test('tap and collection victories, timeout, and repeated restart', () => {
   idle.free()
   moving.free()
 })
+
+test('portrait games use upright coordinates for spawns, collisions, taps, movement and replay',()=>{
+  for (const mode of ['tap','avoid','collect']) {
+    const cfg={...weft.defaults(),mode,lives:9,target:8,time:15}
+    const wide=weft.newGame(cfg,17), phone=weft.newGame(cfg,17,true)
+    const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7)
+    function compare(a,b) {
+      assert.deepEqual([b.count,b.hp,b.time,b.outcome],[a.count,a.hp,a.time,a.outcome])
+      for (const key of ['objects','events','player']) {
+        const list=[a[key]].flat(), rotated=[b[key]].flat()
+        assert.equal(rotated.length,list.length)
+        list.forEach(({x,y,bad},i)=>{
+          near(rotated[i].x,y)
+          near(rotated[i].y,960-x)
+          assert.equal(rotated[i].bad,bad)
+        })
+      }
+    }
+    try {
+      compare(wide.snapshot(),phone.snapshot())
+      if(mode==='tap'){
+        compare(wide.tap(290,280),phone.tap(280,670))
+        assert.equal(phone.snapshot().count,1)
+        assert.equal(phone.tap(280,670).count,1)
+      }
+      for(let i=0;i<930;i++){
+        const drag=i%120<60
+        compare(wide.step(1/60,-1,1,drag?{x:500,y:260}:null),
+          phone.step(1/60,1,1,drag?{x:260,y:460}:null))
+      }
+      assert.notEqual(phone.snapshot().outcome,'running')
+    } finally {wide.free();phone.free()}
+  }
+})

@@ -36,6 +36,8 @@ enum Request {
     NewGame {
         cfg: GameSpec,
         seed: u32,
+        #[serde(default)]
+        portrait: bool,
     },
     Snapshot {
         id: u32,
@@ -123,9 +125,17 @@ impl Bridge {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
-            Request::NewGame { cfg, seed } => {
+            Request::NewGame {
+                cfg,
+                seed,
+                portrait,
+            } => {
                 weft_rules::validate(&cfg)?;
-                self.insert(Session::Classic(Game::new(cfg, seed)))
+                self.insert(Session::Classic(if portrait {
+                    Game::new_portrait(cfg, seed)
+                } else {
+                    Game::new(cfg, seed)
+                }))
             }
             Request::Snapshot { id } => self.game(id)?.snapshot(),
             Request::Step {
