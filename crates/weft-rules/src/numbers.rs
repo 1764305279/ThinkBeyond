@@ -1,4 +1,4 @@
-use super::platform;
+use super::{FieldSource, FieldSources, platform};
 use weft_spec::{GameSpec, MAX_STAGES, Mode};
 
 fn starts(s: &str, words: &[&str]) -> bool {
@@ -49,7 +49,7 @@ struct Amount {
 }
 
 impl Amount {
-    fn assign(self, field: &mut i32) -> bool {
+    fn assign(self, field: &mut i32, source: &mut FieldSource) {
         if let Some(value) = self.explicit.or(self.label) {
             // Legacy descriptions select the last value, while an increase
             // anywhere in the phrase takes precedence over a decrease.
@@ -60,16 +60,19 @@ impl Amount {
             } else {
                 value
             };
-            true
-        } else {
-            false
+            *source = FieldSource::Explicit;
         }
     }
 }
 
 /// The last explicit quantity takes precedence over a unitless field label.
 /// All deltas are relative to the original draft, never an intermediate edit.
-pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool, String> {
+pub(super) fn apply(
+    q: &str,
+    old_mode: Mode,
+    next: &mut GameSpec,
+    sources: &mut FieldSources,
+) -> Result<(), String> {
     let mut lives = Amount::default();
     let mut time = Amount::default();
     let mut target = Amount::default();
@@ -185,7 +188,8 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
     if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.time = 30;
     }
-    let changed = lives.assign(&mut next.lives) | time.assign(&mut next.time);
+    lives.assign(&mut next.lives, &mut sources.lives);
+    time.assign(&mut next.time, &mut sources.time);
     if next.mode.is_platform() && !old_mode.is_platform() {
         // A legacy target of 10 stars must not turn into 10 stages.
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
@@ -199,5 +203,6 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             .target
             .min(super::collection_cap(next.mode, next.time));
     }
-    Ok(changed | target.assign(&mut next.target))
+    target.assign(&mut next.target, &mut sources.target);
+    Ok(())
 }
