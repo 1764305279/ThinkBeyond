@@ -55,7 +55,7 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
   await click(p,'detail')
   assert.equal(await p.locator('dialog dl').count(),1)
   await click(p,'close')
-  for(const k of ['overview','models','channels','users','ledger','jobs','audit','settings']){
+  for(const k of ['overview','models','channels','users','ledger','jobs','costs','audit','settings']){
     await p.goto(url+'/admin#'+k)
     await p.waitForSelector('main .title')
     await p.waitForSelector('nav .active[href="#'+k+'"]',{state:'attached'})
@@ -109,6 +109,21 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       assert.equal(store.models().find(m=>m.name==='幻想故事').enabled,0)
       assert.equal(store.models().length,5)
       await layout(p,'models',1440)
+    }
+    if(k==='costs'){
+      await p.selectOption('#search [name=type]','probe')
+      await p.click('#search .primary')
+      await p.waitForSelector('main:not([aria-busy]) tbody tr:has-text("渠道测试")')
+      assert.equal(await p.locator('tbody tr:not(:has-text("渠道测试"))').count(),0)
+      await click(p,'callDetail')
+      await p.waitForSelector('dialog dt:has-text("合同计价模型")')
+      await layout(p,'cost detail',320)
+      await click(p,'close')
+      const [download]=await Promise.all([p.waitForEvent('download'),click(p,'exportCosts')])
+      const csv=readFileSync(await download.path(),'utf8')
+      assert.match(csv,/"probe"/)
+      assert.doesNotMatch(csv,/"create"|"edit"|"remix"/)
+      await layout(p,'costs',1440)
     }
     if(k==='users'){
       await click(p,'create-user')

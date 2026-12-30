@@ -44,3 +44,4 @@ dialog a.btn{text-decoration:none}
 @media(max-width:760px){.accountBtn{font-size:12px;padding:5px 8px}.accountBtn .avatar{width:19px}.say .modelLine{flex-wrap:nowrap}.modelPick select{font-size:12px}}
 @media(max-width:540px){.accountBtn:has(svg) span{display:none}.accountBtn:has(svg){padding:2px}.accountBtn .avatar{width:25px}}
 @media(max-width:380px){.modelHint{font-size:11px}.accountBtn{font-size:11px;padding:4px 6px}.say .modelLine{flex-wrap:wrap}}
+@media(max-width:350px){html[data-service] .wrap.bar nav{gap:5px}}

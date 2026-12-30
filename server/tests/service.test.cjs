@@ -278,6 +278,26 @@ test('locked wholesale versions, cache accounting and independent retail confirm
   assert.deepEqual(store.all('SELECT price FROM retail_quotes WHERE model=? ORDER BY revision',m.id).map(r=>r.price),[2,5])
   await u('generate',task(user.id,m),409)
   assert.doesNotMatch(JSON.stringify(await u('history')),/cost_pico|purchase|currency|sample-response/)
+  await u('admin/costs',null,403)
+  await u('admin/costs.csv',null,403)
+  const report=await a('admin/costs?days=7&model='+m.id+'&channel='+old.channel+'&size=1')
+  assert.deepEqual([report.total,report.unknown,report.rows.length],[10,4,1])
+  assert.deepEqual(report.currencies.find(c=>c.currency==='CNY'),
+    {currency:'CNY',total:'0.2231',success:'0.1431',failed:'0.04',probe:'0.04'})
+  assert.equal(report.currencies.find(c=>c.currency==='USD').failed,'0.000001')
+  const probe=await a('admin/costs?type=probe&filter=success')
+  assert.deepEqual([probe.total,probe.rows[0].ledger,probe.rows[0].amount],[1,null,'0.04'])
+  assert.equal((await a('admin/costs?channel=other')).total,0)
+  const job=(await a('admin/costs?q=%231')).rows[0]
+  assert.deepEqual([job.purchase,job.delta,job.amount,job.billing],[v1.id,-2,'0.064','example'])
+  assert.equal((await a('admin/ledger?q=%231')).rows[0].id,job.ledger)
+  assert.equal((await a('admin/costs?type=unknown')).total,4)
+  const {costCsv}=require('../reports.cjs')
+  const csv=[...costCsv(store,new URLSearchParams('filter=failed&size=1'))]
+  assert.equal(csv.length,3)
+  assert.match(csv.join(''),/"USD","0.000001"/)
+  assert.match(csv.join(''),/"CNY","0.04"/)
+  assert.doesNotMatch(csv.join(''),/fictional|prompt|token|https:/i)
 })
 
 test('channel directory, safe import preview and non-destructive retry',async t=>{

@@ -7,7 +7,9 @@ const {check, Problem, integer} = require('./common.cjs')
 const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter, directory} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
-const {overview, list} = require('./reports.cjs')
+const {overview, list, costs, costCsv} = require('./reports.cjs')
+const {Readable} = require('node:stream')
+const {pipeline} = require('node:stream/promises')
 const {pricing,currentPrice} = require('./pricing.cjs')
 const {moderation} = require('./moderation.cjs')
 
@@ -144,6 +146,16 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       if (page === 'reports') return reviews.reports(integer(+url.searchParams.get('id'), 1),
         integer(+(url.searchParams.get('page') || 1), 1))
       if (page === 'overview') return overview(store, url.searchParams.get('days'))
+      if (page === 'costs') return costs(store,url.searchParams)
+      if (page === 'costs.csv') {
+        const lines = costCsv(store,url.searchParams)
+        const head = lines.next().value
+        res.setHeader('Content-Type','text/csv; charset=utf-8')
+        res.setHeader('Content-Disposition','attachment; filename="ThinkBeyond-Costs.csv"')
+        res.write(head)
+        await pipeline(Readable.from(lines),res)
+        return
+      }
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
@@ -185,6 +197,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       const result = await dispatch(req, res)
       if (!res.writableEnded) res.end(JSON.stringify(result))
     } catch (err) {
+      if (res.headersSent) return res.destroy()
       const safe = err instanceof Problem ? err : new Problem(500, '服务暂不可用。', 'internal')
       res.statusCode = safe.status
       res.end(JSON.stringify({error: safe.message, code: safe.code}))

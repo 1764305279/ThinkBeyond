@@ -2,6 +2,7 @@
 
 const {today, day} = require('./store.cjs')
 const {check, integer} = require('./common.cjs')
+const {amount} = require('./pricing.cjs')
 
 function overview({one, all}, period) {
   const days = [7,14,30].includes(+period) ? +period : 7
@@ -19,7 +20,8 @@ function overview({one, all}, period) {
     calls: 0, success: 0, failed: 0, points: 0, ...series.find(item => item.slot === slot)}))
   const ranking = all(`SELECT model, (SELECT name FROM models m WHERE m.id=jobs.model) name, count(*) calls,
     coalesce(sum(price) FILTER(WHERE status='success'),0) points` + filter + ' GROUP BY model ORDER BY calls DESC LIMIT 6', start)
-  return {days, totals, users, trend, ranking}
+  const costs = summarize({all},costQuery(new URLSearchParams({days})))
+  return {days, totals, users, trend, ranking, costs}
 }
 
 const lists = {
@@ -100,4 +102,75 @@ function list({one, all}, type, params, owner = null) {
   }
   return {rows, total, size, page}
 }
-module.exports = {overview, list}
+// Keep one unknown row for historical jobs that predate call tracking.
+function costQuery(params) {
+  const where = [], args = []
+  function add(clause,value) { where.push(clause); args.push(value) }
+  const q = (params.get('q') || '').trim()
+  if (/^#?\d+$/.test(q)) add('j.id=?',q.replace('#',''))
+  else if (q) add("instr(lower(j.name||' '||j.upstream||' '||u.name),lower(?))>0",q.slice(0,80))
+  if (params.get('channel')) add('j.channel=?',params.get('channel'))
+  if (params.get('model')) add('j.model=?',integer(+params.get('model'),1))
+  if (params.get('days')) add('coalesce(c.started,j.created)>=?',today()-(integer(+params.get('days'),1,365)-1)*day)
+  if (params.get('filter')) add('coalesce(c.status,j.status)=?',params.get('filter'))
+  if (params.get('type')==='probe') where.push("j.kind='probe'")
+  if (params.get('type')==='creator') where.push("j.kind<>'probe'")
+  if (params.get('type')==='unknown') where.push('c.cost_pico IS NULL')
+  const source = ` FROM jobs j JOIN accounts u ON u.id=j.owner
+    LEFT JOIN calls c ON c.job=j.id LEFT JOIN purchase_prices p ON p.id=c.purchase
+    LEFT JOIN ledger l ON l.job=j.id` + (where.length ? ' WHERE '+where.join(' AND ') : '')
+  const fields = `SELECT j.id job,j.model,j.name,u.name username,j.kind,j.channel,j.upstream,
+    j.quote_revision,j.price,l.id ledger,l.delta,c.attempt,c.purchase,c.response_id,c.response_model,
+    CASE WHEN c.id IS NULL THEN j.input ELSE c.input END input,
+    CASE WHEN c.id IS NULL THEN j.output ELSE c.output END output,c.cache_read,c.cache_write,
+    coalesce(c.started,j.created) created,coalesce(c.duration,j.duration) duration,
+    coalesce(c.status,j.status) status,c.reason,j.reason job_reason,
+    c.currency,c.cost_pico,c.usage_invalid,json_extract(p.terms,'$.billing') billing,p.terms`
+  return {source,args,sql:fields+source+' ORDER BY j.id DESC,c.attempt DESC'}
+}
+function summarize(store,{source,args}) {
+  const sums = new Map()
+  let total=0, unknown=0
+  for (const r of store.all('SELECT j.kind,c.status,c.cost_pico,c.currency'+source,...args)) {
+    total++
+    if (r.cost_pico == null) { unknown++; continue }
+    if (!sums.has(r.currency)) sums.set(r.currency,{total:0n,success:0n,failed:0n,probe:0n})
+    const group = sums.get(r.currency)
+    group.total += BigInt(r.cost_pico)
+    group[r.kind==='probe'?'probe':r.status] += BigInt(r.cost_pico)
+  }
+  const currencies = Array.from(sums,([currency,s])=>({
+    currency,total:amount(s.total),success:amount(s.success),failed:amount(s.failed),probe:amount(s.probe)
+  }))
+  return {total,unknown,currencies}
+}
+function costs(store,params) {
+  const query = costQuery(params)
+  const summary = summarize(store,query)
+  const size = integer(+(params.get('size') || 12),1,100)
+  const page = Math.min(Math.max(1,Math.ceil(summary.total/size)),integer(+(params.get('page') || 1),1,10000000))
+  const rows = store.all(query.sql+' LIMIT ? OFFSET ?',...query.args,size,(page-1)*size)
+  for (const row of rows) {
+    row.amount = amount(row.cost_pico)
+    row.terms = JSON.parse(row.terms)
+  }
+  const channels = store.all('SELECT DISTINCT channel FROM jobs ORDER BY channel').map(r=>r.channel)
+  const models = store.all('SELECT id,name FROM models ORDER BY name')
+  return {...summary,page,size,rows,channels,models}
+}
+function* costCsv(store,params) {
+  const {sql,args} = costQuery(params)
+  const quote = value => {
+    const s = String(value ?? '')
+    return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'
+  }
+  yield '\uFEFF任务号,调用序号,北京时间,账号,渠道,模型编号,模型,请求模型,响应模型,上游响应编号,合同模型,类型,结果,原因,耗时毫秒,输入,输出,缓存读,缓存写,采购版本,币种,估算成本,积分报价版本,任务单价,任务流水号,任务扣分\r\n'
+  for (const r of store.db.prepare(sql).iterate(...args)) {
+    yield [r.job,r.attempt,new Date(r.created+28800000).toISOString().slice(0,19).replace('T',' '),
+      r.username,r.channel,r.model,r.name,r.upstream,r.response_model,r.response_id,r.billing,
+      r.kind,r.status,r.reason??r.job_reason,r.duration,r.input,r.output,r.cache_read,r.cache_write,r.purchase,
+      r.currency,amount(r.cost_pico) ?? '待核对',r.quote_revision,r.price,r.ledger,-(r.delta ?? 0)]
+      .map(quote).join(',')+'\r\n'
+  }
+}
+module.exports = {overview, list, costs, costCsv}

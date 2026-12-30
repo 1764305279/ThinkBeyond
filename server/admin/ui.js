@@ -25,12 +25,14 @@ const paths = {
 }
 const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
-const titles = {overview:'运营概览',jobs:'生成记录',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
+paths.costs = paths.ledger
+const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
 titles.reviews='作品审核'
 const reviewStates={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
 const sub = {
   reviews:'核对公开内容、来源署名和玩法。只有通过审核的版本可通过链接游玩。',
-  overview:'按北京时间统计创作请求，渠道测试不计入概览。',
+  overview:'按北京时间统计。创作指标排除渠道测试，采购成本单列测试开销。',
+  costs:'按调用统计估算成本。未定价、用量不明和旧记录单列待核对。',
   jobs:'查看每次生成的模型、计费结果与上游用量。',users:'管理创作者账号、访问状态与积分余额。',
   models:'按成功生成次数计价。新价格仅对后续提交生效。',channels:'检查服务端配置和最近一次调用结果。',
   ledger:'按入账时间排列，已预留的积分暂不计入流水。',audit:'查看管理员操作与账号创建记录。',settings:'配置新用户权益和全站生成限制。'
@@ -84,13 +86,16 @@ function gate() {
     <button class="btn primary">${denied?'退出当前账号':setup?'创建管理员':info.demo?'以演示管理员进入':'登录后台'}${icon('arrow',16)}</button></form>
     </section><a href="/" class="return">返回创作台</a></div>`
 }
-const go = () => Object.hasOwn(titles,location.hash.slice(1)) ? location.hash.slice(1) : 'overview'
+const go = () => {
+  const key=location.hash.slice(1).split('?')[0]
+  return Object.hasOwn(titles,key)?key:'overview'
+}
 function mount() {
   if (info.user?.role !== 'admin') return gate()
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
-    <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs'])}${group('模型服务',['models','channels'])}
+    <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs','costs'])}${group('模型服务',['models','channels'])}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings'])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -105,7 +110,8 @@ function navigate() {
   dialog.close()
   $('.frame').classList.remove('open')
   page = go()
-  query = {q:'',filter:'',days:'',page:1}
+  const job = new URLSearchParams(location.hash.split('?')[1]).get('job')
+  query = {q:/^\d+$/.test(job)?'#'+job:'',filter:'',days:'',page:1}
   document.title = titles[page]+' · ThinkBeyond 管理后台'
   $('#crumb').textContent = titles[page]
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page))
@@ -131,6 +137,7 @@ async function load() {
     let ops = ''
     if (page==='overview') ops = `<div class="tabs">${[7,14,30].map(n=>btn('period','近 '+n+' 天',n,'tab'+(period===n?' active':''))).join('')}</div>`
     if (page==='users') ops = btn('create-user',icon('add',16)+'创建账号','','btn primary')
+    if (page==='costs') ops = btn('exportCosts',icon('export',16)+'导出筛选结果','','btn',!data.total)
     if (page==='models') ops = btn('importModels','批量导入','','btn')+btn('model',icon('add',16)+'新增模型','','btn primary')
     if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
@@ -157,7 +164,7 @@ function overview() {
   ${metric('success','生成成功率',complete?(m.success*100/complete).toFixed(1)+'%':'—',`<b>${num(m.success)} 成功</b> · ${num(m.failed)} 失败`,'#09816c','#e5f7f1')}
   ${metric('ledger','消耗积分',num(m.points),`按成功任务结算`,'#b56918','#fff3e1')}
   ${metric('users','账号总数',num(users.total),`期间新增 <b>+${num(users.fresh)}</b>`,'#3574d6','#eaf3ff')}
-  </div><div class="split">
+  </div>${costSummary(data[0].costs)}<div class="split">
   <section class="panel"><div class="head"><h2>生成趋势</h2><div class="legend"><span><i></i>总请求</span><span><i class="teal"></i>成功</span></div></div>
   <div class="plot"></div></section>
   <section class="panel"><div class="head"><h2>模型调用排行</h2><a class="text" href="#models">管理${icon('right',14)}</a></div>
@@ -199,6 +206,7 @@ const delta = n => (n>0?'+':'')+num(n)
 const cellName = s => `<span title="${safe(s)}" class="ellipsis">${safe(s)}</span>`
 const columns = {
   reviews:['审核号','作品 / 版本','账号','状态','举报','提交时间'],
+  costs:['任务 / 调用','渠道','模型','类型','结果','采购版本','估算成本','时间'],
   jobs:['任务号','账号','模型','类型','状态','积分','耗时','提交时间'],
   users:['账号','角色','状态','可用积分','预留','调用次数','创建时间'],
   ledger:['流水号','账号','类型','变动','入账后余额','备注','关联任务','操作人','时间'],
@@ -206,6 +214,9 @@ const columns = {
 }
 function cells(k,r) {
   if(k==='reviews')return ['#'+r.id,r.snapshot.title,r.username,reviewStates[r.status],r.reports,when(r.created)]
+  if (k==='costs') return ['#'+r.job+' / '+(r.attempt??'—'),r.channel,r.name,kinds[r.kind],
+    {pending:'生成中',success:'成功',failed:'失败'}[r.status],r.purchase?'#'+r.purchase:'—',
+    r.amount==null?'待核对':r.amount+' '+r.currency,when(r.created)]
   if (k==='jobs') return ['#'+r.id,r.username,r.name,kinds[r.kind],
     {pending:'生成中',success:'成功',failed:'失败'}[r.status],charge(r),duration(r.duration),when(r.created)]
   if (k==='users') return [r.name,r.role==='admin'?'管理员':'创作者',r.enabled?'正常':'停用',num(r.balance-r.held),num(r.held),num(r.calls),when(r.created)]
@@ -214,7 +225,7 @@ function cells(k,r) {
 }
 function table(k, rows, compact=false) {
   const heads = [...columns[k]]
-  if (['users','jobs','reviews'].includes(k)) heads.push('操作')
+  if (['users','jobs','reviews','costs'].includes(k)) heads.push('操作')
   if (compact) heads.splice(3,1)
   return `<div class="scroll"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r=>{
@@ -232,6 +243,10 @@ function table(k, rows, compact=false) {
         values[4]=status(r.status)
         values.push(btn('detail','详情',r.id))
         if (compact) values.splice(3,1)
+      } else if (k==='costs') {
+        values[2]=cellName(r.name)
+        values[4]=status(r.status)
+        values.push(btn('callDetail','查看调用',rows.indexOf(r)))
       } else if (k==='users') {
         values[0]=`<div class="flex"><span class="sqr">${safe(r.name[0])}</span><b>${cellName(r.name)}</b></div>`
         values[2]=r.enabled?pill('正常','ok'):pill('停用','bad')
@@ -241,12 +256,27 @@ function table(k, rows, compact=false) {
     }).join('') || `<tr><td colspan="${heads.length}">${empty('没有符合条件的记录')}</td></tr>`}
     </tbody></table></div>`
 }
+function costSummary(summary) {
+  return `<section class="panel cost-summary"><div class="head"><h2>采购成本估算</h2>
+    <a class="text" href="#costs">待核对 ${num(summary.unknown)} / ${num(summary.total)} 笔</a></div>
+    ${summary.currencies.map(c=>`<div class="tools"><b>${safe(c.currency)} · ${safe(c.total)}</b>
+    <span>创作成功 ${safe(c.success)}</span><span>创作失败 ${safe(c.failed)}</span><span>管理员测试 ${safe(c.probe)}</span></div>`).join('') ||
+    '<div class="tools">暂无已知成本</div>'}</section>`
+}
+function costFilters() {
+  const channels = Object.fromEntries(data.channels.map(c=>[c,c]))
+  const models = Object.fromEntries(data.models.map(m=>[m.id,m.name+' #'+m.id]))
+  return select('channel',{'':'全部渠道',...channels},query.channel||'','筛选渠道')+
+    select('model',{'':'全部模型',...models},query.model||'','筛选模型')+
+    select('type',{'':'全部调用',creator:'创作请求',probe:'管理员测试',unknown:'待核对'},query.type||'','调用类型')
+}
 function records() {
   const opts = {reviews:{'':'全部状态',...reviewStates,reported:'有待处理举报'},users:{'':'全部状态',1:'正常',0:'停用'},jobs:{'':'全部状态',success:'成功',failed:'失败',pending:'生成中'},ledger:{'':'全部类型',gift:'赠送',adjust:'调整',generate:'扣费'}}[page]
   const placeholder = {reviews:'作品名、账号或 #审核号',users:'搜索账号',ledger:'账号、备注或任务号',audit:'操作人、动作或变更内容',jobs:'账号、模型或任务号'}[page]
   const pages = Math.max(1,Math.ceil(data.total/data.size))
-  return `<section class="panel"><form class="tools" id="search">
-  <input type="search" name="q" value="${safe(query.q)}" aria-label="搜索" maxlength="80" placeholder="${placeholder}">
+  return `${page==='costs'?costSummary(data):''}<section class="panel"><form class="tools" id="search">
+  <input type="search" name="q" value="${safe(query.q)}" aria-label="搜索" maxlength="80" placeholder="${placeholder||'账号、模型或任务号'}">
+  ${page==='costs'?costFilters()+select('filter',{'':'全部结果',success:'成功',failed:'失败',pending:'生成中'},query.filter,'调用结果'):''}
   ${opts?select('filter',opts,query.filter,'筛选状态或类型'):''}
   ${select('days',{'':'全部时间',1:'今天',7:'近 7 天',30:'近 30 天'},query.days,'时间范围')}
   <button class="btn primary">查询</button>${btn('reset','重置')}</form>${table(page,data.rows)}
@@ -456,7 +486,21 @@ function detail(r) {
     ['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
     ['结果',r.status==='success'?'成功':r.status==='pending'?'生成中':reasons[r.reason]||'失败'],
     ['耗时',duration(r.duration)],['输入 Token',num(r.input)],['输出 Token',num(r.output)]
-  ]))
+  ])+'<a class="text" href="#costs?job='+r.id+'">查看调用与成本</a>')
+}
+function callDetail(r) {
+  const t = r.terms
+  const terms = !t?'未定价':t.unit==='call'?t.perCall+' / 次 · '+(t.event==='success'?'仅成功':'完整响应'):
+    '每百万 · 输入 '+t.input+' · 输出 '+t.output+' · 读 '+(t.read??t.input)+' · 写 '+(t.write??t.input)
+  modal('任务 #'+r.job+' · 调用 '+(r.attempt??'未知'),details([
+    ['账号',r.username],['渠道 / 模型',r.channel+' / '+r.name],['请求模型',r.upstream],
+    ['响应模型',r.response_model??'未知'],['上游响应编号',r.response_id??'未知'],
+    ['结果',reasons[r.reason??r.job_reason]||cells('costs',r)[4]],['耗时',duration(r.duration)],
+    ['输入 / 输出',num(r.input)+' / '+num(r.output)],['缓存读 / 写',num(r.cache_read)+' / '+num(r.cache_write)],
+    ['合同计价模型',r.billing??'未知'],['采购价版本',r.purchase?'#'+r.purchase:'未知'],['单价',terms],
+    ['估算成本',r.amount==null?'待核对':r.amount+' '+r.currency],
+    ['积分报价版本',r.quote_revision??'未知'],['任务扣分',num(Math.abs(r.delta||0))],['流水号',r.ledger?'#'+r.ledger:'无']
+  ])+(r.ledger?'<a class="text" href="#ledger?job='+r.job+'">核对积分流水</a>':''))
 }
 function review(id){
   const r=data.rows.find(row=>row.id===id),s=r.snapshot
@@ -502,6 +546,13 @@ async function reports(id,n=1){
   dialog.dataset.review=id
 }
 const commands = {
+  exportCosts(){
+    const a=document.createElement('a')
+    a.href='/api/admin/costs.csv?'+new URLSearchParams(query)
+    a.download='ThinkBeyond-Costs.csv'
+    a.click()
+  },
+  callDetail(index){callDetail(data.rows[index])},
   importModels,
   purchase(id){purchaseEdit(data.models.find(m=>m.id===id))},
   'channel-state'(index) {
@@ -519,7 +570,8 @@ const commands = {
   },
   refresh:load, close:()=>dialog.close(), menu:()=>$('.frame').classList.toggle('open'),
   async logout(){info=await api('logout',{});gate()},
-  period(id){period=id;load()},page(id){query.page=id;load()},reset:navigate,csv,
+  period(id){period=id;load()},page(id){query.page=id;load()},
+  reset(){if(location.hash.includes('?'))location.hash=page;else navigate()},csv,
   detail(id){detail((page==='overview'?data[1]:data).rows.find(r=>r.id===id))},
   model(id){modelEdit(data.models.find(m=>m.id===id))},
   toggle(id) {
