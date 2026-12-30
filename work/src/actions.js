@@ -65,7 +65,7 @@ function remix(r){
 function publish(){
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
-  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
+  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(c)})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>

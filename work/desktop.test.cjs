@@ -28,6 +28,11 @@ test('Windows icon has valid small and large PNG frames', async()=>{
 test('desktop and offline editors have identical embedded content', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
   assert.ok(fs.readFileSync(index).equals(html))
+  for(const [game,source] of [['Fish','fish-ui.js'],['Bubble','bubble-ui.js']]){
+    const code=fs.readFileSync(path.join(__dirname,'src',source),'utf8')
+    const solo=fs.readFileSync(path.resolve(__dirname,'../outputs/ThinkBeyond-'+game+'.html'),'utf8')
+    assert.ok(html.toString().includes(code)&&solo.includes(code),game+' uses current controls in both builds')
+  }
   const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../desktop/src-tauri/tauri.conf.json')))
   assert.equal(config.app.withGlobalTauri, true)
   assert.equal(config.build.frontendDist, 'dist')
@@ -71,7 +76,7 @@ test('legacy v1 projects reopen independently and acquire a default design for e
   })
 })
 
-test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
+async function projectWindow(t){
   const browser=await launch()
   t.after(()=>browser.close())
   const page=await browser.newPage({offline:true})
@@ -84,6 +89,37 @@ test('a co-op remix keeps its credits, stage goals and designs across a desktop 
     }}}
   })
   await page.goto(url)
+  return page
+}
+
+for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,target:8}],['bubble','森林，每人两条命',{theme:'wood',lives:2}]]){
+  test(mode+' saves and reopens an independent desktop remix with rules and credit', async t=>{
+    const page=await projectWindow(t)
+    const press=action=>page.locator(pick(action)).first().click()
+    await page.click('[data-a=play][data-id='+mode+']')
+    await press('remix')
+    await page.fill('#forkidea',edit)
+    await page.click('#fork button[type=submit]')
+    const original=await page.evaluate(()=>project())
+    const cfg=original.versions[0].cfg
+    assert.equal(cfg.mode,mode)
+    for(const [key,value] of Object.entries(goal))assert.equal(cfg[key],value)
+    assert.equal(original.line.at(-1).id,mode)
+    await press('saveProject')
+    await page.waitForFunction(()=>window.saved)
+    await press('openProject')
+    await page.waitForFunction(id=>project().id!==id,original.id)
+    const copy=await page.evaluate(()=>project())
+    assert.deepEqual(copy.versions[0].cfg,cfg)
+    assert.deepEqual(copy.line,original.line)
+    assert.equal(await page.locator(mode==='bubble'?'.bubbleShell':'.fishGo').count(),1)
+    assert.equal(await page.locator(pick('design')).count(),0)
+    assert.deepEqual(await page.evaluate(()=>db.projects[1]),original)
+  })
+}
+
+test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
+  const page=await projectWindow(t)
   const press=action=>page.locator(pick(action)).first().click()
   await page.click('[data-a=play][data-id=duo]')
   await press('remix')
