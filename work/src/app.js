@@ -1,9 +1,13 @@
 const gift=JSON.parse($('#gift').textContent)
-const dbkey='weftarc.ui.2'+(gift?'.guest.'+gift.id:'')
-const me=gift?'访客小梭':'星野'
+const guestKey='weftarc.ui.2'+(gift?'.guest.'+gift.id:'')
+let dbkey=guestKey,me=gift?'访客小梭':'星野'
 const empty=()=>({projects:[],releases:[],stats:{}})
 let db=empty(),volatile=false
-try{db=JSON.parse(localStorage.getItem(dbkey))||empty()}catch{volatile=true}
+function loadDrafts(){
+ db=empty();volatile=false
+ try{db=JSON.parse(localStorage.getItem(dbkey))||empty()}catch{volatile=true}
+}
+loadDrafts()
 let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
 const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatile=true;toast('当前无法写入本地存储，离开页面后可能丢失修改。')}}
 const project=()=>db.projects.find(p=>p.id===pid)
@@ -18,9 +22,9 @@ function toast(s){let n=$('#notice');n.textContent=s;n.classList.add('visible');
 const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" data-a="${a}" ${id?`data-id="${esc(id)}"`:''} ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${t}</button>`
 const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
-const brand=()=>btn('home',`${mark}<span>境梭</span><b>WeftArc</b>`,'brand','','境梭 WeftArc 首页')
-const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t,screen===a?'sel':'')).join('')}</nav><div class="push"></div><div class="tools">${btn('help','<i></i>本地演示','demo')}${ib('help','help','原型说明')}${btn('mine',avatar(),'user','','查看我的作品')}</div></div></header>`
-const minor=()=>`<footer class="wrap"><span>境梭 WeftArc</span><span>离线交互原型 · 社区作品与数据均为示例</span></footer>`
+const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','ThinkBeyond 首页')
+const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${projectFiles.tools()}${accountTools()}</div></div></header>`
+const minor=()=>`<footer class="wrap"><span>ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}作品保存在本机 · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
 const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
@@ -41,8 +45,9 @@ function home(){
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}
  <main class="wrap hero"><div class="composeArea">
  <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
- <h1>今天，想做什么游戏？</h1>
+ <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
+ ${modelBar('home')}
  <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
  <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
@@ -93,22 +98,22 @@ function params(c){
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
 }
 function chat(p){
- const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}境梭助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
+ const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const arr=[0,1,2,3,4].filter(i=>!examples[i].includes(themes[newest(p).theme])).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
  <div class="chatBox"><div class="suggest">${arr.map(i=>btn('suggest',examples[i],'chip',String(i))).join('')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
- <div class="row">${btn('help',icon('help',14)+'本地规则演示','hint')}<div class="push"></div>${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
+ <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
 function studio(){
  const p=project(),c=newest(p),n=p.versions.length
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
- ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon('cloud',16)}${volatile?'仅本次会话':'已保存到本机'}</span>
- <div class="push"></div>${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
+ ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
+ <div class="push"></div>${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
  <div class="workbench"><aside class="assistant">
- <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}</div>
+ <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
- ${tab==='chat'?chat(p):params(c)}</aside>
+ ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
  <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
  <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modes[c.mode])}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
  <div class="status"><i></i>预览就绪<span class="push"></span>${themes[c.theme]}场景<span>·</span>${speeds[c.speed]}速度<span>·</span>16 ∶ 9</div></main></div></div>`
@@ -118,11 +123,14 @@ function render(top=true){
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()
  if(screen==='studio'){
-  mountGame(newest(project()))
+  const p=project()
+  mountGame(newest(p),p.title,p.versions[0].ui)
   const log=$('.chatlog')
   if(log)log.scrollTop=log.scrollHeight
  }else if(screen==='player'){
-  const r=lookup(chosen);mountGame(r.cfg,()=>countUp(r,'plays'))
+  const r=lookup(chosen)
+  mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))
+  game.enter()
  }
  if(top)scrollTo(0,0)
 }

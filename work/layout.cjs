@@ -2,7 +2,7 @@ const path=require('path'),fs=require('fs'),{pathToFileURL}=require('url')
 let b
 ;(async()=>{
  b=await require('./browser.cjs')()
- const p=await b.newPage({locale:'zh-CN'});await p.goto(pathToFileURL(path.resolve('outputs/WeftArc.html')).href)
+ const p=await b.newPage({locale:'zh-CN'});await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  let flags=[]
  for(const [w,h] of [[320,568],[360,780],[375,812],[390,844],[430,932],[501,840],[768,1024],[820,900],[980,640],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080]]){
   await p.setViewportSize({width:w,height:h})
@@ -18,14 +18,14 @@ let b
     }
     go('home');check('home')
     go('discover');check('discover')
-    go('player','sky');check('play')
+    go('player','sky');game.exit();check('play')
     remix(lookup('sky'));check('fork')
     makeProject(hints[0],defaults);check('studio')
     let stage=$('.board').getBoundingClientRect()
     let bg=$('.stage').getBoundingClientRect()
     if(stage.top<bg.top-1)findings.push(['clippedTop',Math.round(bg.top-stage.top)])
     publish();check('publish')
-    actions.cancel();actions.params();check('params');go('mine');check('mine')
+    actions.cancel();actions.params();check('params');actions.design();check('design');go('mine');check('mine')
     return findings
   })
   if(res.length)flags.push([w,res])

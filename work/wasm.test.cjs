@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const test = require('node:test')
-const html = readFileSync(join(__dirname, '..', 'outputs', 'WeftArc.html'), 'utf8')
+const html = readFileSync(join(__dirname, '..', 'outputs', 'ThinkBeyond.html'), 'utf8')
 const src = readFileSync(join(__dirname, 'src', 'bridge.js'), 'utf8')
 const payload = html.match(/const weft = createWeft\('([A-Za-z0-9+/=]+)'\)/)?.[1]
 assert.ok(payload, 'The offline file must include a WebAssembly engine')

@@ -1,0 +1,208 @@
+// The server marks its own copy of the HTML. Offline releases and exported
+// snapshots never discover services, sign in or make requests on their own.
+let cloud=null, selectedModel='', generating=false, loginContext=null
+const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
+const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
+const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
+async function service(path,body) {
+ let res
+ try {
+  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  const data=await res.json()
+  if(!res.ok)throw Object.assign(new Error(data.error),{code:data.code,status:res.status})
+  return data
+ }catch(e){
+  if(e.status)throw e
+  throw new Error('无法确认服务状态，请检查连接。已提交的任务可在生成记录中查看。')
+ }
+}
+function useAccount(next) {
+ const changed=cloud?.user?.id!==next.user?.id
+ cloud=next
+ if(!changed)return
+ dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
+ // Public release bylines must never expose an account's login name.
+ me='星野'
+ loadDrafts()
+}
+async function startEditor() {
+ if(!gift && document.documentElement.dataset.service==='yes'){
+  try{useAccount(await service('catalog'))}
+  catch{toast('暂时无法连接，仍可使用本地规则。')}
+ }
+ render()
+}
+function accountTools() {
+ if(!cloud)return btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
+ const admin=cloud.user?.role==='admin'?'<a class="adminLink" href="/admin">管理后台</a>':''
+ const account=cloud.user ? `${avatar()}<span>${available()} 积分</span>` : cloud.demo?'登录体验':'登录'
+ return admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
+}
+function modelBar(place) {
+ const m=activeModel()
+ const options=(cloud?.models||[]).map(row=>{
+  const disabled=!row.ready||!cloud.online
+  return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
+ }).join('')
+ const hint=!cloud?'了解云端模型':!cloud.online?'服务暂停':m && !cloud.user?'登录使用':cloud.user?`余额 ${available()}`:cloud.demo?'模拟体验':'模型说明'
+ const note=m?`<div class="modelNote">${m.price} 积分/次 · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
+ return `<div class="modelBar ${place}">
+  <div class="modelLine"><label class="modelPick">${icon('star',15)}<select class="modelSelector" aria-label="选择创作模型">
+  <option value="">本地规则 · 免费</option>${options}</select>${icon('down',12)}</label>
+  ${place==='remix' && (cloud?.user||!m)?`<span class="modelHint">${esc(hint)}</span>`:btn(!cloud||!cloud.online||(!m&&!cloud.user)?'modelsInfo':'account',esc(hint),'modelHint')}</div>
+  ${note}<span class="generationState" role="status"></span></div>`
+}
+function refreshBars() {
+ for(const b of $$('.modelBar'))b.outerHTML=modelBar(b.classList[1])
+ const tools=$('.tools')
+ if(tools)tools.innerHTML=accountTools()
+}
+document.addEventListener('change',e=>{
+ if(!e.target.matches('.modelSelector'))return
+ selectedModel=e.target.value
+ refreshBars()
+ $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
+})
+function modelsInfo() {
+ if(!cloud)return modal('使用云端模型',`<div class="details"><p>当前是离线版，本地规则免费使用。云端模型、账号和积分由思无界服务端管理。</p>
+ <h3>在本机体验</h3><p>在项目目录运行 <code>pnpm demo</code>，然后打开演示创作台。模拟使用本地规则，无真实费用。</p>
+ <a class="btn wide" href="http://127.0.0.1:4174/">打开演示创作台</a><p>已运行 <code>pnpm start</code> 时，可进入服务版选择已配置的模型。两个版本的草稿分开保存。</p>
+ <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
+ modal('模型与计费',`<div class="details"><p>本地规则免费。选择模型后，仅发送本轮描述和当前游戏规则。新建、修改、二创按成功次数结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
+ ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
+ ${cloud.online?'':'<p>生成服务已暂停。</p>'}
+ ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
+ <p>每日上限 ${cloud.daily} 次，包含失败请求。以北京时间零点为界。</p>
+ ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
+}
+function captureContext() {
+ const fork=$('#fork')
+ return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
+  draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
+}
+function login(register=false) {
+ const setup=cloud.setup
+ modal(register?'注册创作者':'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
+ ${cloud.demo?'<p class="disclaimer">本机演示使用模拟模型和独立积分。重启后重置，不会调用付费服务。</p>':
+ setup?'<p class="disclaimer">请先在本机后台初始化管理员账号。</p><a class="btn wide primary" href="/admin">进入管理后台</a>':
+ `<label>账号<input name="name" required minlength="2" maxlength="24" autocomplete="username"></label>
+ <label>密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="至少 10 个字符"></label>`}
+ ${register&&cloud.gift?`<p>注册后赠送 ${cloud.gift} 积分。</p>`:''}
+ ${loginContext?.draft?'<p class="disclaimer">登录后将当前访客草稿复制到此账号的本机作品，原草稿保留。</p>':''}
+ <div class="error" id="err" role="alert"></div>
+ ${setup?'':`<button class="btn wide primary">${cloud.demo?'使用演示账号进入':register?'创建账号':'登录'}</button>`}
+ ${cloud.registration&&!cloud.demo&&!setup?btn(register?'login':'register',register?'已有账号，去登录':'注册创作者账号','btn wide'):''}</form>`)
+}
+async function authenticate(f) {
+ if(f.inert)return
+ const body=Object.fromEntries(new FormData(f))
+ f.inert=true
+ try{
+  const next=await service(f.dataset.action,body)
+  const ctx=loginContext
+  loginContext=null
+  useAccount(next)
+  if(ctx?.draft){
+   const p=copy(ctx.draft)
+   p.id=uid()
+   db.projects.unshift(p)
+   save()
+   go('studio',p.id)
+   if(ctx.say)$('#say').value=ctx.say
+  }else{
+   go('home')
+   $('#idea').value=ctx?.idea||''
+   $('#mode').value=ctx?.mode||''
+   if(ctx?.fork && lookup(ctx.fork.id)?.allow){
+    remix(lookup(ctx.fork.id))
+    $('#forkidea').value=ctx.text
+   }
+  }
+  toast('已登录，提交前请核对模型和价格。')
+ }catch(e){error(e.message)}
+ finally{f.inert=false}
+}
+
+const recordDate=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+async function accountPage(type='history',page=1) {
+ if(!cloud.user){loginContext=captureContext();return login()}
+ try {
+  const fresh=await service('catalog')
+  if(fresh.user?.id!==cloud.user.id)throw new Error('登录状态已变化，请刷新页面。')
+  cloud=fresh
+  if(!activeModel()?.ready||!cloud.online)selectedModel=''
+  refreshBars()
+  const {rows,total,size}=await service(type+'?size=6&page='+page)
+  const history=type==='history'
+  const renderRow=r=> {
+   const label=history?`#${r.id} · ${esc(r.name)}`:esc(r.note)
+   const detail=history?(r.status==='success'?`成功 · ${r.price} 积分`:r.status==='pending'?'生成中':'失败 · 未扣费'):
+    `${r.delta>0?'+':''}${r.delta} · 余额 ${r.balance}`
+   return `<div class="ver"><div><b>${label}</b><p>${recordDate(r.created)} · ${detail}</p></div>
+    ${history&&r.status==='success'&&r.kind!=='probe'?btn('recover','另存草稿','btn',r.id):''}</div>`
+  }
+  modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
+   <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p></div>
+   <div class="filters">${btn('historyList','生成记录',history?'on':'','1')}${btn('ledgerList','积分流水',history?'':'on','1')}</div>
+   <div class="listing">${rows.map(renderRow).join('')||'<p>暂无记录</p>'}</div>
+   <div class="accountLinks">${page>1?btn(type+'List','上一页','textLink',page-1):''}${total>page*size?btn(type+'List','下一页','textLink',page+1):''}
+    <div class="push"></div>${cloud.user.role==='admin'?'<a href="/admin">管理后台</a>':''}${btn('logout','退出登录','textLink')}</div>`)
+ }catch(e){toast(e.message)}
+}
+const serviceActions={
+ modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
+ historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
+ async logout(){
+  try{useAccount(await service('logout',{}));selectedModel='';go('home')}
+  catch(e){toast(e.message)}
+ },
+ async recover(id){
+  try{
+   const result=await service('result?id='+id)
+   if(result.user.id!==cloud.user.id||!result.cfg||validate(result.cfg))return toast('无法恢复，请刷新后再试。')
+   makeProject('从生成记录 #'+id+' 另存',result.cfg,null,receiptText(result)+' · 免费另存')
+  }catch(e){toast(e.message)}
+ }
+}
+function pending(value) {
+ generating=value
+ $('#app').inert=value
+ const fork=$('#fork')
+ if(fork)fork.inert=value
+ for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
+}
+$('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
+async function submitIdea(prompt,kind,source=null) {
+ if(generating)return
+ const base=source?source.cfg:kind==='create'?defaults:newest(project())
+ const forced=kind==='create'?$('#mode').value:''
+ const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
+ if(!selectedModel){
+  const result=decode(prompt,base,forced)
+  if(result.error)return error(result.error)
+  return apply(result.cfg,'')
+ }
+ const model=activeModel()
+ if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
+ if(!cloud.user)return accountPage()
+ // The server knows about credits granted and prices changed in other tabs.
+ const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ pending(true)
+ try{
+  const result=await service('generate',payload)
+  if(result.user.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
+   throw new Error('请从生成记录中核对本次结果。')
+  cloud.user=result.user
+  apply(result.cfg,receiptText(result))
+ }catch(e){
+  if(['stale','balance','paused','unavailable'].includes(e.code)){
+   const fresh=await service('catalog').catch(()=>null)
+   if(fresh?.user?.id===cloud.user.id){
+    cloud=fresh
+    if(!activeModel()?.ready||!cloud.online)selectedModel=''
+    refreshBars()
+   }
+  }
+  error(e.message)
+ }finally{pending(false)}
+}

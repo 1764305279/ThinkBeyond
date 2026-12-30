@@ -1,0 +1,91 @@
+'use strict'
+
+const {check, Problem} = require('./common.cjs')
+
+// Addresses and credentials come exclusively from the server operator.
+// A catalog editor may choose a named route, never an arbitrary destination.
+function routes(env, demo = false) {
+  if (demo) return {sandbox: {name: '本机模拟', ready: true, hint: '仅演练流程，不会请求云端'}}
+  const custom = env.WEFT_COMPAT_URL
+  if (custom) {
+    const url = new URL(custom)
+    check(url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash,
+      '兼容渠道需配置 HTTPS 接口地址。')
+  }
+  const route = (name, url, key, hint) => ({name, url, key, hint, ready: !!(url && key?.trim())})
+  return {
+    openai: route('OpenAI', 'https://api.openai.com/v1/chat/completions', env.WEFT_OPENAI_KEY, 'WEFT_OPENAI_KEY'),
+    deepseek: route('DeepSeek', 'https://api.deepseek.com/chat/completions', env.WEFT_DEEPSEEK_KEY, 'WEFT_DEEPSEEK_KEY'),
+    compatible: route('自定义兼容接口', custom, env.WEFT_COMPAT_KEY, 'WEFT_COMPAT_URL · WEFT_COMPAT_KEY')
+  }
+}
+
+const system = `你是 ThinkBeyond 游戏规则编辑器。只返回一个 JSON 对象，不输出代码或说明。
+输入包含本轮需求 prompt、基线 base、用途 kind（create 新建、edit 修改、remix 二创）和指定玩法 forced。
+只修改需求涉及的属性，未提及的沿用基线。forced 非空时优先遵守。对无法实现的核心诉求或无关输入返回 {"unsupported":true}。
+支持 theme: sky 云海、wood 森林、neon 霓虹、sea 深海。mode: collect 飞行收集、tap 点选寻宝、avoid 躲避尖刺。
+item: star 星星、gem 宝石、mail 信封、light 萤火虫。speed 为 1 慢、2 标准、3 快。lives 为 1 至 9，time 为 10 至 120 秒，target 为 1 至 50。
+收集目标不高于 (time-3)*0.75，点选不高于 (time-3)*1.3。躲避保留原目标。所有数值均为整数。
+只允许以下七字段，示例 {"theme":"wood","mode":"tap","item":"light","time":30,"target":12,"lives":3,"speed":1}。`
+
+async function boundedJSON(response) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of response.body) {
+    size += chunk.length
+    check(size <= 65536, '模型响应过大。', 502, 'format')
+    chunks.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+const tokens = n => Number.isSafeInteger(n) && n >= 0 && n < 10000000 ? n : null
+
+function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
+  return async function generate(model, input, usage) {
+    const channel = channels[model.channel]
+    check(channel?.ready, '模型渠道尚未配置。', 503, 'unavailable')
+    if (model.channel === 'sandbox') {
+      await new Promise(resolve => setTimeout(resolve, 450))
+      const result = engine.decode(input.prompt, input.base, input.forced)
+      check(!result.error, result.error, 422, 'unsupported')
+      return result.cfg
+    }
+    const signal = AbortSignal.timeout(timeout)
+    let data
+    try {
+      const response = await send(channel.url, {
+        method: 'POST', redirect: 'error', signal,
+        headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + channel.key},
+        body: JSON.stringify({
+          model: model.upstream,
+          messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
+          response_format: {type: 'json_object'}, stream: false,
+          ...(model.channel === 'openai' ? {max_completion_tokens: 1024, store: false} : {max_tokens: 1024})
+        })
+      })
+      if (!response.ok) {
+        await response.body?.cancel()
+        if (response.status === 429) throw new Problem(503, '上游忙，请稍后重试。', 'limited')
+        if ([401, 403].includes(response.status)) throw new Problem(503, '渠道授权异常，请联系管理员。', 'auth')
+        throw new Problem(502, '模型服务暂不可用。', 'upstream')
+      }
+      data = await boundedJSON(response)
+      usage.input = tokens(data?.usage?.prompt_tokens)
+      usage.output = tokens(data?.usage?.completion_tokens)
+      const choice = data?.choices?.[0]
+      check(!choice?.message?.refusal && choice?.finish_reason === 'stop' &&
+        typeof choice.message?.content === 'string', '模型未返回完整规则。', 502, 'format')
+      const cfg = JSON.parse(choice.message.content)
+      check(!cfg?.unsupported, '当前游戏引擎暂不支持这项需求，请调整描述。', 422, 'unsupported')
+      return cfg
+    } catch (e) {
+      if (e instanceof Problem) throw e
+      if (signal.aborted) throw new Problem(504, '模型响应超时，请稍后重试。', 'timeout')
+      if (e instanceof SyntaxError) throw new Problem(502, '模型返回格式无效。', 'format')
+      throw new Problem(502, '暂时无法连接模型服务。', 'network')
+    }
+  }
+}
+
+module.exports = {routes, makeAdapter}

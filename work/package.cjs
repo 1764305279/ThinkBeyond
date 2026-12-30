@@ -28,11 +28,17 @@ async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
-    'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
+    'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
+    'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/tauri.conf.json',
+    'desktop/src-tauri/capabilities/default.json', 'desktop/src-tauri/icons/icon.ico',
+    'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/wasm.test.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql',
+    'demo.cjs','reports.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
+    'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
@@ -41,8 +47,8 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
-  const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
-  zip.file('work/art/WeftArc.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
+  add('work/art/ThinkBeyond.svg')
+  add('work/player.test.cjs')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {
     for (const file of fs.readdirSync(path.join(root, 'work/shots'))) {
@@ -60,7 +66,7 @@ async function buildArchive() {
 
 async function verify(data) {
   const files = await Zip.loadAsync(data, {checkCRC32: true})
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'weftarc-rebuild-'))
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-rebuild-'))
   try {
     for (const [name, file] of Object.entries(files.files)) {
       if (file.dir) continue
@@ -70,8 +76,10 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'WeftArc.html'))
-    if (!read('outputs/WeftArc.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
+      {cwd: temp, stdio: 'inherit'})
+    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
+    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})
@@ -81,7 +89,7 @@ async function verify(data) {
 ;(async () => {
   const data = await buildArchive()
   await verify(data)
-  fs.writeFileSync(path.join(root, 'outputs', 'WeftArc-Source.zip'), data)
+  fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Source.zip'), data)
 })().catch(error => {
   console.error('Packaging failed:', error.message.slice(0, 180))
   process.exitCode = 1

@@ -27,16 +27,17 @@ function build(wasm) {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...['core.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['core.js', 'experience.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css'))
+    .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
 
 if (require.main === module) {
-  const out = process.argv[2] || path.join(root, 'outputs', 'WeftArc.html')
+  const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})

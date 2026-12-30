@@ -1,4 +1,4 @@
-# 境梭并行开发约定
+# 思无界并行开发约定
 
 主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。Git 仓库保存在本地，分支不会自动同步到其他电脑。
 
@@ -24,11 +24,11 @@ git -C .worktrees/engine log -1 --oneline
 
 先确认对应目录干净。若分支已有未合入的提交，通过正常合并保留变更。集成人从最新 `main` 切出一条集成分支，逐个 `git merge --no-ff feat/engine` 等，运行全量验证后让 `main` 快进到集成结果。工作树共用 Git 对象和分支，各自持有独立的文件和索引。
 
-需要在另一台电脑保留历史时，可复制离线 Git 包，在该文件所在目录执行以下操作。请使用新的目标目录。
+需要在另一台电脑保留历史时，可将离线 Git 包复制为 `ThinkBeyond.bundle`，在该文件所在目录执行以下操作。请使用新的目标目录。
 
 ```sh
-git clone -b main WeftArc.bundle WeftArc
-cd WeftArc
+git clone -b main ThinkBeyond.bundle ThinkBeyond
+cd ThinkBeyond
 git log --graph --oneline --all
 ```
 

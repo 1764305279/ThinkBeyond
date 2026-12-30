@@ -1,5 +1,6 @@
 # Local task state and machine-specific settings
 /HANDOFF.md
+/var/
 /.worktrees/
 .env
 .env.*
@@ -20,9 +21,10 @@ target/
 **/pkg/
 dist/
 coverage/
+/desktop/src-tauri/gen/
 # Rebuildable releases, proof copies and test scratch space
 /outputs/
-/work/WeftArc.html
+/work/ThinkBeyond.html
 /work/tmp/
 /work/verified-unpack/
 /work/print-images/

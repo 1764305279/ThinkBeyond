@@ -1,14 +1,22 @@
 {
-  "name": "weftarc",
+  "name": "thinkbeyond",
   "private": true,
   "version": "0.1.0",
   "scripts": {
     "build": "node work/build.cjs",
+    "start": "node work/build.cjs && node server/main.cjs",
+    "demo": "node work/build.cjs && node server/main.cjs --demo",
+    "test:service": "node work/build.cjs && node --test server/tests/*.test.cjs",
     "test": "cargo test --workspace --locked && node work/build.cjs && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs",
-    "package": "node work/package.cjs"
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/player.test.cjs",
+    "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
+    "package": "node work/package.cjs",
+    "desktop:prepare": "node work/desktop.cjs",
+    "desktop:dev": "pnpm run desktop:prepare && pnpm exec tauri dev --config desktop/src-tauri/tauri.conf.json",
+    "desktop:build": "pnpm run desktop:prepare && pnpm exec tauri build --config desktop/src-tauri/tauri.conf.json"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "jszip": "3.10.1",
     "playwright": "1.62.1",
     "sharp": "0.35.6"
