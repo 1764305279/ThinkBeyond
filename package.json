@@ -6,14 +6,18 @@
     "build": "node work/build.cjs",
     "start": "node work/build.cjs && node server/main.cjs",
     "demo": "node work/build.cjs && node server/main.cjs --demo",
-    "test:service": "node work/build.cjs && node --test server/tests/*.test.cjs",
-    "test": "node work/desktop.cjs && cargo test --workspace --locked && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/player.test.cjs work/scene-editor.test.cjs work/platform.test.cjs work/fish.test.cjs work/bubble.test.cjs",
+    "test:service": "node work/build.cjs && node --test server/tests/*.test.cjs work/shrine/room.test.cjs",
+    "test": "node work/desktop.cjs && cargo test --workspace --locked && node --test work/wasm.test.cjs work/shrine/standings.test.cjs",
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/player.test.cjs work/scene-editor.test.cjs work/platform.test.cjs work/fish.test.cjs work/bubble.test.cjs work/shrine/browser.test.cjs",
     "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
     "package": "node work/build.cjs && node work/package.cjs",
     "desktop:prepare": "node work/desktop.cjs",
     "desktop:dev": "pnpm run desktop:prepare && pnpm exec tauri dev --config desktop/src-tauri/tauri.conf.json",
-    "desktop:build": "pnpm run desktop:prepare && pnpm exec tauri build --config desktop/src-tauri/tauri.conf.json"
+    "desktop:build": "pnpm run desktop:prepare && pnpm exec tauri build --config desktop/src-tauri/tauri.conf.json",
+    "shrine:update": "node work/shrine/update.cjs",
+    "shrine:build": "node work/shrine/build.cjs",
+    "shrine:serve": "node work/shrine/room.cjs",
+    "test:standings": "node --test work/shrine/standings.test.cjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",

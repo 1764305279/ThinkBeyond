@@ -46,6 +46,7 @@ async function buildArchive() {
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  addFiles('work/shrine', /^(?:[\w.-]+\.(?:js|cjs|css|html|md)|eci\.json)$/)
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   add('work/art/ThinkBeyond.svg')
@@ -80,7 +81,7 @@ async function verify(data) {
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
-    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Bubble.html']) {
+    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Bubble.html', require('./shrine/build.cjs').name]) {
       const rebuilt = fs.readFileSync(path.join(temp, 'outputs', html))
       if (!read('outputs/' + html).equals(rebuilt)) throw new Error(html + ' rebuild mismatch')
     }

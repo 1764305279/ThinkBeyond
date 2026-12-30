@@ -68,6 +68,7 @@ function arcadeShelf(){
  </button>${btn('template',icon('pen',14)+'用此模板创作','useTemplate',r.id,`用${modes[r.cfg.mode]}模板创作`)}
  </article>`).join('')}</div></section>`
 }
+const shrineLink=()=>$('#shrine')?btn('shrine',icon('star',17)+'众智神殿','chip'):''
 function home(){
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}
  <main class="wrap hero"><div class="composeArea">
@@ -79,7 +80,7 @@ function home(){
  <div class="samples">${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${chips(['钥匙密室','灯塔救援'],'sceneHint')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${arcadeShelf()}
- <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(seeds)}</section>${minor()}`
+ <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${shrineLink()}${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(seeds)}</section>${minor()}`
 }
 function results(){
  const arr=showList().filter(r=>(filter==='all'||filter===r.cfg.mode||filter==='remix'&&r.allow||filter==='branch'&&r.line.length)&&(r.title+r.author+r.intro+themes[r.cfg.theme]+modeName(r.cfg)).toLowerCase().includes(search.trim().toLowerCase()))
@@ -88,7 +89,7 @@ function results(){
 function blank(t,s,a,l){return `<div class="blank">${icon('folder',38)}<h3>${t}</h3><p>${s}</p>${btn(a,l,'btn primary')}</div>`}
 function discover(){
  return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>发现游戏</h1><label class="finder">${icon('search',17)}<input type="search" value="${esc(search)}" id="search" aria-label="搜索游戏或作者" placeholder="搜索游戏或作者"></label></div>
- <div class="filters">${Object.entries({all:'全部',remix:'可二创',...modes,scene:'互动场景',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
+ <div class="filters">${Object.entries({all:'全部',remix:'可二创',...modes,scene:'互动场景',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}${shrineLink()}</div>
  <div id="results">${results()}</div></main>${minor()}`
 }
 function mine(){

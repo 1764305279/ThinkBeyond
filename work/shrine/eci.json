@@ -1,0 +1,550 @@
+{
+  "source": "https://epoch.ai/data/eci_scores.csv",
+  "asOf": "2026-12-30",
+  "models": [
+    {
+      "name": "GPT-Ada",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2026-12-21",
+      "score": 177.67,
+      "access": "Limited access"
+    },
+    {
+      "name": "Claude Opus 5.6",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2026-12-21",
+      "score": 176.46,
+      "access": "API access"
+    },
+    {
+      "name": "Gemini 4 Neon",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2026-11-18",
+      "score": 171.15,
+      "access": "API access"
+    },
+    {
+      "name": "GPT-6 Astra",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2026-09-03",
+      "score": 169.69,
+      "access": "API access"
+    },
+    {
+      "name": "Claude Opus 5.5",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2026-09-22",
+      "score": 168.58,
+      "access": "API access"
+    },
+    {
+      "name": "Claude Fable 5",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2026-06-09",
+      "score": 163.77,
+      "access": "API access"
+    },
+    {
+      "name": "GPT-5.5 Pro",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2026-04-23",
+      "score": 163.14,
+      "access": "API access"
+    },
+    {
+      "name": "Muse Wonder",
+      "org": "Meta AI",
+      "country": "United States of America",
+      "date": "2026-10-12",
+      "score": 161.68,
+      "access": "API access"
+    },
+    {
+      "name": "Kimi K3.1 Pro",
+      "org": "Moonshot",
+      "country": "China",
+      "date": "2026-10-23",
+      "score": 161.21,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "GPT-5.4 Pro",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2026-03-05",
+      "score": 161.02,
+      "access": "API access"
+    },
+    {
+      "name": "Tencent Hy4",
+      "org": "Tencent",
+      "country": "China",
+      "date": "2026-11-04",
+      "score": 160.41,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "DeepSeek V4.1 Flash 1214",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2026-12-14",
+      "score": 160.33,
+      "access": "Unknown"
+    },
+    {
+      "name": "Qwen4-Max",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2026-11-16",
+      "score": 159.61,
+      "access": "API access"
+    },
+    {
+      "name": "Kimi K3",
+      "org": "Moonshot",
+      "country": "China",
+      "date": "2026-07-16",
+      "score": 158.48,
+      "access": "Open weights (non-commercial)"
+    },
+    {
+      "name": "Gemini 3.7 Flash",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2026-08-13",
+      "score": 158.43,
+      "access": "API access"
+    },
+    {
+      "name": "MiMo-V2.6 Pro",
+      "org": "Xiaomi Corp",
+      "country": "China",
+      "date": "2026-09-21",
+      "score": 158.24,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Qwen 3.8 Max",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2026-08-02",
+      "score": 157.45,
+      "access": "API access"
+    },
+    {
+      "name": "GPT-5.2 Pro",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2025-12-11",
+      "score": 157.24,
+      "access": "API access"
+    },
+    {
+      "name": "GLM-5.3",
+      "org": "Z.ai (Zhipu AI)",
+      "country": "China",
+      "date": "2026-08-14",
+      "score": 156.76,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "DeepSeek V4.1 Flash",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2026-09-09",
+      "score": 156.68,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Claude Opus 4.6",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2026-02-05",
+      "score": 156.05,
+      "access": "API access"
+    },
+    {
+      "name": "Gemini 3.1 Pro",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2026-02-19",
+      "score": 155.85,
+      "access": "API access"
+    },
+    {
+      "name": "Qwen3.7-Max",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2026-05-19",
+      "score": 154.42,
+      "access": "API access"
+    },
+    {
+      "name": "Mistral Large 4",
+      "org": "Mistral AI",
+      "country": "France",
+      "date": "2026-10-29",
+      "score": 153.69,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "GLM-5.2",
+      "org": "Z.ai (Zhipu AI)",
+      "country": "China",
+      "date": "2026-06-16",
+      "score": 152.92,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Gemini 3 Pro",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2025-11-18",
+      "score": 152.72,
+      "access": "API access"
+    },
+    {
+      "name": "Grok 4.20",
+      "org": "xAI",
+      "country": "United States of America",
+      "date": "2026-02-17",
+      "score": 151.71,
+      "access": "API access"
+    },
+    {
+      "name": "Kimi K2.6",
+      "org": "Moonshot",
+      "country": "China",
+      "date": "2026-04-20",
+      "score": 151.51,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Claude Opus 4.5",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2025-11-24",
+      "score": 151.15,
+      "access": "API access"
+    },
+    {
+      "name": "GPT-5",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2025-08-07",
+      "score": 150,
+      "access": "API access"
+    },
+    {
+      "name": "DeepSeek-V4-Pro",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2026-04-24",
+      "score": 149.97,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Doubao-Seed-2.0 Pro",
+      "org": "ByteDance",
+      "country": "China",
+      "date": "2026-02-14",
+      "score": 149.89,
+      "access": "API access"
+    },
+    {
+      "name": "Qwen 3.6 Plus",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2026-03-31",
+      "score": 148.58,
+      "access": "API access"
+    },
+    {
+      "name": "Kimi K2.5",
+      "org": "Moonshot",
+      "country": "China",
+      "date": "2026-01-27",
+      "score": 148.5,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "o3-pro",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2025-06-10",
+      "score": 147.3,
+      "access": "API access"
+    },
+    {
+      "name": "Claude Sonnet 4.5",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2025-09-29",
+      "score": 147.14,
+      "access": "API access"
+    },
+    {
+      "name": "Grok 4",
+      "org": "xAI",
+      "country": "United States of America",
+      "date": "2025-07-09",
+      "score": 146.56,
+      "access": "API access"
+    },
+    {
+      "name": "GLM-5",
+      "org": "Z.ai (Zhipu AI)",
+      "country": "China",
+      "date": "2026-02-11",
+      "score": 146.28,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "DeepSeek-V3.2",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2025-12-01",
+      "score": 146.03,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Kimi K2 Thinking",
+      "org": "Moonshot",
+      "country": "China",
+      "date": "2025-11-06",
+      "score": 145.75,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "Doubao Seed 1.8",
+      "org": "ByteDance",
+      "country": "China",
+      "date": "2025-12-18",
+      "score": 145.12,
+      "access": "API access"
+    },
+    {
+      "name": "Gemini 2.5 Pro (Jun 2025)",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2025-06-05",
+      "score": 144.75,
+      "access": "API access"
+    },
+    {
+      "name": "DeepSeek-V3.2-Exp",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2025-09-29",
+      "score": 144.58,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Gemini 2.5 Pro (Mar 2025)",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2025-03-31",
+      "score": 144.27,
+      "access": "API access"
+    },
+    {
+      "name": "GLM-4.7",
+      "org": "Z.ai (Zhipu AI)",
+      "country": "China",
+      "date": "2025-12-22",
+      "score": 143.8,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Qwen3-235B-A22B-Thinking (Jul 2025)",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2025-07-25",
+      "score": 143.59,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Claude Opus 4",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2025-05-22",
+      "score": 143.15,
+      "access": "API access"
+    },
+    {
+      "name": "Claude 3.7 Sonnet",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2025-02-24",
+      "score": 141.32,
+      "access": "API access"
+    },
+    {
+      "name": "o1",
+      "org": "OpenAI",
+      "country": "United States of America",
+      "date": "2024-12-17",
+      "score": 141.04,
+      "access": "API access"
+    },
+    {
+      "name": "DeepSeek-R1 (May 2025)",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2025-05-28",
+      "score": 140.83,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Grok-3 mini",
+      "org": "xAI",
+      "country": "United States of America",
+      "date": "2025-06-24",
+      "score": 140.31,
+      "access": "API access"
+    },
+    {
+      "name": "Kimi K2 (Jul 2025)",
+      "org": "Moonshot",
+      "country": "China",
+      "date": "2025-07-12",
+      "score": 140.3,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "Mistral Medium 3.5",
+      "org": "Mistral AI",
+      "country": "France",
+      "date": "2026-04-28",
+      "score": 140.07,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "DeepSeek-R1",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2025-01-20",
+      "score": 138.6,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Qwen3-235B-A22B",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2025-04-28",
+      "score": 138.38,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "QwQ-32B",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2025-03-05",
+      "score": 136.34,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Claude 3.5 Sonnet (October 2024)",
+      "org": "Anthropic",
+      "country": "United States of America",
+      "date": "2024-10-22",
+      "score": 133.11,
+      "access": "API access"
+    },
+    {
+      "name": "Mistral Medium 3",
+      "org": "Mistral AI",
+      "country": "France",
+      "date": "2025-05-07",
+      "score": 133.08,
+      "access": "API access"
+    },
+    {
+      "name": "DeepSeek-V3",
+      "org": "DeepSeek",
+      "country": "China",
+      "date": "2024-12-26",
+      "score": 131.52,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "Gemini 1.5 Pro (Sept 2024)",
+      "org": "Google DeepMind",
+      "country": "United States of America",
+      "date": "2024-09-24",
+      "score": 130.45,
+      "access": "API access"
+    },
+    {
+      "name": "Grok-2 (Dec 2024)",
+      "org": "xAI",
+      "country": "United States of America",
+      "date": "2024-12-12",
+      "score": 129.92,
+      "access": "API access"
+    },
+    {
+      "name": "Mistral Large 2 (Nov 2024)",
+      "org": "Mistral AI",
+      "country": "France",
+      "date": "2024-11-18",
+      "score": 127.8,
+      "access": "Open weights (non-commercial)"
+    },
+    {
+      "name": "Qwen2.5-72B",
+      "org": "Alibaba",
+      "country": "China",
+      "date": "2024-09-19",
+      "score": 127.54,
+      "access": "Open weights (unrestricted)"
+    },
+    {
+      "name": "Yi-34B",
+      "org": "01.AI",
+      "country": "China",
+      "date": "2023-11-02",
+      "score": 110.21,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "Stable Beluga 2",
+      "org": "Stability AI",
+      "country": "United Kingdom",
+      "date": "2023-07-20",
+      "score": 108.84,
+      "access": "Open weights (non-commercial)"
+    },
+    {
+      "name": "Falcon-180B",
+      "org": "Technology Innovation Institute",
+      "country": "United Arab Emirates",
+      "date": "2023-09-06",
+      "score": 106.23,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "Baichuan2-13B",
+      "org": "Baichuan",
+      "country": "China",
+      "date": "2023-09-06",
+      "score": 90.57,
+      "access": "Open weights (restricted use)"
+    },
+    {
+      "name": "DeepSeek Coder 33B",
+      "org": "DeepSeek,Peking University",
+      "country": "China",
+      "date": "2023-11-02",
+      "score": 74.2,
+      "access": "Open weights (restricted use)"
+    }
+  ]
+}
