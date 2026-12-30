@@ -3615,6 +3615,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "weft-model"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "weft-rules"
 version = "0.1.0"
 dependencies = [

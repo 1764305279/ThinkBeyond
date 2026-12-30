@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
-const {execFileSync} = require('node:child_process')
+const {execFileSync, execSync} = require('node:child_process')
 const Zip = require('jszip')
 
 const root = path.resolve(__dirname, '..')
@@ -12,7 +12,7 @@ const zip = new Zip()
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
   const source = read(file)
-  if (/\.(js|cjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
+  if (/\.(js|cjs|mjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
       /(?:[A-Z]:[\\/]Users[\\/]|[\\/](?:\.codex|generated_images)[\\/])/i.test(source.toString('utf8'))) {
     throw new Error('Unexpected machine-specific path in ' + file)
   }
@@ -27,8 +27,8 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md',
-    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
+    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
+    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
@@ -40,12 +40,14 @@ async function buildArchive() {
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql',
     'demo.cjs','reports.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  add('crates/weft-model/examples/verify.rs')
+  addFiles('work/models', /^[\w-]+\.(mjs|css)$/)
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   add('work/art/ThinkBeyond.svg')
@@ -77,6 +79,7 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
+    execSync('pnpm install --frozen-lockfile', {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "build": "node work/build.cjs",
+    "build:models": "node work/models/export.mjs",
     "start": "node work/build.cjs && node server/main.cjs",
     "demo": "node work/build.cjs && node server/main.cjs --demo",
     "test:service": "node work/build.cjs && node --test server/tests/*.test.cjs",
@@ -17,8 +18,10 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
+    "esbuild": "0.28.2",
     "jszip": "3.10.1",
     "playwright": "1.62.1",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "three": "0.188.0"
   }
 }
