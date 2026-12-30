@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>龟速？我装的！ · 思无界</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<canvas aria-label="小海龟的海滩赛跑"></canvas>
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="sound" viewBox="0 0 32 32"><path d="M4 12H10L17 6V26L10 20H4Z" fill="currentColor"/><path d="M22 11Q27 16 22 21M26 6Q35 16 26 26"/></symbol>
+  <symbol id="mute" viewBox="0 0 32 32"><path d="M4 12H10L17 6V26L10 20H4Z" fill="currentColor"/><path d="M22 12L30 20M30 12L22 20"/></symbol>
+  <symbol id="expand" viewBox="0 0 32 32"><path d="M12 5H5V12M20 5H27V12M5 20V27H12M27 20V27H20"/></symbol>
+  <symbol id="shrink" viewBox="0 0 32 32"><path d="M5 12H12V5M20 5V12H27M5 20H12V27M20 27V20H27"/></symbol>
+  <symbol id="stop" viewBox="0 0 32 32"><path d="M10 7V25M22 7V25" stroke-width="7"/></symbol>
+  <symbol id="play" viewBox="0 0 32 32"><path d="M7 4L28 16L7 28Z" fill="currentColor"/></symbol>
+  <symbol id="prev" viewBox="0 0 32 32"><path d="M20 6L10 16L20 26" stroke-width="6"/></symbol>
+  <symbol id="next" viewBox="0 0 32 32"><path d="M12 6L22 16L12 26" stroke-width="6"/></symbol>
+  <symbol id="book" viewBox="0 0 32 32"><path d="M16 8Q9 3 2 6V25Q10 22 16 27Q22 22 30 25V6Q23 3 16 8V27"/></symbol>
+  <symbol id="home" viewBox="0 0 32 32"><path d="M2 15L16 3L30 15H26V28H19V20H13V28H6V15Z"/></symbol>
+  <symbol id="jump" viewBox="0 0 32 32"><path d="M4 19L16 6L28 19M16 9V26" stroke-width="5"/></symbol>
+  <symbol id="bolt" viewBox="0 0 32 32"><path d="M16 3H26L18 13H27L9 30L14 18H5Z" fill="currentColor"/></symbol>
+  <symbol id="cup" viewBox="0 0 32 32"><path d="M8 5H24V13Q24 21 16 22Q8 21 8 13ZM8 7H2Q2 17 9 16M24 7H30Q30 17 23 16M16 22V27M10 28H22"/></symbol>
+  <symbol id="close" viewBox="0 0 32 32"><path d="M7 7L25 25M7 25L25 7" stroke-width="5"/></symbol>
+</svg>
+<header>
+  <div id="brand">
+    <svg viewBox="0 0 56 40" aria-hidden="true"><path d="M7 26Q7 6 22 6Q39 6 39 24Q47 21 43 17A6 6 0 1 1 52 17Q53 31 37 31H5ZM12 31L9 36M31 31L35 36" fill="#bef15e" stroke-width="4"/><path d="M8 24H39Q39 8 23 6Q10 7 8 24Z" fill="#1cb886"/><path d="M14 16L22 12L29 16L27 24H17Z" fill="#ffdf4e"/></svg>
+    思无界
+  </div>
+  <div id="tools">
+    <button id="audio" class="round" aria-label="关闭音效" title="音效"><svg><use href="#sound"/></svg></button>
+    <button id="full" class="round" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
+    <button id="pause" class="round" aria-label="暂停" title="暂停" hidden><svg><use href="#stop"/></svg></button>
+  </div>
+</header>
+<main id="menu">
+  <h1 class="sr">龟速？我装的！</h1>
+  <div id="choice">
+    <button class="round" aria-label="上一只龟" id="left"><svg><use href="#prev"/></svg></button>
+    <div id="identity"><strong aria-live="polite" id="nickname"></strong><div id="dots"><i></i><i></i><i></i></div></div>
+    <button class="round" aria-label="下一只龟" id="right"><svg><use href="#next"/></svg></button>
+  </div>
+  <div id="actions">
+    <button class="primary" id="start"><svg><use href="#play"/></svg>开始狂奔</button>
+    <div class="row">
+      <button id="help"><svg><use href="#book"/></svg>怎么玩</button>
+      <span id="record"><svg><use href="#cup"/></svg>最佳 <b id="best">0</b></span>
+    </div>
+  </div>
+</main>
+<div id="hud" hidden>
+  <div id="stats">
+    <div id="hearts" aria-label="生命"><i></i><i></i><i></i></div>
+    <b id="score">0</b>
+  </div>
+  <div id="progress">
+    <div class="row"><span id="sector"></span><span id="remain"></span></div>
+    <div id="track"><div id="fill"></div></div>
+  </div>
+  <div id="power"><span>★</span><b id="count"></b><div id="meter"><div></div></div></div>
+  <button id="dash"><svg><use href="#bolt"/></svg><span>冲刺</span><kbd>↓</kbd></button>
+  <button id="up"><svg><use href="#jump"/></svg>跳跃<kbd>空格</kbd></button>
+</div>
+<dialog id="panel" aria-labelledby="heading">
+  <h2 id="heading"></h2>
+  <button class="round" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+  <section id="guide">
+    <p>跑过三段沙滩，冲进大海！</p>
+    <div><b>跳跃</b><span>点画面或按空格。空中再跳一次，越过螃蟹和沙堡。</span></div>
+    <div><b>冲刺</b><span>点冲刺或按 ↓，缩进壳里撞飞海鸥和皮球。空中冲刺能快速落地。</span></div>
+    <div><b>暴走</b><span>集满 10 颗海星，自动加速、无敌，海星得分翻倍。</span></div>
+    <small>每过一段回一颗心。撞飞障碍得 100 分，入海时每颗心再加 300 分。</small>
+  </section>
+  <section id="result" hidden>
+    <p id="quip"></p><strong id="total"></strong>
+    <div id="summary"></div>
+  </section>
+  <button class="primary" id="continue"></button>
+  <div class="row" id="extra">
+    <button id="restart">从头再跑</button>
+    <button id="return"><svg><use href="#home"/></svg>回首页</button>
+  </div>
+</dialog>
+<noscript>请用支持 JavaScript 的浏览器打开游戏。</noscript>
+<script>
+'use strict'
+/*__BRIDGE__*/
+/*__CAST__*/
+/*__BEACH__*/
+/*__DRAW__*/
+/*__GAME__*/
+</script>
+</body></html>

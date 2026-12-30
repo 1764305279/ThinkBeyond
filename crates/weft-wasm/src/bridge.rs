@@ -12,6 +12,7 @@ use weft_engine::scene::{self, SceneGame};
 use weft_engine::snack::{Defense as SnackDefense, Input as SnackInput};
 use weft_engine::spatial::{self, Intent, SpatialGame};
 use weft_engine::starfall::{Keys, Starfall};
+use weft_engine::turtle::{Action as TurtleAction, Race};
 use weft_engine::village::{Action, Save, Village};
 use weft_engine::{
     capy::{Capy, aim},
@@ -163,6 +164,14 @@ enum Request {
         id: u32,
         index: usize,
     },
+    NewTurtle {
+        seed: u32,
+    },
+    TurtleStep {
+        id: u32,
+        dt: f64,
+        action: Option<TurtleAction>,
+    },
     NewFlight {
         players: u8,
         seed: u32,
@@ -259,6 +268,7 @@ enum Request {
 enum Session {
     Spatial(Box<SpatialGame>),
     View(ModelView, Option<Model>),
+    Turtle(Box<Race>),
     Classic(Box<Game>),
     Scene(SceneGame),
 }
@@ -268,6 +278,7 @@ impl Session {
         match self {
             Self::Spatial(game) => encode(game.snapshot()),
             Self::View(..) => Err("模型预览不支持游戏操作。".into()),
+            Self::Turtle(game) => encode(game.snapshot()),
             Self::Classic(game) => encode(game.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
         }
@@ -616,6 +627,14 @@ impl Bridge {
                 }
                 encode(d)
             }
+            Request::NewTurtle { seed } => self.insert(Session::Turtle(Box::new(Race::new(seed)))),
+            Request::TurtleStep { id, dt, action } => {
+                let Session::Turtle(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                game.advance(dt, action);
+                encode(game.snapshot())
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -702,6 +721,20 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn turtle_controls_are_scoped_to_the_race() {
+        let b = &mut Bridge::default();
+        let id = run(b, json!({"op":"newTurtle","seed":9}))["id"].clone();
+        let step = |action| json!({"op":"turtleStep","id":id,"action":action,"dt":0.05});
+        assert_eq!(run(b, step("start"))["phase"], "run");
+        assert_eq!(run(b, step("jump"))["jumps"], 1);
+        assert_eq!(run(b, step("win"))["error"], INVALID_INPUT);
+        let stopped = run(b, step("pause"));
+        assert_eq!(run(b, step("dash")), stopped);
+        assert!(run(b, json!({"op":"free","id":id})).is_null());
+        assert_eq!(run(b, step("start"))["error"], GAME_MISSING);
     }
 
     #[test]

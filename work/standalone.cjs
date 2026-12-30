@@ -10,5 +10,6 @@ module.exports = [
   {dir: 'village', ...require('./village/build.cjs'), build: require('./village/build.cjs').buildVillage},
   {dir: 'snack', name: 'ThinkBeyond-Snack.html', build: require('./snack/build.cjs')},
   {dir: 'heist', ...require('./heist/build.cjs'), build: require('./heist/build.cjs').buildHeist},
+  {dir: 'turtle', ...require('./turtle/build.cjs'), build: require('./turtle/build.cjs').buildTurtle},
   {dir: 'dive', ...require('./dive/build.cjs'), build: require('./dive/build.cjs').buildDive},
 ]
