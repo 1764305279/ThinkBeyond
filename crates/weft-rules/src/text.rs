@@ -35,6 +35,7 @@ fn after_creation(q: &str) -> Option<&str> {
     .iter()
     .find_map(|word| q.strip_prefix(word))
     .and_then(|s| s.strip_prefix("一个").or_else(|| s.strip_prefix("1个")))
+    .filter(|tail| !tail.starts_with("关卡"))
 }
 
 fn replacement(q: &str) -> Option<(&'static str, &str)> {
@@ -59,10 +60,21 @@ fn replacement(q: &str) -> Option<(&'static str, &str)> {
         .iter()
         .find_map(|verb| rest[end..].strip_prefix(verb))
         {
-            let field = ["目标", "时间", "时长", "生命", "数量", "限时", "速度"]
-                .into_iter()
-                .find(|field| rest[..end].starts_with(field))
-                .unwrap_or_default();
+            let field = [
+                "目标",
+                "时间",
+                "时长",
+                "生命",
+                "数量",
+                "限时",
+                "速度",
+                "关卡数",
+                "关数",
+                "关卡",
+            ]
+            .into_iter()
+            .find(|field| rest[..end].starts_with(field))
+            .unwrap_or_default();
             return Some((field, tail));
         }
     }
@@ -77,9 +89,12 @@ fn normalize_quantities(mut q: &str) -> String {
         let part = &q[start..];
         q = part.trim_start_matches(|ch| DIGITS.contains(ch));
         let digits = &part[..part.len() - q.len()];
-        if q.starts_with(['秒', '个', '只', '封', '颗', '条', '次', '命', '枚'])
-            || q.starts_with("分钟")
+        if q.starts_with([
+            '秒', '个', '只', '封', '颗', '条', '次', '命', '枚', '关', '人',
+        ]) || q.starts_with("分钟")
             || q.starts_with("点生命")
+            || (q.is_empty() || q.starts_with(['，', '。', ',', '；']))
+                && super::numbers::stage_label(&out)
         {
             out.push_str(&chinese_integer(digits).to_string());
         } else {
