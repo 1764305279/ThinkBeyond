@@ -26,7 +26,7 @@ function addFiles(dir, pattern) {
 
 async function buildArchive() {
   const files = [
-    'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
+    'README.md', 'AGENTS.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',

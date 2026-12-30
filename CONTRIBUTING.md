@@ -2,6 +2,13 @@
 
 主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。Git 仓库保存在本地，分支不会自动同步到其他电脑。
 
+## 应用优先的验收顺序
+
+1. 进入 `feat/app-games` 或包含它的工作树。运行 `pnpm install --frozen-lockfile`、`pnpm run models`、`pnpm test` 和 `pnpm run test:desktop`。首次执行桌面 Cargo 命令前需 `pnpm run desktop:prepare` 生成图标、模型表和场景素材。
+2. 创作台与发现页共用 `play_game`，原生窗口直接运行 Rust。应用游玩必须独立于 HTML 文件、浏览器和服务端。桌面 UI 仅传入经校验的数据，不能另写玩法判断。
+3. 变更模型用 Three.js 编辑源码、导出 GLB、回读并核对资源清单。原生与编辑器预览均需加载目标版本。导入游戏包验证固定版本与私有数据隔离。详见[原生验收](docs/3D-VALIDATION.md)。
+4. 再运行 `pnpm run test:browser` 保留网页兼容，按需运行 `pnpm run package` 和 `pnpm run desktop:build`。区分隐藏窗口测试、模拟命令、实际启动与完整安装实测。
+
 ## 分工
 
 | 开发线 | 本机工作树 | 主要路径 | 最小自测 |
@@ -73,4 +80,4 @@ git worktree add -b feat/browser .worktrees/browser main
 - `SceneSpec` 使用 `version: 2` 和 `mode: "scene"`，通过独立的 `validateScene` 和 `newScene` 请求传给 WASM。每个对象有一条点击规则，唯一的计数规则按对象编号激活终点。更换外观不改变规则。经典草稿和原有存储键保持兼容。
 - 逻辑画布为 960 × 540。浏览器按 1/60 秒固定步长推进，按显示帧绘制。单帧间隔超过 0.5 秒时暂停，经典 Rust 接口仍将单步限制为 0.06 秒。复现一局需要配置、随机种子和完整的输入及时序，粒子效果不影响游戏逻辑。
 - `newGame` 返回独立的游戏实例。`step` 和 `tap` 返回快照和当次碰撞，`snapshot` 可重复读。暂停时停止推进，关闭、结算或重玩时释放实例。
-- 发布文件继续内嵌 WASM 与单个公开快照。用离线浏览器验证接收、游玩、二创和再次发布，并检查私有对话未进入文件。
+- 桌面游戏使用 .tbgame 单版本数据包。历史网页格式保留单快照兼容测试。用离线浏览器验证接收、游玩、二创和再次发布，并检查私有对话未进入文件。
