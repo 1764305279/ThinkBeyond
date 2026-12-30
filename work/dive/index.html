@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#052353">
+<title>摸鱼还要打卡？ · 思无界 ThinkBeyond</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<canvas id="ocean" aria-label="潜水阿牛的像素海底世界"></canvas>
+<div id="screen">
+  <div id="brand"><canvas id="mascot" width="32" height="26"></canvas>思无界</div>
+  <nav>
+    <button id="sound" class="icon" aria-label="关闭音效"></button>
+    <button id="full" class="icon" aria-label="进入全屏"></button>
+    <button id="pause" class="icon" aria-label="暂停" hidden></button>
+  </nav>
+  <main id="home">
+    <h1 class="sr">摸鱼还要打卡？</h1>
+    <button id="start" class="primary"><i data-icon="play"></i><span>开始摸鱼</span></button>
+    <div class="pair">
+      <button id="guide"><i data-icon="pad"></i>玩法说明</button>
+      <button id="book"><i data-icon="book"></i>鱼类图鉴</button>
+    </div>
+  </main>
+  <div id="hud" hidden>
+    <div class="vitals">
+      <div class="bar"><b>O₂</b><div id="gauge"><div></div></div><strong id="air"></strong></div>
+      <div class="stats"><i data-icon="bag"></i><span id="bag"></span><i data-icon="coin"></i><span id="money"></span></div>
+    </div>
+    <div class="depth"><b id="meters"></b><small id="location"></small></div>
+    <div id="hint"></div>
+    <div id="pop"></div>
+    <div id="controls">
+      <div id="stick"><i></i></div>
+      <button id="rush" aria-label="冲刺"><i data-icon="rush"></i></button>
+      <button id="fire" aria-label="抓鱼"><i data-icon="cup"></i></button>
+    </div>
+  </div>
+  <div id="layer" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+  <div id="notice" role="status"></div>
+</div>
+<script>
+'use strict'
+/*__SOURCE__*/
+</script>
+</body>
+</html>

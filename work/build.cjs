@@ -35,11 +35,26 @@ function build(wasm) {
     .replace('/*__SOURCE__*/', () => src)
 }
 
+function buildDive(wasm) {
+  const dive = file => fs.readFileSync(path.join(__dirname, 'dive', file), 'utf8')
+  const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
+  const src = [bridge, ...['sprites.js', 'sea.js', 'title.js', 'icons.js', 'game.js'].map(dive)].join('\n')
+  new Function(src)
+  return dive('index.html')
+    .replace('/*__STYLE__*/', () => dive('style.css'))
+    .replace('/*__SOURCE__*/', () => src)
+}
+
 if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
+  if (!process.argv[2]) {
+    const game = buildDive(wasm)
+    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Dive.html'), game)
+    console.log('Built ThinkBeyond-Dive.html', Buffer.byteLength(game), 'bytes')
+  }
   fs.writeFileSync(out, html)
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }
