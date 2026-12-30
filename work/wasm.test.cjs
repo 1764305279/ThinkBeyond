@@ -357,6 +357,41 @@ test('same seed and recorded inputs give equal frames, independent of other sess
   }
 })
 
+test('林间微光 replays eleven hits, then only a twelfth hit before timeout can win', t => {
+  const {cfg,error}=weft.decode('森林里点击 12 只萤火虫，限时 30 秒',weft.defaults())
+  assert.equal(error,'')
+  const a=weft.newGame(cfg,42), b=weft.newGame(cfg,42)
+  t.after(()=>{a.free();b.free()})
+  const step=g=>g.step(.05,0,0,null)
+  const target=s=>s.objects.find(o=>!o.bad)
+  // Replay the same inputs until one tick before the 30-second deadline.
+  for(let tick=1;tick<600;tick++){
+    const frame=step(a)
+    assert.deepEqual(step(b),frame)
+    if(tick%20 || frame.count===11)continue
+    const {x,y}=target(frame)
+    const hit=a.tap(x,y)
+    assert.deepEqual(b.tap(x,y),hit)
+    assert.equal(hit.count,frame.count+1)
+    assert.equal(hit.outcome,'running')
+    assert.equal(a.tap(x,y).count,hit.count)
+    assert.equal(b.tap(x,y).count,hit.count)
+  }
+  assert.equal(a.snapshot().count,11)
+  const {x,y}=target(a.snapshot())
+  assert.equal(a.tap(x,y).outcome,'won')
+  assert.equal(step(b).outcome,'lost')
+  for(const [game,count] of [[a,12],[b,11]]){
+    const final=game.snapshot()
+    assert.equal(final.count,count)
+    const point=target(final)
+    // Collision events belong to one input only, even on the winning tap.
+    const settled={...final,events:[]}
+    assert.deepEqual(game.tap(point.x,point.y),settled)
+    assert.deepEqual(step(game),settled)
+  }
+})
+
 test('tap and collection victories, timeout, and repeated restart', () => {
   const defaults = {...weft.defaults(), time: 10, target: 1}
   const cfg = {...defaults, mode: 'tap'}
