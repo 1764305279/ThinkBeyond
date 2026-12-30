@@ -13,7 +13,7 @@ const zip = new Zip()
 function add(file) {
   const source = read(file)
   if (/\.(js|cjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
-      /(?:[A-Z]:[\\/]Users|\.codex[\\/]|generated_images)/i.test(source.toString('utf8'))) {
+      /(?:[A-Z]:[\\/]Users[\\/]|[\\/](?:\.codex|generated_images)[\\/])/i.test(source.toString('utf8'))) {
     throw new Error('Unexpected machine-specific path in ' + file)
   }
   zip.file(file, source)
