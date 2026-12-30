@@ -1,4 +1,5 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
+pub mod behavior;
 mod coverage;
 mod numbers;
 mod platform;
