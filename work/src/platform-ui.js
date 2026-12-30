@@ -1,6 +1,15 @@
+// The ready-to-play editions use the same parser as creators. A template edit
+// starts a fresh project, while a remix retains the edition and its attribution.
+const platformDesign={display:'inline',skin:'pixel',loader:'off'}
+const arcade=Object.entries(adventures).map(([mode,{title,prompt,intro}],i)=>{
+ const {cfg,error}=decode(prompt)
+ if(error||cfg.mode!==mode)throw new Error('闯关模板无效，'+title)
+ return {id:mode,pid:mode,title,author:'思无界',avatar:[3,2,1][i],intro,allow:true,cfg,ui:platformDesign,v:1,line:[]}
+})
+
 // The platform renderer and controls share the same Rust snapshot on the cover,
 // in play, in the editor and in exported games.
-function platformBoard(c,studio){
+function platformDeck(c){
  const duo=c.mode==='duo'
  function controls(player){
   const letters=player===1?['A','D','W']:['←','→','↑']
@@ -11,24 +20,11 @@ function platformBoard(c,studio){
   }).join('')
   return `<div role="group" aria-label="玩家${player}" class="controlGroup p${player}">${duo?`<b>${player}P</b>`:''}${buttons}</div>`
  }
- return `<div class="platformShell ${duo?'twoPlayers':'solo'}">
- <div id="board" class="board platformBoard" style="background-image:url(${art[c.theme]})">
-  <canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas>
-  <div class="hud">
-   <div class="leftHud"><span class="score"><b id="score"></b></span>
-   <span class="health" title="${duo?'共享生命':'生命'}">${icon('heart',17)}<b id="life">${c.lives}</b></span></div>
-   <div class="time">${icon('clock',16)}<b id="time">${c.time}s</b></div>
-   <div class="rightHud"><span id="task" role="status"></span>
-    <button class="pause" data-a="pause" title="暂停或继续" aria-label="暂停或继续">${icon('pause',18)}</button>
-   </div>
-  </div>
-  <div class="curtain" id="curtain"><div class="result"></div><button data-a="run" class="btn big white">${icon('play',19)}${studio?'开始试玩':'开始游戏'}</button></div>
- </div>
- <div class="controlDeck">
-  ${controls(1)}${duo?controls(2):''}
-  <button class="soundToggle" type="button" aria-label="游戏音效" title="游戏音效" aria-pressed="true">${icon('sound',17)}${icon('muted',17)}</button>
-  ${btn('full',icon('shrink',17),'exitFull','','退出全屏')}
- </div></div>`
+ return `<div class="controlDeck ${duo?'twoPlayers':'solo'}">
+  ${controls(1)}
+  <button class="soundToggle" type="button" aria-label="游戏音效">${icon('sound',17)}</button>
+  ${duo?controls(2):''}
+ </div>`
 }
 
 function platformPreview(c){
@@ -53,7 +49,7 @@ function platformHud(c){
 
 // Capture each contact independently. A short tap between animation frames
 // must still reach Rust once, and releasing one finger must not cancel another.
-function platformControls(c,canPlay,focus){
+function platformControls(c,canPlay,focus,onInput){
  const buttons=$$('[data-control]')
  const down=new Map(),edges=new Set()
  const keyboard={
@@ -97,7 +93,9 @@ function platformControls(c,canPlay,focus){
    const keys=new Set([...down.values(),...edges])
    const dx=p=>keys.has(p+'-right')-keys.has(p+'-left')
    if(dt>0)edges.clear()
-   return session.platformStep(dt,dx(1),keys.has('1-up'),dx(2),keys.has('2-up'))
+   const frame=session.platformStep(dt,dx(1),keys.has('1-up'),dx(2),keys.has('2-up'))
+   if(dt>0&&keys.size)onInput?.()
+   return frame
   },
   clear(){
    for(const b of buttons)for(const id of down.keys()){
@@ -110,52 +108,23 @@ function platformControls(c,canPlay,focus){
  }
 }
 
-// A few short synthesized effects, unlocked only by a user gesture.
-let platformMuted=false
-function platformSound(focus){
- let audio
+// The quick toggle and the settings dialog use one audio context and preference.
+function platformSound(sound,focus){
  const toggle=$('.soundToggle')
  function reflect(){
-  toggle.setAttribute('aria-pressed',String(!platformMuted))
-  toggle.title=platformMuted?'开启音效':'关闭音效'
- }
- function unlock(){
-  if(platformMuted)return
-  try{
-   audio??=new AudioContext()
-   if(audio.state==='suspended')audio.resume().catch(()=>{})
-  }catch{/* The HTML remains playable without audio. */}
- }
- function fx(from,to,length,shape='sine'){
-  if(platformMuted||audio?.state!=='running')return
-  const t=audio.currentTime,o=audio.createOscillator(),gain=audio.createGain()
-  o.type=shape
-  o.frequency.setValueAtTime(from,t)
-  o.frequency.exponentialRampToValueAtTime(to,t+length)
-  gain.gain.setValueAtTime(0,t)
-  gain.gain.linearRampToValueAtTime(.075,t+.006)
-  gain.gain.exponentialRampToValueAtTime(.0001,t+length)
-  o.connect(gain).connect(audio.destination)
-  o.start(t)
-  o.stop(t+length)
+  const on=!playerSettings.muted&&playerSettings.volume>0
+  toggle.setAttribute('aria-pressed',String(on))
+  toggle.title=on?'关闭音效':'开启音效'
  }
  reflect()
  toggle.onclick=()=>{
-  platformMuted=!platformMuted
+  playerSettings.muted=toggle.getAttribute('aria-pressed')==='true'
+  if(!playerSettings.volume)playerSettings.volume=playerDefaults.volume
   reflect()
-  if(platformMuted)audio?.suspend().catch(()=>{})
-  else unlock()
+  sound.unlock()
+  sound.volume()
+  if(!persistPlayerSettings())toast('本机存储不可用，设置仅在本次打开期间生效。')
   focus()
  }
- return {
-  unlock,
-  play(old,next){
-   if(next.outcome==='won')fx(430,1700,.38)
-   else if(next.events.some(h=>h.bad)||next.outcome==='lost')fx(210,42,.25,'triangle')
-   else if(next.stage.number!==old.stage.number)fx(540,1300,.25)
-   else if(next.events.length)fx(760,1350,.15)
-   else if(next.stage.actors.some((a,i)=>a.vy<0&&old.stage.actors[i].vy>=0))fx(280,660,.13,'triangle')
-  },
-  destroy(){audio?.close().catch(()=>{})}
- }
+ return reflect
 }

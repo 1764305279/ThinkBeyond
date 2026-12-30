@@ -1,15 +1,16 @@
 //! Normalize the template grammar without loading a regex engine in WASM.
 
-pub(super) fn normalize(text: &str) -> String {
-    let folded: String = text
-        .chars()
+pub(super) fn fold(text: &str) -> String {
+    text.chars()
         .filter(|ch| !ch.is_whitespace() && *ch != '\u{feff}')
         .map(|ch| match ch {
             '０'..='９' => (b'0' + (ch as u32 - '０' as u32) as u8) as char,
             _ => ch.to_ascii_lowercase(),
         })
-        .collect();
-    let mut q = folded.as_str();
+        .collect()
+}
+
+pub(super) fn normalize(mut q: &str) -> String {
     let mut out = String::with_capacity(q.len());
     while let Some(ch) = q.chars().next() {
         if let Some(tail) = after_creation(q) {
@@ -30,7 +31,8 @@ pub(super) fn normalize(text: &str) -> String {
 
 fn after_creation(q: &str) -> Option<&str> {
     [
-        "做", "制作", "生成", "来", "想要", "设计", "创建", "开发", "弄", "打造", "玩", "要",
+        "做", "制作", "生成", "来", "想要", "设计", "创建", "新建", "开发", "弄", "打造", "玩",
+        "要",
     ]
     .iter()
     .find_map(|word| q.strip_prefix(word))
@@ -81,13 +83,19 @@ fn replacement(q: &str) -> Option<(&'static str, &str)> {
     None
 }
 
+const DIGITS: &str = "零一二两三四五六七八九十百";
+
+pub(super) fn is_numeral(ch: char) -> bool {
+    ch.is_ascii_digit() || DIGITS.contains(ch)
+}
+
 fn normalize_quantities(mut q: &str) -> String {
-    const DIGITS: &str = "零一二两三四五六七八九十百";
+    let digit = |ch: char| DIGITS.contains(ch);
     let mut out = String::with_capacity(q.len());
-    while let Some(start) = q.find(|ch| DIGITS.contains(ch)) {
+    while let Some(start) = q.find(digit) {
         out.push_str(&q[..start]);
         let part = &q[start..];
-        q = part.trim_start_matches(|ch| DIGITS.contains(ch));
+        q = part.trim_start_matches(digit);
         let digits = &part[..part.len() - q.len()];
         if q.starts_with([
             '秒', '个', '只', '封', '颗', '条', '次', '命', '枚', '关', '人',

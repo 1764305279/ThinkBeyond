@@ -24,43 +24,174 @@ function sprite(k){
 function ship(c){return c.theme==='sea'?'sub':'plane'}
 function badgeArt(c){
  if(isPlatform(c.mode))return platformBadge(c)
+ if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
- if(isPlatform(c.mode))return platformBoard(c,studio)
- return `<div class="board" id="board" style="background-image:url(${art[c.theme]})">
- <canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas>
+ const platform=isPlatform(c.mode)
+ return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${platform?' platformBoard':''}" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
+ <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
- <div class="leftHud"><span class="score">${sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">${c.mode==='avoid'?'0':'0 / '+c.target}</b></span>
- <span class="health">${icon('heart',17)}<b id="life">${c.lives}</b></span></div>
- <div class="time">${icon('clock',16)}<b id="time">${c.time}s</b></div>
- <button class="pause" data-a="pause" title="暂停或继续" aria-label="暂停或继续">${icon('pause',18)}</button>
+  <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
+  <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
+  ${platform?'<span id="task" role="status"></span>':''}
+  <span id="fps" hidden></span>
  </div>
- <div class="curtain" id="curtain"><div class="result"></div><button data-a="run" class="btn big white">${icon('play',19)}${studio?'开始试玩':'开始游戏'}</button></div>
- </div>`
+ <div class="gameControls">
+  ${ib('pause','pause','暂停游戏') }
+  ${ib('settings','settings','游戏设置')}
+  ${btn('exitGame',icon('back')+`<span>${studio?'返回创作台':'作品详情'}</span>`,'exitGame','',studio?'返回创作台':'返回作品详情')}
+ </div>
+ <div class="curtain" id="curtain"></div>
+ ${platform?platformDeck(c):''}
+ </div></div>`
 }
 let game=null
-function mountGame(c,onStart){
+// Keep elapsed time between frames. Draw once even if the simulation catches up in several ticks.
+function simulationClock(){
+ let remainder=0
+ return function advance(elapsed,step){
+  if(!Number.isFinite(elapsed)||elapsed>.5)return false
+  remainder+=Math.max(0,elapsed)*60
+  while(remainder>=1-1e-9){
+   remainder-=1
+   if(step(1/60)===false)break
+  }
+  return true
+ }
+}
+function mountGame(c,title,ui,onStart,onInput){
  const canvas=$('#surface'),x=canvas.getContext('2d')
- const tap=c.mode==='tap',avoid=c.mode==='avoid'
+ const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
+ const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
+ let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
+ const platform=isPlatform(c.mode)
+ const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
+ const target=scene?sceneGoal(c).value:c.target
+ let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set()
  let session=null,status='new',raf,prev,touch=null
- let particles=[],shake=0
- const platform=isPlatform(c.mode)
+ let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
+ const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const focus=()=>canvas.focus({preventScroll:true})
- const controls=platform?platformControls(c,()=>status==='run',focus):null
- const audio=platform?platformSound(focus):null
+ const controls=platform?platformControls(c,()=>status==='run',focus,onInput):null
  const updateStage=platform?platformHud(c):null
+ const updateSound=platform?platformSound(sound,focus):null
+ const pauseButton=board.querySelector('[data-a=pause]')
+ function setStatus(value){
+  status=board.dataset.state=value
+  pauseButton.hidden=value!=='run'
+  fps.hidden=!prefs.showFps||value!=='run'
+ }
+ function ready(){
+  setStatus('new')
+  curtain.className='curtain intro'
+  curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
+   <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
+   ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
+   <p class="playGuide">${guide(c)}</p>`
+  if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
+ }
+ function cancelLoading(){
+  loadingId++
+  clearTimeout(loadingTimer);clearTimeout(decodeTimer)
+ }
+ function loadScene(autoStart){
+  if(status!=='new')return
+  setStatus('loading')
+  startWhenReady=autoStart
+  const id=++loadingId
+  curtain.className='curtain gameLoading'
+  curtain.innerHTML=`<div role="status">${mark}<b>${esc(title)}</b>
+   <div class="loadingTrack" aria-hidden="true"><i></i><i></i><i></i></div><small>正在加载游戏…</small></div>`
+  // The engine is embedded synchronously. Wait for the scene texture before starting the clock.
+  const scene=new Image()
+  scene.src=art[c.theme]
+  const wait=reduce||design.loader==='off'?0:850
+  const animation=wait?new Promise(resolve=>{loadingTimer=setTimeout(resolve,wait)}):Promise.resolve()
+  const decoded=new Promise(resolve=>{
+   decodeTimer=setTimeout(()=>resolve(false),6000)
+   if(scene.decode)scene.decode().then(()=>resolve(true),()=>resolve(false))
+   else{
+    scene.onload=()=>resolve(true)
+    scene.onerror=()=>resolve(false)
+   }
+  })
+  Promise.all([animation,decoded]).then(([,ok])=>{
+   if(status!=='loading'||loadingId!==id)return
+   clearTimeout(decodeTimer)
+   if(!ok){
+    setStatus('new')
+    curtain.className='curtain dark'
+    curtain.innerHTML=`<div class="result" role="alert">场景加载失败，请重试。</div>${btn('run','重新加载','btn playPrimary')}`
+    return
+   }
+   texture=scene
+   paint()
+   ready()
+   if(startWhenReady&&!document.hidden&&!$('#dialog').open)startSession()
+  })
+ }
+ function fill(){
+  if(playWindow.open)return
+  playWindow.append(board)
+  playWindow.showModal()
+  resize()
+ }
+ function enter(){
+  if(design.display==='fill')fill()
+  if(status==='new'&&!texture)loadScene(false)
+ }
+ function expand(){
+  fill()
+  if(status==='new'&&!texture)loadScene(false)
+ }
+ function exit(){
+  if(!playWindow.open)return
+  blur()
+  if(status==='loading'){cancelLoading();ready()}
+  slot.append(board)
+  playWindow.close()
+  resize()
+ }
+ function setDesign(value){
+  design=gameDesign(value)
+  applyDesign(board,design)
+  if(status==='new')texture=null
+ }
+ function previewIntro(){
+  release()
+  cancelLoading()
+  state=coverState
+  if(platform)refresh()
+  particles=[];shake=0
+  setStatus('new')
+  texture=null
+  paint()
+  enter()
+  if(!playWindow.open)board.scrollIntoView({block:'center',behavior:'instant'})
+ }
+ function resize(){
+  const cssWidth=canvas.getBoundingClientRect().width
+  const width=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/16)))
+  if(canvas.width!==width){
+   canvas.width=width;canvas.height=width*9/16
+   x.setTransform(width/960,0,0,width/960,0,0)
+   paint()
+  }
+ }
  // The cover is decorative. Starting a game replaces it with a Rust snapshot.
  const cover=tap
   ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
   : [[338,223,avoid],[476,173,avoid],[607,210,avoid],[716,322,true],[857,232,avoid]]
- let state=platform?platformPreview(c):{
+ const coverState=platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
+ let state=coverState
  function clearInput(){
   keys.clear();touch=null
   controls?.clear()
@@ -86,88 +217,115 @@ function mountGame(c,onStart){
  }
  function paint(){
   const {player:p,objects,time:t,inv}=state
-  x.clearRect(0,0,960,540);x.save()
+  if(texture)x.drawImage(texture,0,0,960,540)
+  else x.clearRect(0,0,960,540)
+  x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
+  x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(platform)drawPlatform(x,c,state,reduce,drawSprite)
-  else{
-   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
-   if(!tap){
-    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
-    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
-    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
-   }
-   for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(scene)paintScene(x,c,state,reduce)
+  if(!tap&&!platform){
+   x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
+   x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
+   drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
+  if(!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
  function refresh(){
   const {time:t,count,hp}=state
   if(platform)updateStage(state.stage)
-  else $('#score').textContent=avoid?Math.floor(t)+'s':`${count} / ${c.target}`
-  const life=$('#life'),clock=$('#time'),remaining=Math.max(0,Math.ceil(c.time-t))+'s'
-  if(life.textContent!==String(hp))life.textContent=hp
-  if(clock.textContent!==remaining)clock.textContent=remaining
+  else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?'点击'+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  if(life)life.textContent=hp
+  time.textContent=Math.max(0,Math.ceil(c.time-t))+'s'
  }
- function present(snapshot,dt=0){
-  if(dt>0)audio?.play(state,snapshot)
-  if(platform&&snapshot.stage.number!==state.stage.number)particles=[]
+ function present(snapshot,dt=0,draw=true){
+  if(platform&&dt>0){
+   if(snapshot.stage.number!==state.stage.number){particles=[];sound.play('stage')}
+   else if(snapshot.stage.actors.some((a,i)=>a.vy<0&&state.stage.actors[i].vy>=0))sound.play('jump')
+  }
   state=snapshot
   shake=Math.max(0,shake-dt)
-  if(!reduce){
-   for(const o of state.events){
-    if(o.bad)shake=.2
-    for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
-   }
-   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
-   particles=particles.filter(o=>o.tt>0)
+  for(const o of state.events||[]){
+   sound.play(o.bad?'hit':'pickup')
+   if(reduce)continue
+   if(o.bad)shake=.2
+   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
   }
-  refresh();paint()
+  for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
+  particles=particles.filter(o=>o.tt>0)
+  if(draw||state.outcome!=='running'){refresh();paint()}
   if(state.outcome!=='running')finish()
  }
  function finish(){
-   const {time:t,hp,count}=state,won=state.outcome==='won'
-   status='over';release()
-   $('#board').classList.remove('active')
-   const elapsed=Math.min(c.time,t).toFixed(1)
-   const result=platform?`已通过 ${count} / ${c.target} 关 · 用时 ${elapsed} 秒`:
-    avoid?`坚持了 ${elapsed} 秒`:`已${tap?'点亮':'收集'} ${count} / ${c.target} · 用时 ${elapsed} 秒`
-   $('#curtain').className='curtain dark';$('#curtain').innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${result}</p></div><button class="btn white" data-a="run">${icon('reset')}再玩一次</button>`
+  const {time:t,hp,count}=state,won=state.outcome==='won'
+  setStatus('over');release()
+  sound.play(won?'won':'lost')
+  curtain.className='curtain dark'
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
  function frame(now){
   if(status!=='run')return
-  const dt=Math.max(0,Math.min((now-prev)/1000,.06))
+  const elapsed=(now-prev)/1000
   prev=now
   const dx=held('ArrowRight','d')-held('ArrowLeft','a')
   const dy=held('ArrowDown','s')-held('ArrowUp','w')
-  present(controls?controls.step(session,dt):session.step(dt,dx,dy,touch),dt)
+  const draw=!prefs.fps||now>=nextDraw-.5
+  if(draw){
+   if(prefs.fps){
+    const interval=1000/prefs.fps
+    nextDraw=now-Math.max(0,now-nextDraw)%interval+interval
+   }
+   drawn++
+   if(prefs.showFps&&now-measureFrom>=500){
+    fps.textContent=Math.round(drawn*1000/(now-measureFrom))+' FPS'
+    measureFrom=now;drawn=0
+   }
+  }
+  if(!advance(elapsed,dt=>{
+   present(controls?controls.step(session,dt):session.step(dt,dx,dy,touch),dt,false)
+   return status==='run'
+  }))return pause()
+  if(draw&&status==='run'){refresh();paint()}
   if(status==='run')raf=requestAnimationFrame(frame)
  }
- function start(){
+ function startSession(){
   if(status==='run'||status==='destroyed')return
   if(status!=='pause'){
    release()
    particles=[];shake=0
    const problem=validate(c)
    if(problem){toast(problem);return}
+   advance=simulationClock()
    session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
    present(session.snapshot())
    if(!session)return
+   sound.play('start')
    onStart?.()
   }
-  audio?.unlock()
-  status='run';prev=performance.now()
-  $('#curtain').className='curtain hidden'
-  $('#board').classList.add('active')
-  focus();raf=requestAnimationFrame(frame)
+  setStatus('run')
+  prev=measureFrom=nextDraw=performance.now()
+  drawn=0;fps.textContent='– FPS'
+  curtain.className='curtain hidden'
+  canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
+ }
+ function start(){
+  if(!['new','pause','over'].includes(status))return
+  sound.unlock()
+  if(design.display==='fill')fill()
+  if(!texture){loadScene(true);return}
+  startSession()
  }
  function pause(){
-   if(status==='pause'){start();return}
-   if(status!=='run')return
-   status='pause';cancelAnimationFrame(raf);clearInput();focus()
-   $('#curtain').className='curtain dark'
-   $('#curtain').innerHTML=`<div class="result"><h2>已暂停</h2></div><button class="btn white" data-a="run">${icon('play')}继续游戏</button>`
+  if(status!=='run')return
+  setStatus('pause');cancelAnimationFrame(raf);clearInput()
+  curtain.className='curtain dark'
+  curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
+   ${btn('run',icon('play')+'继续游戏','btn playPrimary')}
+   ${btn('restart',icon('reset',17)+'重开','btn playSecondary')}</div>`
+  canvas.focus({preventScroll:true})
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
@@ -178,36 +336,68 @@ function mountGame(c,onStart){
    if(platform){focus();return}
    if(tap){
     const {x,y}=point(e)
-    present(session.tap(x,y))
+    const next=session.tap(x,y)
+    if(next.count>state.count){
+     onInput?.()
+     if(scene)next.events=[{x,y,bad:false}]
+    }
+    present(next)
    }
-   else{canvas.setPointerCapture(e.pointerId);touch=point(e)}
+   else{canvas.setPointerCapture(e.pointerId);touch=point(e);onInput?.()}
  }
  canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
  canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
  const down=e=>{
-   if(e.target.matches('input,textarea,select,button')||$('#dialog').open)return
-   if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){e.preventDefault();if(!e.repeat)pause();return}
-   if(platform)return controls.keydown(e)
-   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();keys.add(e.key);touch=null}
+  if($('#dialog').open)return
+  if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
+  if(e.target.matches('input,textarea,select,button'))return
+  if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){
+   e.preventDefault()
+   if(!e.repeat)status==='run'?pause():start()
+   return
+  }
+  if(controls)return controls.keydown(e)
+  if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
+   e.preventDefault();keys.add(e.key);touch=null
+   if(!tap)onInput?.()
+  }
  }
  const up=e=>{keys.delete(e.key);controls?.keyup(e)}
- const blur=()=>{if(status==='run')pause()}
- window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
+ const blur=()=>{
+  startWhenReady=false
+  if(status==='run')pause()
+ }
+ playWindow.oncancel=e=>{
+  e.preventDefault()
+  if(status==='run')pause()
+  else exit()
+ }
+ window.addEventListener('keydown',down);window.addEventListener('keyup',up)
+ window.addEventListener('blur',blur)
+ window.addEventListener('resize',resize)
  document.addEventListener('visibilitychange',blur)
+ const observer=new ResizeObserver(resize)
+ observer.observe(canvas)
+ setDesign(design)
  if(platform)refresh()
- paint()
- game={start,pause,blur,
+ ready();resize();paint()
+ game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
+  settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
   restart(){
-   if(status==='destroyed')return
-   status='over';start()
+   if(status==='destroyed'||status==='loading')return
+   if(texture)setStatus('over')
+   start()
   },
   destroy(){
-   status='destroyed';release()
-   audio?.destroy()
+   setStatus('destroyed');cancelLoading();release()
+   sound.close();observer.disconnect()
+   if(playWindow.open){playWindow.close();board.remove()}
+   playWindow.oncancel=null
    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)
+   window.removeEventListener('resize',resize)
    document.removeEventListener('visibilitychange',blur)
   }
  }

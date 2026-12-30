@@ -63,7 +63,7 @@ test('covers, template buttons, stage HUD and both sets of controls stay separat
   const p = await offline(t)
   for (const width of [320, 375, 390, 430, 568, 760, 761, 860, 1024, 1366]) {
     await p.setViewportSize({width, height: 800})
-    const problems = await p.evaluate(() => {
+    const problems = await p.evaluate(async () => {
       const issues = []
       function inspect(which, selector) {
         const boxes = $$(selector).map(node => node.getBoundingClientRect())
@@ -78,10 +78,13 @@ test('covers, template buttons, stage HUD and both sets of controls stay separat
       inspect('home', '.arcadeRow .poster, .useTemplate, .arcadeCard .titleRow strong, .arcadeCard small')
       for (const r of arcade) {
         go('player', r.id)
+        const board = $('#board')
+        while (board.dataset.state === 'loading') await new Promise(requestAnimationFrame)
         game.start()
-        inspect(r.id, '.leftHud, .time, .rightHud, .controlGroup button, .soundToggle')
+        if (board.dataset.state !== 'run') issues.push([r.id, 'not running'])
+        inspect(r.id, '.hud, .gameControls, .arena, .controlGroup button, .soundToggle')
         actions.template(r.id)
-        inspect('studio ' + r.id, '.platformBoard, .controlGroup button, .soundToggle')
+        inspect('studio ' + r.id, '.arena, .gameControls, .controlGroup button, .soundToggle')
       }
       return issues
     })
@@ -143,6 +146,7 @@ async function playFirstStage(p, mode) {
   const directions = pair ? ['d', 'ArrowLeft'] : [mode === 'traps' ? 'd' : 'ArrowRight']
   const jumps = pair ? ['w', 'ArrowUp'] : [mode === 'traps' ? 'w' : 'ArrowUp']
   await action(p, 'run').click()
+  await p.locator('#board[data-state=run]').waitFor()
   for (const key of directions) await p.keyboard.down(key)
   let elapsed = 0
   for (const at of moments[mode]) {
@@ -212,6 +216,7 @@ test('four real touch points can move and jump independently, open the bridge an
   assert.equal(await p.innerText('#task'), '开关 0/2')
   await p.tap('.soundToggle')
   assert.equal(await p.getAttribute('.soundToggle', 'aria-pressed'), 'false')
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem(playerKey)).muted), true)
   await p.evaluate(() => window.dispatchEvent(new Event('blur')))
   assert.match(await p.innerText('.result'), /已暂停/)
 })
@@ -219,27 +224,30 @@ test('four real touch points can move and jump independently, open the bridge an
 test('mobile fullscreen keeps all six controls and exit within reach in landscape and portrait', async t => {
   const p = await offline(t, html, true)
   await action(p, 'play', 'duo').tap()
-  for (const fallback of [false, true]) {
-    if (fallback) await p.evaluate(() => { document.querySelector('.platformShell').requestFullscreen = undefined })
+  await action(p, 'run').tap()
+  for (const dock of ['tr','bl']) {
+    await p.evaluate(dock => game.setDesign({...platformDesign,dock}), dock)
     await p.tap('.boardBar [data-a=full]')
-    await p.locator('.exitFull').waitFor({state: 'visible'})
-    if (fallback) assert.ok(await p.locator('.platformShell.expanded').count())
+    await p.locator('#playWindow[open] .exitGame').waitFor()
+    if (dock === 'bl') await action(p, 'run').tap()
     for (const [width, height] of [[568, 320], [812, 375], [320, 568], [390, 844]]) {
       await p.setViewportSize({width, height})
       const fit = await p.evaluate(() => {
-        const board = document.querySelector('#board').getBoundingClientRect()
-        const buttons = [...document.querySelectorAll('.controlDeck button')]
-        return buttons.length === 8 && Math.abs(board.width - board.height * 16 / 9) < 1 &&
-          board.top >= 0 && buttons.every(b => {
+        const board = document.querySelector('.arena').getBoundingClientRect()
+        const buttons = [...document.querySelectorAll('.controlDeck button,.gameControls button')]
+        return buttons.length === 10 && Math.abs(board.width - board.height * 16 / 9) < 1 &&
+          board.top >= 0 && board.height > 100 && buttons.every(b => {
             const r = b.getBoundingClientRect()
-            return r.top >= board.bottom - 1 && r.bottom <= innerHeight + 1 && r.left >= 0 &&
-              r.right <= innerWidth + 1 && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+            return (r.top >= board.bottom - 1 || r.bottom <= board.top + 1) &&
+              r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1 &&
+              b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
           })
       })
-      assert.ok(fit, [width, height, fallback].join('/'))
+      assert.ok(fit, [width, height, dock].join('/'))
     }
-    await p.tap('.exitFull')
-    await p.locator('.exitFull').waitFor({state: 'hidden'})
+    await p.tap('.exitGame')
+    await p.locator('.exitGame').waitFor({state: 'hidden'})
+    assert.match(await p.innerText('.result'), /已暂停/)
   }
 })
 
@@ -286,6 +294,12 @@ test('a shared co-op version remains playable after an offline one-stage remix a
   await action(p, 'send').click()
   assert.equal((await draft(p)).time, 80)
   await action(p, 'run').click()
+  await action(p, 'pause').click()
+  await action(p, 'publish').click()
+  await action(p, 'tryRevision').click()
+  await p.keyboard.down('d')
+  await p.waitForFunction(() => playtested.has(project().versions[0]))
+  await p.keyboard.up('d')
   await action(p, 'pause').click()
   const original = await publish(p, true)
   const downloading = p.waitForEvent('download')

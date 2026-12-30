@@ -6,16 +6,16 @@
 
 ## 项目进度
 
-截至 2026 年 12 月 30 日，主线已能完成从创作到二创的离线流程。要体验场景编辑、桌面工程或服务端，请选择下表对应的分支。
+当前集成分支把三款横版闯关接入了支持互动场景和工程文件的 Windows 编辑器。网页和桌面版使用同一个离线页面。下表列出不同版本的入口。
 
 | 你想做什么 | 现在可以做到哪一步 | 在哪里体验 |
 | --- | --- | --- |
 | 用中文做一局游戏 | 飞行收集、极限躲避、点选寻宝三种 2D 模板。可修改时限、目标、生命和速度，试玩、暂停、重开或恢复旧版本。 | [主线 · main](https://github.com/1764305279/ThinkBeyond/tree/main) |
-| 玩横版闯关、和朋友同屏合作 | 本分支新增《风铃云阶》《霓虹险轨》《双灯渡桥》，每种玩法有三张原创地图。可直接玩、导出或用模板创作。 | [横版闯关 · feat/2d-adventures](work/README.md#横版闯关) |
+| 玩横版闯关、和朋友同屏合作 | 本分支支持《风铃云阶》《霓虹险轨》《双灯渡桥》，每种玩法有三张原创地图。可直接玩、导出或用模板创作。 | [横版闯关操作说明](work/README.md#横版闯关) |
 | 分享作品、保留原版 | 发布后固定当前版本，导出单文件 HTML。允许二创时，接收者可另建草稿，保留来源和署名，再次发布。 | [离线演示](https://github.com/1764305279/ThinkBeyond/blob/main/work/README.md) |
-| 调整游戏界面、保存桌面工程 | 可调整开场、主题色和触控布局。Windows 版可保存、打开 `.thinkbeyond` 工程，保留版本和来源。 | [桌面版与工程文件](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/desktop/README.md) |
+| 调整游戏界面、保存桌面工程 | 可调整开场、主题色和触控布局。Windows 版可保存、打开 `.thinkbeyond` 工程，保留版本和来源。 | [桌面版与工程文件](desktop/README.md) |
 | 编辑对象和触发规则 | 二维密室和灯塔已可试玩。可拖动对象、修改达标数量、撤销和重做。编辑器会检查重叠、无效引用和无法达成的目标。 | [场景编辑 · integration/scene-v2](https://github.com/1764305279/ThinkBeyond/tree/integration/scene-v2) |
-| 试用模型服务与管理后台 | 已有账号、模型选择、任务、点数与对账流程。可用模拟服务验证，真实上游需要单独配置。 | [本机服务演示](https://github.com/1764305279/ThinkBeyond/blob/integration/scene-v2/server/README.md) |
+| 试用模型服务与管理后台 | 已有账号、模型选择、任务、点数与对账流程。可用模拟服务验证，真实上游需要单独配置。 | [本机服务演示](server/README.md) |
 | 走进 3D 场景 | 已确定 Rust 引擎和 Three.js 建模流程。可走动的密室、灯塔和 3D 离线分享仍在规划中。 | [3D 实施与验收计划](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/docs/3D-ENGINE-PLAN.md) |
 
 **发布范围**　目前发布记录保存在本机，分享靠导出的文件。离线二创开关表达作者意愿，无法限制文件复制。在线托管、跨设备自动同步和多人联机尚未上线。
@@ -25,6 +25,12 @@
 在本分支构建后打开 `outputs/ThinkBeyond.html`。在首页「横版闯关」点封面，选择「开始游戏」。单人用 **← →** 移动、**↑** 跳跃。双人共用一台设备，青色用 **A D W**，橙色用 **← → ↑**。手机可横屏全屏，按住方向时用另一根手指点跳跃。
 
 想做自己的版本，点「用此模板创作」，或输入「森林双人闯关，60 秒过两关，5 条命」。每局可选 1 至 3 关，整局共用倒计时和生命。关卡布局固定，横版跳跃可以更换收集物。要保留原作署名，请在游玩页选「二创这个版本」。
+
+### 在 Windows 上保存闯关工程
+
+运行 `pnpm install --frozen-lockfile` 和 `pnpm run desktop:dev` 打开桌面版。选择《双灯渡桥》并二创，输入「只玩一关」。按 **Ctrl+S** 保存工程，再用 **Ctrl+O** 打开，检查副本仍为一关。通过版本记录可恢复三关，原文件不变。需要安装包时运行 `pnpm run desktop:build`，在 `target/release/bundle/` 中选择安装程序。详见[桌面说明](desktop/README.md)。
+
+横版跳跃、躲机关和双人闯关使用本地规则。若在服务版中使用，请先切换到本地规则。服务端的模拟演示与配置见[服务说明](server/README.md)。
 
 ### 用一局游戏检查创作和二创
 
@@ -36,6 +42,7 @@
 
 | 版本 | 本次复验 | 仍需验证 |
 | --- | --- | --- |
+| 闯关与桌面集成 | Rust 输入回放、内嵌 WASM、模拟四指与键盘、跨玩法工程保存与恢复、离线二创 | 实体触屏、不同键盘的同时按键限制、跨机安装 |
 | 主线 | Rust 测试、4 项内嵌 WASM 测试、浏览器创作与二创、模拟触屏和多种窗口宽度、源码包解压重建 | 实体手机上的触控、性能和离线文件打开体验 |
 | 横版闯关分支 | Rust 输入回放覆盖九张地图和三档速度，6 项内嵌 WASM 测试，浏览器键盘、模拟四指触控、全屏、离线导出和二创 | 实体触屏设备、不同键盘同时按键时的表现 |
 | 场景集成分支 | 7 项场景引擎测试、6 项编辑器测试、18 项服务端测试通过。服务端使用模拟数据和模拟上游。 | 真实模型调用、生产环境计费、安装包在不同 Windows 设备上的表现 |
@@ -66,16 +73,20 @@ node work/build.cjs
 | --- | --- |
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |
 | `crates/weft-rules` | 中文模板解析、增量修改和合法性检查 |
-| `crates/weft-engine` | 输入、移动、生成、碰撞、计时、九张闯关地图和六种玩法的胜负 |
+| `crates/weft-engine` | 输入、移动、生成、碰撞、计时、经典玩法、九张闯关地图与互动场景的规则执行 |
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
-| `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关像素画、按键和多点触控、音效与全屏布局 |
-| `work/art`、`work/src/*.cjs` | 场景素材与早期产品规划源稿 |
+| `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关模板、像素画、按键和多点触控 |
+| `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
+| `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
+| `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |
 
-本地核心验证不需要浏览器。
+本地核心验证不需要浏览器。在新工作树或刚解压的源码目录中，先安装依赖并准备桌面资源。Windows 上 Tauri 编译时需要由品牌 SVG 生成的图标，该图标不随源码分发。
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm run desktop:prepare
 cargo fmt --all --check
 cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo clippy -p weft-wasm --locked --target wasm32-unknown-unknown -- -D warnings
@@ -90,11 +101,15 @@ node --test work/wasm.test.cjs
 pnpm install --frozen-lockfile
 pnpm test
 pnpm run test:browser
+pnpm run test:desktop
+pnpm run test:service
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局和横版闯关。构建后可单独运行 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局、场景编辑与闯关。构建后可用 `node --test work/platform.test.cjs` 单独复验闯关。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 
-参见 [分支与协作约定](CONTRIBUTING.md)、[操作演示](work/README.md) 和 [GitHub 同步设置](CONTRIBUTING.md#github-同步)。主线使用本地中文模板识别指令。Rust 负责规则和模拟，浏览器通过 WASM 调用引擎，JavaScript 负责编辑器、输入和 Canvas 绘制。
+参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。本地支持飞行收集、极限躲避、点选寻宝、横版跳跃、躲机关、同屏双人闯关和带一个计数条件的互动场景。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持飞行收集、极限躲避和点选寻宝，互动场景与闯关需选本地规则。多人服务和服务端作品发布尚未接入。离线二创开关只表达作者意愿。
+
+源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 技术验证计划](docs/3D-VALIDATION.md)。评估记录对应文中注明的历史版本，3D 仍在规划阶段。

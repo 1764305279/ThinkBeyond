@@ -1,0 +1,70 @@
+dialog.sceneEditorModal{width:min(1080px,96vw);padding:22px 24px 0;overscroll-behavior:contain}
+.sceneEditorModal .modalHead{margin-bottom:12px}
+#sceneEditor{--scene-line:#303649;--scene-select:#c4ceff;--scene-error:#ffabb1}
+#sceneEditor [hidden]{display:none}
+#sceneEditor button:disabled{opacity:.45;cursor:default;box-shadow:none}
+#sceneEditor label{margin:0;min-width:0;font-size:13px}
+#sceneEditor :is(input,select){padding:7px 9px;font-size:14px;height:38px;margin-top:6px;border-radius:8px;font-variant-numeric:tabular-nums}
+#sceneEditor input:invalid{border-color:#bb6571}
+#sceneEditor h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0}
+#sceneEditor h3 small{font-weight:400;font-variant-numeric:tabular-nums}
+.sceneWorkspace{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:24px}
+.sceneCanvas{min-width:0}
+.sceneTools{display:flex;align-items:center;gap:14px;min-height:38px}
+.sceneTools button{font-size:13px;color:var(--scene-select);gap:5px;min-height:36px}
+.sceneTools button:enabled:hover{color:white}
+#sceneEditor .sceneTools label{display:flex;align-items:center;gap:10px;white-space:nowrap}
+#sceneEditor .sceneTools select{margin:0;height:34px;width:102px}
+#sceneEditor [data-scene=redo] svg{transform:scaleX(-1)}
+#sceneEditor [data-scene=remove]{color:var(--scene-error)}
+.sceneStage{position:relative;aspect-ratio:16/9;margin-top:12px;overflow:hidden;border-radius:13px;background:#0e1121 center/cover no-repeat;isolation:isolate;user-select:none;-webkit-user-select:none}
+.sceneStage:before{content:"";position:absolute;inset:0;background:linear-gradient(#e3eaff17 1px,transparent 1px),linear-gradient(90deg,#e3eaff17 1px,transparent 1px),#11152b25;background-size:6.25% 11.1111%;box-shadow:inset 0 0 0 1px #dae8ff20;border-radius:inherit}
+.sceneStage [data-entity]{position:absolute;transform:translate(-50%,-50%);width:9.16%;aspect-ratio:1;border:1px solid transparent;border-radius:50%;touch-action:none;cursor:grab;transition:background-color .15s,border-color .15s}
+.sceneStage [data-entity]:active{cursor:grabbing}
+.sceneStage [data-entity]:hover{background:#151d465c;border-color:#e9efffc7}
+.sceneStage [data-entity][aria-pressed=true]{background:#29387188;box-shadow:0 0 0 2px #dbe5ff,0 0 0 4px #4c64cc,0 0 15px #1d245b;z-index:1}
+.sceneStage [data-entity] svg{width:89%;height:89%;pointer-events:none;filter:drop-shadow(0 3px 3px #10163466)}
+.sceneStage [data-entity] span{position:absolute;min-width:18px;line-height:18px;padding:0 4px;left:0;top:0;transform:translate(-10%,-10%);border-radius:6px;font-size:12px;font-weight:600;background:#111937e6;color:#f3f5ff;pointer-events:none}
+.sceneStage [aria-pressed=true] span{background:#dae1ff;color:#1f295a}
+.sceneStage [data-entity].sceneHidden{border:2px dashed #fff;box-shadow:0 0 0 2px #161a3273}
+.sceneStage [data-entity].sceneHidden svg{opacity:.55}
+.sceneStage [data-entity].sceneHidden[aria-pressed=true]{box-shadow:0 0 0 3px #4c64cc}
+#sceneTip{display:block;font-size:12px;color:#9faac0;margin:9px 0 12px}
+.sceneObjects{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.sceneObjects button{font-size:13px;color:#bbc5da;background:#1c2130;min-height:34px;padding:4px 11px;border:1px solid var(--scene-line);border-radius:9px}
+.sceneObjects button:hover{background:#2a3044}
+.sceneObjects button[aria-pressed=true]{background:#283154;border-color:#8699ea;color:#e1e7ff}
+.sceneInspector{border-left:1px solid var(--scene-line);padding-left:24px}
+.sceneFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 14px}
+#sceneEditor .sceneInspector>h3{border-top:1px solid var(--scene-line);padding-top:18px;margin-top:20px}
+.sceneInspector>h3 svg{color:var(--accent)}
+.sceneRule{font-size:13px;line-height:1.7;color:#b9c6f1;background:#202741;padding:11px 13px;border-radius:10px}
+.sceneFooter{display:flex;align-items:center;gap:10px;background:#141823;padding:16px 0;margin-top:20px;border-top:1px solid var(--scene-line);position:sticky;bottom:0;z-index:2}
+#sceneError{margin-right:auto;font-size:13px;line-height:1.55;color:var(--scene-error)}
+@media(max-width:860px){
+ dialog.sceneEditorModal{width:min(660px,96vw);padding:16px 16px 0}
+ .sceneWorkspace{grid-template-columns:100%;gap:16px}
+ .sceneInspector{border-left:0;border-top:1px solid var(--scene-line);padding:10px 0 0}
+ .sceneInspector .sceneFields{margin-top:6px}
+ #sceneEditor .sceneInspector>h3{margin:16px 0 12px;padding-top:14px}
+ .sceneFooter{flex-wrap:wrap;justify-content:flex-end;margin-top:16px;padding:12px 0}
+ #sceneError:not(:empty){flex-basis:100%}
+ .sceneObjects button{min-height:38px}
+}
+@media(max-width:500px){
+ dialog.sceneEditorModal{border-radius:15px;padding:12px 12px 0;max-height:96dvh}
+ .sceneEditorModal .modalHead{margin-bottom:8px}
+ .sceneEditorModal .modalHead h2{font-size:18px}
+ #sceneEditor .sceneTools select{width:80px}
+ #sceneEditor .sceneTools label,.sceneTools{gap:7px}
+ #sceneEditor :is(input,select){font-size:16px;height:41px;padding:6px}
+ .sceneStage [data-entity] span{min-width:14px;line-height:14px;font-size:10px;border-radius:4px;padding:0 2px;transform:translate(-25%,-25%)}
+ .sceneObjects{gap:5px}
+ .sceneObjects button{padding:3px 9px}
+ .sceneFields{gap:10px}
+ .sceneFooter .btn{min-height:42px}
+ .sceneFooter .primary{flex:1}
+}
+@media(max-height:450px){
+ .sceneFooter{position:static}
+}

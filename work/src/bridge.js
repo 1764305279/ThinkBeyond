@@ -19,9 +19,9 @@ function createWeft(base64) {
   return Object.freeze({
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
-    validate: cfg => call({op: 'validate', cfg}).error,
+    validate: cfg => call({op: cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
     newGame(cfg, seed) {
-      const {id} = checked({op: 'newGame', cfg, seed: seed >>> 0})
+      const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
       return {
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),

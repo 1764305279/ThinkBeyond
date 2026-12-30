@@ -32,8 +32,17 @@ git config --bool --get thinkbeyond.autoPush
 | --- | --- | --- | --- |
 | `feat/rules` | `.worktrees/rules` | `crates/weft-rules` | `cargo test -p weft-rules` |
 | `feat/engine` | `.worktrees/engine` | `crates/weft-engine` | `cargo test -p weft-engine` |
-| `feat/browser` | `.worktrees/browser` | `work/src` 的界面、交互与绘制 | `node work/build.cjs`，然后 `pnpm run test:browser` |
-| 集成负责人 | 仓库根目录 | `weft-spec`、`weft-wasm`、`bridge.js`、工作区清单、锁文件与构建脚本 | README 的全量验证 |
+| `feat/browser` | `.worktrees/browser` | 浏览器编辑器、交互与绘制 | `pnpm test`，然后 `pnpm run test:browser` |
+| `feat/desktop` | `.worktrees/desktop` | `desktop/`、`work/desktop*.cjs`、`work/src/desktop.js` | `pnpm run test:desktop` |
+| `feat/server` | `.worktrees/server` | 服务存储、账号、路由、报表及 `server/tests/service.test.cjs` | `pnpm run test:service` |
+| `feat/admin` | `.worktrees/admin` | `server/admin/`、`server/tests/browser.test.cjs` | `pnpm run test:service`，覆盖桌面与窄屏 |
+| `feat/ai` | `.worktrees/ai` | `server/providers.cjs`、`server/jobs.cjs` 及独立的模型适配测试 | `pnpm run test:service`，只用模拟上游 |
+| `feat/3d` | `.worktrees/3d` | `docs/` 中的 3D 验证范围和验收条件 | 核对路线图、相对链接和 2D 兼容边界 |
+| `integration/v0.2` | `.worktrees/integration-v0.2` | 共享协议、WASM 桥接、编辑器入口、工作区清单、锁文件、构建和跨模块回归 | [全量验证](README.md#代码与测试)、服务、桌面及源码重建 |
+| `feat/scene-runtime` | `.worktrees/scene-runtime` | `crates/weft-engine` 中的场景校验、计数和结算 | `cargo test -p weft-engine --locked` |
+| `feat/scene-editor` | `.worktrees/scene-editor` | `work/src/scene-editor.*` 和独立交互测试 | `node --test work/scene-editor.test.cjs` |
+| `fix/prompt-coverage` | `.worktrees/prompt-coverage` | 经典中文模板的混合意图检查 | `cargo test -p weft-rules --locked` |
+| `integration/scene-v2` | `.worktrees/scene-v2` | 互动场景协议、客户端、桌面工程、服务适配与跨端验收 | 下方全量验证和[两款游戏的复验流程](work/README.md#编辑互动场景) |
 
 模块改动在各自工作树内提交。新增共享字段时，先由集成负责人提交兼容性测试和协议变更，再由其他分支合入。新增依赖时说明用途，集成人核对两份锁文件。分线提交前先执行 `git status --short --branch`，只暂存自己的文件。不要把本机交接记录、临时输出、草稿或认证资料提交到 Git。
 
@@ -46,9 +55,27 @@ git -C .worktrees/engine merge --ff-only main
 git -C .worktrees/engine log -1 --oneline
 ```
 
-先确认对应目录干净。若分支已有未合入的提交，通过正常合并保留变更。集成人从最新 `main` 切出一条集成分支，逐个 `git merge --no-ff feat/engine` 等，运行全量验证后让 `main` 快进到集成结果。工作树共用 Git 对象和分支，各自持有独立的文件和索引。
+以上示例适用于跟随 `main` 的引擎分支。同步前先确认对应目录干净、分支和基线正确。若分支已有未合入的提交，先核对两边历史，再通过正常合并保留变更。工作树共用 Git 对象和分支，各自持有独立的文件和索引。根目录的未提交内容不会进入新工作树。
 
-需要在另一台电脑保留历史时，可复制离线 Git 包，在该文件所在目录执行以下操作。请使用新的目标目录。
+本轮桌面、服务、后台、模型和 3D 五条分支共用已验证的 `a7a176d` 基线，其中包含思无界离线编辑器、可选服务和桌面工程。要查看五条分支合并后的代码，请进入 `.worktrees/integration-v0.2`。已有工作树时直接复用，先用 `git worktree list` 和 `git branch -vv` 核对。只有分支已经存在、尚未检出且目标目录空闲时，才需要执行类似 `git worktree add .worktrees/desktop feat/desktop` 的命令。
+
+每个新工作树先运行 `pnpm install --frozen-lockfile`。运行全工作区 Cargo 测试或 Clippy 前，先执行 `pnpm run desktop:prepare` 生成图标和页面。`pnpm test` 已包含这一步。各模块通过自测后在各自分支提交。集成人在集成工作树逐个执行 `git merge --no-ff feat/desktop` 等，检查合并结果后依次运行以下命令。
+
+```sh
+pnpm test
+cargo fmt --all --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo clippy -p weft-wasm --locked --target wasm32-unknown-unknown -- -D warnings
+pnpm run test:desktop
+pnpm run test:service
+pnpm run test:browser
+pnpm run desktop:build
+pnpm run package
+```
+
+在 Windows 上验证安装包构建，单独记录是否实际启动和安装。核对离线导出的原作与二创副本能分别打开，游戏目标和署名符合各自的发布快照。全量验收后保留集成分支，经明确授权再合入 `main` 或发布。
+
+需要在另一台电脑保留历史时，可将离线 Git 包复制为 `ThinkBeyond.bundle`，在该文件所在目录执行以下操作。请使用新的目标目录。
 
 ```sh
 git clone -b main ThinkBeyond.bundle ThinkBeyond
@@ -68,7 +95,8 @@ git worktree add -b feat/browser .worktrees/browser main
 
 - `GameSpec` 保持 `theme`、`mode`、`time`、`target`、`lives`、`speed`、`item` 七个字段。解码失败不修改草稿，启动游戏前和发布时均校验配置。
 - `jump`、`traps` 和 `duo` 的 `target` 表示从第一关开始连续玩的关数，范围为 1 至 3。横版跳跃每关固定收集三个物品。总时长至少为关数乘以 10 秒，跨关保留剩余时间和生命。切换玩法时区分收集数量和关数。
-- 逻辑画布为 960 × 540。帧间隔以秒传入，单步上限 0.06 秒。复现一局需要配置、随机种子和完整的输入及时序，粒子效果不影响游戏逻辑。
+- `SceneSpec` 使用 `version: 2` 和 `mode: "scene"`，通过独立的 `validateScene` 和 `newScene` 请求传给 WASM。每个对象有一条点击规则，唯一的计数规则按对象编号激活终点。更换外观不改变规则。经典草稿和原有存储键保持兼容。
+- 逻辑画布为 960 × 540。浏览器按 1/60 秒固定步长推进，按显示帧绘制。单帧间隔超过 0.5 秒时暂停，经典 Rust 接口仍将单步限制为 0.06 秒。复现一局需要配置、随机种子和完整的输入及时序，粒子效果不影响游戏逻辑。
 - `newGame` 返回独立的游戏实例。`step` 和 `tap` 返回快照和当次碰撞，`snapshot` 可重复读。暂停时停止推进，关闭、结算或重玩时释放实例。
 - 闯关使用 `platformStep(dt, dx, jump, dx2, jump2)` 同时推进两位玩家。方向为 −1、0 或 1，跳跃传按住状态。快照的 `stage` 包含本关角色、平台、机关、收集物、开关和出口，旧玩法的快照省略此字段。浏览器负责收集输入和绘制，Rust 决定能否落地、开门和过关。
 - 发布文件继续内嵌 WASM 与单个公开快照。用离线浏览器验证接收、游玩、二创和再次发布，并检查私有对话未进入文件。

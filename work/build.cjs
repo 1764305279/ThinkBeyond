@@ -27,10 +27,11 @@ function build(wasm) {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...['core.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['core.js', 'scenes.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('platform.css'))
+    .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('platform.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
