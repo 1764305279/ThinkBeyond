@@ -13,6 +13,22 @@ rustup target add wasm32-unknown-unknown
 node work/build.cjs
 ```
 
+## 横版闯关
+
+在「横版闯关」中点封面，再点「开始游戏」。游玩页可以直接「导出游玩页」，把一个 HTML 文件发给朋友。点「用此模板创作」会建立新草稿，点「二创这个版本」会在副本里保留原作和署名。
+
+| 游戏 | 怎么过关 | 第一关提示 |
+| --- | --- | --- |
+| 风铃云阶 · 横版跳跃 | 每关集齐三个目标物，进入亮起的门。落空会扣生命，已收集的物品会保留。 | 从左向右跑，在平台边缘前起跳。可以站稳了再跳，也可以连续助跑。 |
+| 霓虹险轨 · 躲机关 | 观察移动的锯轮，跳过锯轮和尖刺到达出口。 | 第一排尖刺前提早起跳。落地后松开跳跃键，再按一次越过锯轮。 |
+| 双灯渡桥 · 双人闯关 | 各踩亮自己的开关，桥出现后两人一起到门口。开关亮起后可以离开。 | 两人从左右两侧往中间跳，在各自的开关上落地，再跳到桥上方的门口。 |
+
+单人按 **A、D** 或 **←、→** 移动，按 **W** 或 **↑** 跳跃。双人同屏时，1P 青色用 **A、D、W**，2P 橙色用 **←、→、↑**。空格暂停或继续。触屏可同时按方向和跳跃，双人各用一组按键。横屏时点画面上方的全屏按钮，游戏和按键会一起放大。扬声器按钮可关闭音效。
+
+输入「森林双人闯关，60 秒过两关，5 条命」或「横版跳跃，每关收集三颗宝石」。每局从第一关开始，连续玩 1 至 3 关。总时长为 10 至 120 秒，至少为每关预留 10 秒，生命为 1 至 9 条。切换关卡不重置倒计时和生命。双人共享生命，需要在同一设备上玩。平台和机关位置固定。
+
+想检查二创，可以导出《双灯渡桥》，在另一浏览器中打开，选「二创这个版本」，输入「只玩一关」。试玩后发布副本，重新打开原文件仍是三关。
+
 ## 走一遍完整演示
 
 1. 在首页输入“驾驶纸飞机飞过云海，45 秒内收集 10 颗星星，给我 3 条命”，点击“开始创作”。
@@ -37,6 +53,7 @@ node work/build.cjs
 | crates/weft-spec、weft-rules、weft-engine | 配置协议、中文解析、规则校验、碰撞和结算 |
 | crates/weft-wasm、work/src/bridge.js | Rust 与浏览器的同步接口 |
 | work/src/core.js、game.js | 虚构样例、Canvas 绘制、键盘与触摸输入 |
+| work/src/platform-art.js、platform-ui.js、platform.css | 原创角色和关卡绘制、双人输入、音效与全屏布局 |
 | work/src/app.js、actions.js | 页面、交互、版本与发布快照、独立游玩页导出 |
 | work/art/ | hero、sky、neon、wood、sea 共五张 WebP 场景及打包时生成的品牌矢量文件 |
 | work/src/prompts.md | 使用内置 image_gen 生成原创场景的完整提示词 |
@@ -56,6 +73,7 @@ node work/build.cjs outputs/ThinkBeyond.html
 node work/check.cjs
 node work/edge.cjs
 node work/layout.cjs
+node --test work/platform.test.cjs
 node work/board.cjs outputs/ThinkBeyond-UI.png
 node work/book.cjs work/plan-raw.pdf
 python work/normalize.py

@@ -15,6 +15,9 @@ const pathData={
   publish:'M12 15V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4',
   download:'M12 3v12m-5-5 5 5 5-5M4 15v3q0 3 3 3h10q3 0 3-3v-3',
   full:'M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5',
+  shrink:'M3 9h5V4M16 4v5h5M3 15h5v5M16 20v-5h5',
+  sound:'M3 9h4l5-4v14l-5-4H3ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
+  muted:'M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5',
   check:'M4 13l5 5L20 6',
   help:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM9 9c0-4 7-4 6 0-.2 2-3 2-3 4m0 4v.2',
   sliders:'M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
@@ -32,26 +35,42 @@ const mark=`<svg aria-hidden="true" viewBox="0 0 42 36" class="mark"><path fill=
 const avatar=(color=0)=>`<svg viewBox="0 0 16 16" aria-hidden="true" class="avatar" style="background:${['#939ef7','#f2b781','#cfa3dc','#69c4c1','#9cba79'][color]}"><path fill="#28233f" d="M3 8V4h2v1h2V4h3v1h2V4h2v8h-2v2H5v-2H3Z"/><path fill="#fff1db" d="M4 8h3V7h3v1h3v4h-2v1H6v-1H4z"/><path fill="#252540" d="M6 9h1v2H6zm4 0h1v2h-1z"/><path fill="#ee8868" d="M7 11h3v1H7z"/></svg>`
 const opt=(value,label,current)=>`<option value="${value}" ${String(value)===String(current)?'selected':''}>${label}</option>`
 const themes={sky:'云海',neon:'霓虹',wood:'森林',sea:'深海'}
-const modes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝'}
+const modes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝',jump:'横版跳跃',traps:'躲机关',duo:'双人闯关'}
+const adventures={
+ jump:{title:'风铃云阶',prompt:'在云海做横版跳跃，收集星星，60 秒闯 3 关，5 条命。',intro:'沿浮岛一路向上，收齐三颗星星，穿过亮起的门。落空后可以再试，已经拾到的星星会保留。'},
+ traps:{title:'霓虹险轨',prompt:'在霓虹城市躲机关，避开尖刺和锯轮，60 秒闯 3 关，5 条命。',intro:'尖刺挡住了去路，锯轮来回巡游。看准空当起跳，安全抵达每一关的出口。'},
+ duo:{title:'双灯渡桥',prompt:'森林双人闯关，踩亮开关一起过桥，90 秒闯 3 关，6 条命。',intro:'和身边的朋友同屏合作。各自踩亮同色开关，等桥升起后一起在门口会合。两人共用生命。'}
+}
+const isPlatform=mode=>Object.hasOwn(adventures,mode)
+const usesItem=mode=>['collect','tap','jump'].includes(mode)
+const stageGoal=c=>({
+ jump:`每关集齐 3 ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}再进门`,
+ traps:'跳过尖刺和锯轮，到达出口',
+ duo:'各踩同色开关搭桥，两人一起进门'
+})[c.mode]
 const items={star:'星星',gem:'宝石',light:'萤火虫',mail:'信封'}
 const names={sky:'云端信使',neon:'霓虹疾驰',wood:'萤火小径',sea:'深蓝回声'}
 const speeds=['','舒缓','标准','快速']
 const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
-const desc=c=> c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
-const guide=c=>c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
+const desc=c=>isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
+function guide(c){
+ if(c.mode==='duo')return '1P 青色用 A D 移动、W 跳，2P 橙色用 ← → 移动、↑ 跳'
+ if(isPlatform(c.mode))return '左右移动用 ← → 或 A D，跳跃用 ↑ 或 W'
+ return c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
+}
 const hints=['在云海中驾驶纸飞机，45 秒内收集 10 颗星星，有 3 条命。','把场景换成霓虹城市，做一个躲避游戏，坚持 30 秒。','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。','在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。']
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
-const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+' 个',time:c.time+' 秒',speed:speeds[c.speed]})[t]
+const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+(isPlatform(c.mode)?' 关':' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度'}
 function diff(a,b){
-  return Object.keys(labels).filter(k=>a[k]!==b[k]&&(b.mode!=='avoid'||!['item','target'].includes(k)))
+  return Object.keys(labels).filter(k=>a[k]!==b[k]&&(k!=='item'||usesItem(b.mode))&&(k!=='target'||b.mode!=='avoid'))
 }
 function explain(c,old){
  let d=old?diff(old,c):[]
- if(!old||d.length>3)return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
- return d.map(k=>labels[k]+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
+ if(!old||d.length>3||d.includes('mode'))return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
+ return d.map(k=>(k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
 }
 function decode(text,old=defaults,forced=''){
  return weft.decode(text,old,forced)
@@ -65,3 +84,10 @@ const seeds=[
  ['wood','tap','萤火森语','青栗',4,8149,36,'用指尖点亮林间的萤火虫，留心藏在暗处的红色尖刺。',30,12,'light',1,true],
  ['sea','collect','深蓝回声','澄空',3,6900,0,'跟随鲸群潜入古老遗迹，找回八颗失落的水晶。',40,8,'gem',1,false]
 ].map(([theme,mode,title,author,avatar,plays,forks,intro,time,target,item,speed,allow])=>({id:theme,pid:theme,title,author,avatar,plays,forks,intro,allow,cfg:{...defaults,theme,mode,time,target,item,speed},v:1,line:[]}))
+// The ready-to-play editions use the same parser as creators. A template edit
+// starts a fresh project, while a remix retains the edition and its attribution.
+const arcade=Object.entries(adventures).map(([mode,{title,prompt,intro}],i)=>{
+ const {cfg,error}=decode(prompt)
+ if(error||cfg.mode!==mode)throw new Error('闯关模板无效，'+title)
+ return {id:mode,pid:mode,title,author:'思无界',avatar:[3,2,1][i],intro,allow:true,cfg,v:1,line:[]}
+})
