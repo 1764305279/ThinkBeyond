@@ -72,6 +72,23 @@ Rust 统一负责 2D 和 3D 的工程校验、资源、输入解释、模拟、�
 
 **跨玩法复用。** 密室先试提前开门、隔墙取物、同一钥匙两次、绕墙集齐、开门获胜。灯塔先试重复点亮、两座亮起后船出现、登船获胜。共用收集或激活、计数、解锁和交互事件。只换对象、依赖和位置，不在引擎里按作品名写特殊分支。二创三把改两把后复测不同拾取顺序、门的激活和原版目标。
 
+## 在仓库里检查岗位记录
+
+用 Node.js 运行下面的例子。第一条在已忽略的 `work/tmp/` 下新建本地记录，若同名文件已存在会拒绝覆盖。第二条第一次运行应返回 1，指出 G0 的制作人和需求策划尚未给出证据。
+
+```sh
+node tools/game-production.cjs init docs/examples/fireflies.json work/tmp/fireflies-review.json
+node tools/game-production.cjs check docs/examples/fireflies.json work/tmp/fireflies-review.json G2
+node tools/game-production.cjs check docs/examples/fireflies.json work/tmp/fireflies-review.json
+node --test tools/game-production.test.cjs
+```
+
+1. 从[虚构制作单](examples/fireflies.json)复制到本地。填写 `project`、正整数 `revision`、引擎构建标识 `engine`、资源清单版本 `assets` 和脱敏目标 `goal`。`format` 选 `template`、`scene2d` 或 `scene3d`，`remix` 填布尔值。`features` 列出需要的 `story`、`service`、`touch`、`phone` 或 `windows`，没有则填空数组。`phone` 同时要求触控路径和实体手机证据。场景和服务选项只安排检查，不提供相应运行时。
+2. 对本次制作单执行 `init`。按记录中的 `skill` 打开岗位文件。仅填写每项的 `status`（`pending` 未测、`fail` 退回、`pass` 通过）和 `evidence`（条件、预期、实测及可复验位置）。例如 `rev1 / 种子 42 / 输入序列 A / 第 12 次命中成功，第 11 次仍在运行 / 本地回放路径`。没有测就保留未测。沿用未改设计须引证原证据并复核影响。
+3. `check` 可指定 G0 至 G5，默认检查到 G5。它检查所有前置项，先报最早阻塞岗位。退出码 0 仅表示记录齐全，1 表示存在未测、失败或空证据，2 表示输入无效、检查项被改动或版本不一致。改版后用最新制作单和新文件名重新生成记录。
+
+这项检查比对制作单中的版本标识和检查项，**不会读取真实工程来判定版本、验证证据真实性或发布作品**。负责人应核实版本、实际运行回归和审阅试玩记录。不得把模板例子当作实测，或把私有制作单写入玩家文件。
+
 ## 生成、返工与恢复
 
 1. **准备候选。** 取版本化能力清单和基线。新建用默认值，修改用所选修订，二创用允许的发布快照。模型、模板、手动参数都必须到 Rust 校验入口。候选只含允许的结构化变更，禁止执行返回的代码。
