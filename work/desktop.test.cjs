@@ -120,6 +120,30 @@ for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,t
   })
 }
 
+test('remix titles keep complete Unicode characters when a desktop project is saved and reopened', async t => {
+  const page=await projectWindow(t)
+  for (const length of [14,15,16]) {
+    const prefix='甲'.repeat(length)
+    const title=prefix+'🎮双人'
+    const originalId=await page.evaluate(title=>{
+      const source={...lookup('duo'),title}
+      makeProject('创建独立副本',source.cfg,source)
+      return project().id
+    },title)
+    await page.keyboard.press('Control+s')
+    await page.waitForFunction(title=>window.saved?.line.at(-1).title===title,title)
+    const expected=prefix+(length===14?'🎮':'')+' · 新篇'
+    const saved=await page.evaluate(()=>window.saved)
+    assert.equal(saved.title,expected)
+    await page.keyboard.press('Control+o')
+    await page.waitForFunction(id=>project().id!==id,originalId)
+    const reopened=await page.evaluate(()=>project())
+    assert.equal(reopened.title,expected)
+    assert.equal(reopened.line.at(-1).title,title)
+    assert.equal(reopened.line.at(-1).author,'思无界')
+  }
+})
+
 test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
   const page=await projectWindow(t)
   const press=action=>page.locator(pick(action)).first().click()

@@ -29,7 +29,7 @@ function makeProject(q,c,r=null,receipt=''){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
- const title=r?(r.title.slice(0,16)+' · 新篇'):isScene(c)?(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||names[c.theme]
+ const title=r?(r.title.slice(0,16).replace(/[\uD800-\uDBFF]$/,'')+' · 新篇'):isScene(c)?(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||names[c.theme]
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
