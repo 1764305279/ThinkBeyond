@@ -11,6 +11,7 @@
 | 你想做什么 | 现在可以做到哪一步 | 在哪里体验 |
 | --- | --- | --- |
 | 用中文做一局游戏 | 飞行收集、极限躲避、点选寻宝三种 2D 模板。可修改时限、目标、生命和速度，试玩、暂停、重开或恢复旧版本。 | [主线 · main](https://github.com/1764305279/ThinkBeyond/tree/main) |
+| 从烧烤摊逃出生天 | 《鸡腿长脚了！》选一只鸡，二段跳、滑铲、吃蛋暴走，挑战夜市最远纪录。 | [独立跑酷 · feat/leg-day](work/README.md#鸡腿长脚了) |
 | 挥剑闯过五座浮空岛 | 《冒险王：星冠远征》二段跳攀上悬台，连斩积蓄星能，迎战五位守关者并收集 15 枚星晶。 | [独立 2D 游戏 · feat/starfall](work/README.md#冒险王星冠远征) |
 | 和海鸥抢薯条 | 《豚门！起飞！》拉动弹弓，指挥三名搞怪队员空中出招，拆掉六座海滩堡垒。 | [独立 2D 游戏 · feat/capy-launch](work/README.md#豚门起飞) |
 | 玩一局办公室弹幕射击 | 《鹅要下班！》三名角色、五层战斗，边躲弹幕边选强化，打败饼王总监。 | [独立 2D 游戏 · feat/overtime](work/README.md#鹅要下班) |
@@ -24,6 +25,10 @@
 | 走进 3D 场景 | 已确定 Rust 引擎和 Three.js 建模流程。可走动的密室、灯塔和 3D 离线分享仍在规划中。 | [3D 实施与验收计划](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/docs/3D-ENGINE-PLAN.md) |
 
 **发布范围**　目前发布记录保存在本机，分享靠导出的文件。离线二创开关表达作者意愿，无法限制文件复制。在线托管、跨设备自动同步和多人联机尚未上线。
+
+### 鸡腿长脚了！
+
+双击 `outputs/ThinkBeyond-LegDay.html`，选好角色，点「开始狂奔」。**空格** 跳，空中再按一次可翻过蒸笼。按 **↓** 从招牌下滑过。吃满 32 个荷包蛋后自动暴走。手机可以直接点画面跳跃，用左下角按钮滑铲。详见[角色、操作与计分](work/README.md#鸡腿长脚了)。
 
 ### 冒险王：星冠远征
 
@@ -66,6 +71,7 @@
 | 版本 | 本次复验 | 仍需验证 |
 | --- | --- | --- |
 | 主线 | Rust 测试、4 项内嵌 WASM 测试、浏览器创作与二创、模拟触屏和多种窗口宽度、源码包解压重建 | 实体手机上的触控、性能和离线文件打开体验 |
+| 鸡腿长脚了分支 | 三角色种子回放、离线键盘跑进夜市、模拟双指和横竖屏、暂停重开、禁用存储时结算 | 实体手机性能、触控和音效 |
 | 星冠远征分支 | 五关全星输入回放、离线键盘通关、封门、复活、选关存档、模拟三指操作与旋转 | 实体手机的触控、音效和本地文件存储 |
 | 海岛弹射分支 | 六关三星回放、固定步长、离线浏览器操作、进度保留、模拟触屏和旋转 | 实体手机触控和音效 |
 | 办公室射击分支 | 三角色五层引擎回放，离线浏览器通关、重开、暂停、模拟多点触控与旋转 | 实体手机的触控手感和音效 |
@@ -107,6 +113,7 @@ node work/build.cjs
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
 | `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关像素画、按键和多点触控、音效与全屏布局 |
 | `work/src/fish-*.js`、`fish.css`、`fish.html` | 绘制砧板、鱼和菜刀，处理交互、音效和独立游玩页布局 |
+| `crates/weft-engine/src/legday.rs`、`work/legday/` | 横版无尽跑酷、路线生成、角色动画、街景与单文件游玩页 |
 | `crates/weft-engine/src/starfall*.rs`、`work/starfall/` | 五关地图、剑术与怪物模拟、像素画、键盘与多点触控、独立离线页 |
 | `crates/weft-engine/src/capy.rs`、`capy_physics.rs`、`work/capy/` | 海岛弹射、刚体碰撞、角色技能与离线游玩页 |
 | `crates/weft-engine/src/overtime.rs`、`work/overtime/` | 办公室射击、敌人寻路、强化选择、角色绘制与离线游玩页 |
@@ -133,7 +140,7 @@ pnpm run test:browser
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局、剁鱼挑战、横版闯关、星冠远征、海岛弹射、办公室射击和机组合作。构建后可单独运行 `node --test work/starfall/browser.test.cjs`、 `node --test work/capy/browser.test.cjs`、 `node --test work/overtime/browser.test.cjs`、`node --test work/flight/browser.test.cjs`、`node --test work/fish.test.cjs` 或 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台、剁鱼、星冠远征、海岛弹射、办公室射击和机组合作六个 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局、剁鱼挑战、横版闯关、鸡腿长脚了、星冠远征、海岛弹射、办公室射击和机组合作。构建后可单独运行 `node --test work/legday/browser.test.cjs`、`node --test work/starfall/browser.test.cjs`、 `node --test work/capy/browser.test.cjs`、 `node --test work/overtime/browser.test.cjs`、`node --test work/flight/browser.test.cjs`、`node --test work/fish.test.cjs` 或 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台、剁鱼、鸡腿长脚了、星冠远征、海岛弹射、办公室射击和机组合作七个 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 
