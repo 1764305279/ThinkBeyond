@@ -11,16 +11,18 @@ const shot = async (page,name)=>{
   mkdirSync('work/shots',{recursive:true})
   await page.screenshot({path:'work/shots/'+name+'.png'})
 }
-async function player(t, options={}) {
-  const browser = await launchBrowser()
-  t.after(() => browser.close())
+async function player(t, options={}, file=url, browser=null) {
+  if (!browser) {
+    browser = await launchBrowser()
+    t.after(() => browser.close())
+  }
   const p = await browser.newPage({locale:'zh-CN', ...options})
   const faults=[]
   p.on('pageerror', e=>faults.push(e.message))
   t.after(()=>assert.deepEqual(faults,[]))
   await p.context().setOffline(true)
   p.setDefaultTimeout(4000)
-  await p.goto(url)
+  await p.goto(file)
   return p
 }
 
@@ -160,6 +162,64 @@ test('design-only versions survive publish, offline export and remix independent
   assert.equal(await p.evaluate(()=>project().versions[0].ui.skin),'glass')
   assert.deepEqual(await p.evaluate(()=>gift.ui),ui)
   assert.equal(await p.evaluate(()=>project().line[0].author),snap.author)
+})
+
+test('separately reopened offline releases keep 12 and 8 fireflies and the original credit',async t=>{
+  const author=await player(t)
+  const browser=author.context().browser()
+  const touch={hasTouch:true,viewport:{width:844,height:390}}
+  const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
+  const tryGame=async (p,target)=>{
+    await click(p,'run')
+    await p.waitForSelector('#board[data-state=run]')
+    assert.equal(await p.innerText('#score'),'0 / '+target)
+    await click(p,'pause')
+    await click(p,'exitGame')
+  }
+  const publishFile=async (p,allow)=>{
+    await click(p,'publish')
+    await p.setChecked('[name=allow]',allow)
+    await p.check('[name=confirm]')
+    await p.click('#publishForm [type=submit]')
+    const [download]=await Promise.all([p.waitForEvent('download'),click(p,'export')])
+    // Browser-managed downloads have no extension. Reopen the actual HTML file.
+    const file=resolve('work/shots',allow?'fireflies-original.html':'fireflies-remix.html')
+    await download.saveAs(file)
+    return pathToFileURL(file).href
+  }
+  const idea='在森林中点击12只萤火虫，限时30秒'
+  const edit='目标改为8只萤火虫'
+  await author.fill('#idea',idea)
+  await click(author,'create')
+  await tryGame(author,12)
+  const original=await publishFile(author,true)
+  const source=await author.evaluate(()=>db.releases[0])
+  const guest=await player(t,touch,original,browser)
+  await tryGame(guest,12)
+  await click(guest,'remix')
+  await guest.fill('#forkidea',edit)
+  await guest.click('#fork [type=submit]')
+  await tryGame(guest,8)
+  const child=await publishFile(guest,false)
+  const credit={id:source.id,title:source.title,v:source.v,author:source.author}
+  for(const [file,target] of [[original,12],[child,8]]) {
+    const p=await player(t,touch,file,browser)
+    const snap=await p.evaluate(()=>gift)
+    assert.equal(await p.evaluate(()=>db.projects.length+db.releases.length),0)
+    assert.deepEqual(snap.cfg,{...source.cfg,target})
+    assert.equal(snap.allow,target===12)
+    assert.deepEqual(snap.line,target===12?[]:[credit])
+    if(target===8) {
+      assert.notEqual(snap.id,source.id)
+      assert.notEqual(snap.author,source.author)
+    }
+    const html=await p.content()
+    assert.ok(!html.includes(idea)&&!html.includes(edit))
+    await tryGame(p,target)
+    assert.equal(await p.locator('[data-a=remix]').count(),target===12?1:0)
+  }
+  await author.reload()
+  assert.deepEqual(await author.evaluate(()=>db.releases),[source])
 })
 
 test('older drafts, invalid preferences, failed decoding and interrupted loads remain playable',async t=>{
