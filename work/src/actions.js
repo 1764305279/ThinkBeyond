@@ -47,8 +47,12 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat')
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
+ const revision={q,cfg:copy(c),ui,note:note||explain(c,old),receipt}
  pendingInputs.delete(old)
- p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old),receipt})
+ // Move the session stacks only after all checks pass, before the next render.
+ recordRevision(p,from)
+ p.versions.unshift(revision)
+ if(tab==='params'&&isScene(c))tab='chat'
  if(from!=='chat'&&text)pendingInputs.set(newest(p),{text})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)

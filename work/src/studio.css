@@ -146,6 +146,7 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
 .studio .boardBar .playTest{color:#e4e3ff;background:#383563;border:1px solid #7169af;font-weight:600}
 .studio .boardBar .stopTest{display:inline-flex;color:#ffbab7}
 .studio .boardBar button:disabled{opacity:.46;cursor:default}
+.studio .editRedo svg{transform:scaleX(-1)}
 .studio [data-a=togglePanel]{border:1px solid var(--bd)}
 #testStatus{font-size:12px;color:#a9b5d2}
 .studio[data-play=run] #testStatus,.checked #testCheck,.publishCheck{color:var(--green)}
@@ -229,6 +230,7 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
  .studio .say .hint{display:none}
 }
 @media(max-width:720px){
+ .studio .boardBar :is(.editUndo,.editRedo) span{display:none}
  .studio header .bar{gap:3px;padding:0 5px}
  .studio header :is(.line,.homeMark,.saved,.history span,.teamButton),.studio .ratio,.studio .goal p,.studio .goal .tag,.studio .boardBar b,.studio .boardBar [data-a=togglePanel] svg,.studio .say .hint{display:none}
  .studio header .btn{padding:0 8px;min-height:44px}
@@ -253,8 +255,11 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
  .studio .tabs .pending:before{width:5px;height:5px}
  .studio .source{max-height:46px;overflow:auto;white-space:normal}
 }
-@media(max-width:370px){
+@media(max-width:420px){
  .studio #testStatus{display:none}
+}
+@media(max-width:370px){
+ .studio .boardBar small{display:none}
  .studio .tabs{padding-right:100px}
  .studio .boardBar .playTest{width:92px;font-size:12px}
  .studio .tabs button:first-child{flex:1.5}

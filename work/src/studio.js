@@ -2,6 +2,29 @@
 let mountedRevision,drawerTrigger,returnToTools=false
 const narrowStudio=matchMedia('(max-width:1100px)')
 const pendingInputs=new WeakMap()
+// Stack entries are stable, 1-based version numbers. The persisted list only grows.
+const revisionHistory=new WeakMap()
+const historyFor=p=>{
+ let state=revisionHistory.get(p)
+ if(!state){state={undo:[],redo:[]};revisionHistory.set(p,state)}
+ return state
+}
+function recordRevision(p,from){
+ const {undo,redo}=historyFor(p)
+ if(from==='undo')undo.pop()
+ else if(from==='redo')redo.pop()
+ else redo.length=0
+ const stack=from==='undo'?redo:undo
+ stack.push(p.versions.length)
+ if(stack.length>64)stack.shift()
+}
+function travelRevision(direction){
+ const p=project(),number=historyFor(p)[direction].at(-1)
+ if(!number)return
+ const revision=p.versions[p.versions.length-number]
+ const label=direction==='undo'?'撤销':'重做'
+ return change(label+'到草稿 v'+number,revision.cfg,'已恢复规则与界面。'+explain(revision.cfg),'',gameDesign(revision.ui),direction)
+}
 const dirtyRules=()=>!!$('.paramReview:not([hidden])')
 const dirtyDesign=()=>!!$('#designState.pending')
 const studioRevision=()=>project()?.versions[0]
@@ -46,6 +69,8 @@ function studioBar(p){
  return `<div class="bar boardBar">
  <b>${icon('monitor',18)}游戏预览</b><small>v${p.versions.length}</small>
  <span id="testStatus" role="status"></span><div class="push"></div>
+ ${btn('undo',icon('undo',16)+'<span>撤销</span>','boardAction editUndo','','撤销上一次修改 (Ctrl+Z)')}
+ ${btn('redo',icon('undo',16)+'<span>重做</span>','boardAction editRedo','','重做修改 (Ctrl+Y)')}
  ${btn('testPlay',icon('play')+'试玩','btn playTest')}
  ${btn('restart',icon('reset',17)+'重开','boardAction')}
  ${btn('stop','停止','stopTest')}
@@ -74,6 +99,9 @@ function updateControls(state=$('#board')?.dataset.state||$('.studio')?.dataset.
  $('#testCheck').textContent=checked?'当前版本已试玩':'当前版本待试玩'
  studio.classList.toggle('checked',checked)
  $('#pendingStatus').textContent=dirtyRules()?'◆ 规则有修改未应用':dirtyDesign()?'◆ 界面有修改未应用':''
+ const {undo,redo}=historyFor(project())
+ $('[data-a=undo]').disabled=active||!undo.length
+ $('[data-a=redo]').disabled=active||!redo.length
 }
 function foldTools(fold,restore=false){
  const studio=$('.studio'),button=$('[data-a=togglePanel]')
@@ -128,6 +156,15 @@ document.addEventListener('keydown',e=>{
  e.stopPropagation()
  foldTools(true,true)
 })
+document.addEventListener('keydown',e=>{
+ if(screen!=='studio'||generating||game.active||$('dialog[open]')||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return
+ if(e.target.isContentEditable||e.target.matches('input,textarea,select'))return
+ const key=e.key.toLowerCase()
+ if(key==='z'||key==='y'){
+  e.preventDefault()
+  travelRevision(key==='z'&&!e.shiftKey?'undo':'redo')
+ }
+})
 function renderDifference(before,after){
  if(isScene(before)||isScene(after))return diff(before,after).length?desc(before)+' → '+desc(after):''
  const format=(c,k)=>k==='target'&&usesItem(c.mode)&&!isPlatform(c.mode)?c.target+' '+targetUnit(c):pick(c,k)
@@ -178,6 +215,7 @@ function mountStudio(revision){
 }
 const studioActions={
  testPlay:playCurrent,stop:stopTest,
+ undo:()=>travelRevision('undo'),redo:()=>travelRevision('redo'),
  togglePanel(_,button){
   if($('.studio.folded'))openTools(tab,button)
   else foldTools(true,true)

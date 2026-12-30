@@ -1,8 +1,52 @@
+// Both editors show the instance ID separately from the shared artwork.
+function showSceneAsset(box,entity){
+ if(box.hidden)return
+ const {id,kind,model}=entity,asset=model?.id||kind,version=model?.version||1
+ const signature=JSON.stringify([id,asset,version])
+ if(box.dataset.asset===signature)return
+ box.dataset.asset=signature
+ box.innerHTML=`<div class="assetPreview"></div><div><b>${esc(sceneNames[asset])}</b>
+  <p>适用玩法　${model?'3D':'2D'} 互动场景</p><p>素材版本　v${version} · 思无界内置素材</p>
+  <small>当前对象 ${esc(id)} 使用此素材。</small></div>`
+ const preview=box.querySelector('.assetPreview')
+ if(model)previewModel(preview,model)
+ else preview.innerHTML=sceneIcon(kind)
+}
+function confirmSceneAsset(entity,next,apply){
+ const dialog=document.createElement('dialog')
+ dialog.className='assetConfirm'
+ dialog.setAttribute('aria-labelledby','replaceTitle')
+ const previous=entity.model?.id||entity.kind
+ dialog.innerHTML=`<h2 id="replaceTitle">替换素材？</h2>
+  <p>仅替换对象 <b>${esc(entity.id)}</b> 的外观。位置、交互规则和其他对象保持不变。</p>
+  <div class="assetComparison">
+   <div><div class="assetPreview"></div>${esc(sceneNames[previous])}</div>
+   ${icon('right',18)}
+   <div><div class="assetPreview"></div>${esc(sceneNames[next.id])}</div>
+  </div>
+  <div class="row"><button type="button" class="btn" data-asset-cancel autofocus>取消</button>
+   <button type="button" class="btn primary" data-asset-confirm>确认替换</button></div>`
+ const [before,after]=dialog.querySelectorAll('.assetPreview')
+ const confirm=dialog.querySelector('[data-asset-confirm]')
+ if(entity.model){
+  previewModel(before,entity.model)
+  confirm.disabled=!previewModel(after,next)
+ }else{
+  before.innerHTML=sceneIcon(previous)
+  after.innerHTML=sceneIcon(next.id)
+ }
+ dialog.querySelector('[data-asset-cancel]').onclick=()=>dialog.close()
+ confirm.onclick=()=>{dialog.close();apply()}
+ dialog.onclose=()=>dialog.remove()
+ $('#dialog').append(dialog)
+ dialog.showModal()
+}
+
 // The editor owns a private draft. A completed drag or a numeric edit is one undo step.
 function openSceneEditor(cfg,onApply){
- const kinds={key:'钥匙',door:'大门',beacon:'灯塔',boat:'救援船',star:'星星',gem:'宝石'}
+ const kinds=sceneNames
  const menu=choices=>Object.entries(choices).map(([key,name])=>opt(key,name)).join('')
- const numeric=(name,label,min,max)=>`<label>${label}<input name="${name}" type="number" inputmode="numeric" min="${min}" max="${max}" required></label>`
+ const numeric=(name,label,min,max)=>`<label data-field-label="${name}">${label}<input name="${name}" data-field="${name}" type="number" inputmode="numeric" min="${min}" max="${max}" required></label>`
  modal('编辑场景',`<form id="sceneEditor" novalidate>
   <div class="sceneWorkspace">
    <div class="sceneCanvas">
@@ -23,18 +67,22 @@ function openSceneEditor(cfg,onApply){
    <div class="sceneInspector">
     <div class="sceneTools">
      <h3 id="sceneSelection"></h3><span class="push"></span>
+     <button type="button" data-scene="asset" aria-controls="sceneAssetInfo" aria-expanded="false">素材信息</button>
      <button type="button" data-scene="remove">删除</button>
     </div>
-    <div class="sceneFields">
-     <label>外观<select name="kind">${menu(kinds)}</select></label>
+    <fieldset class="propertyGroup" data-group="appearance"><legend>外观</legend><div class="sceneFields">
+     <label data-field-label="kind">对象素材<select name="kind" data-field="kind">${menu(kinds)}</select></label>
      <label>点击后<select name="action">${menu({take:'拾取并消失',light:'点亮并保留'})}</select></label>
      <label>开局状态<select name="visibility">${menu({shown:'显示',hidden:'隐藏'})}</select></label>
-     ${numeric('x','横坐标 X',60,900)}${numeric('y','纵坐标 Y',100,470)}
-    </div>
-    <h3>${icon('branch',16)}通关规则</h3>
-    <div class="sceneFields">
-     ${numeric('target','达标数量',1,11)}${numeric('time','限时（秒）',10,120)}
-    </div>
+    </div></fieldset>
+    <fieldset class="propertyGroup" data-group="position"><legend>位置</legend><div class="sceneFields">
+     ${numeric('x','横坐标 X（像素）',60,900)}${numeric('y','纵坐标 Y（像素）',100,470)}
+    </div></fieldset>
+    <fieldset class="propertyGroup" data-group="target"><legend>${icon('branch',16)}目标</legend><div class="sceneFields">
+     ${numeric('target','达标数量（个）',1,11)}${numeric('time','限时（秒）',10,120)}
+    </div></fieldset>
+    <div id="sceneAssetInfo" class="assetInfo" hidden role="status"></div>
+    <div id="sceneIssues" class="propertyIssues" role="group" aria-label="需要修正的问题"></div>
     <p class="sceneRule"></p>
    </div>
   </div>
@@ -72,22 +120,30 @@ function openSceneEditor(cfg,onApply){
   selected=state.selected
   refresh()
  }
- function issue(){
+ function issues(){
+  const found=[]
   const items=draft.entities
-  if(!Number.isInteger(draft.time)||draft.time<10||draft.time>120)return '限时请填 10 至 120 之间的整数。'
+  if(!Number.isInteger(draft.time)||draft.time<10||draft.time>120)found.push({message:'限时请填 10 至 120 之间的整数。',field:'time'})
   const goal=counter().value
-  if(!Number.isInteger(goal)||goal<1||goal>=items.length)return `达标数量请填 1 至 ${items.length-1} 之间的整数。`
+  if(!Number.isInteger(goal)||goal<1||goal>=items.length)found.push({message:`达标数量请填 1 至 ${items.length-1} 之间的整数。`,field:'target'})
   for(const [i,e] of items.entries()){
-   if(!Number.isInteger(e.x)||e.x<60||e.x>900)return `对象 ${i+1} 的横坐标应为 60 至 900 之间的整数。`
-   if(!Number.isInteger(e.y)||e.y<100||e.y>470)return `对象 ${i+1} 的纵坐标应为 100 至 470 之间的整数。`
+   if(!Number.isInteger(e.x)||e.x<60||e.x>900)found.push({message:`对象 ${i+1} 的横坐标应为 60 至 900 之间的整数。`,field:'x',object:e.id})
+   if(!Number.isInteger(e.y)||e.y<100||e.y>470)found.push({message:`对象 ${i+1} 的纵坐标应为 100 至 470 之间的整数。`,field:'y',object:e.id})
    const j=items.findIndex((p,n)=>n<i&&Math.hypot(p.x-e.x,p.y-e.y)<88)
-   if(j>=0)return `对象 ${j+1} 和 ${i+1} 靠得太近，请拉开到至少 88 像素。`
+   if(j>=0)found.push({message:`对象 ${j+1} 和 ${i+1} 靠得太近，请拉开到至少 88 像素。`,field:'x',object:e.id})
   }
-  return weft.validate(draft)
+  const engine=!found.length&&weft.validate(draft)
+  if(engine)found.push({message:engine})
+  return found
  }
  function check(){
-  const error=issue()
+  const problems=issues(),error=problems[0]?.message||''
   get('#sceneError').textContent=error
+  for(const node of form.querySelectorAll('[aria-invalid]'))node.removeAttribute('aria-invalid')
+  for(const problem of problems){
+   if(problem.field&&(!problem.object||problem.object===selected))fields[problem.field].setAttribute('aria-invalid','true')
+  }
+  get('#sceneIssues').innerHTML=problems.filter(p=>p.field).map(problem=>`<button type="button" class="propertyIssue" data-issue-field="${problem.field}" data-issue-object="${esc(problem.object||'')}">${esc(problem.message)}</button>`).join('')
   get('[type=submit]').disabled=!!error||!!drag||original===JSON.stringify(draft)
   command('undo').disabled=!undo.length||!!drag
   command('redo').disabled=!redo.length||!!drag
@@ -101,7 +157,10 @@ function openSceneEditor(cfg,onApply){
   const signature=JSON.stringify(items.map(p=>[p.id,p.kind,p.visible]))
   if(signature!==drawn){
    drawn=signature
-   const title=(p,i)=>`${i+1} · ${kinds[p.kind]}${p.id===win.id?'（终点）':''}`
+   const title=(p,i)=>{
+    const number=items.slice(0,i+1).filter(item=>item.kind===p.kind).length
+    return `${kinds[p.kind]} ${number}${p.id===win.id?'（终点）':''}`
+   }
    stage.innerHTML=items.map((p,i)=>`<button type="button" data-entity="${esc(p.id)}" class="${p.visible?'':'sceneHidden'}" aria-label="${title(p,i)}">${sceneIcon(p.kind)}<span>${i+1}</span></button>`).join('')
    list.innerHTML=items.map((p,i)=>`<button type="button" data-select="${esc(p.id)}">${title(p,i)}</button>`).join('')
   }
@@ -126,6 +185,7 @@ function openSceneEditor(cfg,onApply){
   fields.visibility.parentElement.hidden=!end
   get('#sceneTotal').textContent=`${items.length} / 12`
   get('#sceneSelection').textContent=`${end?'终点':'对象'} ${index+1} · ${kinds[e.kind]}`
+  showSceneAsset(get('#sceneAssetInfo'),e)
   command('remove').disabled=end||items.length<=2
   command('remove').title=end?'需要保留终点':items.length<=2?'至少保留一个目标':'删除选中对象'
   command('add').disabled=items.length>=12
@@ -133,6 +193,12 @@ function openSceneEditor(cfg,onApply){
   check()
   // A newly disabled toolbar button would send subsequent shortcuts to the page.
   if(focused?.disabled&&form.contains(focused))list.children[index].focus({preventScroll:true})
+ }
+ function assetInfo(){
+  const box=get('#sceneAssetInfo')
+  box.hidden=!box.hidden
+  command('asset').setAttribute('aria-expanded',String(!box.hidden))
+  showSceneAsset(box,current())
  }
  function select(id){
   editing=null
@@ -164,10 +230,17 @@ function openSceneEditor(cfg,onApply){
   if(!b||drag)return
   if(b.dataset.select)return select(b.dataset.select)
   if(b.dataset.entity)return select(b.dataset.entity)
+  if(b.dataset.issueField!==undefined){
+   if(b.dataset.issueObject)select(b.dataset.issueObject)
+   const field=fields[b.dataset.issueField]
+   field?.focus({preventScroll:true});field?.scrollIntoView({block:'nearest'})
+   return
+  }
   switch(b.dataset.scene){
    case 'cancel':return $('#dialog').close()
    case 'undo':return travel(undo,redo)
    case 'redo':return travel(redo,undo)
+   case 'asset':return assetInfo()
    case 'add':
    case 'remove':{
     const before=snapshot()
@@ -184,7 +257,17 @@ function openSceneEditor(cfg,onApply){
   const numeric=input.type==='number',before=snapshot()
   const value=numeric?(input.value===''?null:input.valueAsNumber):input.value
   switch(input.name){
-   case 'x':case 'y':case 'kind':current()[input.name]=value;break
+   case 'kind':{
+    const entity=current()
+    input.value=entity.kind
+    if(value===entity.kind)return
+    return confirmSceneAsset(entity,{id:value},()=>{
+     entity.kind=value
+     record(before)
+     refresh()
+    })
+   }
+   case 'x':case 'y':current()[input.name]=value;break
    case 'action':tap(selected).action=value;break
    case 'visibility':current().visible=value==='shown';break
    case 'theme':case 'time':draft[input.name]=value;break
