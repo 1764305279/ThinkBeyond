@@ -1,4 +1,55 @@
 const path=require('path'),fs=require('fs'),{pathToFileURL}=require('url')
+const {devices}=require('playwright')
+const assert=require('node:assert/strict')
+
+async function checkSafeArea(browser){
+ const p=await browser.newPage({...devices['iPhone 14'],offline:true,reducedMotion:'reduce',locale:'zh-CN'})
+ p.setDefaultTimeout(10000)
+ const session=await p.context().newCDPSession(p)
+ await p.clock.install({time:new Date(0)})
+ await p.clock.pauseAt(new Date(60000))
+ await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
+ await p.tap('[data-a=play][data-id=wood]')
+ await p.tap('#playWindow [data-a=run]')
+ await p.waitForSelector('#board[data-state=run]')
+ for(const [width,height,insets] of [
+  [390,664,{top:47,right:0,bottom:34,left:0}],
+  [664,390,{top:0,right:47,bottom:21,left:47}],
+  [568,320,{top:0,right:0,bottom:21,left:44}],
+  [320,568,{top:24,right:0,bottom:16,left:0}],
+ ]){
+  await p.setViewportSize({width,height})
+  await session.send('Emulation.setSafeAreaInsetsOverride',{insets})
+  const issues=await p.evaluate(safe=>{
+   const failures=[]
+   for(const dock of ['tl','tr','bl','br']){
+    game.setDesign({...designDefaults,dock})
+    const field=$('#surface').getBoundingClientRect()
+    const top=field.top+55*field.height/540,bottom=field.top+515*field.height/540
+    if(Math.abs(field.width-field.height*960/540)>.1)failures.push([dock,'aspect'])
+    for(const el of document.querySelectorAll('#surface,.gameControls button,.hud')){
+     const r=el.getBoundingClientRect()
+     if(r.left<safe.left-.1||r.top<safe.top-.1||r.right>innerWidth-safe.right+.1||r.bottom>innerHeight-safe.bottom+.1)
+      failures.push([dock,el.className,'outside safe area'])
+     if(el.id!=='surface'&&r.bottom>top+.1&&r.top<bottom-.1)failures.push([dock,el.className,'covers targets'])
+     if(el.tagName==='BUTTON'&&(r.width<44||r.height<44||!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))))
+      failures.push([dock,el.dataset.a,'unreachable'])
+    }
+   }
+   return failures
+  },insets)
+  assert.deepEqual(issues,[],width+'x'+height+' '+JSON.stringify(issues))
+  const r=await p.locator('#surface').boundingBox()
+  await p.touchscreen.tap(r.x+290*r.width/960,r.y+280*r.height/540)
+  assert.equal(await p.innerText('#score'),'1 / 12')
+  await p.tap('#playWindow [data-a=pause]')
+  await p.tap('#playWindow [data-a=restart]')
+ }
+ await p.tap('#playWindow [data-a=exitGame]')
+ await p.locator('#playWindow').waitFor({state:'hidden'})
+ await p.context().close()
+ console.log('PASS mobile safe areas, 4 viewports x 4 docks, tap, restart and exit')
+}
 let b
 ;(async()=>{
  b=await require('./browser.cjs')()
@@ -36,6 +87,7 @@ let b
  }
  console.log('layout checks',JSON.stringify(flags).slice(0,1500))
  if(flags.length)throw new Error('Viewport layout regression')
+ await checkSafeArea(b)
  const qs=['做一个云海收集游戏，30 秒内收集 8 颗星星，有 3 条命。','改成深海收集 6 个宝石，速度慢一点','森林点击十只萤火虫','做一个赛博朋克躲避游戏，存活 45 秒','在云海里点亮 5 颗星星','时长设为 90 秒，增加到5条命','森林里点击12只萤火虫，限时0秒','用10秒收集50个目标','做一个联网赛车','先别改时间，换成白天','把森林换成深海','把信封换成星星','把霓虹城市换成云海','坚持 1 分钟','云海，目标从8个改成12个']
  console.log('intent test',await p.evaluate(s=>s.map(q=>{let {cfg:c,error}=decode(q);return error?'rejected':[c.theme,c.mode,c.item,c.target,c.time,c.lives,c.speed].join('/')}),qs))
  const sharp=require('sharp')
