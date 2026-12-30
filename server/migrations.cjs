@@ -93,7 +93,16 @@ const changes = [
      created INTEGER NOT NULL,
      updated INTEGER NOT NULL
    ) STRICT;
-   CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role_id,enabled);`
+   CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role_id,enabled);`,
+  `CREATE TABLE agent_lead_skills (
+     id TEXT PRIMARY KEY,
+     position INTEGER NOT NULL,
+     name TEXT NOT NULL,
+     instructions TEXT NOT NULL,
+     enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;`
 ]
 
 function version(db) {

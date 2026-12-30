@@ -43,7 +43,7 @@ test('agent catalog restricts administration and exposes only the single lead to
   const visible=await anon('agent')
   assert.deepEqual(Object.keys(visible).sort(),['description','name'])
   assert.deepEqual(await u('agent'),visible)
-  for(const endpoint of ['agents','agents/context?id=lead','agents/settings','agents/role','agents/role-status','agents/skill-status']){
+  for(const endpoint of ['agents','agents/context?id=lead','agents/settings','agents/lead-skill','agents/role','agents/role-status','agents/skill-status']){
     const body=endpoint==='agents'||endpoint.includes('?')?null:{}
     await anon('admin/'+endpoint,body,401)
     await u('admin/'+endpoint,body,403)
@@ -108,6 +108,34 @@ test('agent settings and role edits reject stale revisions and cannot replace or
   assert.ok(!(await a('admin/agents/context?id=lead')).roles.some(r=>r.id===fresh.id))
 })
 
+test('lead skills are independently editable and isolated from public and specialist contexts',async t=>{
+  const {client}=await start(t)
+  const a=client()
+  await a('setup',admin)
+  const {leadSkills,settings}=await a('admin/agents')
+  assert.deepEqual(leadSkills.map(k=>k.id),['clarify','delegate','monitor','acceptance'])
+  const lead=()=>a('admin/agents/context?id=lead')
+  assert.deepEqual((await lead()).skills.map(k=>k.id),leadSkills.map(k=>k.id))
+  const update={id:'clarify',revision:leadSkills[0].revision,enabled:true,
+    instructions:'虚构验收说明，只有玩法出现重要分歧时才请创作者做决定。'}
+  const save=(body,status)=>a('admin/agents/lead-skill',body,status)
+  await save({...update,id:'vfx'},404)
+  await save({...update,instructions:'太短'},400)
+  await save({...update,instructions:'测'.repeat(4001)},400)
+  await save({...update,enabled:1},400)
+  await save(update)
+  await save(update,409)
+  assert.equal((await lead()).skills[0].instructions,update.instructions)
+  for(const view of ['agent','admin/agents/context?id=vfx','admin/audit']){
+    assert.ok(!JSON.stringify(await a(view)).includes(update.instructions))
+  }
+  await save({...update,revision:update.revision+1,enabled:false})
+  assert.deepEqual((await lead()).skills.map(k=>k.id),['delegate','monitor','acceptance'])
+  const saved=await a('admin/agents')
+  assert.equal(saved.leadSkills[0].instructions,update.instructions)
+  assert.deepEqual(saved.settings,settings)
+})
+
 test('enabled skill references persist, stay scoped to active roles and respect revision checks',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'thinkbeyond-agents-'))
   let active
@@ -120,7 +148,9 @@ test('enabled skill references persist, stay scoped to active roles and respect 
   active=first.server
   const a=first.client()
   await a('setup',admin)
-  const {skills,roles}=await a('admin/agents')
+  const {skills,roles,leadSkills}=await a('admin/agents')
+  const instructions='重启检查专用的虚构指引，确保已保存的内容不会被默认值覆盖。'
+  await a('admin/agents/lead-skill',{id:'clarify',revision:leadSkills[0].revision,enabled:false,instructions})
   const k=skills.find(k=>k.role_id==='modeler'), role=roles.find(r=>r.id===k.role_id)
   const skill={id:k.id,revision:k.revision,enabled:true}
   const toggle={id:role.id,revision:role.revision,enabled:false}
@@ -139,6 +169,11 @@ test('enabled skill references persist, stay scoped to active roles and respect 
   active=second.server
   const b=second.client()
   await b('login',admin)
+  const restored=(await b('admin/agents')).leadSkills
+  assert.equal(restored.length,4)
+  assert.equal(restored[0].enabled,0)
+  assert.equal(restored[0].instructions,instructions)
+  assert.ok(!(await b('admin/agents/context?id=lead')).skills.some(k=>k.id==='clarify'))
   await b('admin/agents/context?id=modeler',null,409)
   await b('admin/agents/role-status',{...toggle,revision:role.revision+1,enabled:true})
   const refs=(await b('admin/agents/context?id=modeler')).skills

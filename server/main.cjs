@@ -183,6 +183,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
         case 'agents/settings': store.saveAgentSettings(actor, body); break
+        case 'agents/lead-skill': store.saveLeadSkill(actor, body); break
         case 'agents/role': store.saveAgentRole(actor, body); break
         case 'agents/role-status': store.changeAgentRoleStatus(actor, body); break
         case 'agents/skill-status': store.changeAgentSkillStatus(actor, body); break
