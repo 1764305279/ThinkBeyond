@@ -35,7 +35,7 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     if !recognized {
         return Err(UNKNOWN.into());
     }
-    if unsupported(&q) {
+    if unsupported(&q, next.mode) {
         return Err(UNSUPPORTED.into());
     }
     validate(&next)?;
@@ -58,6 +58,9 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
         Mode::Avoid => return Ok(()),
         Mode::Tap => (c.time - 3) * 13 / 10,
         Mode::Collect => (c.time - 3) * 3 / 4,
+        Mode::Snake | Mode::Memory => c.time / 2,
+        Mode::Bricks => c.time * 3 / 4,
+        Mode::Mole => c.time,
     };
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
@@ -116,7 +119,19 @@ fn item(q: &str) -> Option<Item> {
 }
 
 fn mode(q: &str) -> Option<Mode> {
-    if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
+    // Explicit game names take priority over general verbs such as 点击 and 收集.
+    if contains(q, &["贪吃蛇", "青芽巡游", "snake"]) {
+        Some(Mode::Snake)
+    } else if contains(q, &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"]) {
+        Some(Mode::Bricks)
+    } else if contains(
+        q,
+        &["翻牌", "翻卡", "记忆配对", "配对游戏", "潮汐图鉴", "memory"],
+    ) {
+        Some(Mode::Memory)
+    } else if contains(q, &["打地鼠", "敲地鼠", "打鼹鼠", "云田鼹鼠", "mole"]) {
+        Some(Mode::Mole)
+    } else if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
         Some(Mode::Tap)
     } else if contains(
         q,
@@ -167,54 +182,54 @@ fn speed(q: &str, previous: i32) -> Option<i32> {
     }
 }
 
-fn unsupported(q: &str) -> bool {
-    contains(
-        q,
-        &[
-            "多人",
-            "联网",
-            "联机",
-            "3d",
-            "射击",
-            "建造",
-            "跑酷",
-            "回合制",
-            "角色扮演",
-            "益智",
-            "消除",
-            "跳跃",
-            "跳台",
-            "闯关",
-            "太空",
-            "赛车",
-            "对战",
-            "攻击",
-            "打怪",
-            "音效",
-            "配乐",
-            "音乐",
-            "主角换",
-            "换成猫",
-            "小猫",
-            "小狗",
-            "皮肤",
-            "关卡",
-            "boss",
-            "鼠标速度",
-            "无敌",
-            "无限",
-            "不要",
-            "取消",
-            "移除",
-            "禁止",
-            "没有",
-            "去掉",
-            "删掉",
-            "别改",
-        ],
-    ) || q
-        .split_once("保持")
-        .is_some_and(|(_, tail)| tail.contains("不变"))
+fn unsupported(q: &str, mode: Mode) -> bool {
+    (q.contains("益智") && mode != Mode::Memory)
+        || contains(
+            q,
+            &[
+                "多人",
+                "联网",
+                "联机",
+                "3d",
+                "射击",
+                "建造",
+                "跑酷",
+                "回合制",
+                "角色扮演",
+                "消除",
+                "跳跃",
+                "跳台",
+                "闯关",
+                "太空",
+                "赛车",
+                "对战",
+                "攻击",
+                "打怪",
+                "音效",
+                "配乐",
+                "音乐",
+                "主角换",
+                "换成猫",
+                "小猫",
+                "小狗",
+                "皮肤",
+                "关卡",
+                "boss",
+                "鼠标速度",
+                "无敌",
+                "无限",
+                "不要",
+                "取消",
+                "移除",
+                "禁止",
+                "没有",
+                "去掉",
+                "删掉",
+                "别改",
+            ],
+        )
+        || q.split_once("保持")
+            .is_some_and(|(_, tail)| tail.contains("不变"))
         || q.as_bytes()
             .windows(3)
             .any(|w| w[1] == b'.' && w[0].is_ascii_digit() && w[2].is_ascii_digit())

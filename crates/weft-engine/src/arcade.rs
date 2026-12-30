@@ -1,0 +1,61 @@
+use super::*;
+use crate::{bricks::Bricks, memory::Memory, mole::Mole, snake::Snake};
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Arcade {
+    Snake(Snake),
+    Bricks(Bricks),
+    Memory(Memory),
+    Mole(Mole),
+}
+
+impl Arcade {
+    pub(super) fn new(spec: GameSpec, rng: &mut Random) -> Option<Self> {
+        let speed = (spec.speed - 1) as usize;
+        Some(match spec.mode {
+            Mode::Snake => Self::Snake(Snake::new(speed, rng)),
+            Mode::Bricks => Self::Bricks(Bricks::new(speed, rng)),
+            Mode::Memory => Self::Memory(Memory::new(speed, spec.target, rng)),
+            Mode::Mole => Self::Mole(Mole::new(speed, rng)),
+            Mode::Collect | Mode::Tap | Mode::Avoid => return None,
+        })
+    }
+
+    pub(super) fn tap(&mut self, x: f64, y: f64) -> Option<Hit> {
+        match self {
+            Self::Snake(snake) => {
+                snake.aim(x, y);
+                None
+            }
+            Self::Bricks(bricks) => {
+                bricks.aim(x);
+                None
+            }
+            Self::Memory(memory) => memory.tap(x, y),
+            Self::Mole(mole) => mole.tap(x, y),
+        }
+    }
+}
+
+impl Game {
+    pub(super) fn advance_arcade(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
+        let touch = touch.filter(|(x, y)| x.is_finite() && y.is_finite());
+        let event = match self.arcade.as_mut() {
+            Some(Arcade::Snake(snake)) => snake.step(dt, dx.signum(), dy.signum(), &mut self.rng),
+            Some(Arcade::Bricks(bricks)) => bricks.step(dt, dx.signum(), touch),
+            Some(Arcade::Memory(memory)) => {
+                memory.step(dt, self.spec.target - self.count, &mut self.rng);
+                None
+            }
+            Some(Arcade::Mole(mole)) => {
+                mole.step(dt, &mut self.rng);
+                None
+            }
+            None => return,
+        };
+        if let Some(event) = event {
+            self.resolve(event);
+        }
+    }
+}

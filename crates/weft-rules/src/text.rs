@@ -77,8 +77,9 @@ fn normalize_quantities(mut q: &str) -> String {
         let part = &q[start..];
         q = part.trim_start_matches(|ch| DIGITS.contains(ch));
         let digits = &part[..part.len() - q.len()];
-        if q.starts_with(['秒', '个', '只', '封', '颗', '条', '次', '命', '枚'])
-            || q.starts_with("分钟")
+        if q.starts_with([
+            '秒', '个', '只', '封', '颗', '条', '次', '命', '枚', '对', '块', '组',
+        ]) || q.starts_with("分钟")
             || q.starts_with("点生命")
         {
             out.push_str(&chinese_integer(digits).to_string());

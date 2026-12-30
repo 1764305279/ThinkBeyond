@@ -21,10 +21,14 @@ fn seconds(unit: &str) -> bool {
 }
 
 fn quantity(unit: &str) -> bool {
-    starts(unit, &["颗", "只", "枚", "封", "星", "宝石", "水晶"])
-        || unit
-            .strip_prefix('个')
-            .is_some_and(|tail| !starts(tail, &["游戏", "玩法", "场景", "世界"]))
+    starts(
+        unit,
+        &[
+            "颗", "只", "枚", "封", "星", "宝石", "水晶", "对", "块", "组",
+        ],
+    ) || unit
+        .strip_prefix('个')
+        .is_some_and(|tail| !starts(tail, &["游戏", "玩法", "场景", "世界"]))
 }
 
 #[derive(Default)]

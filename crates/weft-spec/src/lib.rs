@@ -18,7 +18,11 @@ wire_enum!(Theme {
 wire_enum!(Mode {
     Collect,
     Avoid,
-    Tap
+    Tap,
+    Snake,
+    Bricks,
+    Memory,
+    Mole
 });
 wire_enum!(Item {
     Star,
