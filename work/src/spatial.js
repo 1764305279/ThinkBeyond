@@ -62,8 +62,11 @@ function openSpatialEditor(cfg,onApply){
  const entities=cfg.entities
  const options=entities.map((e,i)=>opt(String(i),sceneNames[e.kind]+' · '+e.id)).join('')
  modal('编辑三维场景',`<form id="spatialEditor">
-  <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
-  <label>移动对象<select name="entity">${options}</select></label>
+  <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。更换模型只改变外观，互动规则保持不变。</p>
+  <div class="sceneFields">
+   <label>选择对象<select name="entity">${options}</select></label>
+   <label>模型资源<select name="asset" aria-label="模型资源"></select></label>
+  </div>
   <div class="sceneFields">
    <label>横向 X（米）<input name="x" type="number" min="-5.1" max="5.1" step="0.1" required></label>
    <label>纵向 Z（米）<input name="z" type="number" min="-3.1" max="3.1" step="0.1" required></label>
@@ -81,6 +84,13 @@ function openSpatialEditor(cfg,onApply){
  const undo=[],redo=[]
  const current=()=>draft.entities[Number(fields.entity.value)]
  function display(){
+  const ref=current().model
+  const looks={key:'晨光钥匙',starlight:'星芒钥匙',door:'拱门',beacon:'灯塔',boat:'救援船'}
+  // Only list assets actually shipped with this edition or legacy shared file.
+  const available=spatialAssets()
+  fields.asset.innerHTML=Object.entries(looks)
+   .filter(([id])=>available[id+'-v1'])
+   .map(([id,name])=>opt(id,name+' · v1',ref.id)).join('')
   fields.x.value=current().x/10
   fields.z.value=current().z/10
   fields.time.value=draft.time
@@ -109,7 +119,8 @@ function openSpatialEditor(cfg,onApply){
   if(e.target!==fields.entity){
    const before=copy(draft)
    const key=e.target.name,value=e.target.valueAsNumber
-   if(!Number.isFinite(value)||!e.target.validity.valid)return
+   if(key==='asset')current().model={id:fields.asset.value,version:1}
+   else if(!Number.isFinite(value)||!e.target.validity.valid)return
    if(key==='x'||key==='z')current()[key]=Math.round(value*10)
    if(key==='time')draft.time=value
    if(key==='target')sceneGoal(draft).value=value

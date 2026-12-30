@@ -301,6 +301,28 @@ mod tests {
     }
 
     #[test]
+    fn replacement_mesh_changes_pixels_but_keeps_the_same_object_and_action() {
+        let mut cfg = weft_rules::spatial::preset(false);
+        let mut original = Player::new(Revision::Spatial(cfg.clone()), 1).unwrap();
+        cfg.entities[0].model.id = "starlight".into();
+        let mut edited = Player::new(Revision::Spatial(cfg), 1).unwrap();
+        let mut first = vec![0; 960 * 540 * 4];
+        let mut second = first.clone();
+        original.background(&mut first).unwrap();
+        edited.background(&mut second).unwrap();
+        assert!(first != second);
+        for p in [&mut original, &mut edited] {
+            p.input.dy = -1;
+            for dt in [0.5, 0.5, 0.1] {
+                p.advance(dt).unwrap()
+            }
+            p.input.interact = true;
+            p.advance(1. / 60.).unwrap();
+            assert_eq!(p.status().count, 1);
+        }
+    }
+
+    #[test]
     fn native_rooms_load_only_their_models_and_replay_the_first_interaction() {
         for island in [false, true] {
             let mut p =
