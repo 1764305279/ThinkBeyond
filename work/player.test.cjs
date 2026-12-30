@@ -26,7 +26,9 @@ async function player(t, options={}, file=url, browser=null) {
   p.on('pageerror', e=>faults.push(e.message))
   t.after(()=>assert.deepEqual(faults,[]))
   await p.context().setOffline(true)
-  p.setDefaultTimeout(4000)
+  // Browser input and rendering can stall on shared Windows runners. Game time
+  // in timing-sensitive tests is advanced separately from this action budget.
+  p.setDefaultTimeout(15000)
   await p.goto(file,{timeout:30000})
   return p
 }
@@ -251,8 +253,7 @@ test('scene controls and FPS stay clear of legal hit areas, including real corne
   const p=await player(t,{viewport:{width:568,height:320},hasTouch:true,reducedMotion:'reduce'})
   // Viewport changes may stall a busy host long enough to trigger auto-pause.
   // This test exercises hit geometry. Long frames are covered by the clock tests.
-  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
-  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await freezePlayClock(p)
   const corners=[[60,470],[60,100],[900,100],[900,470]]
   await p.evaluate(points=>{
     playerSettings.showFps=true
@@ -572,6 +573,7 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
 
 test('older drafts, invalid preferences, failed decoding and interrupted loads remain playable',async t=>{
   const p=await player(t)
+  await freezePlayClock(p)
   await p.evaluate(()=>{
     makeProject('离线测试',defaults)
     delete project().versions[0].ui
@@ -584,7 +586,10 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
   await p.click('[data-a=open]')
   assert.equal(await p.getAttribute('#board','data-skin'),'glass')
   await p.click('[data-a=run]')
+  // Interrupt the actual loading screen before the 850 ms intro can finish.
+  assert.equal(await p.getAttribute('#board','data-state'),'loading')
   await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  await p.clock.runFor(900)
   await p.waitForSelector('[data-state=new] .intro')
   await p.click('[data-a=run]')
   await p.waitForSelector('#board[data-state=run]')
@@ -598,8 +603,10 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
     }
   })
   await p.click('[data-a=previewIntro]')
+  await p.clock.runFor(900)
   await p.waitForSelector('.curtain [role=alert]')
   await p.click('[data-a=run]')
+  await p.clock.runFor(900)
   await p.waitForSelector('#board[data-state=run]')
   await p.click('[data-a=pause]')
   await p.click('#playWindow [data-a=restart]')
@@ -608,12 +615,13 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
   await p.click('[data-a=previewIntro]')
   await p.click('[data-a=exitGame]')
   await p.click('[data-a=mine]')
-  await p.waitForTimeout(950)
+  await p.clock.runFor(950)
   assert.equal(await p.evaluate(()=>game===null&&!$('#playWindow').open),true)
 })
 
 test('small portrait and landscape windows keep the controls, title and play surface in bounds',async t=>{
   const p=await player(t,{reducedMotion:'reduce',hasTouch:true})
+  await freezePlayClock(p)
   await p.evaluate(()=>{
     seeds[2].title='测试长标题'.repeat(5).slice(0,24)
     go('player','wood')
@@ -647,6 +655,7 @@ test('small portrait and landscape windows keep the controls, title and play sur
     assert.deepEqual(issues,[],width+' × '+height)
   }
   await p.evaluate(()=>{playerSettings.showFps=true;game.start()})
+  await p.waitForSelector('#playWindow [data-state=run] #fps')
   for(const [width,height] of [[320,568],[390,844],[481,320],[568,320],[741,375],[844,390],[1280,720]]){
     await p.setViewportSize({width,height})
     const issues=await p.evaluate(()=>{
