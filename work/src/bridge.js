@@ -88,6 +88,14 @@ function createWeft(base64) {
         free: () => checked({op: 'free', id})
       }
     },
+    newVillage(save = null) {
+      const {id, state} = checked({op: 'newVillage', save})
+      return {
+        state,
+        act: action => checked({op: 'village', id, action}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newCloud(level, ordeal, seed) {
       const {id} = checked({op: 'newCloud', level, ordeal, seed: seed >>> 0})
       return {

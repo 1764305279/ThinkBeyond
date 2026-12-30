@@ -10,6 +10,7 @@ use weft_engine::scene::{self, SceneGame};
 use weft_engine::snack::{Defense as SnackDefense, Input as SnackInput};
 use weft_engine::spatial::{self, Intent, SpatialGame};
 use weft_engine::starfall::{Keys, Starfall};
+use weft_engine::village::{Action, Save, Village};
 use weft_engine::{
     capy::{Capy, aim},
     cloudstride::Cloudstride,
@@ -128,6 +129,13 @@ enum Request {
         id: u32,
         ticks: u8,
         command: Option<Command>,
+    },
+    NewVillage {
+        save: Option<Save>,
+    },
+    Village {
+        id: u32,
+        action: Action,
     },
     NewFlight {
         players: u8,
@@ -249,6 +257,7 @@ pub struct Bridge {
     defenses: BTreeMap<u32, Defense>,
     snack_defenses: BTreeMap<u32, SnackDefense>,
     heists: BTreeMap<u32, Heist>,
+    villages: BTreeMap<u32, Village>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -513,6 +522,26 @@ impl Bridge {
                 game.step(ticks);
                 encode(game)
             }
+            Request::NewVillage { save } => {
+                let village = Village::new(save)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                #[derive(Serialize)]
+                struct Open<'a> {
+                    id: u32,
+                    state: &'a Village,
+                }
+                let answer = encode(Open {
+                    id: self.serial,
+                    state: &village,
+                })?;
+                self.villages.insert(self.serial, village);
+                Ok(answer)
+            }
+            Request::Village { id, action } => {
+                let village = self.villages.get_mut(&id).ok_or(GAME_MISSING)?;
+                village.apply(action)?;
+                encode(village)
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -571,6 +600,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.villages.remove(&id);
                 self.heists.remove(&id);
                 self.snack_defenses.remove(&id);
                 self.defenses.remove(&id);

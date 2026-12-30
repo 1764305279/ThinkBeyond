@@ -10,6 +10,7 @@ pub mod snack;
 pub mod spatial;
 pub mod starfall;
 mod starfall_maps;
+pub mod village;
 
 pub mod capy;
 mod capy_physics;
