@@ -54,6 +54,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const scene=isScene(c),arcade=arcadeInfo[c.mode],avoid=c.mode==='avoid'
  const tap=scene||['tap','memory','mole','snake'].includes(c.mode)
  const target=scene?sceneGoal(c).value:c.target
+ const progress=s=>c.secondary?`① ${s.count}/${target} · ② ${s.secondaryCount}/${c.secondary.value}`:`${s.count} / ${target}`
  let origin=0,seq=0,lastReplay=null
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
@@ -222,7 +223,8 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function refresh(){
   const {time:t,count,hp}=state
-  score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  const exit=scene&&state.entities.find(e=>e.id===sceneGoal(c).target)
+  score.textContent=avoid?Math.floor(t)+'s':exit?.enabled?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:progress(state)
   if(life)life.textContent=hp
   const preview=state.arcade?.preview
   time.textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'
@@ -247,7 +249,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${progress(state)} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  // Sample the same monotonic clock for events and frames. RAF's supplied
  // timestamp can predate input already delivered during this browser turn.
@@ -273,7 +275,7 @@ function mountGame(c,title,ui,onStart,onInput){
   }
   const {state:next,hits,paused}=session.frame(now-origin)
   if(paused)return pause()
-  if(next.count>state.count){
+  if(next.count>state.count||next.secondaryCount>state.secondaryCount){
    if(tap)onInput?.()
    if(spatial)sound.play('pickup')
   }

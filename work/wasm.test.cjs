@@ -291,3 +291,25 @@ test('moving the upgraded wall changes the rendered scene, movement and interact
   assert.ok(pixels[0].equals(pixels[1]))
   assert.ok(!pixels[1].equals(pixels[2]))
 })
+
+test('secondary group is part of timed snapshots and replay, even with a shared model',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  const cfg=weft.upgrade3d(weft.decode3d('3D 密室').cfg)
+  cfg.secondary={sources:['key-1'],value:1}
+  cfg.rules.find(r=>r.event==='count').value=2
+  const g=weft.spatial(cfg,assets)
+  try{
+    g.input({ms:0,seq:1,player:1,device:{kind:'key',code:'KeyW',down:true}})
+    for(let ms=100;ms<=1500;ms+=100){
+      if(ms===1100)g.input({ms:1095,seq:2,player:1,device:{kind:'key',code:'KeyE',down:true}})
+      g.frame(ms)
+    }
+    const state=g.snapshot()
+    assert.equal(state.count,0)
+    assert.equal(state.secondaryCount,1)
+    assert.equal(state.entities.find(e=>e.id==='door').enabled,false)
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),['key-1'])
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})

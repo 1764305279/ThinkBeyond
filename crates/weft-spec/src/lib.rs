@@ -81,6 +81,15 @@ pub struct SpatialWall {
     pub z: i32,
 }
 
+/// v4 partitions the non-exit entities by stable ID. Members of this group
+/// contribute only to its threshold. Both groups guard the same exit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountGroup {
+    pub sources: Vec<String>,
+    pub value: i32,
+}
+
 // Optional revision fields may be absent on the wire, but never null.
 fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     d: D,
@@ -105,6 +114,12 @@ pub struct Scene3dSpec {
         deserialize_with = "present"
     )]
     pub wall: Option<SpatialWall>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub secondary: Option<CountGroup>,
     pub entities: Vec<SpatialEntity>,
     pub rules: Vec<SceneRule>,
 }

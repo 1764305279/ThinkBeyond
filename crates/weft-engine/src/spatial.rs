@@ -32,7 +32,9 @@ struct Wall {
 impl Wall {
     fn compile(cfg: &Scene3dSpec) -> Result<Self, String> {
         match (cfg.version, &cfg.wall) {
-            (3, None) if cfg.stage.id == "stage" => Ok(Self { center: [0.; 2] }),
+            (3, None) if cfg.stage.id == "stage" && cfg.secondary.is_none() => {
+                Ok(Self { center: [0.; 2] })
+            }
             (4, Some(w)) if cfg.stage.id == "floor" && w.model.id == "wall" => {
                 crate::scene::validate_id(&w.id)?;
                 if cfg.entities.iter().any(|e| e.id == w.id) {
@@ -128,7 +130,7 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
             enabled: e.enabled,
         })
         .collect::<Vec<_>>();
-    let state = RuleState::compile(&objects, &cfg.rules, cfg.time)?;
+    let state = RuleState::compile(&objects, &cfg.rules, cfg.time, cfg.secondary.as_ref())?;
     for (i, e) in cfg.entities.iter().enumerate() {
         if !matches!(e.model.id.as_str(), "door" | "boat" | "key" | "beacon") {
             return Err(format!("资源 {} 不能用于互动对象。", e.model.id));

@@ -4,7 +4,7 @@
 use crate::{EPS, Outcome};
 use serde::Serialize;
 use std::collections::BTreeMap;
-use weft_spec::{CountAction, SceneEntity, SceneRule, SceneSpec, TapAction};
+use weft_spec::{CountAction, CountGroup, SceneEntity, SceneRule, SceneSpec, TapAction};
 
 const RADIUS: i32 = 44;
 
@@ -51,7 +51,7 @@ fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
             enabled: e.enabled,
         })
         .collect::<Vec<_>>();
-    RuleState::compile(&objects, &spec.rules, spec.time)
+    RuleState::compile(&objects, &spec.rules, spec.time, None)
 }
 
 // The wire ID is the only persistent identity. Slots are local to a single
@@ -93,6 +93,7 @@ impl RuleState {
         entities: &[RuleObject<'_>],
         rules: &[SceneRule],
         time: i32,
+        group: Option<&CountGroup>,
     ) -> Result<Self, String> {
         if !(10..=120).contains(&time) {
             return Err("游戏时长需要在 10 到 120 秒之间。".into());
@@ -130,9 +131,26 @@ impl RuleState {
             }
         }
         let (threshold, exit) = activation.ok_or("场景缺少计数规则。")?;
-        if !(1..entities.len() as i32).contains(&threshold) {
-            return Err(format!("目标数量应在 1 到 {} 之间。", entities.len() - 1));
-        }
+        let mut in_secondary = vec![false; entities.len()];
+        let secondary = if let Some(group) = group {
+            if group.sources.len() >= entities.len() {
+                return Err("第二组需要为第一组和通关对象保留位置。".into());
+            }
+            for source in &group.sources {
+                let i = ids.resolve(source, "第二组计数规则")?;
+                if i == exit {
+                    return Err(format!("通关对象 {source} 不能参与自身激活计数。"));
+                }
+                if std::mem::replace(&mut in_secondary[i], true) {
+                    return Err(format!("第二组计数对象 {source} 重复。"));
+                }
+            }
+            Some(Counter::new("第二组", group.value, group.sources.len())?)
+        } else {
+            None
+        };
+        let remaining = entities.len() - 1 - in_secondary.iter().filter(|&&member| member).count();
+        let primary = Counter::new("第一组", threshold, remaining)?;
         let taps = actions
             .into_iter()
             .zip(entities)
@@ -157,7 +175,9 @@ impl RuleState {
             entities: entities
                 .iter()
                 .zip(taps)
-                .map(|(e, action)| EntityState {
+                .zip(in_secondary)
+                .map(|((e, action), secondary)| EntityState {
+                    secondary,
                     id: e.id.to_owned(),
                     visible: e.visible,
                     enabled: e.enabled,
@@ -165,11 +185,11 @@ impl RuleState {
                     action,
                 })
                 .collect(),
-            threshold,
+            primary,
+            secondary,
             exit,
             deadline: time.into(),
             time: 0.,
-            count: 0,
             outcome: Outcome::Running,
         })
     }
@@ -187,6 +207,8 @@ pub struct EntityState {
     pub active: bool,
     #[serde(skip)]
     action: TapAction,
+    #[serde(skip)]
+    secondary: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -194,6 +216,8 @@ pub struct SceneSnapshot<'a> {
     pub entities: &'a [EntityState],
     pub time: f64,
     pub count: i32,
+    #[serde(rename = "secondaryCount", skip_serializing_if = "Option::is_none")]
+    pub secondary_count: Option<i32>,
     pub outcome: Outcome,
 }
 
@@ -208,14 +232,38 @@ struct HitArea {
     y: f64,
 }
 
+struct Counter {
+    count: i32,
+    threshold: i32,
+}
+
+impl Counter {
+    fn new(name: &str, threshold: i32, capacity: usize) -> Result<Self, String> {
+        if capacity == 0 {
+            return Err(format!("{name}至少需要一个可交互的计数对象。"));
+        }
+        if !(1..=capacity as i32).contains(&threshold) {
+            return Err(format!("{name}目标数量应在 1 到 {capacity} 之间。"));
+        }
+        Ok(Self {
+            count: 0,
+            threshold,
+        })
+    }
+
+    fn reached(&self) -> bool {
+        self.count >= self.threshold
+    }
+}
+
 pub(crate) struct RuleState {
     ids: EntityIds,
     entities: Vec<EntityState>,
     deadline: f64,
-    threshold: i32,
+    primary: Counter,
+    secondary: Option<Counter>,
     exit: usize,
     time: f64,
-    count: i32,
     outcome: Outcome,
 }
 
@@ -276,7 +324,8 @@ impl RuleState {
         SceneSnapshot {
             entities: &self.entities,
             time: self.time,
-            count: self.count,
+            count: self.primary.count,
+            secondary_count: self.secondary.as_ref().map(|c| c.count),
             outcome: self.outcome,
         }
     }
@@ -325,8 +374,15 @@ impl RuleState {
             }
         }
         entity.enabled = false;
-        self.count += 1;
-        if self.count == self.threshold {
+        if entity.secondary {
+            self.secondary
+                .as_mut()
+                .expect("validated secondary group")
+                .count += 1;
+        } else {
+            self.primary.count += 1;
+        }
+        if self.primary.reached() && self.secondary.as_ref().is_none_or(Counter::reached) {
             let exit = &mut self.entities[self.exit];
             exit.visible = true;
             exit.enabled = true;
@@ -420,6 +476,49 @@ mod tests {
                 assert_eq!(restarted.snapshot().outcome, Outcome::Running);
                 assert!(restarted.snapshot().entities[1].enabled);
             }
+        }
+    }
+
+    #[test]
+    fn both_groups_must_reach_their_own_threshold_in_either_order() {
+        let mut spec = fixture(TapAction::Light, 3);
+        let SceneRule::Count { value, .. } = spec.rules.last_mut().unwrap() else {
+            unreachable!()
+        };
+        *value = 1;
+        let entities = spec
+            .entities
+            .iter()
+            .map(|e| RuleObject {
+                id: &e.id,
+                visible: e.visible,
+                enabled: e.enabled,
+            })
+            .collect::<Vec<_>>();
+        let group = CountGroup {
+            sources: vec!["item-2".into()],
+            value: 1,
+        };
+        for order in [
+            ["item-1", "item-3", "item-2"],
+            ["item-2", "item-1", "item-3"],
+        ] {
+            let mut state =
+                RuleState::compile(&entities, &spec.rules, spec.time, Some(&group)).unwrap();
+            for id in order {
+                assert!(state.interact(id));
+                assert!(!state.interact(id));
+                let snap = state.snapshot();
+                assert_eq!(
+                    snap.entities[0].enabled,
+                    snap.count >= 1 && snap.secondary_count == Some(1)
+                );
+                assert_eq!(snap.outcome, Outcome::Running);
+            }
+            assert_eq!(state.snapshot().count, 2);
+            assert_eq!(state.snapshot().secondary_count, Some(1));
+            assert!(state.interact("exit"));
+            assert_eq!(state.snapshot().outcome, Outcome::Won);
         }
     }
 

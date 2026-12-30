@@ -63,9 +63,11 @@ function openSpatialEditor(cfg,onApply){
   <div class="sceneFields">
    <label>横向 X（米）<input name="x" type="number" min="-5.1" max="5.1" step="0.1" required></label>
    <label>纵向 Z（米）<input name="z" type="number" min="-3.1" max="3.1" step="0.1" required></label>
-   <label>达标数量<input name="target" type="number" min="1" max="${entities.length-1}" required></label>
+   <label>第一组达标数量<input name="target" type="number" min="1" max="${entities.length-1}" required></label>
    <label>限时（秒）<input name="time" type="number" min="10" max="120" required></label>
   </div>
+  <label id="groupAssignment"><input type="checkbox" name="group2"> 将所选对象计入第二组</label>
+  <label id="groupThreshold" hidden>第二组达标数量<input type="number" name="secondary" min="1" max="11" step="1"></label>
   <canvas width="480" height="270" aria-label="场地预览"></canvas>
   <div role="alert" class="error" id="sceneError"></div>
   <div class="row"><button type="button" class="btn" name="undo">撤销</button>
@@ -77,7 +79,17 @@ function openSpatialEditor(cfg,onApply){
  const undo=[],redo=[]
  const editingWall=()=>fields.entity.value==='wall'
  const current=()=>editingWall()?(draft.wall??upgraded.wall):draft.entities[Number(fields.entity.value)]
+ function upgradeDraft(){
+  if(!draft.wall)draft={...copy(upgraded),entities:draft.entities,rules:draft.rules,time:draft.time}
+ }
  function display(){
+  const group=draft.secondary
+  $('#groupAssignment').hidden=editingWall()||current().id===sceneGoal(draft).target
+  fields.group2.checked=group?.sources.includes(current().id)??false
+  $('#groupThreshold').hidden=!group
+  fields.secondary.disabled=!group
+  fields.secondary.required=!!group
+  fields.secondary.value=group?.value??1
   fields.x.min=editingWall()?-4.1:-5.1
   fields.x.max=editingWall()?4.1:5.1
   fields.z.min=editingWall()?-3.7:-3.1
@@ -110,11 +122,20 @@ function openSpatialEditor(cfg,onApply){
   if(e.target!==fields.entity){
    const before=copy(draft)
    const key=e.target.name,value=e.target.valueAsNumber
-   if(!Number.isFinite(value)||!e.target.validity.valid)return
-   if(key==='x'||key==='z'){
-    if(editingWall()&&!draft.wall){
-     draft={...copy(upgraded),entities:draft.entities,rules:draft.rules,time:draft.time}
+   if(key==='group2'){
+    const id=current().id
+    if(fields.group2.checked){
+     upgradeDraft()
+     draft.secondary??={sources:[],value:1}
+     draft.secondary.sources.push(id)
+    }else{
+     draft.secondary.sources=draft.secondary.sources.filter(source=>source!==id)
+     if(!draft.secondary.sources.length)delete draft.secondary
     }
+   }else if(!Number.isFinite(value)||!e.target.validity.valid)return
+   if(key==='secondary')draft.secondary.value=value
+   if(key==='x'||key==='z'){
+    if(editingWall())upgradeDraft()
     current()[key]=Math.round(value*10)
    }
    if(key==='time')draft.time=value

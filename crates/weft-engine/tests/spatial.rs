@@ -164,3 +164,91 @@ fn wall_rejects_invalid_transforms_and_id_collisions() {
         assert!(SpatialGame::new(bad).is_err());
     }
 }
+
+fn grouped() -> Scene3dSpec {
+    let mut cfg = spatial::upgrade(&preset(false)).unwrap();
+    cfg.secondary = Some(weft_spec::CountGroup {
+        sources: vec!["key-1".into()],
+        value: 1,
+    });
+    let SceneRule::Count { value, .. } = &mut cfg.rules[3] else {
+        unreachable!()
+    };
+    *value = 2;
+    cfg
+}
+
+#[test]
+fn grouped_pickups_are_independent_across_copies_reordering_and_restart() {
+    use weft_engine::Outcome;
+    let mut cfg = grouped();
+    cfg.entities.rotate_left(2);
+    cfg.rules.reverse();
+    let mut game = SpatialGame::new(cfg.clone()).unwrap();
+    let before = serde_json::json!(game.snapshot());
+    advance(&mut game, 0., -1., 90);
+    interact(&mut game);
+    interact(&mut game);
+    assert_eq!(game.snapshot().rules.count, 0);
+    assert_eq!(game.snapshot().rules.secondary_count, Some(1));
+    advance(&mut game, 1., 0., 80);
+    advance(&mut game, 0., 1., 23);
+    interact(&mut game);
+    assert_eq!(game.snapshot().rules.count, 1);
+    assert!(
+        !game
+            .snapshot()
+            .rules
+            .entities
+            .iter()
+            .find(|e| e.id == "door")
+            .unwrap()
+            .enabled
+    );
+    advance(&mut game, 0., -1., 23);
+    advance(&mut game, 1., 0., 52);
+    advance(&mut game, 0., 1., 90);
+    advance(&mut game, 1., 0., 28);
+    interact(&mut game);
+    assert_eq!(game.snapshot().rules.count, 2);
+    assert_eq!(game.snapshot().rules.secondary_count, Some(1));
+    assert_eq!(game.snapshot().rules.outcome, Outcome::Running);
+    advance(&mut game, 0., -1., 90);
+    interact(&mut game);
+    assert_eq!(game.snapshot().rules.outcome, Outcome::Won);
+    assert_eq!(
+        serde_json::json!(SpatialGame::new(cfg).unwrap().snapshot()),
+        before
+    );
+}
+
+#[test]
+fn reject_missing_repeated_cyclic_or_unreachable_count_groups() {
+    for (sources, why) in [
+        (vec!["missing"], "missing"),
+        (vec!["key-1", "key-1"], "key-1"),
+        (vec!["door"], "door"),
+        (vec![], "第二组"),
+        (vec!["key-1", "key-2"], "第一组"),
+        (vec!["key-1", "key-2", "key-3"], "第一组"),
+    ] {
+        let mut cfg = grouped();
+        cfg.secondary.as_mut().unwrap().sources = sources.into_iter().map(str::to_owned).collect();
+        rejected(cfg, why);
+    }
+    for value in [i32::MIN, 0, 2, i32::MAX] {
+        let mut cfg = grouped();
+        cfg.secondary.as_mut().unwrap().value = value;
+        rejected(cfg, "第二组");
+    }
+    let mut old = preset(false);
+    old.secondary = grouped().secondary;
+    assert!(spatial::validate(&old).is_err());
+    let old = preset(false);
+    assert!(serde_json::json!(old).get("secondary").is_none());
+    assert!(
+        serde_json::json!(SpatialGame::new(old).unwrap().snapshot())
+            .get("secondaryCount")
+            .is_none()
+    );
+}

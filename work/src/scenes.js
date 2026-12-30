@@ -9,6 +9,7 @@ const sceneGoal=c=>c.rules.find(r=>r.event==='count')
 const sceneExit=c=>c.entities.find(e=>e.id===sceneGoal(c).target)
 const sceneTask=c=>c.entities.filter(e=>e.id!==sceneGoal(c).target)
 function sceneDescription(c){
+ if(c.secondary)return c.time+' 秒内完成第一组 '+sceneGoal(c).value+' 个目标和第二组 '+c.secondary.value+' 个目标，再靠近并使用'+sceneNames[sceneExit(c).kind]
  const group=sceneTask(c)
  const uniform=group.every(e=>e.kind===group[0].kind)
  const actions=c.rules.filter(r=>r.event==='tap'&&r.action!=='win')
