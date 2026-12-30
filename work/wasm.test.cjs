@@ -80,3 +80,50 @@ test('tap and collection victories, timeout, and repeated restart', () => {
   idle.free()
   moving.free()
 })
+
+test('offline hit feedback is read-only, bounded and independent of game state', () => {
+  const cfg = {...weft.defaults(), mode: 'tap', target: 2}
+  const layer = {preset:'burst', version:1, id:'blue', delayMs:80,
+    params:{color:'#3366FF', count:8, durationMs:500}}
+  const effects = {schemaVersion:1, pickup:[layer], damage:[]}
+  const normal = weft.newGame(cfg, 17)
+  const edited = weft.newGame(cfg, 17, {effects})
+  const reduced = weft.newGame(cfg, 17, {reducedMotion:true})
+  const off = weft.newGame(cfg, 17, {effects:{...effects, pickup:[]}})
+  const damage = normal.tap(456,368)
+  assert.equal(damage.feedback.bursts[0].particles.length, 12)
+  assert.deepEqual(damage, normal.snapshot())
+  const marker = reduced.tap(456,368).feedback
+  assert.deepEqual(marker.offset, {x:0,y:0})
+  assert.deepEqual(marker.bursts[0].particles, [{x:456,y:368}])
+  for (const g of [edited, off]) assert.equal(g.tap(456,368).feedback, undefined)
+  for (const g of [normal, edited, reduced, off]) g.tap(290,280)
+  assert.equal(edited.snapshot().feedback.bursts[0].alpha, 0)
+  for (let i=0; i<2; i++) {
+    const expected = off.step(.04,0,0,null)
+    for (const g of [normal, edited, reduced]) {
+      const {feedback, ...state} = g.step(.04,0,0,null)
+      assert.deepEqual(state, expected)
+      assert.ok(feedback)
+    }
+  }
+  const burst = edited.snapshot().feedback.bursts[0]
+  assert.equal(burst.particles.length, 8)
+  assert.equal(burst.color, '#3366FF')
+  assert.equal(burst.alpha, 1)
+  const {feedback, ...won} = edited.tap(720,177)
+  assert.equal(won.outcome, 'won')
+  assert.equal(feedback.bursts.length, 2)
+  for (let i=0; i<10; i++) edited.settle(.06)
+  assert.deepEqual(edited.snapshot(), won)
+  assert.equal(edited.settle(.06), null)
+  for (const g of [normal, edited, reduced, off]) {
+    g.free()
+    assert.throws(() => g.settle(.01), /重新开始/)
+  }
+  for (const invalid of [{...effects, schemaVersion:9}, {...effects, target:1},
+    {...effects, pickup:[layer, layer]}, {...effects, pickup:[{...layer, delayMs:-1}]},
+    {...effects, pickup:[{...layer, params:{...layer.params, count:65}}]}]) {
+    assert.throws(() => weft.newGame(cfg, 17, {effects:invalid}))
+  }
+})

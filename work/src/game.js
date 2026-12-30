@@ -41,11 +41,9 @@ let game=null
 function mountGame(c,onStart){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const tap=c.mode==='tap',avoid=c.mode==='avoid'
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
- const rand=(a,b)=>a+Math.random()*(b-a)
+ const motion=matchMedia('(prefers-reduced-motion: reduce)')
  const keys=new Set()
  let session=null,status='new',raf,prev,touch=null
- let particles=[],shake=0
  // The cover is decorative. Starting a game replaces it with a Rust snapshot.
  const cover=tap
   ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
@@ -79,7 +77,8 @@ function mountGame(c,onStart){
  function paint(){
   const {player:p,objects,time:t,inv}=state
   x.clearRect(0,0,960,540);x.save()
-  if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
+  const {feedback}=state
+  if(feedback)x.translate(feedback.offset.x,feedback.offset.y)
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(!tap){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
@@ -87,7 +86,11 @@ function mountGame(c,onStart){
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
   for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
-  for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
+  for(const burst of feedback?.bursts||[]){
+   if(!burst.alpha)continue
+   x.globalAlpha=burst.alpha;x.fillStyle=burst.color
+   for(const p of burst.particles)x.fillRect(p.x,p.y,6,6)
+  }
   x.restore()
  }
  function refresh(){
@@ -95,23 +98,23 @@ function mountGame(c,onStart){
   $('#score').textContent=avoid?Math.floor(t)+'s':`${count} / ${c.target}`
   $('#life').textContent=hp;$('#time').textContent=Math.max(0,Math.ceil(c.time-t))+'s'
  }
- function present(snapshot,dt=0){
+ function present(snapshot){
   state=snapshot
-  shake=Math.max(0,shake-dt)
-  if(!reduce){
-   for(const o of state.events){
-    if(o.bad)shake=.2
-    for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
-   }
-   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
-   particles=particles.filter(o=>o.tt>0)
-  }
   refresh();paint()
   if(state.outcome!=='running')finish()
  }
+ function settle(now){
+  if(status!=='over'||!session)return
+  state.feedback=session.settle(Math.max(0,(now-prev)/1000))
+  prev=now;paint()
+  if(state.feedback)raf=requestAnimationFrame(settle)
+  else release()
+ }
  function finish(){
    const {time:t,hp,count}=state,won=state.outcome==='won'
-   status='over';release()
+   status='over';cancelAnimationFrame(raf);clearInput()
+   if(state.feedback){prev=performance.now();raf=requestAnimationFrame(settle)}
+   else release()
    $('#curtain').className='curtain dark';$('#curtain').innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${tap?'点亮':'收集'} ${count} / ${c.target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div><button class="btn white" data-a="run">${icon('reset')}再玩一次</button>`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
@@ -121,17 +124,16 @@ function mountGame(c,onStart){
   prev=now
   const dx=held('ArrowRight','d')-held('ArrowLeft','a')
   const dy=held('ArrowDown','s')-held('ArrowUp','w')
-  present(session.step(dt,dx,dy,touch),dt)
+  present(session.step(dt,dx,dy,touch))
   if(status==='run')raf=requestAnimationFrame(frame)
  }
  function start(){
   if(status==='run'||status==='destroyed')return
   if(status!=='pause'){
    release()
-   particles=[];shake=0
    const problem=validate(c)
    if(problem){toast(problem);return}
-   session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
+   session=weft.newGame(c,Math.floor(Math.random()*0x100000000),{reducedMotion:motion.matches})
    present(session.snapshot())
    if(!session)return
    onStart?.()

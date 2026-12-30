@@ -20,10 +20,11 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
-    newGame(cfg, seed) {
-      const {id} = checked({op: 'newGame', cfg, seed: seed >>> 0})
+    newGame(cfg, seed, {effects, reducedMotion = false} = {}) {
+      const {id} = checked({op: 'newGame', cfg, seed: seed >>> 0, effects, reducedMotion})
       return {
         snapshot: () => checked({op: 'snapshot', id}),
+        settle: dt => checked({op: 'settle', id, dt}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         free: () => checked({op: 'free', id})

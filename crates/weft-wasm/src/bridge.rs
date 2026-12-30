@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
+use weft_engine::{Feedback, Game, Snapshot};
+use weft_spec::effects::Effects;
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -29,6 +30,13 @@ enum Request {
     NewGame {
         cfg: GameSpec,
         seed: u32,
+        effects: Option<Effects>,
+        #[serde(default, rename = "reducedMotion")]
+        reduced_motion: bool,
+    },
+    Settle {
+        id: u32,
+        dt: f64,
     },
     Snapshot {
         id: u32,
@@ -57,6 +65,25 @@ pub struct Bridge {
 }
 
 type Reply = Result<String, String>;
+
+#[derive(Serialize)]
+struct Frame<'a> {
+    #[serde(flatten)]
+    game: Snapshot<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    feedback: Option<&'a Feedback>,
+}
+
+fn feedback(game: &Game) -> Option<&Feedback> {
+    game.feedback().active().then(|| game.feedback())
+}
+
+fn frame(game: &Game) -> Reply {
+    encode(Frame {
+        game: game.snapshot(),
+        feedback: feedback(game),
+    })
+}
 
 fn encode(value: impl Serialize) -> Reply {
     serde_json::to_string(&value).map_err(|_| "游戏状态暂时无法读取。".into())
@@ -91,13 +118,25 @@ impl Bridge {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
-            Request::NewGame { cfg, seed } => {
+            Request::NewGame {
+                cfg,
+                seed,
+                effects,
+                reduced_motion,
+            } => {
                 weft_rules::validate(&cfg)?;
+                let game =
+                    Game::with_effects(cfg, seed, effects.unwrap_or_default(), reduced_motion)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
-                self.games.insert(self.serial, Game::new(cfg, seed));
+                self.games.insert(self.serial, game);
                 encode(json!({ "id": self.serial }))
             }
-            Request::Snapshot { id } => encode(self.game(id)?.snapshot()),
+            Request::Snapshot { id } => frame(self.game(id)?),
+            Request::Settle { id, dt } => {
+                let game = self.game(id)?;
+                game.settle(dt);
+                encode(feedback(game))
+            }
             Request::Step {
                 id,
                 dt,
@@ -107,12 +146,12 @@ impl Bridge {
             } => {
                 let game = self.game(id)?;
                 game.step(dt, dx, dy, touch.map(|p| (p.x, p.y)));
-                encode(game.snapshot())
+                frame(game)
             }
             Request::Tap { id, x, y } => {
                 let game = self.game(id)?;
                 game.tap(x, y);
-                encode(game.snapshot())
+                frame(game)
             }
             Request::Free { id } => {
                 self.games.remove(&id);
