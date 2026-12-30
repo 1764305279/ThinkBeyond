@@ -37,8 +37,43 @@ function board(c,studio=false){
  <div class="curtain" id="curtain"><div class="result"></div><button data-a="run" class="btn big white">${icon('play',19)}${studio?'开始试玩':'开始游戏'}</button></div>
  </div>`
 }
+// Both the studio sample and actual play consume the ordered Rust drawing commands.
+function drawEffects(x,feedback){
+ if(!feedback)return
+ x.save()
+ let index=0
+ for(const layer of feedback.layers){
+  if(layer.kind==='burst'){
+   const burst=feedback.bursts[index++]
+   if(!burst.alpha)continue
+   x.globalAlpha=burst.alpha;x.fillStyle=burst.color
+   for(const p of burst.particles){
+    if(burst.confetti){
+     x.save();x.translate(p.x,p.y);x.rotate(p.angle);x.fillStyle=p.color
+     x.fillRect(-6,-3,12,6);x.restore()
+    }else if(burst.shape==='star'){
+     x.save();x.translate(p.x,p.y)
+     x.fill(starPath);x.restore()
+    }else x.fillRect(p.x,p.y,6,6)
+   }
+  }else if(layer.alpha){
+   const {x:a,y:b}=layer.center,r=layer.radius
+   x.globalAlpha=layer.alpha
+   if(layer.kind==='ring'){
+    x.strokeStyle=layer.color;x.lineWidth=layer.width
+    x.beginPath();x.arc(a,b,r,0,Math.PI*2);x.stroke()
+   }else{
+    const gradient=x.createRadialGradient(a,b,0,a,b,r)
+    gradient.addColorStop(0,layer.color);gradient.addColorStop(1,layer.color+'00')
+    x.fillStyle=gradient;x.fillRect(a-r,b-r,2*r,2*r)
+   }
+  }
+ }
+ x.restore()
+}
+const starPath=new Path2D('M0 -10 L2.8 -3.5 L10 -3 L4.5 2 L6 9 L0 5 L-6 9 L-4.5 2 L-10 -3 L-2.8 -3.5 Z')
 let game=null
-function mountGame(c,onStart){
+function mountGame(c,onStart,effects){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const tap=c.mode==='tap',avoid=c.mode==='avoid'
  const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -86,11 +121,7 @@ function mountGame(c,onStart){
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
   for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
-  for(const burst of feedback?.bursts||[]){
-   if(!burst.alpha)continue
-   x.globalAlpha=burst.alpha;x.fillStyle=burst.color
-   for(const p of burst.particles)x.fillRect(p.x,p.y,6,6)
-  }
+  drawEffects(x,feedback)
   x.restore()
  }
  function refresh(){
@@ -133,7 +164,13 @@ function mountGame(c,onStart){
    release()
    const problem=validate(c)
    if(problem){toast(problem);return}
-   session=weft.newGame(c,Math.floor(Math.random()*0x100000000),{reducedMotion:motion.matches})
+   const seed=Math.floor(Math.random()*0x100000000)
+   try{session=weft.newGame(c,seed,{effects,reducedMotion:motion.matches})}
+   catch(err){
+    if(effects===undefined)throw err
+    session=weft.newGame(c,seed,{reducedMotion:motion.matches})
+    toast('本版特效不可用，本局使用默认反馈。原设置已保留。')
+   }
    present(session.snapshot())
    if(!session)return
    onStart?.()

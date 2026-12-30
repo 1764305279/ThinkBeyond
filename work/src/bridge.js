@@ -20,6 +20,14 @@ function createWeft(base64) {
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
+    normalizeEffects: (effects, resolve = false) => checked({op:'normalizeEffects', effects, resolve}),
+    previewEffects(effects, event, reducedMotion = false) {
+      const {id} = checked({op:'previewEffects', effects, event, reducedMotion})
+      return {
+        frame: dt => checked({op:'previewFrame', id, dt}),
+        free: () => checked({op:'free', id})
+      }
+    },
     newGame(cfg, seed, {effects, reducedMotion = false} = {}) {
       const {id} = checked({op: 'newGame', cfg, seed: seed >>> 0, effects, reducedMotion})
       return {

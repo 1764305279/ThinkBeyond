@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::{Feedback, Game, Snapshot};
-use weft_spec::effects::Effects;
+use weft_engine::{Feedback, Game, Preview, Snapshot};
+use weft_spec::effects::{Effects, Event};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -26,6 +26,20 @@ enum Request {
         text: String,
         old: GameSpec,
         forced: Option<Mode>,
+    },
+    NormalizeEffects {
+        effects: Effects,
+        resolve: bool,
+    },
+    PreviewEffects {
+        effects: Effects,
+        event: Event,
+        #[serde(rename = "reducedMotion")]
+        reduced_motion: bool,
+    },
+    PreviewFrame {
+        id: u32,
+        dt: f64,
     },
     NewGame {
         cfg: GameSpec,
@@ -61,6 +75,7 @@ enum Request {
 #[derive(Default)]
 pub struct Bridge {
     games: BTreeMap<u32, Game>,
+    previews: BTreeMap<u32, Preview>,
     serial: u32,
 }
 
@@ -118,6 +133,28 @@ impl Bridge {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
+            Request::NormalizeEffects { effects, resolve } => {
+                if resolve {
+                    encode(effects.resolved()?)
+                } else {
+                    effects.validate()?;
+                    encode(effects)
+                }
+            }
+            Request::PreviewEffects {
+                effects,
+                event,
+                reduced_motion,
+            } => {
+                let preview = Preview::new(effects, event, reduced_motion)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.previews.insert(self.serial, preview);
+                encode(json!({"id":self.serial}))
+            }
+            Request::PreviewFrame { id, dt } => {
+                let feedback = self.previews.get_mut(&id).ok_or(GAME_MISSING)?.advance(dt);
+                encode(feedback.active().then_some(feedback))
+            }
             Request::NewGame {
                 cfg,
                 seed,
@@ -155,6 +192,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.previews.remove(&id);
                 encode(())
             }
         }

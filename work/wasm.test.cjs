@@ -127,3 +127,41 @@ test('offline hit feedback is read-only, bounded and independent of game state',
     assert.throws(() => weft.newGame(cfg, 17, {effects:invalid}))
   }
 })
+
+test('isolated fixed-seed previews share drawing commands with live play and free handles',()=>{
+  const effects={schemaVersion:1,pickup:[
+    {id:'ring',version:1,preset:'ring',params:{color:'#ffcc88',radiusPx:75,durationMs:320}},
+    {id:'stars',version:1,preset:'burst',delayMs:80,params:{shape:'star',color:'#ffeebb',count:8,durationMs:500}}
+  ],win:[{id:'party',version:1,preset:'confetti',params:{colors:['#ccaaff','#ffccaa'],count:24,speedPxPerSec:200,durationMs:1400}}],
+    loss:[{id:'soft',version:1,preset:'glow',params:{color:'#8899cc',radiusPx:120,durationMs:750}}]}
+  const frozen=weft.normalizeEffects(effects,true)
+  assert.equal(frozen.damage.length,2)
+  assert.equal(frozen.pickup[0].params.lineWidthPx,4)
+  assert.equal(frozen.loss[0].params.intensity,75)
+  assert.equal(weft.normalizeEffects(effects).damage,undefined)
+  const g=weft.newGame({...weft.defaults(),mode:'tap',target:1},42,{effects})
+  const before=g.snapshot()
+  for(const event of ['pickup','damage','win','loss']){
+    const a=weft.previewEffects(effects,event),b=weft.previewEffects(effects,event)
+    const first=a.frame(0)
+    assert.deepEqual(first,b.frame(0))
+    assert.ok(first)
+    for(let i=0;i<32;i++)assert.deepEqual(a.frame(.05),b.frame(.05))
+    assert.equal(a.frame(0),null)
+    a.free();b.free()
+    assert.throws(()=>a.frame(.01))
+  }
+  assert.deepEqual(before,g.snapshot())
+  const final=g.tap(290,280)
+  assert.equal(final.outcome,'won')
+  assert.deepEqual(final.feedback.layers.map(l=>l.kind),['ring','burst','burst'])
+  assert.equal(final.feedback.bursts[1].particles.length,24)
+  assert.equal(g.settle(.04).bursts[0].alpha,0)
+  assert.equal(g.settle(.04).bursts[0].alpha,1)
+  g.free()
+  for(const bad of [{...effects,loss:effects.win},{...effects,score:99},{...effects,win:[{...effects.win[0],delayMs:1601}]},
+    {...effects,pickup:[{...effects.pickup[0],params:{...effects.pickup[0].params,src:'invalid'}}]}]){
+    assert.throws(()=>weft.normalizeEffects(bad))
+    assert.throws(()=>weft.previewEffects(bad,'pickup'))
+  }
+})
