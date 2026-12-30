@@ -325,14 +325,19 @@ function channels() {
 function updates() {
   const build=data.build
   if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
+  const auth = data.tokenSource === 'environment' ? '已配置 GitHub 授权（环境变量优先）' :
+    data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 私仓授权'
   return `<section class="settings panel"><h2>当前版本 · r${build.revision}</h2>
-    <p>${safe(build.sha.slice(0,12))} · ${data.authorized?'已配置 GitHub 授权':'未配置私仓授权，请联系服务器管理员'}</p>
+    <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
     <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
     </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
     ${input('host','SOCKS5 主机名或 IPv4 地址',data.proxy_host,'maxlength="253" placeholder="留空时直连 GitHub"')}
     ${input('port','端口',data.proxy_port||'','type="number" min="1" max="65535" step="1" placeholder="例如 1080"')}
     <p>代理仅用于检查和下载后台更新。清空地址和端口后保存可恢复直连。</p>
+    <label>GitHub 私仓授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
+    <p>令牌只保存在站点 private 目录，页面不会回显。填写新令牌可更换授权。${data.tokenSource==='environment'?'当前使用环境变量 TB_GITHUB_TOKEN，后台令牌仍可保存。':''}</p>
+    ${check('clearToken','清除后台保存的 GitHub 授权令牌',false)}
     ${check('automatic','允许计划任务自动安装正式版',data.automatic)}
     <p class="callout">启用前请备份数据库，并在服务器设置定时执行 php update.php。升级期间请勿关闭页面。</p>
     ${warn}<button class="btn primary">保存升级设置</button></form>`
@@ -667,7 +672,8 @@ el.addEventListener('submit',e=>{
       query={...b,page:1}
       await load()
     } else if (form.id==='updates') {
-      await api('admin/updates',{revision:data.revision,host:b.host.trim(),port:Number(b.port),automatic:!!b.automatic})
+      await api('admin/updates',{revision:data.revision,host:b.host.trim(),port:Number(b.port),automatic:!!b.automatic,
+        githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
       await load()
     } else if (form.id==='settings') {

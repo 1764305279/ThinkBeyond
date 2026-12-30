@@ -77,6 +77,20 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   const settings={revision:1,host:'127.0.0.1',port:1080,automatic:false}
   await api('admin/updates',{...settings,host:'socks5://localhost'},400)
   await api('admin/updates',{...settings,port:70000},400)
+  const privateToken='fixture-private-token-only'
+  const replacementToken='fixture-private-replacement-only'
+  await api('admin/updates',{...settings,host:'',port:0,githubToken:privateToken})
+  let configured=await api('admin/updates')
+  assert.equal(configured.authorized,true)
+  assert.equal(configured.tokenSource,'private')
+  assert.equal(JSON.stringify(configured).includes(privateToken),false)
+  assert.equal(readFileSync(join(cwd,'private','github-token'),'utf8').trim(),privateToken)
+  settings.revision=configured.revision
+  await api('admin/updates',{...settings,host:'',port:0,githubToken:replacementToken})
+  configured=await api('admin/updates')
+  assert.equal(configured.tokenSource,'private')
+  assert.equal(readFileSync(join(cwd,'private','github-token'),'utf8').trim(),replacementToken)
+  settings.revision=configured.revision
   const browser=await launch()
   try {
     const page=await browser.newPage({viewport:{width:390,height:844}})
@@ -105,7 +119,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
       res.end(mode==='corrupt'?Buffer.alloc(bytes.length):bytes)
       return
     }
-    if(req.headers.authorization!=='Bearer local-test-only'||mode==='denied') {
+    if(!['Bearer local-test-only','Bearer '+privateToken,'Bearer '+replacementToken].includes(req.headers.authorization)||mode==='denied') {
       res.writeHead(403); res.end(); return
     }
     authorized++
@@ -134,9 +148,10 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     })
   })
   const proxyPort=await listen(t,proxy)
-  async function run(action,expected) {
-    const child=spawn('php',['-r',exercise,'--',action,sha],{cwd,windowsHide:true,env:{
-      ...env,...noDatabase,MOCK_PORT:String(direct),TB_GITHUB_TOKEN:'local-test-only'},stdio:['ignore','pipe','pipe']})
+  async function run(action,expected,token='local-test-only') {
+    const childEnv={...env,...noDatabase,MOCK_PORT:String(direct)}
+    if (token !== null) childEnv.TB_GITHUB_TOKEN=token
+    const child=spawn('php',['-r',exercise,'--',action,sha],{cwd,windowsHide:true,env:childEnv,stdio:['ignore','pipe','pipe']})
     let out='',err=''
     child.stdout.on('data',chunk=>out+=chunk)
     child.stderr.on('data',chunk=>err+=chunk)
@@ -148,7 +163,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await run('scheduled','disabled')
   await run('locked','error-409')
   assert.equal(requests,0)
-  await run('check','available')
+  await run('check','available',null)
   assert.equal(tunnels,0)
   for(const [scenario,status] of Object.entries({old:'current',denied:'error-502',missing:'error-502',
     tag:'error-502',offline:'error-502',corrupt:'error-502',checksum:'error-502',redirect:'error-502'})) {
@@ -174,7 +189,8 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await api('admin/updates',settings,409)
   const saved=await api('admin/updates')
   assert.equal(saved.proxy_port,proxyPort)
-  assert.equal(saved.authorized,false)
+  assert.equal(saved.authorized,true)
+  assert.equal(saved.tokenSource,'private')
   mode='corrupt'
   await run('scheduled','error-502')
   assert.equal(readFileSync(join(cwd,'current'),'utf8'),first)
@@ -191,6 +207,11 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.equal((await api('admin/updates')).build.revision,103)
   assert.equal((await api('catalog')).user.balance,44)
   assert.ok(existsSync(join(cwd,first,'manifest.json')))
-  await api('admin/updates',{revision:2,host:'',port:0,automatic:false})
+  const beforeClear=await api('admin/updates')
+  await api('admin/updates',{revision:beforeClear.revision,host:'',port:0,automatic:false,clearToken:true})
+  const cleared=await api('admin/updates')
+  assert.equal(cleared.authorized,false)
+  assert.equal(cleared.tokenSource,null)
+  assert.equal(existsSync(join(cwd,'private','github-token')),false)
   await run('scheduled','disabled')
 })

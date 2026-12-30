@@ -96,8 +96,10 @@ function adminWrite(string $page, array $user, array $body): array
     if ($page === 'probe') {
         return executeJob($id, $body, true);
     }
+    if ($page === 'updates') {
+        return savePolicy($body,$id);
+    }
     return transaction(fn()=>match ($page) {
-        'updates'=>savePolicy($body,$id),
         'adjust','settings','status'=>changeAccount($page,$body,$id),
         'models'=>saveModel($body,$id), 'channels'=>changeChannel($body,$id),
         'preview-price'=>pricing($body,null), 'purchase'=>pricing($body,$id),

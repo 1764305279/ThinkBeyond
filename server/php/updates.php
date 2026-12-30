@@ -22,8 +22,7 @@ function currentBuild(): array
 
 function updateSettings(): array
 {
-    return updatePolicy()+['build'=>defined('TB_HOME') ? currentBuild() : null,
-        'authorized'=>(bool)getenv('TB_GITHUB_TOKEN')];
+    return updatePolicy()+['build'=>defined('TB_HOME') ? currentBuild() : null]+githubTokenStatus();
 }
 
 function savePolicy(array $input, int $actor): array
@@ -33,12 +32,50 @@ function savePolicy(array $input, int $actor): array
         || filter_var($host,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4), '请填写 SOCKS5 主机名或 IPv4 地址，不含协议、端口和凭据');
     $port = number($input['port'] ?? null,$host === '' ? 0 : 1,$host === '' ? 0 : 65535);
     $automatic = flag($input['automatic'] ?? null);
+    $hasToken = array_key_exists('githubToken',$input);
+    $tokenInput = $hasToken ? $input['githubToken'] : null;
+    check($tokenInput === null || is_string($tokenInput), 'GitHub 授权配置无效');
+    $tokenInput = is_string($tokenInput) ? trim($tokenInput) : '';
+    $clearToken = flag($input['clearToken'] ?? false);
+    check(!$clearToken || $tokenInput === '', '请只选择保存或清除 GitHub 授权');
+    $token = $tokenInput === '' ? null : normalizeGitHubToken($tokenInput);
     check(!demo(), '演示库不允许配置后台更新',403);
     check(!$automatic || defined('TB_HOME'), '源码运行时请通过 Git 更新',409);
-    $changed = sql('UPDATE update_policy SET automatic=?,proxy_host=?,proxy_port=?,revision=revision+1 WHERE id=1 AND revision=?',
-        [$automatic,$host,$port,number($input['revision'] ?? null,1)])->rowCount();
-    check($changed === 1,'升级设置已变更，请刷新页面',409);
-    audit($actor,'修改后台升级设置',($automatic?'定时升级':'手动升级').' · '.($host?'SOCKS5':'直连'));
+    $previous = null;
+    // Clearing is an explicit action and must work even when the optional
+    // password field is omitted from the request.
+    $tokenChanged = $token !== null || $clearToken;
+    if ($tokenChanged) {
+        $path = privateGitHubTokenPath();
+        $previous = is_file($path) ? file_get_contents($path) : false;
+        check($previous !== false || !is_file($path), '无法读取 GitHub 授权配置', 503);
+    }
+    $expected = number($input['revision'] ?? null,1);
+    try {
+        if ($tokenChanged) {
+            $token === null ? clearPrivateGitHubToken() : writePrivateGitHubToken($token);
+        }
+        transaction(function () use ($automatic,$host,$port,$expected,$actor,$tokenChanged,$token) {
+            $changed = sql('UPDATE update_policy SET automatic=?,proxy_host=?,proxy_port=?,revision=revision+1 WHERE id=1 AND revision=?',
+                [$automatic,$host,$port,$expected])->rowCount();
+            check($changed === 1,'升级设置已变更，请刷新页面',409);
+            audit($actor,'修改后台升级设置',($automatic?'定时升级':'手动升级').' · '.($host?'SOCKS5':'直连')
+                .($tokenChanged ? ($token === null ? ' · 清除 GitHub 授权' : ' · 保存 GitHub 授权') : ''));
+        });
+    } catch (\Throwable $error) {
+        if ($tokenChanged) {
+            try {
+                if ($previous === false) {
+                    clearPrivateGitHubToken();
+                } else {
+                    writePrivateGitHubToken(rtrim((string)$previous, "\r\n"));
+                }
+            } catch (\Throwable) {
+                // Keep the original validation or database error for the caller.
+            }
+        }
+        throw $error;
+    }
     return ['ok'=>true];
 }
 

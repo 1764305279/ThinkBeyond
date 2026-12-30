@@ -5,6 +5,80 @@ namespace ThinkBeyond;
 const GITHUB_API = 'https://api.github.com/repos/1764305279/ThinkBeyond';
 const ADMIN_ASSET = 'ThinkBeyond-Admin.zip';
 const CHECKSUMS = 'SHA256SUMS.txt';
+const GITHUB_TOKEN_FILE = 'github-token';
+
+function normalizeGitHubToken(mixed $value): string
+{
+    check(is_string($value) && $value !== '' && strlen($value) <= 255
+        && !preg_match('/[\x00-\x20\x7f]/', $value), 'GitHub 授权配置无效', 503);
+    return $value;
+}
+
+function privateGitHubTokenPath(): string
+{
+    return privateDirectory().'/'.GITHUB_TOKEN_FILE;
+}
+
+function readPrivateGitHubToken(): ?string
+{
+    $path = privateGitHubTokenPath();
+    if (!is_file($path)) {
+        return null;
+    }
+    $token = file_get_contents($path);
+    check(is_string($token), 'GitHub 授权配置无效', 503);
+    $token = trim($token);
+    return $token === '' ? null : normalizeGitHubToken($token);
+}
+
+function githubToken(): ?string
+{
+    $environment = getenv('TB_GITHUB_TOKEN');
+    if (is_string($environment) && $environment !== '') {
+        return normalizeGitHubToken($environment);
+    }
+    return readPrivateGitHubToken();
+}
+
+function githubTokenStatus(): array
+{
+    $environment = getenv('TB_GITHUB_TOKEN');
+    if (is_string($environment) && $environment !== '') {
+        normalizeGitHubToken($environment);
+        return ['authorized'=>true,'tokenSource'=>'environment'];
+    }
+    $token = readPrivateGitHubToken();
+    return ['authorized'=>$token !== null,'tokenSource'=>$token === null ? null : 'private'];
+}
+
+function writePrivateGitHubToken(string $token): void
+{
+    $path = privateGitHubTokenPath();
+    $dir = dirname($path);
+    check(is_dir($dir), '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+    $tmp = $path.'.'.bin2hex(random_bytes(8));
+    $file = @fopen($tmp, 'xb');
+    check($file, '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+    try {
+        check(chmod($tmp,0600) && fwrite($file,$token."\n") === strlen($token) + 1 && fflush($file),
+            '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+        fclose($file);
+        check(rename($tmp,$path), '无法保存 GitHub 授权，请检查 private 目录权限', 503);
+    } finally {
+        if (is_resource($file)) {
+            fclose($file);
+        }
+        if (is_file($tmp)) {
+            unlink($tmp);
+        }
+    }
+}
+
+function clearPrivateGitHubToken(): void
+{
+    $path = privateGitHubTokenPath();
+    check(!is_file($path) || unlink($path), '无法清除 GitHub 授权，请检查 private 目录权限', 503);
+}
 
 // Use independent handles. Neither ambient HTTP proxies nor API credentials
 // should follow a redirect to the release storage service.
@@ -34,9 +108,8 @@ function updateRequest(string $url, array $headers, array $policy, int $limit): 
 function github(string $path, array $policy, callable $send, ?array $asset=null): mixed
 {
     $headers = ['Accept: '.($asset ? 'application/octet-stream' : 'application/vnd.github+json')];
-    $token = getenv('TB_GITHUB_TOKEN');
+    $token = githubToken();
     if ($token) {
-        check(!preg_match('/[\r\n]/',$token), 'GitHub 授权配置无效', 503);
         $headers[] = 'Authorization: Bearer '.$token;
     }
     $limit = $asset['size'] ?? 2097152;
