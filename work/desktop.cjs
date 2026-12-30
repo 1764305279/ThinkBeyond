@@ -1,15 +1,12 @@
 'use strict'
 
-// Prepare the already-built offline game for the desktop shell. Keeping this
-// step separate means the same HTML can still be opened directly for QA while
-// the packaged app uses an embedded asset directory.
+// Build the studio UI and native player assets independently of the legacy web export.
 const fs = require('node:fs')
 const path = require('node:path')
 const {execFileSync} = require('node:child_process')
 const sharp = require('sharp')
 
 const root = path.resolve(__dirname, '..')
-const output = path.join(root, 'outputs', 'ThinkBeyond.html')
 const dist = path.join(root, 'desktop', 'src-tauri', 'dist')
 const index = path.join(dist, 'index.html')
 const iconDir = path.join(root, 'desktop', 'src-tauri', 'icons')
@@ -36,14 +33,45 @@ async function prepareIcon() {
   fs.writeFileSync(icon, Buffer.concat([header, ...frames]))
 }
 
+async function prepareNativeAssets() {
+  const dir = path.join(root, 'desktop', 'src-tauri', 'native-assets')
+  fs.mkdirSync(dir, {recursive:true})
+  const rust = ['fn asset(id:&str,v:u32)->Option<&\'static [u8]>{match (id,v){']
+  for (const {id,version,file} of require('./models/catalog.json')) {
+    if (!/^[a-z0-9-]+$/.test(id) || file !== id+'-v'+version+'.glb') throw Error('Unexpected model name')
+    rust.push(`("${id}",${version})=>Some(include_bytes!("../../../work/models/generated/${file}")),`)
+  }
+  rust.push('_=>None}}','fn backdrop(t:weft_spec::Theme)->&\'static [u8]{use weft_spec::Theme::*;match t{')
+  for (const theme of ['Wood','Sea','Sky','Neon']) {
+    const image = await sharp(path.join(__dirname,'art',theme.toLowerCase()+'.webp'))
+      .resize(960,540).modulate({brightness:0.84}).ensureAlpha().raw().toBuffer()
+    for (let i=0;i<image.length;i+=4) {const r=image[i];image[i]=image[i+2];image[i+2]=r}
+    fs.writeFileSync(path.join(dir,theme+'.bgra'),image)
+    rust.push(`${theme}=>include_bytes!("${theme}.bgra"),`)
+  }
+  rust.push('}}','pub fn sprite(name:&str)->(usize,usize,&\'static [u32]){match name{')
+  const {pixels,palettes}=new Function(fs.readFileSync(path.join(__dirname,'src/art.js'),'utf8')+'\nreturn {pixels,palettes}')()
+  for (const [name,rows] of Object.entries(pixels)) {
+    const w=Math.max(...rows.map(r=>r.length))
+    const colors=rows.flatMap(row=>[...row.padEnd(w,'.')].map(c=>{
+      if(c==='.')return 0
+      const hex=palettes[name][Number(c)-1].slice(1)
+      return parseInt(hex.length===3?[...hex].map(v=>v+v).join(''):hex,16)
+    }))
+    rust.push(`"${name}"=>(${w},${rows.length},&[${colors}]),`)
+  }
+  rust.push('_=>unreachable!()}}')
+  fs.writeFileSync(path.join(dir,'assets.rs'),rust.join('\n'))
+}
+
 async function main() {
   execFileSync(process.platform === 'win32' ? 'node.exe' : 'node', [
-    path.join(__dirname, 'build.cjs'), output
+    path.join(__dirname, 'build.cjs'), index, '--studio'
   ], {cwd: root, stdio: 'inherit'})
 
-  fs.mkdirSync(dist, {recursive: true})
-  fs.copyFileSync(output, index)
-  fs.copyFileSync(path.join(root,'outputs','ThinkBeyond-Key.html'), path.join(dist,'key.html'))
+  // Remove the obsolete bundled demo from pre-migration builds.
+  fs.rmSync(path.join(dist,'key.html'),{force:true})
+  await prepareNativeAssets()
   await prepareIcon()
   console.log('Prepared desktop assets', path.relative(root, index))
 }

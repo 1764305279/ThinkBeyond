@@ -1,9 +1,24 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod player;
 #[cfg(any(windows, test))]
 mod project;
 #[cfg(any(windows, test))]
 mod publication;
+#[cfg(windows)]
+mod window;
+
+#[cfg(windows)]
+#[tauri::command]
+async fn play_game(cfg: project::Revision, title: String) -> Result<bool, String> {
+    if !project::label(&title, 24) {
+        return Err("请检查游戏名称。".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || window::play(cfg, &title))
+        .await
+        .map_err(|_| "游戏窗口已意外关闭。".to_string())?
+}
 
 #[cfg(windows)]
 mod files {
@@ -82,6 +97,7 @@ fn main() {
     let app = tauri::Builder::default();
     #[cfg(windows)]
     let app = app.invoke_handler(tauri::generate_handler![
+        play_game,
         files::open_game,
         files::save_game,
         files::open_project,

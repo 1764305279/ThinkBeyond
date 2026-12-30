@@ -38,7 +38,7 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
     assert.throws(()=>game.snapshot(),/结束/)
   }
 })
-const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
+const client = ['scenes.js','art.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
 const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
 
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{

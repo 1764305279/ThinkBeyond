@@ -1,6 +1,3 @@
-// Keep a pristine scaffold so only a single published snapshot travels in a shared file.
-const shell=document.documentElement.cloneNode(true)
-shell.removeAttribute('data-service')
 function go(dest,id,back=false){
  if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
  else if(!back&&dest!=='player')historyStack=[]
@@ -82,21 +79,6 @@ function submitRelease(f){
  p.title=title;db.releases.unshift(r);save()
  modal('已发布到本机发现页',`<div class="sourceCard"><div class="mini" style="background-image:url(${art[cfg.theme]})">${badgeArt(cfg)}</div><div><b>${esc(title)} · v${v}</b><p>${r.allow?'允许二创':'仅游玩'} · ${esc(me)}</p></div></div>
  <p class="disclaimer">作品已保存为独立快照。${projectFiles.enabled?'把 .tbgame 游戏包发给朋友，在思无界中导入即可游玩':'导出单文件后，他人可离线游玩'}${r.allow?'并二创':''}。文件不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+(projectFiles.enabled?'分享游戏包':'导出游玩页'),'btn wide',r.id)}`)
-}
-function exportGame(r){
- if(projectFiles.enabled)return projectFiles.share(r)
- const problem=verifySpatial(r.cfg)
- if(problem)return toast(problem)
- const documentCopy=shell.cloneNode(true)
- const assets=isSpatial(r.cfg)?spatialAssets():{}
- documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
-   [...modelRefs(r.cfg).keys()].map(name=>[name,assets[name]])))
- documentCopy.querySelector('#gift').textContent=JSON.stringify(r).replace(/</g,'\\u003c')
- documentCopy.querySelector('title').textContent=r.title+' · ThinkBeyond'
- const blob=new Blob(['<!DOCTYPE html>\n'+documentCopy.outerHTML],{type:'text/html;charset=utf-8'})
- const a=document.createElement('a')
- a.href=URL.createObjectURL(blob);a.download='ThinkBeyond-'+r.title.replace(/[\\/:*?"<>|]/g,'_')+'-v'+r.v+'.html'
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function versions(){
  const p=project()

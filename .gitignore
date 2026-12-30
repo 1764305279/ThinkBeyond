@@ -23,6 +23,7 @@ dist/
 coverage/
 /desktop/src-tauri/gen/
 /desktop/src-tauri/icons/icon.ico
+/desktop/src-tauri/native-assets/
 # Rebuildable releases, proof copies and test scratch space
 /outputs/
 /work/ThinkBeyond.html

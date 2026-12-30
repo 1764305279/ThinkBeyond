@@ -3036,6 +3036,7 @@ dependencies = [
  "weft-engine",
  "weft-rules",
  "weft-spec",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

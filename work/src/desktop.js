@@ -97,5 +97,12 @@ const projectFiles=(()=>{
   event.stopPropagation()
   if(!event.repeat)(key==='o'?openProject:saveProject)()
  },true)
- return {tools,share,actions:{openGame,openProject,saveProject},enabled:true}
+ let playing=false
+ async function play(cfg,title){
+  if(playing)throw '已有游戏正在运行，请先返回。'
+  playing=true
+  try{return await native.invoke('play_game',{cfg,title})}
+  finally{playing=false}
+ }
+ return {tools,share,play,actions:{openGame,openProject,saveProject},enabled:true}
 })()

@@ -25,9 +25,10 @@ test('Windows icon has valid small and large PNG frames', async()=>{
   }
 })
 
-test('desktop and offline editors have identical embedded content', () => {
-  const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
-  assert.ok(fs.readFileSync(index).equals(html))
+test('desktop embeds the editor with a native launch command and no web player or HTML exporter', () => {
+  const html = fs.readFileSync(index,'utf8')
+  assert.match(html,/native.invoke\('play_game'/)
+  assert.doesNotMatch(html,/function startSession\(|function simulationClock\(|documentCopy\.outerHTML/)
   const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../desktop/src-tauri/tauri.conf.json')))
   assert.equal(config.app.withGlobalTauri, true)
   assert.equal(config.build.frontendDist, 'dist')
@@ -130,6 +131,7 @@ test('offline project picker, independent histories, cancellation and browser is
       window.calls.push(command)
       if (window.cancelPicker) return null
       if (window.failPicker) throw '测试文件格式有误'
+      if (command === 'play_game') {window.played=args;return true}
       if (command === 'save_game') {window.published=JSON.parse(args.data);return true}
       if (command === 'open_game') return structuredClone(window.published)
       if (command === 'save_project') {
@@ -194,12 +196,8 @@ test('offline project picker, independent histories, cancellation and browser is
   assert.deepEqual(await page.evaluate(() => window.saved.designs[0]), file.designs[2])
   assert.deepEqual((await projects())[1], original)
   await press('run')
-  await page.waitForSelector('#board[data-state=run]')
-  const surface=await page.locator('#surface').boundingBox()
-  await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
-  assert.equal(await page.innerText('#score'),'1 / 12')
-  await press('pause')
-  await press('exitGame')
+  await page.waitForFunction(()=>window.played)
+  assert.deepEqual(await page.evaluate(()=>window.played.cfg),file.versions[2])
   await press('publish')
   await page.check('input[name=confirm]')
   await page.click('#publishForm button[type=submit]')

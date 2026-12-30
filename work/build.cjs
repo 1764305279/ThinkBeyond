@@ -18,7 +18,7 @@ function compile() {
   return fs.readFileSync(file)
 }
 
-function build(wasm) {
+function build(wasm,studio) {
   const art = {}
   for (const k of ['hero', 'sky', 'wood', 'neon', 'sea']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
@@ -29,7 +29,7 @@ function build(wasm) {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['core.js', 'scenes.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['core.js', 'scenes.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'art.js', ...(studio?['native.js']:['game.js','web-share.js']), 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
@@ -48,9 +48,11 @@ if (require.main === module) {
   if (!available) execFileSync(process.execPath, [path.join(__dirname, 'models/build.mjs')], {cwd:root, stdio:'inherit'})
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
-  const html = build(wasm)
+  const studio=process.argv[3]==='--studio'
+  const html = build(wasm,studio)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
+  if(studio) return
   const key = fs.readFileSync(path.join(__dirname,'models/generated/key-v1.glb'))
   const preview = read('model.html').replace('/*__BRIDGE__*/', () => read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64')))
     .replace('/*__KEY__*/', () => key.toString('base64'))
