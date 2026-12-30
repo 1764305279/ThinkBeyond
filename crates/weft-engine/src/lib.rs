@@ -1,7 +1,11 @@
 //! Headless simulation in a 960 x 540 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
+mod effects;
+use effects::EffectPlayer;
+pub use effects::Feedback;
 use serde::Serialize;
+use weft_spec::effects::Effects;
 use weft_spec::{GameSpec, Mode};
 
 const MAX_STEP: f64 = 0.06;
@@ -82,6 +86,7 @@ impl Random {
 pub struct Game {
     spec: GameSpec,
     rng: Random,
+    effects: EffectPlayer,
     player: Point,
     objects: Vec<Object>,
     next_good: f64,
@@ -96,7 +101,17 @@ pub struct Game {
 
 impl Game {
     /// Starts immediately. Hosts should validate drafts before constructing a game.
-    pub fn new(mut spec: GameSpec, seed: u32) -> Self {
+    pub fn new(spec: GameSpec, seed: u32) -> Self {
+        Self::with_effects(spec, seed, Effects::default(), false)
+            .expect("built-in feedback is valid")
+    }
+
+    pub fn with_effects(
+        mut spec: GameSpec,
+        seed: u32,
+        effects: Effects,
+        reduced_motion: bool,
+    ) -> Result<Self, String> {
         // Keep the low-level simulation bounded even for direct Rust callers.
         spec.speed = spec.speed.clamp(1, 3);
         spec.time = spec.time.clamp(10, 120);
@@ -105,6 +120,7 @@ impl Game {
         let mut game = Self {
             spec,
             rng: Random(seed.into()),
+            effects: EffectPlayer::new(seed, effects, reduced_motion)?,
             player: Point { x: 200.0, y: 267.0 },
             objects: Vec::with_capacity(16),
             next_good: 0.1,
@@ -127,7 +143,19 @@ impl Game {
             let object = game.object(x, y, bad);
             game.objects.push(object);
         }
-        game
+        Ok(game)
+    }
+
+    /// Read-only drawing data. A second read cannot replay a hit.
+    pub fn feedback(&self) -> &Feedback {
+        self.effects.frame()
+    }
+
+    /// Finish an existing animation behind the result without advancing game time.
+    pub fn settle(&mut self, dt: f64) {
+        if self.outcome != Outcome::Running && dt.is_finite() && dt > 0.0 {
+            self.effects.advance(dt.min(MAX_STEP));
+        }
     }
 
     pub fn snapshot(&self) -> Snapshot<'_> {
@@ -152,6 +180,7 @@ impl Game {
         }
         let deadline = f64::from(self.spec.time);
         let dt = dt.min(MAX_STEP).min(deadline - self.time);
+        self.effects.advance(dt);
         self.time += dt;
         self.inv -= dt;
         if self.inv < EPS {
@@ -294,11 +323,13 @@ impl Game {
             self.count += 1;
         }
         obj.ttl = 0.0;
-        self.events.push(Hit {
+        let hit = Hit {
             x: obj.x,
             y: obj.y,
             bad: obj.bad,
-        });
+        };
+        self.events.push(hit);
+        self.effects.emit(hit);
         if self.hp == 0 {
             self.outcome = Outcome::Lost;
         } else if self.spec.mode != Mode::Avoid && self.count >= self.spec.target {
@@ -344,9 +375,11 @@ mod tests {
         assert_eq!(game.hp, 2);
         assert_eq!(game.events.len(), 1);
         assert_eq!(game.objects.len(), 1);
+        assert_eq!(game.feedback().bursts.len(), 1);
         game.step(0.01, 0, 0, None);
         assert_eq!(game.hp, 2);
         assert!(game.events.is_empty());
+        assert_eq!(game.feedback().bursts.len(), 1);
     }
 
     #[test]
