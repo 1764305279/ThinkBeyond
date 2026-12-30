@@ -206,16 +206,37 @@ impl SceneGame {
     }
 
     pub fn tap(&mut self, x: f64, y: f64) {
-        if self.outcome != Outcome::Running || !x.is_finite() || !y.is_finite() {
+        if let Some(id) = self.hit_test(x, y) {
+            self.interact(&id);
+        }
+    }
+
+    fn hit_test(&self, x: f64, y: f64) -> Option<String> {
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        self.entities
+            .iter()
+            .find(|entity| {
+                let dx = entity.x - x;
+                let dy = entity.y - y;
+                dx * dx + dy * dy < f64::from(RADIUS * RADIUS)
+            })
+            .map(|entity| entity.id.clone())
+    }
+
+    // Only the engine resolves an input to an ID. Every input path must
+    // recheck the current state before applying the object's rule.
+    fn interact(&mut self, id: &str) {
+        if self.outcome != Outcome::Running {
             return;
         }
-        let Some(entity) = self.entities.iter_mut().find(|e| {
-            let dx = e.x - x;
-            let dy = e.y - y;
-            e.visible && e.enabled && dx * dx + dy * dy < f64::from(RADIUS * RADIUS)
-        }) else {
+        let Some(entity) = self.entities.iter_mut().find(|entity| entity.id == id) else {
             return;
         };
+        if !entity.visible || !entity.enabled {
+            return;
+        }
         match entity.action {
             TapAction::Take => entity.visible = false,
             TapAction::Light => entity.active = true,
@@ -231,6 +252,77 @@ impl SceneGame {
             exit.visible = true;
             exit.enabled = true;
             exit.active = true;
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "scene_fixtures.rs"]
+mod fixtures;
+
+#[cfg(test)]
+mod tests {
+    use super::fixtures::{island, room};
+    use super::*;
+    use serde_json::json;
+
+    fn compare_inputs(spec: SceneSpec, inputs: &[&str]) {
+        let mut tapped = SceneGame::new(spec.clone()).unwrap();
+        let mut resolved = SceneGame::new(spec.clone()).unwrap();
+        for &id in inputs {
+            let target = spec.entities.iter().find(|e| e.id == id).unwrap();
+            tapped.tap(target.x.into(), target.y.into());
+            resolved.interact(id);
+            assert_eq!(tapped.snapshot(), resolved.snapshot(), "interaction: {id}");
+            tapped.step(0.5);
+            resolved.step(0.5);
+            assert_eq!(tapped.snapshot(), resolved.snapshot(), "tick after {id}");
+        }
+        assert_eq!(resolved.snapshot().outcome, Outcome::Won);
+    }
+
+    #[test]
+    fn taps_and_resolved_ids_match_after_each_input_and_tick() {
+        compare_inputs(
+            room(),
+            &["exit", "part_0", "part_0", "part_1", "part_2", "exit"],
+        );
+        compare_inputs(island(), &["exit", "part_0", "part_0", "part_1", "exit"]);
+    }
+
+    #[test]
+    fn unknown_hidden_and_disabled_targets_are_inert() {
+        let mut game = SceneGame::new(room()).unwrap();
+        // Isolate visibility from the enabled flag, which a pickup also clears.
+        game.entities[1].visible = false;
+        let before = json!(game.snapshot());
+        for id in ["unknown", "part_0", "exit"] {
+            game.interact(id);
+            assert_eq!(json!(game.snapshot()), before);
+        }
+    }
+
+    #[test]
+    fn resolved_exit_wins_on_the_last_tick_but_not_after_timeout() {
+        for spec in [room(), island()] {
+            let mut on_time = SceneGame::new(spec.clone()).unwrap();
+            let mut late = SceneGame::new(spec.clone()).unwrap();
+            for game in [&mut on_time, &mut late] {
+                for part in &spec.entities[1..] {
+                    game.interact(&part.id);
+                }
+                game.step(9.999);
+            }
+            on_time.interact("exit");
+            on_time.step(0.001);
+            assert_eq!(on_time.snapshot().outcome, Outcome::Won);
+            assert_eq!(on_time.snapshot().time, 9.999);
+
+            late.step(0.001);
+            let end = json!(late.snapshot());
+            assert_eq!(late.snapshot().outcome, Outcome::Lost);
+            late.interact("exit");
+            assert_eq!(json!(late.snapshot()), end);
         }
     }
 }

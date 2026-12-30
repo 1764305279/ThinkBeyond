@@ -1,112 +1,59 @@
+#[path = "../src/scene_fixtures.rs"]
+mod fixtures;
+
+use fixtures::{island, room, scene};
 use serde_json::json;
 use weft_engine::{
     Outcome,
     scene::{SceneGame, validate},
 };
-use weft_spec::{
-    CountAction, EntityKind, SceneEntity, SceneMode, SceneRule, SceneSpec, TapAction, Theme,
-};
-
-fn scene(
-    kind: EntityKind,
-    action: TapAction,
-    count: i32,
-    goal: EntityKind,
-    visible: bool,
-) -> SceneSpec {
-    let mut spec = SceneSpec {
-        version: 2,
-        mode: SceneMode::Scene,
-        theme: Theme::Wood,
-        time: 10,
-        entities: vec![SceneEntity {
-            id: "exit".into(),
-            kind: goal,
-            x: 900,
-            y: 470,
-            visible,
-            enabled: false,
-        }],
-        rules: vec![
-            SceneRule::Count {
-                value: count,
-                target: "exit".into(),
-                action: CountAction::Activate,
-            },
-            SceneRule::Tap {
-                source: "exit".into(),
-                action: TapAction::Win,
-            },
-        ],
-    };
-    for i in 0..count {
-        let id = format!("part_{i}");
-        spec.entities.push(SceneEntity {
-            id: id.clone(),
-            kind,
-            x: 60 + 100 * (i % 9),
-            y: 100 + 100 * (i / 9),
-            visible: true,
-            enabled: true,
-        });
-        spec.rules.push(SceneRule::Tap { source: id, action });
-    }
-    spec
-}
-
-fn room() -> SceneSpec {
-    scene(EntityKind::Key, TapAction::Take, 3, EntityKind::Door, true)
-}
-
-fn island() -> SceneSpec {
-    SceneSpec {
-        theme: Theme::Sea,
-        ..scene(
-            EntityKind::Beacon,
-            TapAction::Light,
-            2,
-            EntityKind::Boat,
-            false,
-        )
-    }
-}
+use weft_spec::{CountAction, EntityKind, SceneRule, SceneSpec, TapAction};
 
 #[test]
 fn room_and_island_share_the_same_execution_and_restart_contract() {
     for (spec, lights) in [(room(), false), (island(), true)] {
         let mut game = SceneGame::new(spec.clone()).unwrap();
-        let initial = json!(game.snapshot());
-        assert_eq!(
-            initial["entities"][0],
-            json!({"id":"exit","visible":!lights,"enabled":false,"active":false})
-        );
-        for (i, entity) in spec.entities.iter().skip(1).enumerate() {
-            game.tap(900., 470.);
-            assert_eq!(game.snapshot().outcome, Outcome::Running);
-            game.step(0.5);
-            for _ in 0..2 {
-                game.tap(entity.x.into(), entity.y.into());
-            }
-            let s = game.snapshot();
-            assert_eq!(s.count, i as i32 + 1);
-            assert_eq!(
-                json!(s.entities[i + 1]),
-                json!({
-                    "id":entity.id,"visible":lights,"enabled":false,"active":lights
-                })
-            );
-            assert_eq!(s.entities[0].enabled, i + 2 == spec.entities.len());
+        let mut entities = vec![json!({
+            "id": "exit", "visible": !lights, "enabled": false, "active": false
+        })];
+        for entity in &spec.entities[1..] {
+            entities.push(json!({
+                "id": entity.id, "visible": true, "enabled": true, "active": false
+            }));
         }
-        assert_eq!(
-            json!(game.snapshot().entities[0]),
-            json!({"id":"exit","visible":true,"enabled":true,"active":true})
-        );
+        let initial = json!({"entities": entities, "count": 0, "time": 0.0, "outcome": "running"});
+        let mut expected = initial.clone();
+        assert_eq!(json!(game.snapshot()), initial);
+
+        for (index, entity) in spec.entities.iter().enumerate().skip(1) {
+            game.tap(900., 470.);
+            assert_eq!(json!(game.snapshot()), expected);
+            game.step(0.5);
+            expected["time"] = json!(index as f64 * 0.5);
+            assert_eq!(json!(game.snapshot()), expected);
+
+            game.tap(entity.x.into(), entity.y.into());
+            expected["count"] = json!(index);
+            expected["entities"][index] = json!({
+                "id": entity.id, "visible": lights, "enabled": false, "active": lights
+            });
+            if index + 1 == spec.entities.len() {
+                expected["entities"][0] = json!({
+                    "id": "exit", "visible": true, "enabled": true, "active": true
+                });
+            }
+            assert_eq!(json!(game.snapshot()), expected);
+            game.tap(entity.x.into(), entity.y.into());
+            assert_eq!(json!(game.snapshot()), expected);
+        }
+
         game.tap(900., 470.);
-        let end = json!(game.snapshot());
-        assert_eq!(end["outcome"], "won");
+        expected["outcome"] = json!("won");
+        assert_eq!(json!(game.snapshot()), expected);
         game.step(100.);
+        assert_eq!(json!(game.snapshot()), expected);
         game.tap(900., 470.);
-        assert_eq!(json!(game.snapshot()), end);
+        assert_eq!(json!(game.snapshot()), expected);
         assert_eq!(json!(SceneGame::new(spec).unwrap().snapshot()), initial);
     }
 }
