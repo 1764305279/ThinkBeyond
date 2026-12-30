@@ -3,6 +3,7 @@ let b
 ;(async()=>{
  b=await chromium.launch({executablePath:process.env.EDGE_PATH,headless:true})
  const p=await b.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ await p.context().setOffline(true)
  const faults=[];p.on('pageerror',e=>faults.push(e.message))
  await p.goto(pathToFileURL(path.resolve('outputs/WeftArc.html')).href)
  await p.clock.install()

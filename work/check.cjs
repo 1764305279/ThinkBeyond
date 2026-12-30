@@ -1,14 +1,17 @@
 const {chromium}=require('playwright'),sharp=require('sharp'),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url'),assert=require('assert/strict')
 const url=pathToFileURL(path.resolve('outputs/WeftArc.html')).href
 const errors=[],shots=[]
+fs.mkdirSync('work/shots',{recursive:true})
 let br
 ;(async()=>{
 br=await chromium.launch({executablePath:process.env.EDGE_PATH,headless:true})
 const ctx=await br.newContext({viewport:{width:1440,height:940},locale:'zh-CN',acceptDownloads:true})
+await ctx.setOffline(true)
 async function page(url){
  let p=await ctx.newPage();p.setDefaultTimeout(3000)
  p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message.slice(0,200))})
  await p.goto(url);await p.evaluate(()=>document.fonts.ready)
+ assert.equal(await p.evaluate(()=>typeof weft?.newGame),'function')
  return p
 }
 let p=await page(url)

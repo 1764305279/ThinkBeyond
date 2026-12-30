@@ -31,6 +31,7 @@ let b
   if(res.length)flags.push([w,res])
  }
  console.log('layout checks',JSON.stringify(flags).slice(0,1500))
+ if(flags.length)throw new Error('Viewport layout regression')
  const qs=['做一个云海收集游戏，30 秒内收集 8 颗星星，有 3 条命。','改成深海收集 6 个宝石，速度慢一点','森林点击十只萤火虫','做一个赛博朋克躲避游戏，存活 45 秒','在云海里点亮 5 颗星星','时长设为 90 秒，增加到5条命','森林里点击12只萤火虫，限时0秒','用10秒收集50个目标','做一个联网赛车','先别改时间，换成白天','把森林换成深海','把信封换成星星','把霓虹城市换成云海','坚持 1 分钟','云海，目标从8个改成12个']
  console.log('intent test',await p.evaluate(s=>s.map(q=>{let {cfg:c,error}=decode(q);return error?'rejected':[c.theme,c.mode,c.item,c.target,c.time,c.lives,c.speed].join('/')}),qs))
  const sharp=require('sharp')
