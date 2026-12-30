@@ -17,6 +17,7 @@ function modal(title,body,cls=''){
 }
 function help(){
  modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>在云海、森林、霓虹城市或深海中玩飞行收集、极限躲避和点选寻宝。可以试试“森林里点击 8 只萤火虫，限时 30 秒”。</p>
+ <h3>泡泡对战</h3><p>用“泡泡对战，60 秒，每人两条命”创作，或在首页点《泡泡岛大作战》。1P 用 WASD 和空格，2P 用方向键和回车，P 暂停。手机可用方向盘和彩色泡泡键。</p>
  <h3>剁鱼挑战</h3><p>输入“剁鱼，30 秒命中 12 刀”，或在首页直接玩《这鱼会躲！》。点鱼身或按回车落刀，鱼会翻滚、翘尾、翘头和蹦跳。方向键移动准星，空格暂停。</p>
  <h3>横版闯关</h3><p>输入“横版跳跃”“躲机关”或“双人闯关”，也可以在首页直接打开模板。每局可挑战 1 至 3 关，时限与生命整局共用。试试“森林双人闯关，60 秒过两关，5 条命”。</p>
  <p>单人用方向键或 A、D、W 移动和跳跃。双人共用一台设备，青色用 A、D、W，橙色用方向键。触屏可同时按住方向和跳跃键。空格暂停。</p>
@@ -25,7 +26,7 @@ function help(){
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null){
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
- const title=r?(r.title.slice(0,16)+' · 新篇'):c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||names[c.theme])
+ const title=r?(r.title.slice(0,16)+' · 新篇'):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||names[c.theme])
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
@@ -41,7 +42,7 @@ function change(q,c,note){
 function applyPrompt(create){
  const t=$(create?'#idea':'#say')
  const q=t.value.trim()
- if(create&&!q&&(isPlatform($('#mode').value)||$('#mode').value==='chop'))return actions.template($('#mode').value)
+ if(create&&!q&&(isPlatform($('#mode').value)||['chop','bubble'].includes($('#mode').value)))return actions.template($('#mode').value)
  if(!q){t.focus();return error(create?'写下游戏想法，或点选一个灵感示例。':'请描述想修改的内容。')}
  const {cfg,error:msg}=decode(q,create?defaults:newest(project()),create?$('#mode').value:'')
  if(msg){t.focus();return error(msg)}
@@ -51,9 +52,9 @@ function applyPrompt(create){
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  const platform=isPlatform(r.cfg.mode)
- const edits=r.cfg.mode==='chop'?fishEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
+ const edits=r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${art[r.cfg.theme]})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modes[r.cfg.mode]}</p></div></div>
- <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${r.cfg.mode==='chop'?'命中 8 刀，速度慢一点':platform?'只玩一关，给我 5 条命':'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
+ <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${r.cfg.mode==='bubble'?'改成 60 秒，每人两条命':r.cfg.mode==='chop'?'命中 8 刀，速度慢一点':platform?'只玩一关，给我 5 条命':'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <div class="suggest">${chips(edits,'forkHint')}</div><div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
@@ -99,6 +100,7 @@ const actions={
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  template(mode){
+  if(mode==='bubble')return makeProject('泡泡对战，90 秒，每人三条命',bubbleEdition.cfg)
   if(mode==='chop')return makeProject('剁鱼，30 秒命中 12 刀',fishEdition.cfg)
   makeProject(adventures[mode].prompt,arcade.find(r=>r.id===mode).cfg)
  },
@@ -152,11 +154,12 @@ document.addEventListener('input',e=>{
    target.value=previous??initial()??(stages?1:defaults.target)
   }
   target.max=stages?'3':'50'
-  target.disabled=mode==='avoid'
+  target.disabled=['avoid','bubble'].includes(mode)
   fields.namedItem('lives').disabled=mode==='chop'
   fields.namedItem('item').disabled=!usesItem(mode)
   $('#targetLabel').textContent=stages?'关数':mode==='chop'?'命中刀数':labels.target
   $('#stageNote').hidden=!stages
+  $('#bubbleNote').hidden=mode!=='bubble'
   $('#chopNote').hidden=mode!=='chop'
  }
 })

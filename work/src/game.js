@@ -40,12 +40,23 @@ function fishBadge(c){
  }
  return `<img src="${fishPosters.get(c.theme)}" alt="" width="640" height="360" class="fishPoster">`
 }
+let bubblePoster
 function badgeArt(c){
+ if(c.mode==='bubble'){
+  if(!bubblePoster){
+   const canvas=document.createElement('canvas')
+   canvas.width=640;canvas.height=400
+   bubbleArt.paint(canvas,c)(null,false,1)
+   bubblePoster=canvas.toDataURL('image/webp',.92)
+  }
+  return '<img class="fishPoster" src="'+bubblePoster+'" alt="">'
+ }
  if(c.mode==='chop')return fishBadge(c)
  if(isPlatform(c.mode))return platformBadge(c)
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
+ if(c.mode==='bubble')return bubbleBoard(c)
  if(c.mode==='chop')return fishBoard(c)
  if(isPlatform(c.mode))return platformBoard(c,studio)
  return `<div class="board" id="board" style="background-image:url(${art[c.theme]})">
@@ -61,6 +72,7 @@ function board(c,studio=false){
 }
 let game=null
 function mountGame(c,onStart){
+ if(c.mode==='bubble'){game=mountBubble(c,onStart);return}
  if(c.mode==='chop'){game=mountFish(c,onStart);return}
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const tap=c.mode==='tap',avoid=c.mode==='avoid'

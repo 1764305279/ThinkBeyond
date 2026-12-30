@@ -11,6 +11,7 @@
 | 你想做什么 | 现在可以做到哪一步 | 在哪里体验 |
 | --- | --- | --- |
 | 用中文做一局游戏 | 飞行收集、极限躲避、点选寻宝三种 2D 模板。可修改时限、目标、生命和速度，试玩、暂停、重开或恢复旧版本。 | [主线 · main](https://github.com/1764305279/ThinkBeyond/tree/main) |
+| 玩泡泡对战 | 《泡泡岛大作战》支持单人挑战电脑、同屏双人、四张海岛地图、触屏与离线创作。 | [泡泡对战 · feat/bubble-island](work/README.md#泡泡对战) |
 | 点屏幕剁鱼 | 《这鱼会躲！》支持独立离线游玩。鱼会翻滚、翘尾、翘头和蹦跳。每次点击落一刀，按接触瞬间的鱼身判定。 | [剁鱼挑战 · feat/fish-chop](work/README.md#剁鱼挑战) |
 | 玩横版闯关、和朋友同屏合作 | 本分支新增《风铃云阶》《霓虹险轨》《双灯渡桥》，每种玩法有三张原创地图。可直接玩、导出或用模板创作。 | [横版闯关 · feat/2d-adventures](work/README.md#横版闯关) |
 | 分享作品、保留原版 | 发布后固定当前版本，导出单文件 HTML。允许二创时，接收者可另建草稿，保留来源和署名，再次发布。 | [离线演示](https://github.com/1764305279/ThinkBeyond/blob/main/work/README.md) |
@@ -20,6 +21,12 @@
 | 走进 3D 场景 | 已确定 Rust 引擎和 Three.js 建模流程。可走动的密室、灯塔和 3D 离线分享仍在规划中。 | [3D 实施与验收计划](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/docs/3D-ENGINE-PLAN.md) |
 
 **发布范围**　目前发布记录保存在本机，分享靠导出的文件。离线二创开关表达作者意愿，无法限制文件复制。在线托管、跨设备自动同步和多人联机尚未上线。
+
+### 玩一局泡泡对战
+
+构建后打开 `outputs/ThinkBeyond-Bubble.html`，选择地图，点「单人挑战」或「双人对战」。青团用 **WASD** 移动、**空格** 放泡泡。桃桃用 **方向键** 移动、**回车** 放泡泡。单人也能用方向键。按 **P** 暂停。
+
+放完泡泡，赶快转弯躲到掩体后面。水花会沿十字方向冲开木箱，引爆沿途的泡泡。可以捡道具加强水花、增加泡泡或加快移动。每人初始 3 条命，限时 90 秒。打开 `outputs/ThinkBeyond.html` 可以修改规则和发布二创版。[查看玩法和分享说明](work/README.md#泡泡对战)。
 
 ### 先玩一局剁鱼挑战
 
@@ -74,11 +81,12 @@ node work/build.cjs
 | --- | --- |
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |
 | `crates/weft-rules` | 中文模板解析、增量修改和合法性检查 |
-| `crates/weft-engine` | 输入、移动、生成、碰撞、计时、九张闯关地图和七种玩法的胜负 |
+| `crates/weft-engine` | 输入、移动、生成、碰撞、计时、九张闯关地图、四张对战地图和八种玩法的胜负 |
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
 | `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关像素画、按键和多点触控、音效与全屏布局 |
+| `work/src/bubble-*.js`、`bubble.css`、`bubble.html` | 绘制海岛、角色与水花，处理键盘、触屏、音效和独立游玩 |
 | `work/src/fish-*.js`、`fish.css`、`fish.html` | 绘制砧板、鱼和菜刀，处理交互、音效和独立游玩页布局 |
 | `work/art`、`work/src/*.cjs` | 场景素材与早期产品规划源稿 |
 
@@ -102,7 +110,7 @@ pnpm run test:browser
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局、剁鱼挑战和横版闯关。构建后可单独运行 `node --test work/fish.test.cjs` 或 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台和独立剁鱼 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局、剁鱼挑战、横版闯关和泡泡对战。构建后可单独运行 `node --test work/bubble.test.cjs`、 `node --test work/fish.test.cjs` 或 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台、独立剁鱼和泡泡对战 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 

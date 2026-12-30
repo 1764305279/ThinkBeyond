@@ -19,13 +19,15 @@ function compile() {
 }
 
 const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
-function build(wasm, solo = false) {
+const bubbleScripts = ['bubble-art.js', 'bubble-ui.js']
+function build(wasm, solo = '') {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   if (solo) {
-    const source = [bridge, ...fishScripts.map(read)].join('\n')
+    const scripts = solo === 'bubble' ? bubbleScripts : fishScripts
+    const source = [bridge, ...scripts.map(read)].join('\n')
     new Function(source)
-    return read('fish.html')
-      .replace('/*__STYLE__*/', () => read('fish.css'))
+    return read(solo + '.html')
+      .replace('/*__STYLE__*/', () => read(solo + '.css'))
       .replace('/*__SOURCE__*/', () => source)
   }
   const art = {}
@@ -35,10 +37,10 @@ function build(wasm, solo = false) {
   }
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
-  const src = [bridge, ...[...fishScripts, 'core.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...[...fishScripts, ...bubbleScripts, 'core.js', 'platform-art.js', 'platform-ui.js', 'game.js', 'app.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('platform.css') + read('fish.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('platform.css') + read('fish.css') + read('bubble.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
@@ -47,12 +49,13 @@ if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
-  const solo = !process.argv[2] && build(wasm, true)
+  const games = process.argv[2] ? [] : ['Fish','Bubble'].map(name => [name, build(wasm, name.toLowerCase())])
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
-  if (solo) {
-    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
-    console.log('Built ThinkBeyond-Fish.html', Buffer.byteLength(solo), 'bytes')
+  for (const [name, solo] of games) {
+    const file = 'ThinkBeyond-' + name + '.html'
+    fs.writeFileSync(path.join(root, 'outputs', file), solo)
+    console.log('Built', file, Buffer.byteLength(solo), 'bytes')
   }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }
