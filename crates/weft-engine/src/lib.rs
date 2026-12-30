@@ -3,6 +3,7 @@
 
 pub mod capy;
 mod capy_physics;
+pub mod cloudstride;
 pub mod fish;
 pub mod flight;
 mod levels;

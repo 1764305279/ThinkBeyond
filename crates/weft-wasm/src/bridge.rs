@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use weft_engine::{
     Game,
     capy::{Capy, aim},
+    cloudstride::Cloudstride,
     flight::{Control, Flight},
     overtime::{Input, Overtime},
 };
@@ -45,6 +46,23 @@ enum Request {
     },
     NewCapy {
         level: u8,
+    },
+    NewCloud {
+        level: u8,
+        ordeal: bool,
+        seed: u32,
+    },
+    CloudSnapshot {
+        id: u32,
+    },
+    CloudStep {
+        id: u32,
+        dt: f64,
+        input: u8,
+    },
+    CloudPick {
+        id: u32,
+        perk: usize,
     },
     CapyAim {
         x: f64,
@@ -117,6 +135,7 @@ pub struct Bridge {
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
+    cloud: BTreeMap<u32, Cloudstride>,
     serial: u32,
 }
 
@@ -168,6 +187,29 @@ impl Bridge {
                 encode(json!({"id":self.serial}))
             }
             Request::CapyAim { x, y } => encode(aim(x, y)),
+            Request::NewCloud {
+                level,
+                ordeal,
+                seed,
+            } => {
+                let game = Cloudstride::new(level, ordeal, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.cloud.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::CloudSnapshot { id } => encode(self.cloud.get(&id).ok_or(GAME_MISSING)?),
+            Request::CloudStep { id, dt, input } => {
+                let game = self.cloud.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input.into());
+                encode(game)
+            }
+            Request::CloudPick { id, perk } => {
+                let game = self.cloud.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.choose(perk) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
             Request::CapyLaunch { id, x, y } => {
                 let game = self.capy.get_mut(&id).ok_or(GAME_MISSING)?;
                 if !game.launch(x, y) {
@@ -251,6 +293,7 @@ impl Bridge {
                 self.flights.remove(&id);
                 self.overtime.remove(&id);
                 self.capy.remove(&id);
+                self.cloud.remove(&id);
                 encode(())
             }
         }
@@ -264,6 +307,30 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn cloud_handles_validate_actions_and_release_independently() {
+        let b = &mut Bridge::default();
+        let start = json!({"op":"newCloud","level":1,"ordeal":false,"seed":42});
+        let id = run(b, start.clone())["id"].clone();
+        let other = run(b, start)["id"].clone();
+        let moved = run(b, json!({"op":"cloudStep","id":id,"dt":0.05,"input":2}));
+        assert_eq!(moved["ticks"], 3);
+        assert_eq!(
+            run(b, json!({"op":"cloudPick","id":id,"perk":0}))["error"],
+            INVALID_INPUT
+        );
+        assert_eq!(
+            run(b, json!({"op":"cloudStep","id":id,"dt":0.1,"input":300}))["error"],
+            INVALID_INPUT
+        );
+        run(b, json!({"op":"free","id":id}));
+        assert_eq!(
+            run(b, json!({"op":"cloudSnapshot","id":id}))["error"],
+            GAME_MISSING
+        );
+        assert_eq!(run(b, json!({"op":"cloudSnapshot","id":other}))["ticks"], 0);
     }
 
     #[test]
