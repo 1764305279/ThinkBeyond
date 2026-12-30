@@ -11,6 +11,7 @@
 | 你想做什么 | 现在可以做到哪一步 | 在哪里体验 |
 | --- | --- | --- |
 | 用中文做一局游戏 | 飞行收集、极限躲避、点选寻宝三种 2D 模板。可修改时限、目标、生命和速度，试玩、暂停、重开或恢复旧版本。 | [主线 · main](https://github.com/1764305279/ThinkBeyond/tree/main) |
+| 守住烤肠，玩路线塔防 | 《放开那根肠！》在三座岛上布置四种怪咖炮塔，拦住干饭团和熊猫炫饭王。 | [独立 2D 塔防 · feat/sausage-defense](work/README.md#放开那根肠) |
 | 玩一局办公室弹幕射击 | 《鹅要下班！》三名角色、五层战斗，边躲弹幕边选强化，打败饼王总监。 | [独立 2D 游戏 · feat/overtime](work/README.md#鹅要下班) |
 | 合作驾驶一架快散架的客机 | 《机长，我的咖啡呢？》支持 1–4 人同机第一人称分屏，换岗避雷、送餐、用餐车救电并降落。 | [独立 3D 游戏 · feat/cabin-crew](work/README.md#机长我的咖啡呢) |
 | 点屏幕剁鱼 | 《这鱼会躲！》支持独立离线游玩。鱼会翻滚、翘尾、翘头和蹦跳。每次点击落一刀，按接触瞬间的鱼身判定。 | [剁鱼挑战 · feat/fish-chop](work/README.md#剁鱼挑战) |
@@ -22,6 +23,12 @@
 | 走进 3D 场景 | 已确定 Rust 引擎和 Three.js 建模流程。可走动的密室、灯塔和 3D 离线分享仍在规划中。 | [3D 实施与验收计划](https://github.com/1764305279/ThinkBeyond/blob/feat/github-sync/docs/3D-ENGINE-PLAN.md) |
 
 **发布范围**　目前发布记录保存在本机，分享靠导出的文件。离线二创开关表达作者意愿，无法限制文件复制。在线托管、跨设备自动同步和多人联机尚未上线。
+
+### 放开那根肠！
+
+构建后双击 `outputs/ThinkBeyond-Sausage.html`，点地图上的「＋」和下方的炮塔卡片，再点「开始迎敌」。第一关已经摆好嘴炮鸡和冰美喵，可以直接开打。点怪物集火，点塔升级或卖出。最后一波别让熊猫炫饭王靠近烤肠！
+
+这是独立的单文件离线游戏。支持鼠标和触屏，手机横竖屏都可以玩。详见[炮塔搭配与星级规则](work/README.md#放开那根肠)。
 
 ### 鹅要下班！
 
@@ -56,6 +63,7 @@
 | 版本 | 本次复验 | 仍需验证 |
 | --- | --- | --- |
 | 主线 | Rust 测试、4 项内嵌 WASM 测试、浏览器创作与二创、模拟触屏和多种窗口宽度、源码包解压重建 | 实体手机上的触控、性能和离线文件打开体验 |
+| 烤肠塔防分支 | Rust 回放和离线浏览器打通三关 21 波，模拟触屏与旋转、暂停、重开和星级保存 | 实体手机的触控手感与音效 |
 | 办公室射击分支 | 三角色五层引擎回放，离线浏览器通关、重开、暂停、模拟多点触控与旋转 | 实体手机的触控手感和音效 |
 | 机组合作分支 | Rust 回放、单人三星、四人分岗通关、模拟触控、断电失败重开、换岗和分屏布局 | 实体手机、手柄和不同键盘同时按键的表现 |
 | 剁鱼挑战分支 | 四种躲刀动作、同帧多刀、临界时刻、种子回放、离线单文件、模拟触屏与旋转、暂停重开和跨浏览器上下文二创 | 实体设备的触控延迟和音效 |
@@ -95,6 +103,7 @@ node work/build.cjs
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
 | `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关像素画、按键和多点触控、音效与全屏布局 |
 | `work/src/fish-*.js`、`fish.css`、`fish.html` | 绘制砧板、鱼和菜刀，处理交互、音效和独立游玩页布局 |
+| `crates/weft-engine/src/sausage.rs`、`work/sausage/` | 烤肠塔防、路线与波次、炮塔战斗、角色绘制与离线游玩页 |
 | `crates/weft-engine/src/overtime.rs`、`work/overtime/` | 办公室射击、敌人寻路、强化选择、角色绘制与离线游玩页 |
 | `crates/weft-engine/src/flight.rs`、`work/flight/` | 飞行与餐车模拟、分屏输入、Three.js 原创模型和离线游玩页 |
 | `work/art`、`work/src/*.cjs` | 场景素材与早期产品规划源稿 |
@@ -119,7 +128,7 @@ pnpm run test:browser
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局、剁鱼挑战、横版闯关、办公室射击和机组合作。构建后可单独运行 `node --test work/overtime/browser.test.cjs`、`node --test work/flight/browser.test.cjs`、`node --test work/fish.test.cjs` 或 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台、剁鱼、办公室射击和机组合作四个 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试覆盖离线创作和发布、移动端交互、规则回归、窗口布局、剁鱼挑战、横版闯关、烤肠塔防、办公室射击和机组合作。构建后可单独运行 `node --test work/sausage/browser.test.cjs`、`node --test work/overtime/browser.test.cjs`、`node --test work/flight/browser.test.cjs`、`node --test work/fish.test.cjs` 或 `node --test work/platform.test.cjs`。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的创作台、剁鱼、办公室射击、烤肠塔防和机组合作五个 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 

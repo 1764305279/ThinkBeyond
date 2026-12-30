@@ -40,6 +40,7 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
+  addFiles('work/sausage', /^[\w.-]+\.(js|cjs|html)$/)
   addFiles('work/overtime', /^[\w.-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/flight', /^[\w.-]+\.(js|cjs|css|html|md)$/)
   const {lib,license} = require('./flight/build.cjs').threeFiles()
@@ -75,7 +76,7 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Flight.html', 'ThinkBeyond-Overtime.html']) {
+    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Flight.html', 'ThinkBeyond-Overtime.html', 'ThinkBeyond-Sausage.html']) {
       const rebuilt = fs.readFileSync(path.join(temp, 'outputs', html))
       if (!read('outputs/' + html).equals(rebuilt)) throw new Error(html + ' rebuild mismatch')
     }
