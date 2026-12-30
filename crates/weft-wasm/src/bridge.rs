@@ -16,6 +16,7 @@ use weft_engine::turtle::{Action as TurtleAction, Race};
 use weft_engine::village::{Action, Save, Village};
 use weft_engine::{
     capy::{Capy, aim},
+    chick::{Chick, Pilot},
     cloudstride::Cloudstride,
     flight::{Control, Flight},
     legday::{Buttons, Run},
@@ -185,6 +186,21 @@ enum Request {
     RunSnapshot {
         id: u32,
     },
+    NewChick {
+        hull: u8,
+        seed: u32,
+    },
+    ChickStep {
+        id: u32,
+        dt: f64,
+        input: Pilot,
+    },
+    ChickSnapshot {
+        id: u32,
+    },
+    ChickRevive {
+        id: u32,
+    },
     NewFlight {
         players: u8,
         seed: u32,
@@ -311,6 +327,7 @@ pub struct Bridge {
     kitchens: BTreeMap<u32, Kitchen>,
     dives: BTreeMap<u32, Dive>,
     runs: BTreeMap<u32, Run>,
+    chicks: BTreeMap<u32, Chick>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
@@ -661,6 +678,25 @@ impl Bridge {
                 encode(game)
             }
             Request::RunSnapshot { id } => encode(self.runs.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewChick { hull, seed } => {
+                let game = Chick::new(hull, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.chicks.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::ChickStep { id, dt, input } => {
+                let game = self.chicks.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::ChickSnapshot { id } => encode(self.chicks.get(&id).ok_or(GAME_MISSING)?),
+            Request::ChickRevive { id } => {
+                let game = self.chicks.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.revive() {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
+            }
             Request::NewFlight { players, seed } => {
                 let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -727,6 +763,7 @@ impl Bridge {
                 self.defenses.remove(&id);
                 self.starfall.remove(&id);
                 self.runs.remove(&id);
+                self.chicks.remove(&id);
                 self.flights.remove(&id);
                 self.overtime.remove(&id);
                 self.capy.remove(&id);

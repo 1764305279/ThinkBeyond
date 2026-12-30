@@ -18,4 +18,5 @@ module.exports = [
   game('turtle', '龟速？我装的！', '沙滩竞速', 'buildTurtle'),
   game('dive', '摸鱼还要打卡？', '潜水经营', 'buildDive'),
   game('legday', '鸡腿长脚了！', '街头跑酷', 'buildRun'),
+  game('chick', '菜鸡起飞！', '街机射击', 'buildChick'),
 ]

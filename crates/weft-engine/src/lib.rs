@@ -19,6 +19,7 @@ pub mod capy;
 mod capy_physics;
 pub mod cloudstride;
 pub mod fish;
+pub mod chick;
 pub mod flight;
 pub mod legday;
 mod levels;
