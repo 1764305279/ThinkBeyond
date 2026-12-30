@@ -39,6 +39,10 @@ async function buildArchive() {
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  addFiles('work/village', /^[\w-]+\.(js|cjs|css|html)$/)
+  const {lib,license} = require('./village/build.cjs').threeFiles()
+  zip.file('work/village/vendor/three.cjs',fs.readFileSync(lib))
+  zip.file('work/village/vendor/LICENSE',fs.readFileSync(license))
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
@@ -70,8 +74,10 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
-    if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const name of ['ThinkBeyond.html','ThinkBeyond-Goose.html']) {
+      const rebuilt = fs.readFileSync(path.join(temp, 'outputs', name))
+      if (!read('outputs/'+name).equals(rebuilt)) throw new Error(name+' rebuild mismatch')
+    }
     console.log('Verified archive checksums and byte-identical rebuilt HTML', data.length, 'bytes')
   } finally {
     fs.rmSync(temp, {recursive: true, force: true})

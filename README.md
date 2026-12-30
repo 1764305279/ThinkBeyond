@@ -4,6 +4,12 @@
 
 用中文描述一局游戏，在电脑上改规则、试玩，再把一个 HTML 文件发给朋友。朋友可以在手机浏览器里玩，也可以在你允许时从这个版本继续创作。基础玩法离线可用，无需账号或模型服务。
 
+## 村口争霸：鹅又来啦！
+
+双击构建好的 `outputs/ThinkBeyond-Goose.html`，用支持 WebGL 2 的浏览器玩。点金币和米饭收菜，用米饭招募队员，点「出征」选「摸鱼新村」。首次可以先点「全军出击」，再点「爆辣狂暴」。
+
+这是思无界的独立离线 3D 游戏。六关出征和六关守村均为单机对战。Three.js 负责原创角色、村落和动画，Rust 通过 WASM 处理经济和战斗。游戏进度保存在本机浏览器，与创作台的草稿、发布和二创分开。[兵种、操作和存档说明](work/README.md#村口争霸)
+
 ## 项目进度
 
 截至 2026 年 12 月 30 日，主线已能完成从创作到二创的离线流程。要体验场景编辑、桌面工程或服务端，请选择下表对应的分支。
@@ -71,6 +77,7 @@ cargo fmt --all --check
 cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo clippy -p weft-wasm --locked --target wasm32-unknown-unknown -- -D warnings
 cargo test --workspace --locked
+pnpm install --frozen-lockfile
 node work/build.cjs
 node --test work/wasm.test.cjs
 ```
@@ -84,7 +91,7 @@ pnpm run test:browser
 pnpm run package
 ```
 
-`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归与窗口布局。打包从临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 包括 Rust 测试、构建和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局和村口争霸的触屏、建村及战斗。可用 `node --test work/village/browser.test.cjs` 单测游戏。打包从临时目录解压源码，校验 CRC，并用相同工具链和随包附带的 Three.js 重建逐字节相同的两个 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 
