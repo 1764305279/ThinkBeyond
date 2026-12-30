@@ -85,3 +85,5 @@ pnpm run package
 ## 协作与范围
 
 参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。本地原型支持飞行收集、极限躲避、点选寻宝。服务版支持账号、上游模型与权限校验。多人服务和服务端作品发布尚未接入。导出文件内嵌公开快照，离线二创选项只用于演示交互。
+
+源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 技术验证计划](docs/3D-VALIDATION.md)。评估记录对应文中注明的历史版本，3D 仍在规划阶段。
