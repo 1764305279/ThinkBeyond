@@ -2,7 +2,8 @@
 
 const {Problem, check, integer, string} = require('./common.cjs')
 const {digest, requestId, today} = require('./store.cjs')
-const {currentPrice, estimate} = require('./pricing.cjs')
+const {currentPrice} = require('./pricing.cjs')
+const {reserveBudget,settle} = require('./budget.cjs')
 
 const changed = (cfg, base) => Object.keys(base).some(key =>
   (cfg.mode !== 'avoid' || !['item','target'].includes(key)) && cfg[key] !== base[key])
@@ -75,7 +76,7 @@ function jobService(store, channels, engine, generate) {
     check(user?.enabled, '账号已停用。', 403)
     check(!probe || user.role === 'admin', '无管理权限。', 403)
     check(probe || settings.online, '云端生成已暂停，可切换本地规则。', 503, 'paused')
-    check(row && (row.enabled || probe) && channels[row.channel]?.ready && (probe || store.channelState(row.channel).ready), '此模型暂不可用，请重新选择。', 409, 'unavailable')
+    check(row && (row.enabled || probe) && channels[row.channel]?.ready && store.channelState(row.channel).ready, '此模型暂不可用，请重新选择。', 409, 'unavailable')
     check(row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
     const price = probe ? 0 : row.price
     check(user.balance - user.held >= price, '可用积分不足，请联系管理员或切换本地规则。', 409, 'balance')
@@ -84,16 +85,18 @@ function jobService(store, channels, engine, generate) {
     check(!count("owner=? AND status='pending'", owner), '上一次生成尚未完成。', 409, 'busy')
     check(count("status='pending'") < 12, '生成任务繁忙，请稍后重试。', 429, 'busy')
     check(count('owner=? AND created>=?', owner, now - 60000) < 10, '请求频繁，请稍候再试。', 429, 'limited')
-    check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today()) < settings.daily,
+    check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today(now)) < settings.daily,
       '已达今日调用上限，明天可继续使用。', 429, 'daily')
+    if (input.kind === 'create') input.base = engine.defaults()
+    const purchase = currentPrice(store,row)
+    const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,now)
     const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision)
       VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)`, owner, request, fingerprint, input.kind, row.id, row.name,
       row.channel, row.upstream, price, now, row.revision).lastInsertRowid
-    const purchase = currentPrice(store,row)
-    run("INSERT INTO calls(job,attempt,started,status,purchase,currency) VALUES(?,1,?,'pending',?,?)",
-      id,now,purchase?.id ?? null,purchase?.terms.currency ?? null)
+    run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision)
+      VALUES(?,1,?,'pending',?,?,?,?)`,id,now,purchase?.id ?? null,purchase?.terms.currency ?? null,cap,revision)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
-    return {id, row, price, now, purchase, fields:decision?.fields, requiredMode:decision?.required_mode}
+    return {id, row, price, now, purchase, cap, fields:decision?.fields, requiredMode:decision?.required_mode}
   }
 
   async function execute(owner, body, probe = false) {
@@ -104,20 +107,19 @@ function jobService(store, channels, engine, generate) {
     check(['','tap','collect','avoid'].includes(input.forced), '玩法有误。')
     check(input.base == null || (['tap','collect','avoid'].includes(input.base.mode) && validate(engine, input.base)),
       '请先修正当前草稿。')
-    const {id, replay, row, price, now, purchase, decision, fields, requiredMode} = transaction(() => reserve(owner, body, probe, input))
+    const {id, replay, row, price, now, purchase, cap, decision, fields, requiredMode} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
     if (decision) return decision
-    // A submitted baseline is only meaningful for editing and remixing.
-    if (input.kind === 'create') input.base = engine.defaults()
     const usage = {input: null, output: null}
     function finishCall(status, reason = null) {
+      const {cost,posted,anomaly}=settle(purchase?.terms,usage,status,cap)
       run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
-        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?
         WHERE job=? AND attempt=1 AND status='pending'`,
         status, reason, Date.now() - now, usage.input, usage.output,
         usage.connected ?? null, usage.structured ?? null, usage.validated ?? null,
         usage.read ?? null,usage.write ?? null,usage.responseModel ?? null,usage.responseId ?? null,
-        Number(!!usage.invalid),estimate(purchase?.terms,usage,status),id)
+        Number(!!usage.invalid),cost,posted,anomaly,id)
     }
     try {
       const cfg = await generate(row, input, usage)

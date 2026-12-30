@@ -47,6 +47,7 @@ for (const [name,reply,status=502,code='format'] of cases) {
     const store = openStore(':memory:',channels)
     t.after(()=>store.db.close())
     const owner = store.insertUser('虚构创作者','fixture','user',20)
+    require('./fixtures.cjs').fund(store,store.insertUser('模拟运营','test','admin',0))
     const model = store.catalog().find(m=>m.ready)
     const reservations = []
     const generate = makeAdapter(channels,engine,async()=>{

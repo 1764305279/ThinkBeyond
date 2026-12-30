@@ -30,6 +30,8 @@ async function start(t, options={}) {
       if(res.headers.has('set-cookie'))session=res.headers.get('set-cookie').split(';')[0]
       const data=await res.json()
       assert.equal(res.status,expected,path+' returned '+res.status+' ('+(data.code||'ok')+')')
+      if (res.ok && (path==='setup'||path==='admin/models' && body))
+        require('./fixtures.cjs').fund(store,store.one("SELECT id FROM accounts WHERE role='admin'").id,!options.manualPrices)
       return data
     }
   }
@@ -224,7 +226,7 @@ test('locked wholesale versions, cache accounting and independent retail confirm
   let release, started, hold=true, bad=false
   const waiting=new Promise(r=>{started=r}), pending=new Promise(r=>{release=r})
   let usage={prompt_tokens:4000,completion_tokens:600,prompt_tokens_details:{cached_tokens:0}}
-  const {client,store}=await start(t,{send:async()=>{
+  const {client,store}=await start(t,{manualPrices:true,send:async()=>{
     if(hold){started();await pending}
     return Response.json({id:'sample-request',model:'sample-response',usage,
       choices:[{finish_reason:'stop',message:{content:JSON.stringify(bad?{...target,time:0}:target)}}]})
@@ -234,7 +236,7 @@ test('locked wholesale versions, cache accounting and independent retail confirm
   const {user,models:[m]}=await u('register',creator)
   await a('admin/adjust',{owner:user.id,delta:30,request:randomUUID(),note:'模拟额度'})
   const price={model:m.id,revision:m.revision,previous:null,billing:'example',currency:'CNY',unit:'million',
-    input:'10',output:'40',read:'2',note:'模拟计价'}
+    input:'10',output:'40',read:'2',inputLimit:8192,note:'模拟计价'}
   await u('admin/purchase',price,403)
   for (const input of ['-1','0.1234567','1e8',null]) await a('admin/purchase',{...price,input},400)
   const preview=await a('admin/preview-price',price)
@@ -270,6 +272,11 @@ test('locked wholesale versions, cache accounting and independent retail confirm
     usage=invalid
     await u('generate',task(user.id,m))
     assert.equal(last().cost_pico,null)
+    if (last().anomaly) {
+      const entry={call:last().id,amount:'0.04',note:'模拟账单'}
+      await u('admin/reconcile',entry,403)
+      await a('admin/reconcile',entry)
+    }
   }
   const call={...price,unit:'call',event:'response',perCall:'0.000001',currency:'USD',previous:v2.id}
   await a('admin/purchase',call)
@@ -384,6 +391,8 @@ test('independent compatible channels, probe diagnostics, isolation and in-fligh
   assert.equal((await first).price,2)
   await u('generate',task(user.id,east),409)
   await u('generate',task(user.id,west))
+  await a('admin/probe',{model:east.id,revision:east.revision,request:randomUUID()},409)
+  await toggle('east')
   await a('admin/probe',{model:east.id,revision:east.revision,request:randomUUID()})
   const {last}=await chan('east')
   assert.deepEqual([last.connected,last.structured,last.validated,last.metered],[1,1,1,1])
@@ -512,4 +521,35 @@ test('an explicitly requested game mode cannot be replaced by another valid mode
   const a=client(),{user,models:[m]}=await a('setup',admin)
   await a('admin/adjust',{owner:user.id,delta:20,note:'虚构额度',request:randomUUID()})
   assert.equal((await a('generate',task(user.id,m),422)).code,'rules')
+})
+
+test('administrators can inspect alerts and reconcile a timed out probe without a retry',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{timeout:25,send:async(_,o)=>{
+    calls++
+    await new Promise((resolve,reject)=>o.signal.addEventListener('abort',()=>reject(o.signal.reason)))
+  }})
+  const a=client(),u=client(),{models:[m]}=await a('setup',admin)
+  await u('register',creator)
+  const body={currency:'CNY',revision:1,single:'1',account:'1',day:'1',month:'1',
+    channels:{deepseek:'1'},note:'模拟日预算'}
+  await u('admin/budgets',null,403)
+  await u('admin/budgets',body,403)
+  await a('admin/budgets',body)
+  const probe={model:m.id,revision:m.revision,request:randomUUID()}
+  await a('admin/probe',probe,504)
+  assert.equal((await a('admin/probe',probe)).reason,'timeout')
+  await a('admin/probe',{...probe,request:randomUUID()},429)
+  const day=async()=>(await a('admin/budgets')).policies.find(p=>p.currency==='CNY').scopes.find(s=>s.scope==='day')
+  assert.deepEqual([(await day()).review,(await day()).state],['1','paused'])
+  const row=(await a('admin/costs')).rows[0]
+  assert.deepEqual([row.reserved,row.posted,row.budget_revision],['1',null,2])
+  assert.equal((await a('admin/costs?type=review')).total,1)
+  const bill={call:row.call,amount:'0.8',note:'模拟账单'}
+  await a('admin/reconcile',bill)
+  await a('admin/reconcile',bill)
+  assert.deepEqual([(await day()).review,(await day()).state],['0','warning'])
+  assert.equal((await a('admin/costs?type=review')).total,0)
+  assert.equal(calls,1)
+  assert.equal(store.one("SELECT count(*) n FROM audit WHERE action='核销采购调用'").n,1)
 })

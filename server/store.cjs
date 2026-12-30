@@ -12,7 +12,7 @@ const digest = value => createHash('sha256').update(value).digest('hex')
 const nonce = () => randomBytes(32).toString('hex')
 const ttl = 12 * 3600
 const day = 86400000
-const today = () => Math.floor((Date.now() + 8 * 3600000) / day) * day - 8 * 3600000
+const today = (now=Date.now()) => Math.floor((now + 8 * 3600000) / day) * day - 8 * 3600000
 const requestId = id => {
   check(typeof id === 'string' && /^[a-zA-Z0-9_-]{16,80}$/.test(id), '缺少有效的请求编号。')
   return id

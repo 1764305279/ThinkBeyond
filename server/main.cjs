@@ -10,6 +10,7 @@ const {jobService} = require('./jobs.cjs')
 const {overview, list, costs, costCsv} = require('./reports.cjs')
 const {Readable} = require('node:stream')
 const {pipeline} = require('node:stream/promises')
+const {configure,budgets,reconcile} = require('./budget.cjs')
 const {pricing,currentPrice} = require('./pricing.cjs')
 
 const root = join(__dirname, '..')
@@ -145,6 +146,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         await pipeline(Readable.from(lines),res)
         return
       }
+      if (page === 'budgets') return {policies:budgets(store),channels:Object.keys(channels)}
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
@@ -160,6 +162,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     return store.transaction(() => {
       switch (page) {
+        case 'budgets': return configure(store,body,actor,channels)
+        case 'reconcile': return reconcile(store,body,actor)
         case 'preview-price': return pricing(store,body)
         case 'purchase': return pricing(store,body,actor)
         case 'preview-import': return store.importModels(body)

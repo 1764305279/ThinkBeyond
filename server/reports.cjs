@@ -94,6 +94,7 @@ function costQuery(params) {
   if (params.get('type')==='probe') where.push("j.kind='probe'")
   if (params.get('type')==='creator') where.push("j.kind<>'probe'")
   if (params.get('type')==='unknown') where.push('c.cost_pico IS NULL')
+  if (params.get('type')==='review') where.push("c.posted_pico IS NULL AND c.reserved_pico IS NOT NULL AND c.status<>'pending'")
   const source = ` FROM jobs j JOIN accounts u ON u.id=j.owner
     LEFT JOIN calls c ON c.job=j.id LEFT JOIN purchase_prices p ON p.id=c.purchase
     LEFT JOIN ledger l ON l.job=j.id` + (where.length ? ' WHERE '+where.join(' AND ') : '')
@@ -103,6 +104,7 @@ function costQuery(params) {
     CASE WHEN c.id IS NULL THEN j.output ELSE c.output END output,c.cache_read,c.cache_write,
     coalesce(c.started,j.created) created,coalesce(c.duration,j.duration) duration,
     coalesce(c.status,j.status) status,c.reason,j.reason job_reason,
+    c.id call,c.reserved_pico,c.posted_pico,c.reviewed,c.anomaly,c.budget_revision,
     c.currency,c.cost_pico,c.usage_invalid,json_extract(p.terms,'$.billing') billing,p.terms`
   return {source,args,sql:fields+source+' ORDER BY j.id DESC,c.attempt DESC'}
 }
@@ -130,6 +132,8 @@ function costs(store,params) {
   const rows = store.all(query.sql+' LIMIT ? OFFSET ?',...query.args,size,(page-1)*size)
   for (const row of rows) {
     row.amount = amount(row.cost_pico)
+    row.reserved = amount(row.reserved_pico)
+    row.posted = amount(row.posted_pico)
     row.terms = JSON.parse(row.terms)
   }
   const channels = store.all('SELECT DISTINCT channel FROM jobs ORDER BY channel').map(r=>r.channel)
@@ -142,12 +146,13 @@ function* costCsv(store,params) {
     const s = String(value ?? '')
     return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'
   }
-  yield '\uFEFF任务号,调用序号,北京时间,账号,渠道,模型编号,模型,请求模型,响应模型,上游响应编号,合同模型,类型,结果,原因,耗时毫秒,输入,输出,缓存读,缓存写,采购版本,币种,估算成本,积分报价版本,任务单价,任务流水号,任务扣分\r\n'
+  yield '\uFEFF任务号,调用序号,北京时间,账号,渠道,模型编号,模型,请求模型,响应模型,上游响应编号,合同模型,类型,结果,原因,耗时毫秒,输入,输出,缓存读,缓存写,采购版本,币种,估算成本,积分报价版本,任务单价,任务流水号,任务扣分,调用编号,预算版本,预留上限,预算入账,已核销\r\n'
   for (const r of store.db.prepare(sql).iterate(...args)) {
     yield [r.job,r.attempt,new Date(r.created+28800000).toISOString().slice(0,19).replace('T',' '),
       r.username,r.channel,r.model,r.name,r.upstream,r.response_model,r.response_id,r.billing,
       r.kind,r.status,r.reason??r.job_reason,r.duration,r.input,r.output,r.cache_read,r.cache_write,r.purchase,
-      r.currency,amount(r.cost_pico) ?? '待核对',r.quote_revision,r.price,r.ledger,-(r.delta ?? 0)]
+      r.currency,amount(r.cost_pico) ?? '待核对',r.quote_revision,r.price,r.ledger,-(r.delta ?? 0),
+      r.call,r.budget_revision,amount(r.reserved_pico),amount(r.posted_pico),r.reviewed==null?'否':'是']
       .map(quote).join(',')+'\r\n'
   }
 }

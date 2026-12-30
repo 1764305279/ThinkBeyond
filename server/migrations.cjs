@@ -49,7 +49,19 @@ const changes = [
    ALTER TABLE calls ADD COLUMN cache_write INTEGER;
    ALTER TABLE calls ADD COLUMN response_model TEXT;
    ALTER TABLE calls ADD COLUMN response_id TEXT;
-   ALTER TABLE calls ADD COLUMN usage_invalid INTEGER;`
+   ALTER TABLE calls ADD COLUMN usage_invalid INTEGER;`,
+  `CREATE TABLE budgets (
+     currency TEXT PRIMARY KEY, revision INTEGER NOT NULL, limits_json TEXT NOT NULL
+   ) STRICT;
+   ALTER TABLE calls ADD COLUMN budget_revision INTEGER;
+   ALTER TABLE calls ADD COLUMN reserved_pico TEXT;
+   ALTER TABLE calls ADD COLUMN posted_pico TEXT;
+   ALTER TABLE calls ADD COLUMN anomaly INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE calls ADD COLUMN reviewed INTEGER;
+   ALTER TABLE calls ADD COLUMN pause_revision INTEGER;
+   CREATE INDEX calls_period ON calls(currency,started);
+   CREATE INDEX calls_anomaly ON calls(anomaly) WHERE anomaly=1;
+   UPDATE calls SET posted_pico=cost_pico WHERE cost_pico IS NOT NULL;`
 ]
 
 function version(db) {

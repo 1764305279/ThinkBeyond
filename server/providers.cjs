@@ -110,8 +110,20 @@ function recordUsage(usage, data) {
     inconsistent(details?.cache_write_tokens,usage.write) ||
     inconsistent(u.prompt_cache_miss_tokens,usage.input-usage.read) ||
     (usage.read ?? 0)+(usage.write ?? 0)>usage.input
+  usage.inconsistent = usage.invalid && (usage.input != null && usage.output != null ||
+    (u.prompt_tokens != null && usage.input == null) || (u.completion_tokens != null && usage.output == null))
   const reasoning = u.completion_tokens_details?.reasoning_tokens
-  if (reasoning !== undefined && (tokens(reasoning) == null || reasoning>usage.output)) usage.invalid = true
+  if (reasoning !== undefined && (tokens(reasoning) == null || reasoning>usage.output)) usage.inconsistent = usage.invalid = true
+}
+
+const maxOutput = 1024
+function requestBody(model, input, channel) {
+  return JSON.stringify({
+    model: model.upstream,
+    messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
+    response_format: {type: 'json_object'}, stream: false,
+    ...((channel.protocol || model.channel) === 'openai' ? {max_completion_tokens: maxOutput, store: false} : {max_tokens: maxOutput})
+  })
 }
 
 function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
@@ -132,12 +144,7 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       const response = await send(channel.url, {
         method: 'POST', redirect: 'error', signal,
         headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + channel.key},
-        body: JSON.stringify({
-          model: model.upstream,
-          messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
-          response_format: {type: 'json_object'}, stream: false,
-          ...((channel.protocol || model.channel) === 'openai' ? {max_completion_tokens: 1024, store: false} : {max_tokens: 1024})
-        })
+        body: requestBody(model,input,channel)
       })
       usage.connected = 1
       usage.structured = 0
@@ -168,4 +175,4 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
   }
 }
 
-module.exports = {routes, makeAdapter, modelId, directory}
+module.exports = {routes, makeAdapter, modelId, directory, requestBody, maxOutput}
