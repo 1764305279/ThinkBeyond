@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
+use weft_engine::{
+    Game,
+    flight::{Control, Flight},
+};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -29,6 +32,18 @@ enum Request {
     NewGame {
         cfg: GameSpec,
         seed: u32,
+    },
+    NewFlight {
+        players: u8,
+        seed: u32,
+    },
+    FlightStep {
+        id: u32,
+        dt: f64,
+        controls: Vec<Control>,
+    },
+    FlightSnapshot {
+        id: u32,
     },
     Snapshot {
         id: u32,
@@ -61,6 +76,7 @@ enum Request {
 #[derive(Default)]
 pub struct Bridge {
     games: BTreeMap<u32, Game>,
+    flights: BTreeMap<u32, Flight>,
     serial: u32,
 }
 
@@ -105,6 +121,20 @@ impl Bridge {
                 self.games.insert(self.serial, Game::new(cfg, seed));
                 encode(json!({ "id": self.serial }))
             }
+            Request::NewFlight { players, seed } => {
+                let flight = Flight::new(players, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.flights.insert(self.serial, flight);
+                encode(json!({ "id": self.serial }))
+            }
+            Request::FlightStep { id, dt, controls } => {
+                let flight = self.flights.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !flight.step(dt, &controls) {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(flight)
+            }
+            Request::FlightSnapshot { id } => encode(self.flights.get(&id).ok_or(GAME_MISSING)?),
             Request::Snapshot { id } => encode(self.game(id)?.snapshot()),
             Request::Step {
                 id,
@@ -139,6 +169,7 @@ impl Bridge {
             }
             Request::Free { id } => {
                 self.games.remove(&id);
+                self.flights.remove(&id);
                 encode(())
             }
         }

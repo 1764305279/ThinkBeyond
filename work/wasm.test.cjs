@@ -158,3 +158,22 @@ test('a one-stage template can win, time out and restart without changing its dr
     replay.free()
   }
 })
+
+test('flight frames are atomic, correctly typed and isolated from classic game handles', () => {
+  assert.throws(() => weft.newFlight(5, 1))
+  const flight = weft.newFlight(4, 10)
+  const other = weft.newGame(weft.defaults(), 5)
+  const start = flight.snapshot()
+  assert.deepEqual(start.roles, ['pilot', 'cart', 'service', 'repair'])
+  assert.throws(() => flight.step(.02, [{}]))
+  assert.throws(() => flight.step(.02, [{act: true}, {}, {y: 3}, {}]))
+  assert.deepEqual(flight.snapshot(), start)
+  const frame = flight.step(.03, [{act: true}, {act: true}, {}, {}])
+  assert.equal(frame.phase, 'takeoff')
+  assert.equal(frame.cart.brake, false)
+  flight.free()
+  flight.free()
+  assert.throws(() => flight.snapshot())
+  assert.equal(other.snapshot().time, 0)
+  other.free()
+})

@@ -2,6 +2,7 @@
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
 pub mod fish;
+pub mod flight;
 mod levels;
 pub mod platform;
 
