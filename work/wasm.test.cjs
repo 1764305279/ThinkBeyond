@@ -64,22 +64,23 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
   }
 })
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
-const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
+const {parseScene} = new Function('weft','copy',client+'\nreturn {parseScene}')(weft,structuredClone)
 
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{
   let replay
   for (const hz of [5,10,15,30,60,90,120,144]) {
     const g=weft.newGame({...weft.defaults(),mode:'avoid',lives:9},42)
-    const advance=simulationClock()
-    const step=dt=>g.step(dt,0,0,null)
     try {
-      for (let i=0;i<hz*5;i++) assert.equal(advance(1/hz,step),true)
+      for (let i=1;i<=hz*5;i++) assert.equal(g.frame(i*1000/hz).paused,false)
       const snapshot=g.snapshot()
       assert.ok(Math.abs(snapshot.time-5)<1e-8)
+      assert.equal(g.replay().steps.length,300)
       replay??=snapshot
       assert.deepEqual(snapshot,replay)
-      assert.equal(advance(2,step),false)
+      assert.equal(g.frame(7000).paused,true)
       assert.deepEqual(g.snapshot(),snapshot)
+      g.resume()
+      assert.equal(g.frame(100).tick,306)
     } finally {g.free()}
   }
 })
@@ -203,4 +204,62 @@ test('tap and collection victories, timeout, and repeated restart', () => {
   assert.equal(moving.snapshot().outcome, 'won')
   idle.free()
   moving.free()
+})
+
+test('ordered scene clicks at the deadline, replay evidence, pause and stale handles',()=>{
+  const {cfg}=parseScene('集齐三把钥匙开门，限时10秒',weft.defaults())
+  const click=(ms,seq,{x,y})=>({ms,seq,player:1,device:{kind:'pointer',phase:'down',x,y}})
+  const door=cfg.entities.at(-1)
+  for(const [ms,expected] of [[9995,'won'],[10000,'won'],[10000.1,'lost'],[10025,'lost']]){
+    const g=weft.newGame(cfg)
+    try{
+      for(let t=500;t<=9500;t+=500)g.frame(t)
+      g.frame(9900)
+      const batch=[door,...cfg.entities.slice(0,-1),door]
+      batch.forEach((obj,i)=>g.input(click(ms,i+1,obj)))
+      const result=g.frame(10100)
+      assert.equal(result.tick,600)
+      assert.equal(result.state.outcome,expected)
+      assert.equal(result.state.time,10)
+      assert.equal(result.hits.length,expected==='won'?4:0)
+      assert.deepEqual(g.frame(10700).hits,[])
+      assert.equal(g.verifyReplay(),null)
+      const {header,steps}=g.replay()
+      assert.equal(header.version,1)
+      assert.equal(header.hz,60)
+      assert.equal(header.seed,0)
+      assert.deepEqual(steps.at(-1).objects,expected==='won'?cfg.entities.map(e=>e.id):[])
+      assert.throws(()=>g.tap(door.x,door.y))
+    }finally{g.free()}
+    assert.throws(()=>g.replay())
+  }
+  const g=weft.newGame(cfg)
+  try{
+    const ev=click(8,1,cfg.entities[0])
+    assert.throws(()=>g.input({...ev,object:door.id}))
+    assert.throws(()=>g.input({...ev,device:{kind:'won'}}))
+    g.input(ev)
+    g.pause()
+    assert.equal(g.frame(30000).paused,true)
+    g.resume()
+    assert.equal(g.frame(50).state.count,0)
+    g.input(click(50,2,cfg.entities[0]))
+    assert.equal(g.frame(100).state.count,1)
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+test('timed controls drive both platform players independently in real WASM',()=>{
+  const cfg={...weft.defaults(),mode:'duo',target:1}
+  const g=weft.newGame(cfg,987)
+  try{
+    const initial=g.snapshot().stage.actors
+    for(const [player,code] of [[1,'KeyD'],[2,'ArrowUp']]){
+      g.input({ms:0,player,seq:player,device:{kind:'key',code,down:true}})
+    }
+    const {state:{stage:{actors}}}=g.frame(100)
+    assert.ok(actors[0].x>initial[0].x)
+    assert.ok(actors[1].y<initial[1].y)
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
 })

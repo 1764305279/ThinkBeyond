@@ -10,6 +10,7 @@ const url = pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
 async function hitFirstFirefly(page) {
   const box=await page.locator('#surface').boundingBox()
   await page.mouse.click(box.x+290*box.width/960,box.y+280*box.height/540)
+  await page.waitForFunction(()=>document.querySelector('#score').textContent.startsWith('1 '))
   assert.match(await page.innerText('#score'),/^1 /)
 }
 const shot = async (page,name)=>{
@@ -35,8 +36,17 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
   const author=await player(t)
   const browser=author.context().browser()
   const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
+  // Screen captures and slow automation must not trigger the 500 ms
+  // background policy. Exercise that policy separately in the timeout test.
+  const controlled=new WeakSet()
   const run=async p=>{
+    if(!controlled.has(p)){
+      await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+      await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+      controlled.add(p)
+    }
     await click(p,'run')
+    await p.clock.runFor(1000)
     await p.waitForSelector('#board[data-state=run]')
   }
   async function solve(p,cfg,touch=false){
@@ -44,8 +54,11 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
     const exit=cfg.entities.find(e=>e.id===goal.target)
     const targets=cfg.entities.filter(e=>e!==exit).slice(0,goal.value)
     const box=await p.locator('#surface').boundingBox()
-    const tap=({x,y})=>(touch?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse))(
-      box.x+x*box.width/960,box.y+y*box.height/540)
+    const tap=async({x,y})=>{
+      const press=touch?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse)
+      await press(box.x+x*box.width/960,box.y+y*box.height/540)
+      await p.clock.runFor(34)
+    }
     await tap(exit)
     assert.equal(await p.innerText('#score'),'0 / '+targets.length)
     for(const obj of targets){await tap(obj);await tap(obj)}
@@ -173,8 +186,10 @@ test('editing the room into a rescue game preserves IDs, playability and the ori
   await tap(exit)
   await tap(first)
   await tap(first)
+  await p.waitForFunction(()=>document.querySelector('#score').textContent==='1 / 2')
   assert.equal(await p.innerText('#score'),'1 / 2')
   await tap(second)
+  await p.waitForFunction(()=>document.querySelector('#score').textContent==='点击救援船')
   assert.equal(await p.innerText('#score'),'点击救援船')
   await tap(exit)
   assert.match(await p.innerText('.result'),/挑战成功/)
@@ -204,6 +219,7 @@ test('scene timeout, pause and restart restore the original objects and leave th
   const light=async()=>{
     const b=await p.locator('#surface').boundingBox()
     await p.mouse.click(b.x+238*b.width/960,b.y+310*b.height/540)
+    await p.clock.runFor(34)
     assert.equal(await p.innerText('#score'),'1 / 2')
   }
   await light()
@@ -281,6 +297,7 @@ test('scene controls and FPS stay clear of legal hit areas, including real corne
     const b=await p.locator('#surface').boundingBox()
     const [x,y]=corners[i]
     await p.touchscreen.tap(b.x+x*b.width/960,b.y+y*b.height/540)
+    await p.clock.runFor(34)
     if(i<3)assert.equal(await p.innerText('#score'),i<2?(i+1)+' / 3':'点击大门')
   }
   assert.match(await p.innerText('.result'),/挑战成功/)
@@ -341,6 +358,7 @@ test('device settings affect sound, pixels and draw rate without changing simula
   const r=await p.locator('canvas').boundingBox()
   assert.ok(Math.abs(r.width/r.height-16/9)<.001)
   await p.touchscreen.tap(r.x+r.width*290/960,r.y+r.height*280/540)
+  await p.clock.runFor(50)
   assert.equal(await p.innerText('#score'),'1 / 12')
   assert.equal(await p.evaluate(()=>window.effects),effects)
   await p.clock.runFor(2100)

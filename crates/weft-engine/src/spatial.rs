@@ -14,7 +14,8 @@ const SPAWN: [f32; 2] = [-4., 2.5];
 const CHECKPOINT: [f32; 2] = [-3., 0.];
 const WALL: [f32; 2] = [1.8, 0.2];
 const RADIUS: f32 = 0.23;
-const STEP: f64 = 1. / 60.;
+#[cfg(test)]
+use crate::fixed::STEP;
 const REACH: f32 = 1.45;
 
 fn point(e: &SpatialEntity) -> [f32; 2] {
@@ -124,8 +125,8 @@ pub struct SpatialGame {
     checkpoint: bool,
     falling: u32,
     tick: u32,
-    remainder: f64,
-    pending: bool,
+    legacy_clock: crate::fixed::Clock,
+    pending: u32,
     stage_cache: std::cell::RefCell<Frame>,
 }
 
@@ -140,8 +141,8 @@ impl SpatialGame {
             checkpoint: false,
             falling: 0,
             tick: 0,
-            remainder: 0.,
-            pending: false,
+            legacy_clock: crate::fixed::Clock::default(),
+            pending: 0,
             stage_cache: std::cell::RefCell::default(),
         })
     }
@@ -217,7 +218,7 @@ impl SpatialGame {
 
     /// Pause is a host scheduling boundary. Never carry a queued action through it.
     pub fn pause(&mut self) {
-        self.pending = false;
+        self.pending = 0;
     }
 
     pub fn advance(&mut self, dt: f64, input: Intent) -> Result<(), String> {
@@ -231,45 +232,51 @@ impl SpatialGame {
         if self.state.snapshot().outcome != Outcome::Running {
             return Ok(());
         }
-        self.pending |= input.interact;
-        self.remainder += dt * 60.;
-        while self.remainder >= 1. - 1e-9 && self.state.snapshot().outcome == Outcome::Running {
-            self.remainder -= 1.;
-            self.tick += 1;
-            if self.falling > 0 {
-                self.falling -= 1;
-                if self.falling == 0 {
-                    self.player = if self.checkpoint { CHECKPOINT } else { SPAWN };
-                    self.facing = [0., -1.];
-                }
-            } else {
-                let len = input.dx.hypot(input.dz);
-                if len > 0.001 {
-                    self.facing = [input.dx / len, input.dz / len];
-                    for (axis, amount) in [input.dx, input.dz].into_iter().enumerate() {
-                        let mut p = self.player;
-                        p[axis] += amount / len.max(1.) * 0.05;
-                        if !self.blocked(p) {
-                            self.player = p;
-                        }
-                    }
-                }
-                if distance(self.player, CHECKPOINT) < 0.52 {
-                    self.checkpoint = true;
-                }
-                if self.player[0].abs() > 6. || self.player[1].abs() > 4. {
-                    self.falling = 24;
-                }
-                if self.pending
-                    && let Some(i) = self.nearest()
-                {
-                    self.state.interact(&self.cfg.entities[i].id);
-                }
-            }
-            self.pending = false;
-            self.state.step(STEP);
+        // Compatibility path for callers supplying an intent at interval start.
+        let target = self.legacy_clock.delta(dt)?;
+        self.pending = self.pending.saturating_add(u32::from(input.interact));
+        while self.tick < target && self.state.snapshot().outcome == Outcome::Running {
+            let uses = std::mem::take(&mut self.pending);
+            self.fixed_step(input.dx, input.dz, uses, &mut Vec::new());
         }
         Ok(())
+    }
+
+    pub(crate) fn fixed_step(&mut self, dx: f32, dz: f32, uses: u32, ids: &mut Vec<String>) {
+        self.tick += 1;
+        if self.falling > 0 {
+            self.falling -= 1;
+            if self.falling == 0 {
+                self.player = if self.checkpoint { CHECKPOINT } else { SPAWN };
+                self.facing = [0., -1.];
+            }
+        } else {
+            let len = dx.hypot(dz);
+            if len > 0.001 {
+                self.facing = [dx / len, dz / len];
+                for (axis, amount) in [dx, dz].into_iter().enumerate() {
+                    let mut p = self.player;
+                    p[axis] += amount / len.max(1.) * 0.05;
+                    if !self.blocked(p) {
+                        self.player = p;
+                    }
+                }
+            }
+            if distance(self.player, CHECKPOINT) < 0.52 {
+                self.checkpoint = true;
+            }
+            if self.player[0].abs() > 6. || self.player[1].abs() > 4. {
+                self.falling = 24;
+            }
+            for _ in 0..uses {
+                let Some(i) = self.nearest() else { break };
+                let id = &self.cfg.entities[i].id;
+                if self.state.interact(id) {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        self.state.finish_tick();
     }
 
     pub fn draw(&self, frame: &mut Frame) -> Result<(), String> {

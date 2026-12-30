@@ -16,6 +16,17 @@ function createWeft(base64) {
     if (reply?.error) throw new Error(reply.error)
     return reply
   }
+  function timed(id) {
+    return {
+      snapshot: () => checked({op:'snapshot',id}),
+      input: event => checked({op:'input',id,event}),
+      frame: ms => checked({op:'frame',id,ms}),
+      pause: () => checked({op:'pause',id}),
+      resume: () => checked({op:'resume',id}),
+      replay: () => checked({op:'replay',id}),
+      verifyReplay: () => checked({op:'verifyReplay',id})
+    }
+  }
   function graphics(id) {
     return {
       load(key, data) {
@@ -45,8 +56,7 @@ function createWeft(base64) {
           if(!data)throw new Error('资源 '+name+' 缺失。')
           renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
         }
-        return {...renderer,snapshot:()=>checked({op:'snapshot',id}),
-          pause:()=>checked({op:'pause3d',id}),
+        return {...renderer,...timed(id),
           advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
       } catch(err) {
         renderer.free()
@@ -59,7 +69,7 @@ function createWeft(base64) {
     newGame(cfg, seed) {
       const {id} = checked(cfg?.mode==='scene' ? {op:'newScene',cfg} : {op: 'newGame', cfg, seed: seed >>> 0})
       return {
-        snapshot: () => checked({op: 'snapshot', id}),
+        ...timed(id),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
         free: () => checked({op: 'free', id})

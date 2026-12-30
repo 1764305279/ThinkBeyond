@@ -1,10 +1,12 @@
 //! Headless simulation in a 960 x 540 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
+mod fixed;
 mod levels;
 pub mod model;
 pub mod platform;
 pub mod render;
+pub mod run;
 pub mod scene;
 pub mod spatial;
 
@@ -192,7 +194,7 @@ impl Game {
         }
     }
 
-    /// Advances one browser frame. Delta is in seconds, direction components
+    /// Legacy bounded single step. Timed hosts use Run::frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
         if self.stage.is_some() {

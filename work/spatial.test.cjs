@@ -22,6 +22,17 @@ async function offline(b,t,file=url,mobile=false){
    let frame,now=performance.now()
    window.requestAnimationFrame=fn=>fn.name==='frame'?(frame=fn,0):raf(fn)
    performance.now=()=>now
+   // Input can occur between two draws, including on the deadline itself.
+   let origin=now
+   window.resetTime=()=>{origin=now}
+   window.at=(ms,draw=false)=>{
+     now=origin+ms
+     if(draw&&frame){
+       const cb=frame
+       frame=null
+       cb(now)
+     }
+   }
    window.ticks=count=>{
      while(count>0){
        const n=Math.min(count,6)
@@ -35,6 +46,67 @@ async function offline(b,t,file=url,mobile=false){
  })
  return p
 }
+
+test('timing: a single interaction inside a slow frame reaches the same key',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去')
+ await click(p,'create')
+ await click(p,'run')
+ await p.waitForSelector('#board[data-state=run]')
+ const scores=await p.evaluate(()=>{
+   const key=(type,code,repeat=false)=>document.querySelector('#surface').dispatchEvent(
+     new KeyboardEvent(type,{code:'Key'+code.toUpperCase(),key:code,repeat,bubbles:true}))
+   return [[10,1095],[30,1095],[60,1095],[120,1095],[10,1195]].map(([hz,ms],i)=>{
+     resetTime()
+     if(i)game.restart()
+     key('keydown','w')
+     for(let n=1;n<=hz*1.5;n++){
+       if((n-1)*1000/hz<ms&&n*1000/hz>=ms){
+         at(ms)
+         key('keydown','e')
+         key('keydown','e',true)
+         key('keyup','e')
+       }
+       at(n*1000/hz,true)
+     }
+     key('keyup','w')
+     return document.querySelector('#score').textContent
+   })
+ })
+ assert.deepEqual(scores,Array(5).fill('1 / 3'))
+})
+
+test('timing: 2D exit depends on click time including the deadline, never the last draw',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','集齐三把钥匙开门，限时 10 秒')
+ await click(p,'create')
+ await click(p,'run')
+ await p.waitForSelector('#board[data-state=run]')
+ const results=await p.evaluate(()=>{
+   const cfg=newest(project()),surface=document.querySelector('#surface')
+   const clickAt=({x,y})=>{
+     const r=surface.getBoundingClientRect()
+     surface.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,
+       clientX:r.left+x*r.width/960,clientY:r.top+y*r.height/540}))
+   }
+   return [[9900,9995],[9900,10025],[10000,10055],[9900,10000],
+           [9900,10000-1000/60],[9900,10000+1000/60]].map(([last,ms],i)=>{
+     resetTime()
+     if(i)game.restart()
+     cfg.entities.slice(0,-1).forEach(clickAt)
+     for(let n=100;n<=last;n+=100)at(n,true)
+     at(ms)
+     clickAt(cfg.entities.at(-1))
+     at(10100,true)
+     return document.querySelector('.result h2')?.textContent
+   })
+ })
+ assert.deepEqual(results,['挑战成功！','时间到','时间到','挑战成功！','挑战成功！','时间到'])
+})
 
 async function play(p,{touch=false,rescue=false,skip=false,photo=''}={}){
  await click(p,'run')

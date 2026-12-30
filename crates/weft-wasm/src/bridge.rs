@@ -1,12 +1,13 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
 use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
-use weft_engine::scene::{self, SceneGame};
-use weft_engine::spatial::{self, Intent, SpatialGame};
+use weft_engine::run::{Project, Run, World};
+use weft_engine::scene;
+use weft_engine::spatial::{self, Intent};
 use weft_spec::Scene3dSpec;
+use weft_spec::input::TimedInput;
 use weft_spec::{GameSpec, Mode, SceneSpec};
 use weft_spec::{ModelRef, ModelView};
 
@@ -73,6 +74,26 @@ enum Request {
         cfg: GameSpec,
         seed: u32,
     },
+    Input {
+        id: u32,
+        event: TimedInput,
+    },
+    Frame {
+        id: u32,
+        ms: f64,
+    },
+    Pause {
+        id: u32,
+    },
+    Resume {
+        id: u32,
+    },
+    Replay {
+        id: u32,
+    },
+    VerifyReplay {
+        id: u32,
+    },
     Snapshot {
         id: u32,
     },
@@ -94,19 +115,15 @@ enum Request {
 }
 
 enum Session {
-    Spatial(Box<SpatialGame>),
+    Play(Box<Run>),
     View(ModelView, Option<Model>),
-    Classic(Box<Game>),
-    Scene(SceneGame),
 }
 
 impl Session {
-    fn snapshot(&self) -> Reply {
+    fn play(&mut self) -> Result<&mut Run, String> {
         match self {
-            Self::Spatial(game) => encode(game.snapshot()),
+            Self::Play(run) => Ok(run),
             Self::View(..) => Err("模型预览不支持游戏操作。".into()),
-            Self::Classic(game) => encode(game.snapshot()),
-            Self::Scene(game) => encode(game.snapshot()),
         }
     }
 }
@@ -163,6 +180,10 @@ impl Bridge {
         encode(json!({ "id": self.serial }))
     }
 
+    fn start(&mut self, project: Project, seed: u32) -> Reply {
+        self.insert(Session::Play(Box::new(Run::new(project, seed)?)))
+    }
+
     fn handle(&mut self, req: Request) -> Reply {
         match req {
             Request::Decode3d { text, old } => {
@@ -174,18 +195,16 @@ impl Bridge {
                 spatial::validate(&cfg)?;
                 encode(json!({"error":""}))
             }
-            Request::New3d { cfg } => {
-                self.insert(Session::Spatial(Box::new(SpatialGame::new(cfg)?)))
-            }
+            Request::New3d { cfg } => self.start(Project::Spatial(cfg), 0),
             Request::Advance3d { id, dt, input } => {
-                let Session::Spatial(game) = self.game(id)? else {
+                let World::Spatial(game) = self.game(id)?.play()?.legacy()? else {
                     return Err(INVALID_INPUT.into());
                 };
                 game.advance(dt, input)?;
                 encode(game.snapshot())
             }
             Request::Pause3d { id } => {
-                let Session::Spatial(game) = self.game(id)? else {
+                let World::Spatial(game) = self.game(id)?.play()?.legacy()? else {
                     return Err(INVALID_INPUT.into());
                 };
                 game.pause();
@@ -199,7 +218,7 @@ impl Bridge {
                 let bytes = std::mem::take(&mut self.binary);
                 let asset = Model::load(&key, &bytes)?;
                 match self.game(id)? {
-                    Session::Spatial(game) => game.install(&key, asset)?,
+                    Session::Play(run) => run.spatial()?.install(&key, asset)?,
                     Session::View(cfg, slot) if cfg.model == key => *slot = Some(asset),
                     _ => return Err(format!("资源 {} 与此场景不匹配。", key.id)),
                 }
@@ -215,7 +234,10 @@ impl Bridge {
                     return Err("视角无效。".into());
                 }
                 match self.games.get(&id).ok_or(GAME_MISSING)? {
-                    Session::Spatial(game) => {
+                    Session::Play(run) => {
+                        let World::Spatial(game) = run.world() else {
+                            return Err(INVALID_INPUT.into());
+                        };
                         self.frame.begin(width, height)?;
                         game.draw(&mut self.frame)?;
                     }
@@ -226,7 +248,6 @@ impl Bridge {
                     Session::View(cfg, None) => {
                         return Err(format!("资源 {} 尚未加载。", cfg.model.id));
                     }
-                    _ => return Err("此场景不支持三维绘制。".into()),
                 }
                 encode(())
             }
@@ -239,16 +260,31 @@ impl Bridge {
                 scene::validate(&cfg)?;
                 encode(json!({ "error": "" }))
             }
-            Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
+            Request::NewScene { cfg } => self.start(Project::Scene(cfg), 0),
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
             Request::NewGame { cfg, seed } => {
                 weft_rules::validate(&cfg)?;
-                self.insert(Session::Classic(Box::new(Game::new(cfg, seed))))
+                self.start(Project::Classic(cfg), seed)
             }
-            Request::Snapshot { id } => self.game(id)?.snapshot(),
+            Request::Input { id, event } => {
+                self.game(id)?.play()?.input(event)?;
+                encode(())
+            }
+            Request::Frame { id, ms } => encode(self.game(id)?.play()?.frame(ms)?),
+            Request::Pause { id } => {
+                self.game(id)?.play()?.pause();
+                encode(())
+            }
+            Request::Resume { id } => {
+                self.game(id)?.play()?.resume();
+                encode(())
+            }
+            Request::Replay { id } => encode(self.game(id)?.play()?.replay()?),
+            Request::VerifyReplay { id } => encode(self.game(id)?.play()?.verify()?),
+            Request::Snapshot { id } => encode(self.game(id)?.play()?.world().snapshot()),
             Request::Step {
                 id,
                 dt,
@@ -256,22 +292,22 @@ impl Bridge {
                 dy,
                 touch,
             } => {
-                let game = self.game(id)?;
+                let game = self.game(id)?.play()?.legacy()?;
                 match game {
-                    Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
-                    Session::Scene(g) => g.step(dt),
+                    World::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
+                    World::Scene(g) => g.step(dt),
                     _ => return Err(INVALID_INPUT.into()),
                 }
-                game.snapshot()
+                encode(game.snapshot())
             }
             Request::Tap { id, x, y } => {
-                let game = self.game(id)?;
+                let game = self.game(id)?.play()?.legacy()?;
                 match game {
-                    Session::Classic(g) => g.tap(x, y),
-                    Session::Scene(g) => g.tap(x, y),
+                    World::Classic(g) => g.tap(x, y),
+                    World::Scene(g) => g.tap(x, y),
                     _ => return Err(INVALID_INPUT.into()),
                 }
-                game.snapshot()
+                encode(game.snapshot())
             }
             Request::Free { id } => {
                 self.games.remove(&id);

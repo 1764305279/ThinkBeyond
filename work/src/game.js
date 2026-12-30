@@ -46,19 +46,6 @@ function board(c,studio=false){
  </div></div>`
 }
 let game=null
-// Keep elapsed time between frames. Draw once even if the simulation catches up in several ticks.
-function simulationClock(){
- let remainder=0
- return function advance(elapsed,step){
-  if(!Number.isFinite(elapsed)||elapsed>.5)return false
-  remainder+=Math.max(0,elapsed)*60
-  while(remainder>=1-1e-9){
-   remainder-=1
-   if(step(1/60)===false)break
-  }
-  return true
- }
-}
 function mountGame(c,title,ui,onStart,onInput){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
@@ -67,12 +54,11 @@ function mountGame(c,title,ui,onStart,onInput){
  const scene=isScene(c),arcade=arcadeInfo[c.mode],avoid=c.mode==='avoid'
  const tap=scene||['tap','memory','mole','snake'].includes(c.mode)
  const target=scene?sceneGoal(c).value:c.target
- let advance
+ let origin=0,seq=0,lastReplay=null
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rand=(a,b)=>a+Math.random()*(b-a)
- const keys=new Set(),pressed=new Set()
- let session=null,status='new',raf,prev,touch=null
- const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run'):null
+ let session=null,status='new',raf,touch=null
+ const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input):null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const pauseButton=board.querySelector('[data-a=pause]')
@@ -188,7 +174,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  let state=coverState
  function clearInput(){
-  keys.clear();pressed.clear();touch=null
+  touch=null
   spatial?.reset()
  }
  function release(){
@@ -257,16 +243,22 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function finish(){
   const {time:t,hp,count}=state,won=state.outcome==='won'
+  lastReplay=session.replay()
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
- const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
- function frame(now){
+ // Sample the same monotonic clock for events and frames. RAF's supplied
+ // timestamp can predate input already delivered during this browser turn.
+ function input(device,player=1){
   if(status!=='run')return
-  const elapsed=(now-prev)/1000
-  prev=now
+  try{session.input({ms:performance.now()-origin,seq:++seq,player,device})}
+  catch(err){pause();toast(err.message)}
+ }
+ function frame(){
+  if(status!=='run')return
+  const now=performance.now()
   const draw=!prefs.fps||now>=nextDraw-.5
   if(draw){
    if(prefs.fps){
@@ -279,19 +271,14 @@ function mountGame(c,title,ui,onStart,onInput){
     measureFrom=now;drawn=0
    }
   }
-  if(spatial){
-   if(!Number.isFinite(elapsed)||elapsed>.5)return pause()
-   const next=session.advance(Math.max(0,elapsed),spatial.input(keys))
-   if(next.count>state.count){onInput?.();sound.play('pickup')}
-   present(next,elapsed,false)
-  }else if(!advance(elapsed,dt=>{
-   const dx=held('ArrowRight','d')-held('ArrowLeft','a')
-   const dy=held('ArrowDown','s')-held('ArrowUp','w')
-   pressed.clear()
-   present(session.step(dt,dx,dy,touch),dt,false)
-   return status==='run'
-  }))return pause()
-  if(draw&&status==='run'){refresh();paint()}
+  const {state:next,hits,paused}=session.frame(now-origin)
+  if(paused)return pause()
+  if(next.count>state.count){
+   if(tap)onInput?.()
+   if(spatial)sound.play('pickup')
+  }
+  next.events=hits
+  present(next,Math.max(0,next.time-state.time),draw)
   if(status==='run')raf=requestAnimationFrame(frame)
  }
  function startSession(){
@@ -301,7 +288,7 @@ function mountGame(c,title,ui,onStart,onInput){
    particles=[];shake=0
    const problem=validate(c)
    if(problem){toast(problem);return}
-   advance=simulationClock()
+   seq=0;lastReplay=null
    try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(c,Math.floor(Math.random()*0x100000000))}
    catch(err){
     setStatus('new')
@@ -315,7 +302,8 @@ function mountGame(c,title,ui,onStart,onInput){
    onStart?.()
   }
   setStatus('run')
-  prev=measureFrom=nextDraw=performance.now()
+  session.resume()
+  origin=measureFrom=nextDraw=performance.now()
   drawn=0;fps.textContent='– FPS'
   curtain.className='curtain hidden'
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
@@ -329,7 +317,7 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function pause(){
   if(status!=='run')return
-  if(spatial)session.pause()
+  session.pause()
   setStatus('pause');cancelAnimationFrame(raf);clearInput()
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
@@ -343,28 +331,29 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  canvas.onpointerdown=e=>{
    if(status!=='run')return
-   if(spatial){spatial.act();return}
-   if(tap){
-    const {x,y}=point(e)
-    const next=session.tap(x,y)
-    if(next.count>state.count||c.mode==='snake'){
-     onInput?.()
-     if(scene)next.events=[{x,y,bad:false}]
-    }
-    present(next)
-   }
-   else{
-    canvas.setPointerCapture(e.pointerId);touch=point(e);onInput?.()
-    if(c.mode==='bricks')present(session.tap(touch.x,touch.y))
+   if(!tap){
+    canvas.setPointerCapture(e.pointerId)
+    touch=e.pointerId
+    onInput?.()
+   }else if(c.mode==='snake')onInput?.()
+   input({kind:'pointer',phase:'down',...point(e)})
+ }
+ canvas.onpointermove=e=>{
+   if(touch===e.pointerId)input({kind:'pointer',phase:'move',...point(e)})
+ }
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+   if(touch===e.pointerId){
+    touch=null
+    input({kind:'pointer',phase:'up',x:0,y:0})
    }
  }
- canvas.onpointermove=e=>{if(touch&&!tap)touch=point(e)}
- canvas.onpointerup=canvas.onpointercancel=()=>{touch=null}
+ const control=e=>['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)
+ const sendKey=(e,down)=>input({kind:'key',code:e.code,down},c.mode==='duo'&&e.code.startsWith('Arrow')?2:1)
  const down=e=>{
   if($('#dialog').open)return
   if(spatial&&status==='run'&&e.code==='KeyE'){
    e.preventDefault()
-   if(!e.repeat)spatial.act()
+   if(!e.repeat)sendKey(e,true)
    return
   }
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
@@ -374,13 +363,15 @@ function mountGame(c,title,ui,onStart,onInput){
    if(!e.repeat)status==='run'?pause():start()
    return
   }
-  if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
-   e.preventDefault();keys.add(e.key);touch=null
-   if(c.mode==='snake'||c.mode==='bricks')pressed.add(e.key)
-   if(c.mode==='snake'||(!tap&&(c.mode!=='bricks'||['a','d','ArrowLeft','ArrowRight'].includes(e.key))))onInput?.()
+  if(status==='run'&&control(e)){
+   e.preventDefault()
+   if(e.repeat)return
+   touch=null
+   sendKey(e,true)
+   if(c.mode==='snake'||(!tap&&(c.mode!=='bricks'||['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code))))onInput?.()
   }
  }
- const up=e=>keys.delete(e.key)
+ const up=e=>{if(control(e)||(spatial&&e.code==='KeyE'))sendKey(e,false)}
  const blur=()=>{
   startWhenReady=false
   if(status==='run')pause()
@@ -399,6 +390,7 @@ function mountGame(c,title,ui,onStart,onInput){
  setDesign(design)
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
+  replay:()=>session?.replay()??lastReplay,
   settings(){showPlayerSettings(design,sound,resize)},
   restart(){
    if(status==='destroyed'||status==='loading')return
@@ -410,7 +402,7 @@ function mountGame(c,title,ui,onStart,onInput){
    sound.close();observer.disconnect()
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
-   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)

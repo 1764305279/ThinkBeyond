@@ -18,35 +18,30 @@ function spatialPad(){
     '<button type="button" data-move="'+k+'" aria-label="向'+title+'移动">'+arrow+'</button>').join('')+
   '</div><button type="button" data-move="use">交互</button></div>'
 }
-function connectSpatial(board,canvas,active){
+function connectSpatial(board,canvas,active,input){
  const pad=board.querySelector('.spatialPad')
  const use=pad.querySelector('[data-move=use]')
  const pointers=new Map()
- let action=false
+ const padKey=(key,down)=>input({kind:'pad',code:'Key'+(key==='use'?'E':key.toUpperCase()),down})
  pad.onpointerdown=e=>{
   const button=e.target.closest('button')
   if(!button||!active())return
   e.preventDefault()
   button.setPointerCapture(e.pointerId)
   const key=button.dataset.move
-  if(key==='use')action=true
-  else pointers.set(e.pointerId,key)
+  if(![...pointers.values()].includes(key))padKey(key,true)
+  pointers.set(e.pointerId,key)
  }
- pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>pointers.delete(e.pointerId)
- pad.onclick=e=>{if(active()&&e.detail===0&&e.target===use)action=true}
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+  const key=pointers.get(e.pointerId)
+  if(pointers.delete(e.pointerId)&&![...pointers.values()].includes(key))padKey(key,false)
+ }
+ pad.onclick=e=>{
+  if(active()&&e.detail===0&&e.target===use){padKey('use',true);padKey('use',false)}
+ }
  return {
-  act(){action=true},
-  reset(){action=false;pointers.clear()},
+  reset(){pointers.clear()},
   visible(value){pad.hidden=!value},
-  input(keys){
-   const pressed=new Set([...keys,...pointers.values()])
-   const axis=(pos,neg)=>Number(pressed.has(pos))-Number(pressed.has(neg))
-   const dx=Math.sign(axis('d','a')+axis('ArrowRight','ArrowLeft'))
-   const dz=Math.sign(axis('s','w')+axis('ArrowDown','ArrowUp'))
-   const interact=action
-   action=false
-   return {dx,dz,interact}
-  },
   draw(session,state){
    if(!session)return
    const {width,height}=canvas

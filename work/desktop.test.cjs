@@ -195,6 +195,7 @@ test('offline project picker, independent histories, cancellation and browser is
   await page.waitForSelector('#board[data-state=run]')
   const surface=await page.locator('#surface').boundingBox()
   await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
+  await page.waitForFunction(()=>document.querySelector('#score').textContent==='1 / 12')
   assert.equal(await page.innerText('#score'),'1 / 12')
   await press('pause')
   await press('exitGame')

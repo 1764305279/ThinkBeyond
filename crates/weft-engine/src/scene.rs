@@ -218,17 +218,27 @@ impl SceneGame {
     }
 
     pub fn tap(&mut self, x: f64, y: f64) {
+        self.hit(x, y);
+    }
+
+    pub(crate) fn finish_tick(&mut self) {
+        self.state.finish_tick();
+    }
+
+    pub(crate) fn hit(&mut self, x: f64, y: f64) -> Option<&str> {
         if !x.is_finite() || !y.is_finite() {
-            return;
+            return None;
         }
         // Validated circles have disjoint interiors, even when their edges touch.
         if let Some(area) = self.areas.iter().find(|area| {
             let dx = area.x - x;
             let dy = area.y - y;
             dx * dx + dy * dy < f64::from(RADIUS * RADIUS)
-        }) {
-            self.state.interact(&area.id);
+        }) && self.state.interact(&area.id)
+        {
+            return Some(&area.id);
         }
+        None
     }
 }
 
@@ -255,24 +265,34 @@ impl RuleState {
         }
     }
 
+    // Called exactly once for a tick which began in Running. An interaction
+    // may have won during this tick, in which case time still advances.
+    pub(crate) fn finish_tick(&mut self) {
+        if self.outcome == Outcome::Won {
+            self.time = (self.time + crate::fixed::STEP).min(self.deadline);
+        } else {
+            self.step(crate::fixed::STEP);
+        }
+    }
+
     /// Only engine-side hit tests may select the target of an interaction.
-    pub(crate) fn interact(&mut self, id: &str) {
+    pub(crate) fn interact(&mut self, id: &str) -> bool {
         if self.outcome != Outcome::Running {
-            return;
+            return false;
         }
         let Some(entity) = self
             .entities
             .iter_mut()
             .find(|e| e.id == id && e.visible && e.enabled)
         else {
-            return;
+            return false;
         };
         match entity.action {
             TapAction::Take => entity.visible = false,
             TapAction::Light => entity.active = true,
             TapAction::Win => {
                 self.outcome = Outcome::Won;
-                return;
+                return true;
             }
         }
         entity.enabled = false;
@@ -283,6 +303,7 @@ impl RuleState {
             exit.enabled = true;
             exit.active = true;
         }
+        true
     }
 }
 
