@@ -49,6 +49,7 @@
 - 自动同步不授权自行合入主线、添加其他远端或改变仓库可见性。合入 `main` 仍需用户明确授权。
 - **仅 GitHub 上的 `main` 每次更新后自动编译并发布正式版。** 包括直接推送和分支合并，每次推送以最终提交为准。由 [主线工作流](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 测试、编译和上传，其他分支只同步代码。不要手动重复建版或提交生成物。
 - 主线更新后，跟进工作流直到结束，核对 [Releases](https://github.com/1764305279/ThinkBeyond/releases) 中 `main-<提交号前12位>` 的标签指向、HTML、源码包和 SHA-256 校验清单。主线含桌面工程时还须核对 EXE 和 MSI。交付时报告发布链接和验证结果。失败时排查原因并重试，未验证成功须说明阻塞。
+- 新克隆的同步安装与排查步骤见 [GitHub 同步](CONTRIBUTING.md#github-同步)。
 
 ### 开工检查
 

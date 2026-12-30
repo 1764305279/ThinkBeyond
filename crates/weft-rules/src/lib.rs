@@ -1,5 +1,6 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
 mod numbers;
+mod platform;
 mod text;
 
 use weft_spec::{GameSpec, Item, Mode, Theme};
@@ -20,18 +21,32 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
         next.theme = theme;
         recognized = true;
     }
-    if let Some(item) = item(&q) {
+    if let Some(item) = items(&q).next() {
         next.item = item;
         recognized = true;
     }
-    let requested = mode(&q);
+    let platform_mode = platform::intent(&q);
+    let requested = platform_mode.or_else(|| {
+        // An edit such as “收集三封信” changes the jump collectible.
+        // Explicit flight and tap requests can still leave platform mode.
+        mode(&q).filter(|m| {
+            !(old.mode == Mode::Jump
+                && *m == Mode::Collect
+                && !contains(&q, &["飞行", "飞机", "collect"]))
+        })
+    });
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
+    if next.mode.is_platform() || platform_mode.is_some() {
+        platform::check(&q, next.mode, platform_mode)?;
+    } else if contains(&q, &["闯关", "关卡", "关数"]) {
+        return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
+    }
     if let Some(speed) = speed(&q, old.speed) {
         next.speed = speed;
         recognized = true;
     }
-    recognized |= numbers::apply(&q, &mut next);
+    recognized |= numbers::apply(&q, old.mode, &mut next)?;
     if !recognized {
         return Err(UNKNOWN.into());
     }
@@ -58,6 +73,7 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
         Mode::Avoid => return Ok(()),
         Mode::Tap => (c.time - 3) * 13 / 10,
         Mode::Collect => (c.time - 3) * 3 / 4,
+        Mode::Jump | Mode::Traps | Mode::Duo => return platform::validate(c),
     };
     if !(1..=50).contains(&c.target) {
         return Err("收集数量请设为 1 到 50。".into());
@@ -101,18 +117,15 @@ fn theme(q: &str) -> Option<Theme> {
     }
 }
 
-fn item(q: &str) -> Option<Item> {
-    if contains(q, &["萤火", "萤光"]) {
-        Some(Item::Light)
-    } else if contains(q, &["钻石", "宝石", "水晶"]) {
-        Some(Item::Gem)
-    } else if contains(q, &["信封", "封信", "邮件", "信件"]) {
-        Some(Item::Mail)
-    } else if contains(q, &["星", "star"]) {
-        Some(Item::Star)
-    } else {
-        None
-    }
+fn items(q: &str) -> impl Iterator<Item = Item> + '_ {
+    [
+        (Item::Light, &["萤火", "萤光"][..]),
+        (Item::Gem, &["钻石", "宝石", "水晶"]),
+        (Item::Mail, &["信封", "封信", "邮件", "信件"]),
+        (Item::Star, &["星", "star"]),
+    ]
+    .into_iter()
+    .filter_map(move |(kind, words)| contains(q, words).then_some(kind))
 }
 
 fn mode(q: &str) -> Option<Mode> {
@@ -182,9 +195,6 @@ fn unsupported(q: &str) -> bool {
             "角色扮演",
             "益智",
             "消除",
-            "跳跃",
-            "跳台",
-            "闯关",
             "太空",
             "赛车",
             "对战",
@@ -198,7 +208,6 @@ fn unsupported(q: &str) -> bool {
             "小猫",
             "小狗",
             "皮肤",
-            "关卡",
             "boss",
             "鼠标速度",
             "无敌",
