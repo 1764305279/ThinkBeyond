@@ -40,6 +40,10 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
+  addFiles('work/flight', /^[\w.-]+\.(js|cjs|css|html|md)$/)
+  const {lib,license} = require('./flight/build.cjs').threeFiles()
+  zip.file('work/flight/vendor/three.cjs', fs.readFileSync(lib))
+  zip.file('work/flight/vendor/LICENSE', fs.readFileSync(license))
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   const mark = read('work/src/core.js').toString().split('const mark=`')[1].split('`')[0]
   zip.file('work/art/ThinkBeyond.svg', mark.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
@@ -70,7 +74,7 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     execFileSync(process.execPath, ['work/build.cjs'], {cwd: temp, stdio: 'inherit'})
-    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html']) {
+    for (const html of ['ThinkBeyond.html', 'ThinkBeyond-Fish.html', 'ThinkBeyond-Flight.html']) {
       const rebuilt = fs.readFileSync(path.join(temp, 'outputs', html))
       if (!read('outputs/' + html).equals(rebuilt)) throw new Error(html + ' rebuild mismatch')
     }
