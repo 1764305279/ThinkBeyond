@@ -2,6 +2,7 @@
 
 const {Problem, check, integer, string} = require('./common.cjs')
 const {digest, requestId, today} = require('./store.cjs')
+const {currentPrice, estimate} = require('./pricing.cjs')
 
 const changed = (cfg, base) => Object.keys(base).some(key =>
   (cfg.mode !== 'avoid' || !['item','target'].includes(key)) && cfg[key] !== base[key])
@@ -50,9 +51,11 @@ function jobService(store, channels, engine, generate) {
     const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision)
       VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)`, owner, request, fingerprint, input.kind, row.id, row.name,
       row.channel, row.upstream, price, now, row.revision).lastInsertRowid
-    run("INSERT INTO calls(job,attempt,started,status) VALUES(?,1,?,'pending')",id,now)
+    const purchase = currentPrice(store,row)
+    run("INSERT INTO calls(job,attempt,started,status,purchase,currency) VALUES(?,1,?,'pending',?,?)",
+      id,now,purchase?.id ?? null,purchase?.terms.currency ?? null)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
-    return {id, row, price, now}
+    return {id, row, price, now, purchase}
   }
 
   async function execute(owner, body, probe = false) {
@@ -61,14 +64,17 @@ function jobService(store, channels, engine, generate) {
     check(probe || ['create','edit','remix'].includes(input.kind), '生成类型有误。')
     check(['','tap','collect','avoid'].includes(input.forced), '玩法有误。')
     check(validate(engine, input.base), '请先修正当前草稿。')
-    const {id, replay, row, price, now} = transaction(() => reserve(owner, body, probe, input))
+    const {id, replay, row, price, now, purchase} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
     const usage = {input: null, output: null}
     function finishCall(status, reason = null) {
-      run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?
+      run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?
         WHERE job=? AND attempt=1 AND status='pending'`,
         status, reason, Date.now() - now, usage.input, usage.output,
-        usage.connected ?? null, usage.structured ?? null, usage.validated ?? null, id)
+        usage.connected ?? null, usage.structured ?? null, usage.validated ?? null,
+        usage.read ?? null,usage.write ?? null,usage.responseModel ?? null,usage.responseId ?? null,
+        Number(!!usage.invalid),estimate(purchase?.terms,usage,status),id)
     }
     try {
       const cfg = await generate(row, input, usage)

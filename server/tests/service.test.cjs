@@ -216,6 +216,70 @@ test('network timeout, missing channel and no simulated accounts in live mode',a
   await assert.rejects(()=>adapter({channel:'openai',upstream:'mock'},{},{}),e=>e.code==='timeout')
 })
 
+test('locked wholesale versions, cache accounting and independent retail confirmation',async t=>{
+  let release, started, hold=true, bad=false
+  const waiting=new Promise(r=>{started=r}), pending=new Promise(r=>{release=r})
+  let usage={prompt_tokens:4000,completion_tokens:600,prompt_tokens_details:{cached_tokens:0}}
+  const {client,store}=await start(t,{send:async()=>{
+    if(hold){started();await pending}
+    return Response.json({id:'sample-request',model:'sample-response',usage,
+      choices:[{finish_reason:'stop',message:{content:JSON.stringify(bad?{...target,time:0}:target)}}]})
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models:[m]}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:30,request:randomUUID(),note:'模拟额度'})
+  const price={model:m.id,revision:m.revision,previous:null,billing:'example',currency:'CNY',unit:'million',
+    input:'10',output:'40',read:'2',note:'模拟计价'}
+  await u('admin/purchase',price,403)
+  for (const input of ['-1','0.1234567','1e8',null]) await a('admin/purchase',{...price,input},400)
+  const preview=await a('admin/preview-price',price)
+  assert.deepEqual(preview,{before:null,after:{success:'0.04',failed:'0.04',thousand:'40',currency:'CNY'}})
+  const v1=await a('admin/purchase',price)
+  await a('admin/purchase',price,409)
+  const order=task(user.id,m)
+  const first=u('generate',order)
+  await waiting
+  let v2
+  try {v2=await a('admin/purchase',{...price,previous:v1.id,write:'1'})}
+  finally {hold=false;release()}
+  assert.equal((await first).price,2)
+  await u('generate',order)
+  const last=()=>store.one('SELECT * FROM calls ORDER BY id DESC LIMIT 1')
+  assert.deepEqual([last().purchase,last().cost_pico,last().response_model,last().response_id],
+    [v1.id,'64000000000','sample-response','sample-request'])
+  usage.prompt_tokens_details={cached_tokens:3000,cache_write_tokens:0}
+  await u('generate',task(user.id,m))
+  assert.deepEqual([last().purchase,last().cost_pico],[v2.id,'40000000000'])
+  bad=true
+  await u('generate',task(user.id,m),422)
+  assert.equal(last().cost_pico,'40000000000')
+  bad=false
+  await a('admin/probe',{model:m.id,revision:m.revision,request:randomUUID()})
+  assert.equal(last().cost_pico,'40000000000')
+  assert.equal(store.account(user.id).balance,26)
+  usage.prompt_tokens_details.cache_write_tokens=100
+  await u('generate',task(user.id,m))
+  assert.equal(last().cost_pico,'39100000000')
+  for (const invalid of [{...usage,total_tokens:10},{...usage,prompt_cache_hit_tokens:-1},
+    {...usage,prompt_tokens_details:{cached_tokens:3999,cache_write_tokens:2}},undefined]){
+    usage=invalid
+    await u('generate',task(user.id,m))
+    assert.equal(last().cost_pico,null)
+  }
+  const call={...price,unit:'call',event:'response',perCall:'0.000001',currency:'USD',previous:v2.id}
+  await a('admin/purchase',call)
+  bad=true
+  await u('generate',task(user.id,m),422)
+  assert.deepEqual([last().cost_pico,last().currency],['1000000','USD'])
+  assert.equal(store.model(m.id).revision,m.revision)
+  const old=store.model(m.id)
+  await a('admin/models',{...old,price:5,enabled:true})
+  assert.deepEqual(store.all('SELECT price FROM retail_quotes WHERE model=? ORDER BY revision',m.id).map(r=>r.price),[2,5])
+  await u('generate',task(user.id,m),409)
+  assert.doesNotMatch(JSON.stringify(await u('history')),/cost_pico|purchase|currency|sample-response/)
+})
+
 test('channel directory, safe import preview and non-destructive retry',async t=>{
   const config={...env,WEFT_COMPAT_KEY:'fictional-catalog',WEFT_COMPAT_URL:'https://example.invalid/v1/chat/completions',
     WEFT_COMPAT_MODELS_URL:'https://example.invalid/v1/models'}

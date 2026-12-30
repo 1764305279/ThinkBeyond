@@ -248,7 +248,9 @@ function models() {
   <tbody>${data.models.map(m=>{
     const c=data.channels.find(c=>c.id===m.channel) || {name:'渠道已移除',configured:false,ready:false}
     return `<tr><td><b>${cellName(m.name)}</b><small>${cellName(m.upstream)}</small></td>
-    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分</td><td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill(c.configured?'已停用':'缺少配置','wait')}</td>
+    <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分
+    ${btn('purchase',m.purchase?'采购价 #'+m.purchase.id+' · '+safe(m.purchase.terms.currency):'设置采购价',m.id)}</td>
+    <td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill(c.configured?'已停用':'缺少配置','wait')}</td>
     <td>${btn('probe','测试',m.id,'text',!c.configured)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
   }).join('')}</tbody></table></div></section>
   <p style="margin:16px 2px">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
@@ -378,6 +380,45 @@ function importModels() {
     })
   }
 }
+function purchaseEdit(m) {
+  const t = m.purchase?.terms || {}
+  const rate = (key,label,optional=false)=>input(key,label,t[key]??'',
+    'inputmode="decimal" maxlength="16" '+(optional?'':'required'))
+  modal('采购价 · '+m.name,
+    '<p>'+safe(m.channel)+' / '+safe(m.upstream)+' · '+(m.purchase?'现行 #'+m.purchase.id:'尚未定价')+
+    '。创作者仍按成功一次 '+num(m.price)+' 积分结算。</p>'+
+    input('billing','合同计价模型 ID',t.billing || m.upstream,'required maxlength="100"')+
+    input('currency','币种',t.currency || 'CNY','required maxlength="3" pattern="[A-Z]{3}"')+
+    '<label>计价单位'+select('unit',{million:'每百万 Token',call:'按次'},t.unit,'计价单位')+'</label>'+
+    '<fieldset id="per-token">'+rate('input','普通输入')+rate('output','输出')+
+    rate('read','缓存读取（选填）',true)+rate('write','缓存写入（选填）',true)+
+    '<small>缓存已含在总输入内。留空按普通输入价计算，填 0 表示免费。</small></fieldset>'+
+    '<fieldset id="per-call">'+rate('perCall','每次单价')+
+    '<label>计费条件'+select('event',{response:'收到完整响应，含规则失败',success:'仅规则生成成功'},t.event,'计费条件')+'</label></fieldset>'+
+    input('note','调价原因','','required minlength="2" maxlength="80"'),
+    '预览调价',async b=>{
+      const body = {...b,model:m.id,revision:m.revision,previous:m.purchase?.id??null}
+      const {before,after} = await api('admin/preview-price',body)
+      if (!form.isConnected) return
+      const money = (q,key)=>q?q[key]+' '+q.currency:'未定价'
+      const compare = key=>money(before,key)+' → '+money(after,key)
+      modal('确认采购价 · '+m.name,
+        '<p>示例输入 4,000，含缓存读取 3,000、写入 0，输出 600。假设每次均收到完整响应。</p>'+
+        details([['合同模型',body.billing],['成功一次',compare('success')],['规则失败一次',compare('failed')],
+          ['成功一千次',compare('thousand')],['调价原因',body.note]])+
+        '<p>仅影响后续调用，已提交的任务保留原采购价。</p>',
+        '确认调价',async()=>{await api('admin/purchase',body)})
+    })
+  const form = dialog.querySelector('form')
+  const unit = form.elements.unit
+  unit.onchange = ()=>{
+    for (const [id,value] of [['#per-token','million'],['#per-call','call']]) {
+      const group = $(id)
+      group.hidden = group.disabled = unit.value !== value
+    }
+  }
+  unit.onchange()
+}
 function modelEdit(m) {
   const items = Object.fromEntries(data.channels.map(c=>[c.id,c.name+(c.ready?'':c.configured?' · 已停用':' · 待配置')]))
   modal(m?'编辑模型':'新增模型',
@@ -386,10 +427,15 @@ function modelEdit(m) {
     input('upstream','上游模型 ID',m?.upstream,'required maxlength="100"')+
     input('description','用途说明',m?.description,'maxlength="100"')+
     number('price','成功一次消耗的积分（0 为免费）',m?.price ?? 1,0,100000)+
+    (m?'<p id="price-change" aria-live="polite"></p>':'')+
     check('enabled','在创作台上架',m?.enabled),
     '保存模型', async b => {
       await api('admin/models',{id:m?.id,revision:m?.revision,...b,price:+b.price,enabled:!!b.enabled})
     })
+  if (m) {
+    const price = dialog.querySelector('[name=price]')
+    price.oninput = ()=>$('#price-change').textContent = '成功一次 '+m.price+' → '+price.value+' 积分，失败不扣分。'
+  }
 }
 function detail(r) {
   modal('生成详情 #'+r.id,details([
@@ -402,6 +448,7 @@ function detail(r) {
 }
 const commands = {
   importModels,
+  purchase(id){purchaseEdit(data.models.find(m=>m.id===id))},
   'channel-state'(index) {
     const c = data.channels[index]
     const action = c.enabled?'停用渠道':'启用渠道'

@@ -71,7 +71,7 @@ function openStore(file, channels, demo) {
     return Object.entries(channels).map(([id,route]) => ({
       id,name:route.name,hint:route.hint,protocol:route.protocol || id,...channelState(id),
       last:one(`SELECT j.status,j.reason,j.created,c.connected,c.structured,c.validated,
-        CASE WHEN c.id IS NULL THEN NULL ELSE (c.input IS NOT NULL AND c.output IS NOT NULL) END metered
+        CASE WHEN c.id IS NULL THEN NULL ELSE (c.input IS NOT NULL AND c.output IS NOT NULL AND coalesce(c.usage_invalid,0)=0) END metered
         FROM jobs j LEFT JOIN calls c ON c.job=j.id AND c.attempt=1
         WHERE j.channel=? ORDER BY j.id DESC LIMIT 1`,id)
     }))

@@ -62,6 +62,16 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
     for(const w of [320,390,768,1024,1440])await layout(p,k,w)
     if(k==='models'){
       await shot(p,'Pricing')
+      await click(p,'purchase')
+      for (const [key,value] of Object.entries({input:'10',output:'40',read:'2',note:'演示合同'})) {
+        await field(p,key).fill(value)
+      }
+      await layout(p,'purchase',320)
+      await p.click('dialog .primary')
+      await p.waitForSelector('dialog dd:has-text("0.04 CNY")')
+      await save(p)
+      assert.equal(store.one('SELECT count(*) n FROM purchase_prices').n,1)
+      await layout(p,'purchase',1440)
       await click(p,'model')
       await field(p,'name').fill('演示测试')
       await field(p,'upstream').fill('test-v1')

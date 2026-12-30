@@ -93,6 +93,27 @@ async function directory(channels, id, send = fetch, timeout = 15000) {
 
 const tokens = n => Number.isSafeInteger(n) && n >= 0 && n < 10000000 ? n : null
 
+function recordUsage(usage, data) {
+  usage.complete = true
+  usage.responseId = modelId(data?.id) ? data.id : null
+  usage.responseModel = modelId(data?.model) ? data.model : null
+  const u = data?.usage || {}
+  const details = u.prompt_tokens_details
+  usage.input = tokens(u.prompt_tokens)
+  usage.output = tokens(u.completion_tokens)
+  usage.read = tokens(details?.cached_tokens ?? u.prompt_cache_hit_tokens)
+  usage.write = tokens(details?.cache_write_tokens)
+  const inconsistent = (value, expected) => value !== undefined && (tokens(value) == null || value !== expected)
+  usage.invalid = usage.input == null || usage.output == null ||
+    inconsistent(u.total_tokens,usage.input+usage.output) ||
+    inconsistent(details?.cached_tokens,usage.read) || inconsistent(u.prompt_cache_hit_tokens,usage.read) ||
+    inconsistent(details?.cache_write_tokens,usage.write) ||
+    inconsistent(u.prompt_cache_miss_tokens,usage.input-usage.read) ||
+    (usage.read ?? 0)+(usage.write ?? 0)>usage.input
+  const reasoning = u.completion_tokens_details?.reasoning_tokens
+  if (reasoning !== undefined && (tokens(reasoning) == null || reasoning>usage.output)) usage.invalid = true
+}
+
 function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
   return async function generate(model, input, usage) {
     const channel = channels[model.channel]
@@ -129,8 +150,7 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
         throw new Problem(502, '模型服务暂不可用。', 'upstream')
       }
       data = await boundedJSON(response)
-      usage.input = tokens(data?.usage?.prompt_tokens)
-      usage.output = tokens(data?.usage?.completion_tokens)
+      recordUsage(usage,data)
       const choice = Array.isArray(data?.choices) ? data.choices[0] : null
       check(!choice?.message?.refusal && choice?.finish_reason === 'stop' &&
         typeof choice.message?.content === 'string', '模型未返回完整规则。', 502, 'format')

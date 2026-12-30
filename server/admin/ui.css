@@ -134,6 +134,8 @@ dialog h2{font-size:19px}
 dialog>.head{margin-bottom:22px}
 dialog p{margin-bottom:16px;overflow-wrap:anywhere}
 dialog label{overflow-wrap:anywhere;min-width:0}
+dialog fieldset{padding:0;border:0;margin:0;min-width:0}
+dialog fieldset:not([hidden]){display:grid;gap:12px}
 #candidates{max-height:24dvh;overflow:auto}
 #candidates label{padding:7px 4px}
 #candidates label:hover{background:#eeefff}

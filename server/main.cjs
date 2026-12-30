@@ -8,6 +8,7 @@ const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter, directory} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
 const {overview, list} = require('./reports.cjs')
+const {pricing,currentPrice} = require('./pricing.cjs')
 
 const root = join(__dirname, '..')
 const read = file => readFileSync(join(root, file), 'utf8')
@@ -128,7 +129,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       if (page === 'overview') return overview(store, url.searchParams.get('days'))
       if (page === 'settings') return store.config()
       if (page === 'models') return {
-        models: store.models(),
+        models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
         channels: store.channelList()
       }
       return list(store, page, url.searchParams)
@@ -141,6 +142,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     return store.transaction(() => {
       switch (page) {
+        case 'preview-price': return pricing(store,body)
+        case 'purchase': return pricing(store,body,actor)
         case 'preview-import': return store.importModels(body)
         case 'import': return store.importModels(body, actor)
         case 'channels': store.setChannel(body, actor); break
