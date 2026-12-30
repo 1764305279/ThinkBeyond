@@ -38,7 +38,7 @@ pub(crate) struct RuleObject<'a> {
 }
 
 fn compile(spec: &SceneSpec) -> Result<RuleState, String> {
-    if spec.version != 2 {
+    if spec.version != 2 || spec.behaviors.is_some() {
         return Err("暂不支持此场景版本。".into());
     }
     check_entities(&spec.entities)?;
@@ -409,6 +409,7 @@ mod tests {
                 value: count,
                 action: CountAction::Activate,
             }],
+            behaviors: None,
         };
         for i in 0..=count {
             let id = if i == 0 {

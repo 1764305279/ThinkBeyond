@@ -25,6 +25,7 @@ pub fn preset(island: bool) -> Scene3dSpec {
         secondary: None,
         entities: vec![],
         rules: vec![],
+        behaviors: None,
     };
     let (item, kind, action, exit, goal) = if island {
         (

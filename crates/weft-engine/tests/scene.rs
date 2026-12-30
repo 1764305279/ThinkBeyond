@@ -38,6 +38,7 @@ fn scene(
                 action: TapAction::Win,
             },
         ],
+        behaviors: None,
     };
     for i in 0..count {
         let id = format!("part_{i}");

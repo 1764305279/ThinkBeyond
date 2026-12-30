@@ -1,4 +1,6 @@
 //! Stable wire format shared by the editor, game and published snapshots.
+mod behavior;
+pub use behavior::*;
 pub mod input;
 use serde::{Deserialize, Serialize};
 
@@ -122,6 +124,14 @@ pub struct Scene3dSpec {
     pub secondary: Option<CountGroup>,
     pub entities: Vec<SpatialEntity>,
     pub rules: Vec<SceneRule>,
+    /// Optional stage-3 behavior composition. Its absence preserves the v3
+    /// scene wire shape and the legacy rule executor.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub behaviors: Option<BehaviorSpec>,
 }
 
 impl Scene3dSpec {
@@ -157,6 +167,13 @@ pub struct SceneSpec {
     pub time: i32,
     pub entities: Vec<SceneEntity>,
     pub rules: Vec<SceneRule>,
+    /// Optional stage-3 behavior composition. Old v2 documents omit it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub behaviors: Option<BehaviorSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -114,6 +114,9 @@ pub fn upgrade(cfg: &Scene3dSpec) -> Result<Scene3dSpec, String> {
 }
 
 fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
+    if cfg.behaviors.is_some() {
+        return Err("暂不支持此行为版本。".into());
+    }
     let wall = Wall::compile(cfg)?;
     for key in cfg.resources() {
         crate::model::validate_ref(key)?;
