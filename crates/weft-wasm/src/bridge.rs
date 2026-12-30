@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use weft_engine::{
     Game,
     capy::{Capy, aim},
+    chick::{Chick, Pilot},
     flight::{Control, Flight},
     overtime::{Input, Overtime},
     starfall::{Keys, Starfall},
@@ -43,6 +44,21 @@ enum Request {
     NewOvertime {
         hero: u8,
         seed: u32,
+    },
+    NewChick {
+        hull: u8,
+        seed: u32,
+    },
+    ChickStep {
+        id: u32,
+        dt: f64,
+        input: Pilot,
+    },
+    ChickSnapshot {
+        id: u32,
+    },
+    ChickRevive {
+        id: u32,
     },
     NewStarfall {
         level: u8,
@@ -133,6 +149,7 @@ pub struct Bridge {
     overtime: BTreeMap<u32, Overtime>,
     capy: BTreeMap<u32, Capy>,
     starfall: BTreeMap<u32, Starfall>,
+    chicks: BTreeMap<u32, Chick>,
     serial: u32,
 }
 
@@ -176,6 +193,25 @@ impl Bridge {
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
                 self.games.insert(self.serial, Game::new(cfg, seed));
                 encode(json!({ "id": self.serial }))
+            }
+            Request::NewChick { hull, seed } => {
+                let game = Chick::new(hull, seed).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.chicks.insert(self.serial, game);
+                encode(json!({"id":self.serial}))
+            }
+            Request::ChickStep { id, dt, input } => {
+                let game = self.chicks.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::ChickSnapshot { id } => encode(self.chicks.get(&id).ok_or(GAME_MISSING)?),
+            Request::ChickRevive { id } => {
+                let game = self.chicks.get_mut(&id).ok_or(GAME_MISSING)?;
+                if !game.revive() {
+                    return Err(INVALID_INPUT.into());
+                }
+                encode(game)
             }
             Request::NewStarfall { level } => {
                 let game = Starfall::new(level).ok_or(INVALID_INPUT)?;
@@ -287,6 +323,7 @@ impl Bridge {
                 self.overtime.remove(&id);
                 self.capy.remove(&id);
                 self.starfall.remove(&id);
+                self.chicks.remove(&id);
                 encode(())
             }
         }
