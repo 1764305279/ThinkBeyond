@@ -42,6 +42,7 @@ function fishBadge(c){
 }
 let bubblePoster
 function badgeArt(c){
+ if(isWater(c))return waterBadge()
  if(isBadminton(c))return badmintonBadge()
  if(isDuel(c))return duelPoster()
  if(arcadeInfo[c.mode])return ''
@@ -60,19 +61,22 @@ function badgeArt(c){
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
+ const water=isWater(c)
  if(c.mode==='bubble')return bubbleBoard(c)
  if(c.mode==='chop')return fishBoard(c)
  const platform=isPlatform(c.mode)
  return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isBadminton(c)?' badminton':isDuel(c)?' duelBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
- <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
+ <div class="arena${water?' sceneArena waterArena':isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  ${isBadminton(c)?courtPad(c)+`<div class="hud">${courtScore(c)}</div>`:isDuel(c)?duelOverlay():`<div class="hud">
-  <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
-  ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
+  ${water?'<span id="level">第 '+c.level+' 关</span>':''}
+  <span class="score">${water?icon('drop'):platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  ${isScene(c)||water?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
  </div>`}
  <span id="fps" hidden></span>
  <div class="gameControls">
+  ${water?ib('retry','reset','重试本关'):''}
   ${ib('pause','pause','暂停游戏') }
   ${ib('settings','settings','游戏设置')}
   ${btn('exitGame',icon('back')+`<span>${studio?'返回创作台':'作品详情'}</span>`,'exitGame','',studio?'返回创作台':'返回作品详情')}
@@ -115,6 +119,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  const duel=isDuel(c)?duelController(board,onInput):null
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
+ const water=isWater(c)
  const platform=isPlatform(c.mode)
  const scene=isScene(c),tap=scene||['tap','memory','mole','snake'].includes(c.mode),avoid=c.mode==='avoid'
  const court=isBadminton(c)?mountCourt(board,c):null
@@ -133,10 +138,13 @@ function mountGame(c,title,ui,onStart,onInput){
  const updateStage=platform?platformHud(c):null
  const updateSound=platform?platformSound(sound,focus):null
  const pauseButton=board.querySelector('[data-a=pause]')
+ const retryButton=board.querySelector('[data-a=retry]'),levelLabel=$('#level')
+ let stroke=null
  function setStatus(value){
   status=board.dataset.state=value
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
+  if(retryButton)retryButton.hidden=value!=='run'
   fps.hidden=!prefs.showFps||value!=='run'
  }
  function ready(){
@@ -241,13 +249,17 @@ function mountGame(c,title,ui,onStart,onInput){
    paint()
   }
  }
- // The cover is decorative. Starting a game replaces it with a Rust snapshot.
+ // Use the actual starting terrain on the puzzle cover, independent of the live session.
  const cover=tap
   ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
   : [[338,223,avoid],[476,173,avoid],[607,210,avoid],[716,322,true],[857,232,avoid]]
  const coverState=platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
+ }
+ if(water&&!validate(c)){
+  const preview=weft.newGame(c)
+  try{Object.assign(coverState,preview.snapshot())}finally{preview.free()}
  }
  let state=coverState
  function endDrag(){
@@ -257,6 +269,7 @@ function mountGame(c,title,ui,onStart,onInput){
   if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
  }
  function clearInput(){
+  stroke=null
   keys.clear();pressed.clear();endDrag()
   controls?.clear()
   duel?.clear()
@@ -295,16 +308,17 @@ function mountGame(c,title,ui,onStart,onInput){
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
+  if(water&&state.grid)paintWater(x,c,state,reduce)
   if(platform)drawPlatform(x,c,state,reduce,drawSprite)
   if(scene)paintScene(x,c,state,reduce)
   if(duel)paintDuel(x,state,reduce)
   else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
-  else if(!tap&&!platform){
+  else if(!water&&!tap&&!platform){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  if(!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
@@ -314,6 +328,7 @@ function mountGame(c,title,ui,onStart,onInput){
   if(duel){time.textContent=Math.max(0,Math.ceil(c.time-t));return duel.refresh(state.fighters,c.hp)}
   if(platform)updateStage(state.stage)
   else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  if(levelLabel)levelLabel.textContent='第 '+state.level+' 关'
   if(life)life.textContent=hp
   const preview=state.arcade?.preview
   time.textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'
@@ -330,6 +345,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(snapshot.stage.number!==state.stage.number){particles=[];sound.play('stage')}
    else if(snapshot.stage.actors.some((a,i)=>a.vy<0&&state.stage.actors[i].vy>=0))sound.play('jump')
   }
+  if(water&&snapshot.count>state.count&&Math.floor(snapshot.count/5)>Math.floor(state.count/5))sound.play('pickup')
   state=snapshot
   shake=Math.max(0,shake-dt)
   for(const o of state.events||[]){
@@ -343,7 +359,22 @@ function mountGame(c,title,ui,onStart,onInput){
   if(draw||state.outcome!=='running'){refresh();paint()}
   if(state.outcome!=='running')finish()
  }
+ function finishWater(){
+  const {level,count,time,drained,outcome}=state
+  const cleared=outcome==='cleared',won=outcome==='won'
+  setStatus(cleared?'cleared':'over')
+  if(cleared)clearInput()
+  else release()
+  sound.play(cleared||won?'won':'lost')
+  const title=won?'小水獭泡上温泉啦！':cleared?'第 '+level+' 关完成':drained?'水量不足':'时间到'
+  const message='接到 '+count+' / '+target+' 滴水 · 用时 '+time.toFixed(1)+' 秒'
+  const button=cleared?'下一关':won?'再玩一次':'重试本关'
+  curtain.className='curtain dark waterResult'
+  curtain.innerHTML=`<div class="result" role="status"><h2>${title}</h2><p>${message}</p></div>
+   ${btn('run',icon(cleared?'arrow':'reset')+button,'btn playPrimary')}`
+ }
  function finish(){
+  if(water)return finishWater()
   const {time:t,hp,count}=state,won=court?c.players===2||state.outcome==='p1':duel?state.outcome!=='draw':state.outcome==='won'
   setStatus('over');release()
   sound.play(won?'won':'lost')
@@ -384,13 +415,19 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function startSession(){
   if(status==='run'||status==='destroyed')return
-  if(status!=='pause'){
+  if(status==='cleared'){
+   advance=simulationClock()
+   present(session.nextLevel())
+   sound.play('start')
+  }else if(status!=='pause'){
    release()
    particles=[];shake=0
    const problem=validate(c)
    if(problem){toast(problem);return}
    advance=simulationClock()
-   try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(c,Math.floor(Math.random()*0x100000000))}
+   const retry=water&&status==='over'&&state.outcome!=='won'
+   const cfg=retry?{...c,level:state.level}:c
+   try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,Math.floor(Math.random()*0x100000000))}
    catch(err){
     setStatus('new')
     curtain.className='curtain dark'
@@ -409,7 +446,7 @@ function mountGame(c,title,ui,onStart,onInput){
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
  }
  function start(){
-  if(!['new','pause','over'].includes(status))return
+  if(!['new','pause','over','cleared'].includes(status))return
   sound.unlock()
   if(design.display==='fill')fill()
   if(!texture){loadScene(true);return}
@@ -422,18 +459,30 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
    ${btn('run',icon('play')+'继续游戏','btn playPrimary')}
-   ${btn('restart',icon('reset',17)+'重开','btn playSecondary')}</div>`
+   ${btn('restart',icon('reset',17)+(water?'重试本关':'重开'),'btn playSecondary')}</div>`
   canvas.focus({preventScroll:true})
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
    return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
  }
+ function dig(e){
+  const to=point(e)
+  const next=session.dig(stroke.point,to)
+  stroke.point=to
+  if(next.dug>state.dug)onInput?.()
+  present(next,0,false)
+ }
  canvas.onpointerdown=e=>{
    if(status!=='run'||duel||court)return
    if(platform){focus();return}
    if(spatial){spatial.act();return}
-   if(tap){
+   if(water){
+    if(stroke||e.button!==0)return
+    canvas.setPointerCapture(e.pointerId)
+    stroke={id:e.pointerId,point:point(e)}
+    dig(e)
+   }else if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
     if(next.count>state.count){
@@ -450,12 +499,19 @@ function mountGame(c,title,ui,onStart,onInput){
    }
  }
  canvas.onpointermove=e=>{
+  if(stroke?.id===e.pointerId)return dig(e)
   if(drag?.id===e.pointerId)drag.target=point(e)
  }
  canvas.onpointerup=canvas.onlostpointercapture=e=>{
+  if(stroke?.id===e.pointerId){
+   if(e.type==='pointerup')dig(e)
+   stroke=null
+   return
+  }
   if(drag?.id===e.pointerId)endDrag()
  }
  canvas.onpointercancel=e=>{
+  if(stroke?.id===e.pointerId)stroke=null
   // The OS can cancel a drag before resize arrives during rotation.
   if(drag?.id!==e.pointerId)return
   if(drag.type==='touch')pause()
@@ -475,6 +531,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(!e.repeat)status==='run'?pause():start()
    return
   }
+  if(water)return
   if(status==='run'&&court)return court.down(e)
   if(status==='run'&&duel)return duel.down(e)
   if(controls)return controls.keydown(e)

@@ -183,7 +183,7 @@ pub(super) fn chinese_digit(s: &str) -> Option<i32> {
     }
 }
 
-fn chinese_integer(s: &str) -> i32 {
+pub(super) fn chinese_integer(s: &str) -> i32 {
     // The original templates accept Chinese values below 100. An out-of-range
     // sentinel goes through the ordinary field-specific validation feedback.
     if s.contains('百') || s.chars().count() > 3 {

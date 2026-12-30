@@ -6,9 +6,11 @@ mod numbers;
 mod platform;
 pub mod spatial;
 mod text;
+mod water;
 
 pub use badminton::{decode_badminton, validate_badminton};
 pub use duel::{decode_duel, validate_duel};
+pub use water::decode_water;
 use weft_spec::{GameSpec, Item, Mode, Theme};
 
 const UNKNOWN: &str =

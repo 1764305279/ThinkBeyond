@@ -4,12 +4,14 @@ const {Problem, check, integer, string} = require('./common.cjs')
 const {digest, requestId, today} = require('./store.cjs')
 const {currentPrice, estimate} = require('./pricing.cjs')
 
+const cloudModes = ['collect','avoid','tap']
 const changed = (cfg, base) => Object.keys(base).some(key =>
   (cfg.mode !== 'avoid' || !['item','target'].includes(key)) && cfg[key] !== base[key])
 function validate(engine, cfg) {
   // Rust tolerates an unused target in survival mode. Require a sane value
   // here as well, since the rule can be restored in a later edit.
-  return cfg && Number.isInteger(cfg.target) && cfg.target >= 1 && cfg.target <= 50 &&
+  return cfg && cloudModes.includes(cfg.mode) &&
+    Number.isInteger(cfg.target) && cfg.target >= 1 && cfg.target <= 50 &&
     !engine.validate(cfg)
 }
 
@@ -31,6 +33,7 @@ function jobService(store, channels, engine, generate) {
       check(prior.fingerprint === fingerprint, '同一编号的提交内容不一致。', 409)
       return {id: prior.id, replay: true}
     }
+    check(!engine.decodeWater(input.prompt), '挖土引水请使用本地规则。')
     const row = model(integer(body.model, 1))
     const settings = config()
     const user = account(owner)
@@ -62,7 +65,7 @@ function jobService(store, channels, engine, generate) {
     const input = probe ? {kind: 'probe', prompt: '森林中点击 8 只萤火虫', base: engine.defaults(), forced: ''} :
       {kind: body.kind, prompt: string(body.prompt, 240), base: body.base, forced: body.forced || ''}
     check(probe || ['create','edit','remix'].includes(input.kind), '生成类型有误。')
-    check(['','tap','collect','avoid'].includes(input.forced), '玩法有误。')
+    check(!input.forced || cloudModes.includes(input.forced), '玩法有误。')
     check(validate(engine, input.base), '请先修正当前草稿。')
     const {id, replay, row, price, now, purchase} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)

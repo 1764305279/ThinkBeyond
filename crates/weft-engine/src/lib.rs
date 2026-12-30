@@ -17,6 +17,7 @@ pub mod starfall;
 mod starfall_maps;
 pub mod turtle;
 pub mod village;
+pub mod water;
 
 pub mod capy;
 mod capy_physics;

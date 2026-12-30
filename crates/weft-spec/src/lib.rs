@@ -47,6 +47,51 @@ wire_enum!(Item {
 
 // A separate wire type keeps legacy saves strict and byte-for-byte compatible.
 wire_enum!(SceneMode { Scene });
+wire_enum!(WaterMode { Water });
+
+/// A water puzzle stores the starting level and per-level goals, never a live board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaterSpec {
+    pub version: u8,
+    pub mode: WaterMode,
+    pub theme: Theme,
+    pub time: i32,
+    pub target: i32,
+    pub level: i32,
+}
+
+impl Default for WaterSpec {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            mode: WaterMode::Water,
+            theme: Theme::Wood,
+            time: 60,
+            target: 30,
+            level: 1,
+        }
+    }
+}
+
+impl WaterSpec {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.version != 1 {
+            return Err("暂不支持这个版本的挖土引水游戏。".into());
+        }
+        if !(1..=3).contains(&self.level) {
+            return Err("请从第 1 至 3 关中选择起始关卡。".into());
+        }
+        if !(20..=180).contains(&self.time) {
+            return Err("请将每关限时设为 20 至 180 秒。".into());
+        }
+        if !(10..=40).contains(&self.target) {
+            return Err("请将每关目标设为 10 至 40 滴水。".into());
+        }
+        Ok(())
+    }
+}
+
 wire_enum!(EntityKind {
     Key,
     Door,

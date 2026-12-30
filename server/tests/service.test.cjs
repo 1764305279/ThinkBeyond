@@ -176,6 +176,29 @@ test('invalid, unsupported, unchanged or interrupted jobs do not charge, results
   assert.equal((await a('catalog')).user.held,0)
 })
 
+test('water puzzles stay local and model results cannot charge for water rules',async t=>{
+  const water={mode:'water',version:1,theme:'wood',time:60,target:30,level:1}
+  let calls=0
+  const {client}=await start(t,{send:async()=>{calls++;return response(water)}})
+  const a=client(), {models,user}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:50,request:randomUUID(),note:'本地玩法验证'})
+  const submit=(extra,status)=>a('generate',task(user.id,models[0],extra),status)
+  await submit({kind:'edit',base:water},400)
+  await submit({kind:'remix',base:water,prompt:'目标改为 20 滴'},400)
+  await submit({forced:'water'},400)
+  await submit({prompt:'挖土引水，帮小水獭泡温泉'},400)
+  await submit({kind:'edit',prompt:'挖土引水，加上飞行收集'},400)
+  assert.equal(calls,0)
+  assert.equal((await a('history')).total,0)
+
+  assert.equal((await submit({},422)).code,'rules')
+  assert.equal(calls,1)
+  const {user:after}=await a('catalog')
+  assert.equal(after.held,0)
+  assert.equal(after.balance,50)
+  assert.equal((await a('ledger')).total,1)
+})
+
 test('operator settings and routing to each compatible endpoint with no live traffic',async t=>{
   const calls=[]
   const {client}=await start(t,{env:{...env,WEFT_COMPAT_URL:'https://example.invalid/chat/completions',WEFT_COMPAT_KEY:'simulation-only'},

@@ -282,6 +282,7 @@ async function submitIdea(prompt,kind,source=null) {
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(selectedModel&&weft.decodeWater(prompt,base,forced))return error('挖土引水使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
   return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(!selectedModel){

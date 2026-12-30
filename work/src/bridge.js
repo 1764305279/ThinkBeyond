@@ -37,6 +37,7 @@ function createWeft(base64) {
     if (cfg?.mode === 'scene3d' && op === 'validate') return {op: 'validate3d', cfg}
     if (cfg?.mode === 'scene') return {op: op + 'Scene', cfg}
     if (cfg?.mode === 'duel') return {op: op + 'Duel', cfg}
+    if (cfg?.mode === 'water') return {op: op + 'Water', cfg}
     if (cfg?.mode === 'badminton') return {op: op + 'Badminton', cfg}
     if (op === 'new') return {op: 'newGame', cfg, seed: seed >>> 0}
     return {op, cfg}
@@ -63,6 +64,8 @@ function createWeft(base64) {
     },
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
+    decodeWater: (text, old, forced) => call({op:'decodeWater', text,
+      old:old?.mode==='water' ? old : null, forced:forced==='water'}),
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
     decodeBadminton: (text, old) => call({op: 'decodeBadminton', text, old}),
     validate: cfg => call(specRequest('validate', cfg)).error,
@@ -195,6 +198,8 @@ function createWeft(base64) {
           checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
         badminton: inputs => checked({op: 'badminton', id, inputs}),
         tap: (x, y) => checked({op: 'tap', id, x, y}),
+        dig: (from, to) => checked({op:'dig', id, from, to}),
+        nextLevel: () => checked({op:'nextLevel', id}),
         free: () => checked({op: 'free', id})
       }
     }

@@ -4,13 +4,14 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Scene3dSpec, SceneSpec};
+use weft_spec::{BadmintonSpec, DuelSpec, GameSpec, Scene3dSpec, SceneSpec, WaterSpec};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
 pub(crate) enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
+    Water(WaterSpec),
     Duel(DuelSpec),
     Badminton(BadmintonSpec),
     Spatial(Scene3dSpec),
@@ -23,6 +24,7 @@ impl Revision {
             Self::Scene(spec) => weft_engine::scene::validate(spec).is_ok(),
             Self::Duel(spec) => weft_rules::validate_duel(spec).is_ok(),
             Self::Badminton(spec) => weft_rules::validate_badminton(spec).is_ok(),
+            Self::Water(spec) => spec.validate().is_ok(),
             Self::Spatial(spec) => weft_engine::spatial::validate(spec).is_ok(),
         };
         valid.then_some(()).ok_or("游戏规则、场景或资源版本无效。")
@@ -197,6 +199,24 @@ mod tests {
         doc["versions"][1] = json!({"mode":"duel", "time":60, "hp":150});
         assert_eq!(json!(decode(&doc).unwrap()), doc);
         doc["versions"][1]["hp"] = json!(0);
+        assert!(decode(&doc).is_err());
+    }
+
+    #[test]
+    fn water_and_classic_revisions_round_trip_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("温泉.thinkbeyond");
+        let mut doc = sample();
+        doc["versions"][1] = json!({
+            "version":1,"mode":"water","theme":"sea","level":2,"time":90,"target":20
+        });
+        decode(&doc).unwrap().write(&path).unwrap();
+        assert_eq!(json!(read(&path).unwrap()), doc);
+
+        doc["versions"][1]["board"] = json!([]);
+        assert!(decode(&doc).is_err());
+        doc["versions"][1].as_object_mut().unwrap().remove("board");
+        doc["versions"][1]["level"] = json!(4);
         assert!(decode(&doc).is_err());
     }
 

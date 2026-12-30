@@ -11,7 +11,7 @@ const {makeAdapter} = require('../providers.cjs')
 const base = {theme:'wood',mode:'tap',item:'light',time:30,target:12,lives:3,speed:1}
 const choice = {finish_reason:'stop',message:{content:JSON.stringify(base)}}
 const channels = {deepseek:{ready:false},openai:{name:'模拟渠道',ready:true}}
-const engine = {validate:cfg=>!isDeepStrictEqual(cfg,base)}
+const engine = {validate:cfg=>!isDeepStrictEqual(cfg,base),decodeWater:()=>null}
 
 // Split the last byte into a separate chunk. The limit applies to UTF-8 bytes, not characters.
 function chunked(size) {
