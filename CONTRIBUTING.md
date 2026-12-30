@@ -1,6 +1,30 @@
 # 思无界并行开发约定
 
-主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。Git 仓库保存在本地，分支不会自动同步到其他电脑。
+主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。
+
+## GitHub 同步
+
+在已启用同步的工作树中，每个独立步骤完成并验证后，只暂存这一步的文件并提交。Git 在提交或合并完成后把当前分支推到[思无界私有仓库](https://github.com/1764305279/ThinkBeyond)的同名分支，并核对远端提交号。首次推送会为没有上游的分支建立跟踪关系。打开仓库后可在分支菜单切换版本。其他电脑仍需自行获取更新。
+
+同步只处理已提交的历史。未暂存的修改、仅暂存的文件和未跟踪的文件都留在原工作树。钩子不会合并到主线、强推或自动发布标签。提交前仍须人工核对差异，文件名和常见密钥格式检查不能识别所有敏感数据。
+
+### 安装与验证
+
+当前电脑已配置。新克隆需要单独安装。使用 Git、Node.js 24 和 Git 凭据管理器，先核对 `origin` 的唯一收发地址均为 `https://github.com/1764305279/ThinkBeyond.git`，确认拥有写权限。以下命令在含有脚本的分支执行。
+
+```sh
+node --test tools/github-sync.test.cjs
+node tools/github-sync.cjs install
+git config --bool --get thinkbeyond.autoPush
+```
+
+安装程序将脚本复制到本仓库共享的 `post-commit` 和 `post-merge` 钩子，作用于本机所有关联工作树。已有不同钩子或自定义钩子目录时会停止。测试只使用临时本地仓库。切换分支不会替换已安装的脚本。
+
+### 暂停和恢复
+
+- 检查提交结果时，用 `git status --short --branch` 查看上游状态，再将 `git rev-parse HEAD` 与 `git ls-remote --refs origin refs/heads/main` 的提交号比较。将 `main` 换成实际分支名。
+- 网络或认证失败时，本地提交仍然存在。恢复连接或通过凭据管理器重新登录后，执行 `git hook run post-commit` 补推当前分支。下次在同一分支提交也会重试。若提示分叉，先获取并核对差异。若命中敏感内容，检查整个待推送历史，切勿强推或跳过检查。
+- 执行 `git config --local thinkbeyond.autoPush false` 可暂停本仓库全部工作树的自动推送，改为 `true` 可恢复。只暂停一次可用 `git -c thinkbeyond.autoPush=false commit -m "说明"`。恢复后推送会包含此前尚未同步的祖先提交，私密内容不要提交到这些分支。
 
 ## 分工
 
