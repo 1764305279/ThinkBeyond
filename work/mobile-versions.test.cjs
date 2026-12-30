@@ -5,6 +5,8 @@ const {mkdtempSync,readFileSync,rmSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {join,resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
+const {createServer} = require('node:http')
+const {devices,webkit} = require('playwright')
 const launchBrowser = require('./browser.cjs')
 
 test('offline phones can publish, remix and replay separate 12 and 8 firefly releases',async t=>{
@@ -18,15 +20,20 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
     assert.deepEqual(faults,[])
   })
   // A new browser context for each recipient prevents a draft or cached release masking a bad export.
-  async function open(file){
-    const p=await browser.newPage({viewport:{width:375,height:667},hasTouch:true,isMobile:true,
-      locale:'zh-CN',reducedMotion:'reduce',offline:true,acceptDownloads:true})
+  async function open(source,device={},engine=browser){
+    const url=source instanceof URL ? source : pathToFileURL(source)
+    // WebKit's offline emulation also rejects file: navigation, even for a blank page.
+    const file=url.protocol==='file:'
+    const p=await engine.newPage({viewport:{width:375,height:667},hasTouch:true,isMobile:true,...device,
+      locale:'zh-CN',reducedMotion:'reduce',offline:file&&engine===browser,acceptDownloads:true})
+    if(file&&engine!==browser)await p.route(/^https?:/,route=>route.abort())
     p.setDefaultTimeout(12000)
     p.on('pageerror',error=>faults.push(error.message))
     // Keep the first tap deterministic for the author and guest as well as the replays.
     await p.clock.install({time:new Date(0)})
     await p.clock.pauseAt(new Date(60000))
-    await p.goto(pathToFileURL(file).href)
+    const response=await p.goto(url.href)
+    if(url.protocol==='http:')assert.equal(response.status(),200)
     await p.clock.runFor(16)
     assert.deepEqual(await p.evaluate(()=>[db.projects.length,db.releases.length]),[0,0])
     assert.equal(await p.locator('script#gift').count(),1)
@@ -111,6 +118,36 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
   assert.equal(source.intro,originalIntro)
   assert.equal(source.allow,true)
   assert.deepEqual(source.line,[])
+
+  // Serve only the same exported bytes on loopback, never the editor or its drafts.
+  const html=readFileSync(original)
+  const server=createServer((req,res)=>{
+    if(req.url!=='/game.html')return res.writeHead(404).end()
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(html)
+  })
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve))
+  try{
+    const web=new URL('http://127.0.0.1:'+server.address().port+'/game.html')
+    const safari=process.env.TB_TEST_WEBKIT==='1' ? await webkit.launch() : browser
+    if(safari!==browser)t.after(()=>safari.close())
+    for(const name of ['Pixel 7','iPhone 14']){
+      const device=devices[name],engine=name==='Pixel 7'?browser:safari
+      for(const url of [pathToFileURL(original),web]){
+        await t.test(engine.browserType().name()+' '+name+' '+url.protocol+' plays the exported 12-firefly release',async t=>{
+          const p=await open(url,device,engine)
+          t.after(()=>p.context().close())
+          assert.deepEqual(await p.evaluate(()=>[navigator.userAgent,innerWidth,innerHeight]),
+            [device.userAgent,device.viewport.width,device.viewport.height])
+          assert.deepEqual(await p.evaluate(()=>gift),source)
+          await p.evaluate(()=>$('#surface').addEventListener('pointerdown',e=>window.lastPointer=e.pointerType))
+          await play(p,12,true)
+          assert.equal(await p.evaluate(()=>window.lastPointer),'touch')
+        })
+      }
+    }
+  }finally{
+    await new Promise(resolve=>server.close(resolve))
+  }
   await play(first,12,true)
   assert.equal(await first.innerText('.meta .by'),source.author)
   assert.equal(await first.locator('[data-a=remix]').count(),1)
