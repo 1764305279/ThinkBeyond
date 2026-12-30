@@ -74,7 +74,9 @@ function demo(): bool
     return getenv('TB_DEMO') === '1';
 }
 
-function db(): PDO
+const SCHEMA_VERSION = 2;
+
+function db(bool $create = false): PDO
 {
     static $pdo;
     if ($pdo) {
@@ -87,11 +89,22 @@ function db(): PDO
     $pass = getenv('TB_DB_PASSWORD');
     check($name && $user && $pass && preg_match('/^[a-zA-Z0-9_]+$/D', $name)
         && preg_match('/^[a-zA-Z0-9.:-]+$/D', $host) && ctype_digit($port), '请先配置 MySQL 连接', 503);
-    $pdo = new PDO("mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4", $user, $pass, [
+    $dsn = "mysql:host=$host;port=$port;charset=utf8mb4";
+    $options = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STRINGIFY_FETCHES => false,
         \Pdo\Mysql::ATTR_MULTI_STATEMENTS => false,
-    ]);
+    ];
+    try {
+        $pdo = new PDO("$dsn;dbname=$name", $user, $pass, $options);
+    } catch (\PDOException $e) {
+        if (!$create || ($e->errorInfo[1] ?? null) !== 1049) {
+            throw $e;
+        }
+        $pdo = new PDO($dsn, $user, $pass, $options);
+        $pdo->exec("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs");
+        $pdo->exec("USE `$name`");
+    }
     $pdo->exec("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED");
     return $pdo;
 }
@@ -136,7 +149,7 @@ function transaction(callable $work): mixed
 function ready(): void
 {
     $meta = one('SELECT schema_version, mode FROM service_meta WHERE id=1');
-    check($meta && $meta['schema_version'] === 1 && $meta['mode'] === (demo() ? 'demo' : 'live'),
+    check($meta && $meta['schema_version'] === SCHEMA_VERSION && $meta['mode'] === (demo() ? 'demo' : 'live'),
         '数据库版本或演示模式不匹配', 503);
 }
 

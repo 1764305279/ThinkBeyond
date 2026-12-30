@@ -65,15 +65,24 @@ function loginOrCreate(string $action, array $body, ?int $actor = null): int
     $name = text($body['name'] ?? null, 24, 2);
     check(preg_match('/^[\p{L}\p{N}_-]+$/uD', $name), '请检查账号名称');
     $pass = $body['password'] ?? null;
-    check(is_string($pass) && mb_strlen(trim($pass)) >= 10 && mb_strlen($pass) <= 128, '密码须为 10 至 128 个字符');
+    check(is_string($pass) && mb_strlen($pass) <= 128, '密码须为 10 至 128 个字符');
+    $prepared = base64_encode(hash('sha384', $pass, true));
     if ($action === 'login') {
         $row = one('SELECT id,enabled,verifier FROM accounts WHERE name=?', [$name]);
-        check($row && password_verify(base64_encode(hash('sha384', $pass, true)), $row['verifier']),
-            '账号或密码不正确', 401, 'login');
+        $legacy = $row && preg_match('/^[0-9a-f]{64}\.[0-9a-f]{128}$/D', $row['verifier']);
+        $valid = $legacy
+            ? rules(['password'=>$pass,'verifier'=>$row['verifier']], true) === true
+            : $row && password_verify($prepared, $row['verifier']);
+        check($valid, '账号或密码不正确', 401, 'login');
         check($row['enabled'], '账号已停用', 403);
+        if ($legacy) {
+            sql('UPDATE accounts SET verifier=? WHERE id=? AND verifier=?',
+                [password_hash($prepared, PASSWORD_DEFAULT), $row['id'], $row['verifier']]);
+        }
         return $row['id'];
     }
-    $verifier = password_hash(base64_encode(hash('sha384', $pass, true)), PASSWORD_DEFAULT);
+    check(mb_strlen(trim($pass)) >= 10, '密码须为 10 至 128 个字符');
+    $verifier = password_hash($prepared, PASSWORD_DEFAULT);
     return transaction(function () use ($action, $actor, $name, $verifier, $body) {
         $cfg = settings();
         $setup = $action === 'setup';

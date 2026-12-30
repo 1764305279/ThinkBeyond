@@ -4,11 +4,11 @@ namespace ThinkBeyond;
 
 use Throwable;
 
-function rules(array $request): mixed
+function rules(array $request, bool $legacy = false): mixed
 {
     $path = getenv('TB_RULES_BIN') ?: dirname(__DIR__, 2).'/target/release/thinkbeyond-rules'.(PHP_OS_FAMILY === 'Windows' ? '.exe' : '');
     check(is_file($path), '请先构建思无界规则校验程序', 503, 'engine');
-    $process = proc_open([$path], [['pipe','r'],['pipe','w'],['file',PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null','a']],
+    $process = proc_open($legacy ? [$path,'verify-legacy'] : [$path], [['pipe','r'],['pipe','w'],['file',PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null','a']],
         $pipes, null, ['SystemRoot'=>getenv('SystemRoot') ?: '']);
     check(is_resource($process), '无法启动规则校验', 503, 'engine');
     fwrite($pipes[0], encode($request));

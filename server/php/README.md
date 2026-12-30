@@ -1,29 +1,22 @@
-# 思无界 PHP 8.6 服务验证版
+# 思无界管理后台
 
-此分支保留原有 Node.js 与 SQLite 启动方式用于比对。PHP 服务目前供本机验证，尚未切换默认入口。请使用新的空数据库，勿直接连接业务库。演示和正式模式各使用一个独立库。初始化后不允许混用。
+## 运行条件
 
-## 本机验证
+使用 64 位 PHP 8.6、MySQL 8.4 和 InnoDB。启用 pdo_mysql、mbstring、ctype、bcmath、curl、zip 以及 proc_open。迁移 SQLite 另需 pdo_sqlite。规则校验使用随包提供的 Rust 程序。仅公开 `public`，将所有请求交给 `public/index.php`。内置服务器只供本机测试。
 
-准备 PHP 8.6 CLI 和 MySQL 8.4，启用 pdo_mysql、mbstring、bcmath、curl，允许 PHP CLI 调用本地规则程序。按仓库说明准备 Rust、WASM、Node 和 pnpm。通过进程环境设置 TB_DB_HOST、TB_DB_PORT、TB_DB_NAME、TB_DB_USER 和 TB_DB_PASSWORD。连接默认使用 127.0.0.1 和 3306。为演示创建空库，使用 utf8mb4 和 utf8mb4_0900_bin，账号仅授予该库权限。自动检查要求库名以 _test 结尾。
+通过服务进程环境设置 `TB_DB_NAME`、`TB_DB_USER`、`TB_DB_PASSWORD`。可选 `TB_DB_HOST`、`TB_DB_PORT`，默认连接本机 3306。为思无界分配独立的空库和专用账号。安装时需要建表权限，若要自动建库还需目标库的创建权限。数据库名仅使用英文字母、数字和下划线。CLI 与 Web 进程须使用相同配置。不要把配置文件放在网站目录。
 
-在工作树根目录用 PowerShell 执行以下命令。构建脚本只生成服务页面和内置示例目录，规则校验由 Rust 执行。
+## 从源码运行
 
-```powershell
-pnpm install --frozen-lockfile
-pnpm run build
-node server/php/build.cjs
-cargo build --locked -p weft-wasm --bin thinkbeyond-rules
-$env:TB_RULES_BIN = (Resolve-Path target/debug/thinkbeyond-rules.exe).Path
-$env:TB_DEMO = '1'
-php server/php/init.php
-node --test server/php/smoke.test.cjs
-php -S 127.0.0.1:34806 -t server/php/public server/php/public/index.php
-```
+在仓库根目录安装依赖和 WASM 目标后运行 `pnpm start`。此命令构建页面和带旧账号验证功能的 Rust 程序，然后执行 PHP 安装器并监听本机 4173 端口。打开 [管理后台](http://127.0.0.1:4173/admin/) 初始化管理员，再配置反向代理。`pnpm demo` 使用独立的演示数据库和 4174 端口，重启后保留数据。禁止对外开放演示服务。
 
-打开 [管理后台](http://127.0.0.1:34806/admin/) 或 [创作台](http://127.0.0.1:34806/)。演示入口仅限本机，允许直接以演示管理员进入。演示数据保存在 MySQL，重启会保留。请勿对外提供 PHP 内置服务器。仅将 public 目录作为站点根目录。
+## 从旧版迁移
 
-## 切换前还需验证
+1. 停止写入，等待生成任务结束。备份原 SQLite 数据库（含 WAL 中未合并的数据）或 MySQL 数据库，并保留旧服务目录。迁移前确认备份能恢复。选择一个新的 MySQL 空库。
+2. 在源码根目录执行 `pnpm run build:service`，再执行 `php server/php/install.php --sqlite=/path/to/backup.sqlite`。支持旧库版本 0 至 3。只读导入账号、设置、积分、模型、报价、调用、审核和举报。会话不迁移，用户需重新登录。旧账号首次验证后转换为 PHP 密码格式。Rust 的 scrypt 和 subtle 依赖仅用于服务版旧账号验证。
+3. 核对人数、余额、作品和报表，再切换入口。遇到未结束的任务、异常数据或字段冲突会回滚整批导入。修正备份后用原命令重试，勿在重试前运行普通安装。已初始化的库拒绝二次导入。切换前可恢复旧服务和旧库，切换后若已有新写入，须先对账。
+4. 旧 PHP 验证版使用原 MySQL 库执行 `php server/php/install.php --upgrade`。脚本按版本新增升级设置表，不重置账号和业务数据。演示库需保持 `TB_DEMO=1`。重复运行会检查版本与模式。
 
-- SQLite 历史数据转换、旧账号验证方式和回滚演练。当前初始化只支持空库，没有读取或改写原数据库。
-- 完整浏览器回归、并发扣点、审核和二创、异常恢复及与模拟上游的兼容性。当前自动检查覆盖模拟登录、退出、访问限制、页面和管理查询。
-- 正式启动入口、持续集成和部署流程。请在上述验证完成前继续使用原版服务。
+## 测试
+
+安装 PHP 扩展并将 php、mysqld 加入 PATH。执行 `pnpm run test:php`，测试在临时目录创建独立的回环 MySQL 实例，只使用虚构数据。`pnpm run test:service` 保留旧服务对照回归。

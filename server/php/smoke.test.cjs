@@ -1,41 +1,32 @@
 'use strict'
-const { spawn } = require('node:child_process')
-const { once } = require('node:events')
+const { randomUUID } = require('node:crypto')
 const assert = require('node:assert/strict')
-const test = require('node:test')
+const { test } = require('node:test')
+const { lab } = require('./lab.cjs')
 
-test('PHP service and MySQL dashboard on a local demo database', async t => {
-  assert.equal(process.env.TB_DEMO, '1')
-  assert.match(process.env.TB_DB_NAME || '', /_test$/)
-  const origin = 'http://127.0.0.1:34806'
-  const proc = spawn('php', ['-S', '127.0.0.1:34806', '-t', 'server/php/public', 'server/php/public/index.php'],
-    { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
-  t.after(async () => {
-    if (proc.exitCode == null && proc.signalCode == null) {
-      const done = once(proc, 'exit')
-      proc.kill()
-      await done
-    }
-  })
-  const [ready] = await once(proc.stderr, 'data')
-  assert.match(ready.toString(), /started/)
-  let session = ''
-  async function request(path, body, status = 200) {
-    const headers = { Origin: origin, 'Content-Type': 'application/json', Cookie: session }
-    const res = await fetch(origin + path, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body) })
-    assert.equal(res.status, status, path)
-    if (res.headers.has('set-cookie')) session = res.headers.get('set-cookie').split(';')[0]
-    return res
+test('demo dashboard, generation, moderation and sharing against MySQL', async t => {
+  const {php,serve,query} = await lab(t)
+  const demo = {TB_DEMO:'1',TB_DB_NAME:'tb_demo_test'}
+  php(['server/php/install.php'],demo)
+  const {api,origin} = await serve(demo)
+  for (const path of ['/admin/','/']) assert.equal((await fetch(origin+path)).status,200)
+  await api('admin/overview',undefined,401)
+  const {user,models} = await api('demo',{})
+  for (const page of ['overview','users','settings','ledger','jobs','audit','reviews','models','costs']) {
+    await api('admin/'+page)
   }
-  await request('/admin/')
-  await request('/')
-  await request('/api/admin/overview', undefined, 401)
-  const catalog = await (await request('/api/catalog')).json()
-  assert.equal(catalog.demo, true)
-  await request('/api/demo', {})
-  for (const page of ['overview','users','settings','ledger','jobs','audit','reviews','models','costs','costs.csv']) {
-    await request('/api/admin/' + page)
-  }
-  await request('/api/logout', {})
-  await request('/api/admin/costs', undefined, 401)
+  const {id:model,revision,price} = models[0]
+  const base = {theme:'sky',mode:'collect',item:'star',time:45,target:10,speed:2,lives:3}
+  const body = {kind:'create',prompt:'森林中点击 8 只萤火虫',base,forced:'',owner:user.id,model,revision,request:randomUUID()}
+  await api('generate',body)
+  await api('generate',body)
+  assert.equal((await api('catalog')).user.balance,user.balance-price)
+  assert.equal(query('SELECT COUNT(*) FROM calls',demo),'[[1]]')
+  const release = {id:'fixture-1',v:1,title:'测试游戏',intro:'点击试玩',author:'测试作者',allow:true,cfg:base}
+  const {id} = await api('reviews',{owner:user.id,release})
+  await api('admin/reviews',{id,action:'approve'})
+  const [[key]] = JSON.parse(query('SELECT public_id FROM reviews',demo))
+  assert.equal((await fetch(origin+'/play/'+key)).status,200)
+  await api('logout',{})
+  await api('admin/costs',undefined,401)
 })
