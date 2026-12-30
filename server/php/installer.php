@@ -66,7 +66,77 @@ function importLegacy(string $path): void
     check(one('SELECT id FROM settings WHERE id=1') && !one("SELECT id FROM jobs WHERE status='pending'"),
         '请先在旧服务处理未完成的任务，再备份迁移');
     check(!one("SELECT id FROM accounts WHERE verifier='disabled'"), '请勿导入演示库');
+    // MySQL 5.7 parses CHECK but does not enforce it. Validate before committing the import.
+    check(!one('SELECT id FROM accounts WHERE balance < 0 OR balance > 1000000000 LIMIT 1'),
+        '旧库账号积分超出范围，请先核对旧库');
     $old->commit();
+}
+
+function mysqlProfile(string $server): array
+{
+    check(!str_contains(strtolower($server),'mariadb')
+        && preg_match('/^(5\.7|8\.\d+)\.\d+(?=[^0-9.]|$)/D', $server, $match)
+        && version_compare($match[0],'5.7.9','>='),
+        'MySQL 版本不支持，请使用 MySQL 5.7.9 及以上的 5.7 系列或 MySQL 8.x，不支持 MariaDB', 400, 'mysql_version');
+    $legacy = $match[1] === '5.7';
+    return ['version'=>$match[0], 'data'=>$legacy ? 'utf8mb4_bin' : 'utf8mb4_0900_as_cs',
+        'name'=>$legacy ? 'utf8mb4_unicode_520_ci' : 'utf8mb4_0900_as_ci'];
+}
+
+function mysqlStep(string $stage, callable $work): mixed
+{
+    try {
+        return $work();
+    } catch (\PDOException $e) {
+        // Never expose driver messages, connection details or SQL in web or CLI diagnostics.
+        [$code,$hint] = match ((int)($e->errorInfo[1] ?? $e->getCode())) {
+            2002,2003,2005,2006,2013 => ['connect','请检查宝塔 MySQL 服务、主机和端口，同机可填 127.0.0.1'],
+            1045,1130,1698,2054,2061 => ['auth','认证失败，请核对数据库用户名、密码、允许访问的主机和认证方式'],
+            1044,1142,1143,1227,1370 => ['permission','权限不足，请在宝塔创建空库并为专用账号授予该库的建表、索引、外键和读写权限'],
+            1049 => ['database','数据库不存在，请先在宝塔创建指定空库'],
+            1273,1253,1115 => ['collation','排序规则或字符集不可用，请检查 MySQL 版本及 utf8mb4 支持'],
+            1071,1235,1286,1305 => ['capability','请检查 MySQL 版本、InnoDB、索引及 JSON 函数支持'],
+            1062 => ['duplicate','存在重复记录，请核对旧库账号和模型名称是否存在排序冲突'],
+            default => ['init','请核对数据库权限、表结构及可用空间'],
+        };
+        throw new Problem(400, "MySQL {$stage}失败，$hint", 'mysql_'.$code);
+    }
+}
+
+// With $create=false this uses only connection-local settings and read-only queries.
+function mysqlTarget(array $connection, bool $create): array
+{
+    $pdo = mysqlStep('连接', fn()=>connectMysql($connection,false));
+    $profile = mysqlStep('版本检测', function () use ($pdo) {
+        $profile = mysqlProfile($pdo->query('SELECT VERSION()')->fetchColumn());
+        $engine = $pdo->query("SELECT SUPPORT FROM information_schema.engines WHERE ENGINE='InnoDB'")->fetchColumn();
+        check(in_array($engine,['YES','DEFAULT'],true), '请在 MySQL 中启用 InnoDB 引擎', 400, 'mysql_engine');
+        $collations = $pdo->query("SELECT COLLATION_NAME FROM information_schema.collations
+            WHERE COLLATION_NAME IN ('{$profile['data']}','{$profile['name']}')")->fetchAll(PDO::FETCH_COLUMN);
+        check(count($collations) === 2, 'MySQL 缺少所需的 utf8mb4 排序规则', 400, 'mysql_collation');
+        check($pdo->query("SELECT JSON_UNQUOTE(JSON_EXTRACT('[1]', '$[0]'))")->fetchColumn() === '1',
+            'MySQL 不支持报表所需的 JSON 函数', 400, 'mysql_capability');
+        return $profile;
+    });
+    $name = $connection['name']; // Validated as ASCII letters, digits and underscores by connectMysql.
+    $exists = mysqlStep('选择数据库', function () use ($pdo,$name) {
+        try {
+            $pdo->exec("USE `$name`");
+            return true;
+        } catch (\PDOException $e) {
+            if (($e->errorInfo[1] ?? null) !== 1049) {
+                throw $e;
+            }
+            return false;
+        }
+    });
+    if (!$exists && $create) {
+        mysqlStep('建库', function () use ($pdo,$name,$profile) {
+            $pdo->exec("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE {$profile['data']}");
+            $pdo->exec("USE `$name`");
+        });
+    }
+    return [$pdo,$profile,$exists];
 }
 
 function install(?string $legacy, bool $upgrade, ?array $web = null): void
@@ -78,17 +148,26 @@ function install(?string $legacy, bool $upgrade, ?array $web = null): void
     }
     check(is_array(rules(['op'=>'defaults'])), '规则校验程序不可用');
     $connection = $web ?? databaseSettings();
-    db(!$upgrade, $connection);
+    [$pdo,$profile,$exists] = mysqlTarget($connection,!$upgrade);
+    check(!$upgrade || $exists, '升级时未找到原数据库');
+    db($pdo);
+    mysqlStep('初始化', fn()=>initializeSchema($connection, $profile, $legacy, $upgrade, $web !== null));
+}
+
+function initializeSchema(array $connection, array $profile, ?string $legacy, bool $upgrade, bool $browser): void
+{
     $lock = 'tb:init:'.substr(hash('sha256', $connection['name']), 0, 32);
     check(scalar('SELECT GET_LOCK(?,5)', [$lock]), '另一个安装进程正在运行');
     $tables = sql('SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=DATABASE()')->fetchAll(PDO::FETCH_COLUMN);
     // Web setup stays unavailable to ordinary requests until the administrator exists.
-    $mode = $web !== null ? 'web' : (demo() ? 'demo' : 'live');
-    $ddl = file_get_contents(__DIR__.'/schema.sql');
+    $mode = $browser ? 'web' : (demo() ? 'demo' : 'live');
+    $ddl = strtr(file_get_contents(__DIR__.'/schema.sql'), [
+        '{{name_collation}}'=>$profile['name'], '{{data_collation}}'=>$profile['data'],
+    ]);
     preg_match_all('/CREATE TABLE IF NOT EXISTS (\w+)/', $ddl, $known);
     if (!$tables) {
         check(!$upgrade, '升级时未找到原数据库');
-        db()->exec(substr($ddl, strrpos($ddl, 'CREATE TABLE')));
+        mysqlStep('建表', fn()=>db()->exec(substr($ddl, strrpos($ddl, 'CREATE TABLE'))));
         sql('INSERT INTO service_meta VALUES(1,0,?)', [$legacy === null ? $mode : 'import']);
     }
     check(!$tables || in_array('service_meta', $tables, true), '不能覆盖已有数据库');
@@ -101,7 +180,7 @@ function install(?string $legacy, bool $upgrade, ?array $web = null): void
         check(!$upgrade && !array_diff($tables,$known[1]), '安装表不匹配');
         foreach (explode(';', $ddl) as $statement) {
             if (trim($statement) !== '') {
-                db()->exec($statement);
+                mysqlStep('建表', fn()=>db()->exec($statement));
             }
         }
         transaction(function () use ($legacy,$mode) {
@@ -119,11 +198,11 @@ function install(?string $legacy, bool $upgrade, ?array $web = null): void
     }
     // MySQL DDL commits implicitly. Each additive step can safely run again.
     if ($version === 1) {
-        db()->exec("CREATE TABLE IF NOT EXISTS update_policy (
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS update_policy (
             id INT PRIMARY KEY, automatic TINYINT NOT NULL DEFAULT 0,
             proxy_host VARCHAR(253) NOT NULL DEFAULT '', proxy_port INT NOT NULL DEFAULT 0,
             revision INT NOT NULL DEFAULT 1
-        ) ENGINE=InnoDB");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
         transaction(function () {
             sql('INSERT IGNORE INTO update_policy(id) VALUES(1)');
             sql('UPDATE service_meta SET schema_version=2 WHERE id=1');

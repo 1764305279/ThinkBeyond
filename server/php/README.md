@@ -2,9 +2,15 @@
 
 ## 运行条件
 
-使用 64 位 PHP 8.6、MySQL 8.4 和 InnoDB。启用 pdo_mysql、mbstring、ctype、bcmath、curl、zip 以及 proc_open。迁移 SQLite 另需 pdo_sqlite。规则校验使用随包提供的 Rust 程序。仅公开 `public`，将所有请求交给 `public/index.php`。内置服务器只供本机测试。
+使用 64 位 PHP 8.6、MySQL（5.7.9 及以上的 5.7 系列或 8.x）和 InnoDB。启用 pdo_mysql、mbstring、ctype、bcmath、curl、zip 以及 proc_open。迁移 SQLite 另需 pdo_sqlite。规则校验使用随包提供的 Rust 程序。仅公开 `public`，将所有请求交给 `public/index.php`。内置服务器只供本机测试。
 
 为思无界分配独立的空库和专用账号。安装时需要建表权限，若要自动建库还需目标库的创建权限。数据库名仅使用英文字母、数字和下划线。请将数据库、配置文件和备份放在公开目录之外。
+
+### MySQL 兼容性
+
+安装前检查 MySQL 版本、InnoDB、utf8mb4 排序规则及报表所需的 JSON 函数。已测试 MySQL 5.7.44、8.4.11。MariaDB 和更早的 MySQL 不在支持范围内。宝塔可先创建专用空库并分配该库的完整权限，无需提供全局管理员账号。安装器显式设置新表的字符集，不修改已有数据库的默认设置。
+
+MySQL 5.7 使用 `utf8mb4_bin`，账号和模型名称使用 `utf8mb4_unicode_520_ci`，不区分大小写，部分重音差异也视为相同。MySQL 8.x 保留原来的 `utf8mb4_0900_as_cs` 和名称字段的 `utf8mb4_0900_as_ci`。迁移前请核对重名，冲突会回滚导入。5.7 下由应用检查积分范围，包括导入旧数据。已有 8.x 数据库请继续使用原版本，不直接降级数据目录。
 
 ## 从发布包安装
 

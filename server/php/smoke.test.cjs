@@ -25,6 +25,10 @@ test('demo dashboard, generation, moderation and sharing against MySQL', async t
   const release = {id:'fixture-1',v:1,title:'测试游戏',intro:'点击试玩',author:'测试作者',allow:true,cfg:base}
   const {id} = await api('reviews',{owner:user.id,release})
   await api('admin/reviews',{id,action:'approve'})
+  for (const [page,term] of [['jobs','管理员'],['ledger','管理员'],['reviews','测试游戏'],['costs','管理员']]) {
+    const result=await api('admin/'+page+'?q='+encodeURIComponent(term))
+    assert.ok(result.rows.length>0,page+' filtered report')
+  }
   const [[key]] = JSON.parse(query('SELECT public_id FROM reviews',demo))
   assert.equal((await fetch(origin+'/play/'+key)).status,200)
   await api('logout',{})

@@ -68,7 +68,7 @@ function activateDatabase(string $dir, array $connection, string $name, string $
         // A crash between MySQL commit and the final directory rename must not create a second admin.
         check(json_decode(file_get_contents($file),true) === $connection,
             '安装尚未完成，请使用上次的数据库连接信息重试', 409);
-        db(false,$connection);
+        db(connectMysql($connection));
         if (scalar('SELECT mode FROM service_meta WHERE id=1') === 'live') {
             ready();
             $row = one("SELECT id,verifier FROM accounts WHERE role='admin' AND name=? AND enabled=1", [$name]);
@@ -111,11 +111,7 @@ function installFromBrowser(array $body): array
             'name'=>text($body['database'] ?? null,64), 'user'=>text($body['user'] ?? null,32),
             'password'=>$body['dbPassword'] ?? null,
         ];
-        try {
-            return activateDatabase($dir,$connection,$name,$prepared);
-        } catch (\PDOException $e) {
-            throw new Problem(400, '无法连接或初始化 MySQL，请检查主机、端口、账号密码及建库建表权限');
-        }
+        return mysqlStep('创建管理员', fn()=>activateDatabase($dir,$connection,$name,$prepared));
     });
     try {
         sessionFor($id);

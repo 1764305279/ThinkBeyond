@@ -110,12 +110,8 @@ function databaseSettings(): array
     return $settings;
 }
 
-function db(bool $create = false, ?array $connection = null): PDO
+function connectMysql(?array $connection = null, bool $select = true): PDO
 {
-    static $pdo;
-    if ($pdo) {
-        return $pdo;
-    }
     $connection ??= databaseSettings();
     foreach (['host','port','name','user','password'] as $key) {
         check(is_string($connection[$key] ?? null) && $connection[$key] !== ''
@@ -131,18 +127,18 @@ function db(bool $create = false, ?array $connection = null): PDO
         PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STRINGIFY_FETCHES => false, PDO::ATTR_TIMEOUT => 8,
         \Pdo\Mysql::ATTR_MULTI_STATEMENTS => false,
     ];
-    try {
-        $pdo = new PDO("$dsn;dbname=$name", $user, $pass, $options);
-    } catch (\PDOException $e) {
-        if (!$create || ($e->errorInfo[1] ?? null) !== 1049) {
-            throw $e;
-        }
-        $pdo = new PDO($dsn, $user, $pass, $options);
-        $pdo->exec("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs");
-        $pdo->exec("USE `$name`");
-    }
+    $pdo = new PDO($select ? "$dsn;dbname=$name" : $dsn, $user, $pass, $options);
     $pdo->exec("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED");
     return $pdo;
+}
+
+function db(?PDO $installed = null): PDO
+{
+    static $pdo;
+    if ($installed !== null) {
+        $pdo = $installed;
+    }
+    return $pdo ??= connectMysql();
 }
 
 function sql(string $query, array $args = []): \PDOStatement

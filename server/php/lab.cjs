@@ -34,7 +34,11 @@ async function lab(t) {
   const env = {...base, TB_DB_PORT:String(await port()), TB_DB_USER:'fixture', TB_DB_PASSWORD:secret,
     TB_DB_NAME:'tb_live_test', TB_DEMO:'0'}
   const opts = {env:base, windowsHide:true, stdio:'ignore', cwd:dir}
-  const config = ['--no-defaults','--datadir='+join(dir,'mysql'),'--innodb-buffer-pool-size=32M','--mysqlx=OFF']
+  const version = spawnSync('mysqld',['--no-defaults','--version'],{...opts,stdio:'pipe',encoding:'utf8'})
+  assert.equal(version.status,0,'MySQL server executable')
+  const legacy = /\b5\.7\./.test(version.stdout)
+  const config = ['--no-defaults','--datadir='+join(dir,'mysql'),'--innodb-buffer-pool-size=32M']
+  if (!legacy) config.push('--mysqlx=OFF')
   const init = join(dir,'start.sql')
   let mysql
   const services = []
@@ -57,7 +61,7 @@ async function lab(t) {
   writeFileSync(init, "ALTER USER 'root'@'localhost' ACCOUNT LOCK;\n"+
     "CREATE USER 'fixture'@'127.0.0.1' IDENTIFIED BY '"+secret+"';\n"+
     "GRANT ALL ON *.* TO 'fixture'@'127.0.0.1';\n", {mode:0o600})
-  if (process.platform === 'win32') config.push('--no-monitor')
+  if (!legacy && process.platform === 'win32') config.push('--no-monitor')
   mysql = spawn('mysqld',[...config,'--port='+env.TB_DB_PORT,'--bind-address=127.0.0.1',
     '--skip-name-resolve','--init-file='+init],opts)
   function php(args, extra={}, status=0, cwd=process.cwd()) {
