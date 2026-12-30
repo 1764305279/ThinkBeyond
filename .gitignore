@@ -37,3 +37,4 @@ coverage/
 /work/*.txt
 /work/review.html
 /work/ui.html
+/server/php/private/

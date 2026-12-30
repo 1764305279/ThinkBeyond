@@ -4,12 +4,12 @@ const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
 const {spawn} = require('node:child_process')
 const {once} = require('node:events')
-const {readFileSync,writeFileSync,mkdirSync,existsSync} = require('node:fs')
+const {readFileSync,existsSync} = require('node:fs')
 const {join} = require('node:path')
 const http = require('node:http')
 const net = require('node:net')
 const Zip = require('jszip')
-const {lab} = require('./lab.cjs')
+const {lab,unpack} = require('./lab.cjs')
 const {bundle} = require('./package.cjs')
 const launch = require('../../work/browser.cjs')
 const hash = bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -53,22 +53,23 @@ try {
 `
 
 test('private releases, proxy, lock, validation, scheduled and manual upgrades preserve data',async t=>{
-  const {dir,php,serve,env,query}=await lab(t)
+  const {dir,php,serve,env,query,noDatabase}=await lab(t)
   const cwd=join(dir,'admin')
   const initial='a'.repeat(40)
   const zip=await Zip.loadAsync(await bundle({sha:initial,revision:101}))
-  for (const [name,entry] of Object.entries(zip.files)) {
-    const path=join(cwd,name)
-    mkdirSync(join(path,'..'),{recursive:true})
-    writeFileSync(path,await entry.async('nodebuffer'),{mode:entry.unixPermissions & 0o777})
-  }
-  php(['install.php'],{},0,cwd)
-  php(['update.php'],{},0,cwd)
-  const {api,origin}=await serve({},cwd,'public')
+  await unpack(zip,cwd)
   const admin={name:'测试管理',password:'example-admin-only'}
+  const setup=await serve(noDatabase,cwd,'public')
+  assert.equal((await fetch(setup.origin+'/')).status,200)
+  await setup.api('install',{...admin,confirm:admin.password,host:'127.0.0.1',port:env.TB_DB_PORT,
+    database:env.TB_DB_NAME,user:env.TB_DB_USER,dbPassword:env.TB_DB_PASSWORD,
+    code:readFileSync(join(cwd,'private/install-code.txt'),'utf8').trim()})
+  await setup.stop()
+  php(['update.php'],noDatabase,0,cwd)
+  const {api,origin}=await serve(noDatabase,cwd,'public')
   await api('admin/update-check',{},401)
-  await api('setup',admin)
-  const viewer=await serve({},cwd,'public')
+  await api('login',admin)
+  const viewer=await serve(noDatabase,cwd,'public')
   await viewer.api('register',{name:'测试用户',password:'example-user-only'})
   await viewer.api('admin/updates',undefined,403)
   await viewer.api('admin/update-install',{},403)
@@ -135,7 +136,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   const proxyPort=await listen(t,proxy)
   async function run(action,expected) {
     const child=spawn('php',['-r',exercise,'--',action,sha],{cwd,windowsHide:true,env:{
-      ...env,MOCK_PORT:String(direct),TB_GITHUB_TOKEN:'local-test-only'},stdio:['ignore','pipe','pipe']})
+      ...env,...noDatabase,MOCK_PORT:String(direct),TB_GITHUB_TOKEN:'local-test-only'},stdio:['ignore','pipe','pipe']})
     let out='',err=''
     child.stdout.on('data',chunk=>out+=chunk)
     child.stderr.on('data',chunk=>err+=chunk)

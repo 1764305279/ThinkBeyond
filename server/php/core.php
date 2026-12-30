@@ -76,23 +76,59 @@ function demo(): bool
 
 const SCHEMA_VERSION = 2;
 
-function db(bool $create = false): PDO
+function privateDirectory(): string
+{
+    return (defined('TB_HOME') ? TB_HOME : __DIR__).'/private';
+}
+
+function databaseEnvironment(): bool
+{
+    foreach (['HOST','PORT','NAME','USER','PASSWORD'] as $key) {
+        if (getenv('TB_DB_'.$key) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function needsInstallation(): bool
+{
+    return !demo() && !databaseEnvironment() && !file_exists(privateDirectory().'/installed');
+}
+
+function databaseSettings(): array
+{
+    if (demo() || databaseEnvironment()) {
+        return [
+            'host'=>getenv('TB_DB_HOST') ?: '127.0.0.1', 'port'=>getenv('TB_DB_PORT') ?: '3306',
+            'name'=>getenv('TB_DB_NAME'), 'user'=>getenv('TB_DB_USER'), 'password'=>getenv('TB_DB_PASSWORD'),
+        ];
+    }
+    $raw = @file_get_contents(privateDirectory().'/installed/database.json');
+    $settings = $raw ? json_decode($raw,true,4) : null;
+    check(is_array($settings), '请检查数据库配置文件或从备份恢复', 503);
+    return $settings;
+}
+
+function db(bool $create = false, ?array $connection = null): PDO
 {
     static $pdo;
     if ($pdo) {
         return $pdo;
     }
-    $host = getenv('TB_DB_HOST') ?: '127.0.0.1';
-    $port = getenv('TB_DB_PORT') ?: '3306';
-    $name = getenv('TB_DB_NAME');
-    $user = getenv('TB_DB_USER');
-    $pass = getenv('TB_DB_PASSWORD');
-    check($name && $user && $pass && preg_match('/^[a-zA-Z0-9_]+$/D', $name)
-        && preg_match('/^[a-zA-Z0-9.:-]+$/D', $host) && ctype_digit($port), '请先配置 MySQL 连接', 503);
+    $connection ??= databaseSettings();
+    foreach (['host','port','name','user','password'] as $key) {
+        check(is_string($connection[$key] ?? null) && $connection[$key] !== ''
+            && !str_contains($connection[$key], "\0"), '请完整填写 MySQL 连接信息', 503);
+    }
+    ['host'=>$host,'port'=>$port,'name'=>$name,'user'=>$user,'password'=>$pass] = $connection;
+    check(preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $name), '数据库名须为 1 至 64 位英文字母、数字或下划线');
+    check(preg_match('/^[a-zA-Z0-9.:-]{1,253}$/D', $host)
+        && ctype_digit($port) && (int)$port >= 1 && (int)$port <= 65535, '请检查 MySQL 主机和端口');
     $dsn = "mysql:host=$host;port=$port;charset=utf8mb4";
     $options = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STRINGIFY_FETCHES => false,
+        PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STRINGIFY_FETCHES => false, PDO::ATTR_TIMEOUT => 8,
         \Pdo\Mysql::ATTR_MULTI_STATEMENTS => false,
     ];
     try {
@@ -146,10 +182,10 @@ function transaction(callable $work): mixed
     }
 }
 
-function ready(): void
+function ready(?string $mode = null): void
 {
     $meta = one('SELECT schema_version, mode FROM service_meta WHERE id=1');
-    check($meta && $meta['schema_version'] === SCHEMA_VERSION && $meta['mode'] === (demo() ? 'demo' : 'live'),
+    check($meta && $meta['schema_version'] === SCHEMA_VERSION && $meta['mode'] === ($mode ?? (demo() ? 'demo' : 'live')),
         '数据库版本或演示模式不匹配', 503);
 }
 

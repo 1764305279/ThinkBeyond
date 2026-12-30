@@ -4,13 +4,32 @@
 
 使用 64 位 PHP 8.6、MySQL 8.4 和 InnoDB。启用 pdo_mysql、mbstring、ctype、bcmath、curl、zip 以及 proc_open。迁移 SQLite 另需 pdo_sqlite。规则校验使用随包提供的 Rust 程序。仅公开 `public`，将所有请求交给 `public/index.php`。内置服务器只供本机测试。
 
-通过服务进程环境设置 `TB_DB_NAME`、`TB_DB_USER`、`TB_DB_PASSWORD`。可选 `TB_DB_HOST`、`TB_DB_PORT`，默认连接本机 3306。为思无界分配独立的空库和专用账号。安装时需要建表权限，若要自动建库还需目标库的创建权限。数据库名仅使用英文字母、数字和下划线。CLI 与 Web 进程须使用相同配置。不要把配置文件放在网站目录。
+为思无界分配独立的空库和专用账号。安装时需要建表权限，若要自动建库还需目标库的创建权限。数据库名仅使用英文字母、数字和下划线。请将数据库、配置文件和备份放在公开目录之外。
 
 ## 从发布包安装
 
-下载 `ThinkBeyond-Admin.zip` 并与同一正式版的 `SHA256SUMS.txt` 比对。正式包包含 Linux x64 与 Windows x64 规则程序。源码执行 `pnpm run package:admin` 只构建本机平台包。解压到站点专用目录，保留目录结构。Linux 如未保留执行权限，执行 `chmod 755 app/target/release/thinkbeyond-rules`。
+下载 `ThinkBeyond-Admin.zip` 并与同一正式版的 `SHA256SUMS.txt` 比对。正式包包含 Linux x64 与 Windows x64 规则程序。源码执行 `pnpm run package:admin` 只构建本机平台包。无需 Node.js 或编译器即可运行独立包。
 
-配置数据库后，在解压目录执行 `php install.php`。程序自动建库、导入表结构和初始模型。若要迁移旧 SQLite，首次安装改用 `php install.php --sqlite=/path/to/backup.sqlite`。本机运行 `php -S 127.0.0.1:4173 -t public public/index.php` 并访问 `/admin/` 创建管理员。无需 Node.js 或编译器。确认初始化成功后再对外提供服务。
+### 网页安装
+
+1. 在主机面板将压缩包解压到站点专用目录，保留目录结构。网站根目录只指向其中的 `public`，所有请求转发到 `public/index.php`。允许 PHP 创建或写入与 `public` 同级的 `private` 目录。Linux 如未保留执行权限，在文件管理器中给 `app/target/release/thinkbeyond-rules` 添加执行权限。
+2. 对外部署时在主机面板配置 HTTPS 和 PHP 进程变量 `WEFT_ORIGIN`，填写站点来源，例如 `https://admin.example.com`，不带路径或末尾斜线。反向代理须保留 Host 和 Origin，覆盖 X-Real-IP。未设置站点来源时仅允许本机回环访问。网页安装时不要设置任何 `TB_DB_*` 变量。
+3. 访问站点首页或 `/admin/`。首次打开会生成 `private/install-code.txt`，用主机面板的文件管理器打开它，将一次性安装码粘贴到页面。只有能读取此文件的站长才能提交安装。请勿将文件移到 `public` 或向他人分享。
+4. 在网页中填写 MySQL 主机、端口、数据库名、专用账号和密码，再设置管理员账号和两次密码。点击「安装并进入后台」。安装器会创建新库或使用空库，建表并写入初始模型，创建管理员后自动登录。整个过程无需在终端输入数据库信息或运行安装命令。
+
+安装成功后，安装码会删除，安装入口关闭。数据库连接信息保存在 `private/installed/database.json`，其中含数据库密码。请限制目录和备份的读取权限，保留整个 `private` 目录。服务重启、命令行检查和在线升级共用该文件。管理员密码只以校验值保存在数据库中。
+
+### 安装异常
+
+- 页面提示连接失败时，核对数据库地址、账号密码和权限后重新提交。已在使用的数据库不能通过网页覆盖。若网络中断，先刷新首页，已安装时可直接访问 `/admin/` 登录。
+- 安装中途停止时，保留 `private/pending`，使用相同的数据库和管理员信息重试。请勿手工改动安装状态。若已安装站点的配置文件丢失，请从备份恢复，保留 `private/installed` 目录。
+- 如果没有出现向导，检查是否已有安装记录、设置了任一 `TB_DB_*` 变量，或启用了演示模式。若安装文件无法写入，检查 PHP 进程对 `private` 的读写权限和可用空间。
+
+### 已有命令行部署
+
+原部署仍可通过进程环境设置 `TB_DB_NAME`、`TB_DB_USER`、`TB_DB_PASSWORD`。可选 `TB_DB_HOST`、`TB_DB_PORT`，默认连接本机 3306。CLI、Web 和计划任务须使用同一套配置。环境变量方式与网页配置分开使用，环境变量优先，缺项时不会回退到网页配置。
+
+在解压目录执行 `php install.php`。若要迁移旧 SQLite，首次安装改用 `php install.php --sqlite=/path/to/backup.sqlite`。本机运行 `php -S 127.0.0.1:4173 -t public public/index.php` 并访问 `/admin/` 创建管理员。确认初始化成功后再对外提供服务。
 
 ## 在线升级
 
@@ -23,7 +42,7 @@
 
 ## 从源码运行
 
-在仓库根目录安装依赖和 WASM 目标后运行 `pnpm start`。此命令构建页面和带旧账号验证功能的 Rust 程序，然后执行 PHP 安装器并监听本机 4173 端口。打开 [管理后台](http://127.0.0.1:4173/admin/) 初始化管理员，再配置反向代理。`pnpm demo` 使用独立的演示数据库和 4174 端口，重启后保留数据。禁止对外开放演示服务。
+在仓库根目录安装依赖和 WASM 目标后运行 `pnpm start`。此命令构建页面和带旧账号验证功能的 Rust 程序，并监听本机 4173 端口。打开 [管理后台](http://127.0.0.1:4173/admin/) 进行网页安装，源码运行时的私有目录是 `server/php/private`。已设置数据库环境变量时，启动命令沿用原 CLI 安装流程。`pnpm demo` 使用独立的演示数据库环境变量和 4174 端口，重启后保留数据。禁止对外开放演示服务。
 
 ## 从旧版迁移
 

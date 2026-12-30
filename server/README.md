@@ -6,7 +6,7 @@
 
 ## 默认使用 PHP 8.6 和 MySQL
 
-请先阅读 [PHP 安装与旧库迁移](php/README.md)。演示与正式服务必须使用不同的数据库。旧 Node.js 服务仅供对照和迁移，使用 pnpm run start:legacy 或 pnpm run demo:legacy。
+独立包可直接按[网页安装说明](php/README.md#网页安装)部署，在首页填写 MySQL 连接信息并创建管理员。下文的构建命令适用于源码开发。演示与正式服务必须使用不同的数据库。旧 Node.js 服务仅供对照和迁移，使用 pnpm run start:legacy 或 pnpm run demo:legacy。
 
 ## 部署方式
 
@@ -29,7 +29,7 @@ pnpm demo
 
 ### 本机正式服务
 
-正式服务适合单机部署或接入同机反向代理。它监听本机回环地址，数据保存在指定的 MySQL 数据库，首次启动时只允许在本机初始化一次管理员。
+正式服务适合单机部署或接入同机反向代理。它监听本机回环地址，数据保存在指定的 MySQL 数据库。首次启动时，网页安装需要读取 `server/php/private/install-code.txt` 中的一次性安装码。已有数据库环境变量的部署仍在本机初始化管理员。
 
 ```sh
 pnpm start

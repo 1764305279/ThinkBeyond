@@ -52,6 +52,16 @@ function sessionFor(?int $id): array
     return catalog($id ? account($id) : null);
 }
 
+function accountCredentials(array $body, bool $creating): array
+{
+    $name = text($body['name'] ?? null, 24, 2);
+    check(preg_match('/^[\p{L}\p{N}_-]+$/uD', $name), '请检查账号名称');
+    $pass = $body['password'] ?? null;
+    check(is_string($pass) && mb_strlen($pass) <= 128 && (!$creating || mb_strlen(trim($pass)) >= 10),
+        '密码须为 10 至 128 个字符');
+    return [$name,base64_encode(hash('sha384', $pass, true))];
+}
+
 function loginOrCreate(string $action, array $body, ?int $actor = null): int
 {
     $ip = (getenv('WEFT_ORIGIN') ? $_SERVER['HTTP_X_REAL_IP'] ?? null : null) ?: $_SERVER['REMOTE_ADDR'];
@@ -62,16 +72,12 @@ function loginOrCreate(string $action, array $body, ?int $actor = null): int
         return scalar('SELECT hits FROM attempts WHERE ip_hash=?', [$hash]);
     });
     check($hits <= 12, '请求过于频繁，请稍后再试', 429, 'limited');
-    $name = text($body['name'] ?? null, 24, 2);
-    check(preg_match('/^[\p{L}\p{N}_-]+$/uD', $name), '请检查账号名称');
-    $pass = $body['password'] ?? null;
-    check(is_string($pass) && mb_strlen($pass) <= 128, '密码须为 10 至 128 个字符');
-    $prepared = base64_encode(hash('sha384', $pass, true));
+    [$name,$prepared] = accountCredentials($body, $action !== 'login');
     if ($action === 'login') {
         $row = one('SELECT id,enabled,verifier FROM accounts WHERE name=?', [$name]);
         $legacy = $row && preg_match('/^[0-9a-f]{64}\.[0-9a-f]{128}$/D', $row['verifier']);
         $valid = $legacy
-            ? rules(['password'=>$pass,'verifier'=>$row['verifier']], true) === true
+            ? rules(['password'=>$body['password'],'verifier'=>$row['verifier']], true) === true
             : $row && password_verify($prepared, $row['verifier']);
         check($valid, '账号或密码不正确', 401, 'login');
         check($row['enabled'], '账号已停用', 403);
@@ -81,7 +87,6 @@ function loginOrCreate(string $action, array $body, ?int $actor = null): int
         }
         return $row['id'];
     }
-    check(mb_strlen(trim($pass)) >= 10, '密码须为 10 至 128 个字符');
     $verifier = password_hash($prepared, PASSWORD_DEFAULT);
     return transaction(function () use ($action, $actor, $name, $verifier, $body) {
         $cfg = settings();

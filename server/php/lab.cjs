@@ -2,7 +2,7 @@
 // Disposable loopback-only MySQL instance. Never inherit application credentials.
 const { spawn, spawnSync } = require('node:child_process')
 const { randomBytes } = require('node:crypto')
-const { mkdtempSync, writeFileSync, rmSync } = require('node:fs')
+const { mkdirSync, mkdtempSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { createServer } = require('node:net')
@@ -16,6 +16,14 @@ async function port() {
   const number = socket.address().port
   await new Promise(resolve => socket.close(resolve))
   return number
+}
+
+async function unpack(zip, cwd) {
+  for (const [name,entry] of Object.entries(zip.files)) {
+    const path=join(cwd,name)
+    mkdirSync(join(path,'..'),{recursive:true})
+    writeFileSync(path,await entry.async('nodebuffer'),{mode:entry.unixPermissions & 0o777})
+  }
 }
 
 async function lab(t) {
@@ -87,8 +95,14 @@ async function lab(t) {
       if (res.headers.has('set-cookie')) session = res.headers.get('set-cookie').split(';')[0]
       return res.json()
     }
-    return {origin,api}
+    async function stop() {
+      const done = once(child,'exit')
+      child.kill()
+      await done
+    }
+    return {origin,api,stop}
   }
-  return {dir,env,php,query,serve}
+  const noDatabase = Object.fromEntries(Object.keys(env).filter(key=>key.startsWith('TB_DB_')).map(key=>[key,undefined]))
+  return {dir,env,php,query,serve,noDatabase}
 }
-module.exports = {lab,port}
+module.exports = {lab,port,unpack}

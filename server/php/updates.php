@@ -67,6 +67,7 @@ function stageVersion(string $dir, string $path, array $release): void
         $files = $info['files'];
         $engine = 'target/release/thinkbeyond-rules'.(PHP_OS_FAMILY === 'Windows'?'.exe':'');
         $required = ['server/php/core.php','server/php/install.php','server/php/public/index.php','server/php/schema.sql',
+            'server/php/installer.php','server/php/setup.php','server/php/setup-page.php',
             'server/php/accounts.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
             'server/php/reports.php','server/php/updates.php','server/php/github.php','server/php/scheduled.php',
             'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',
@@ -109,7 +110,8 @@ function stageVersion(string $dir, string $path, array $release): void
     } finally {
         $zip->close();
     }
-    runPhp([$dir.'/server/php/install.php','--upgrade']);
+    // Resolve the site's private directory even when checking a staged release.
+    runPhp(['-d','auto_prepend_file='.TB_HOME.'/bootstrap.php',$dir.'/server/php/install.php','--upgrade']);
 }
 
 function removeStage(string $dir): void

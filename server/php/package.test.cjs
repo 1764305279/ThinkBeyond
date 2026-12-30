@@ -2,9 +2,8 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {join} = require('node:path')
-const {writeFileSync,mkdirSync} = require('node:fs')
 const Zip = require('jszip')
-const {lab} = require('./lab.cjs')
+const {lab,unpack} = require('./lab.cjs')
 const {bundle,sources} = require('./package.cjs')
 
 test('install a self-contained admin archive with no local data',async t=>{
@@ -17,12 +16,10 @@ test('install a self-contained admin archive with no local data',async t=>{
   const expected=['README.md','bootstrap.php','install.php','update.php','public/index.php','app/manifest.json',
     'app/target/release/thinkbeyond-rules'+(process.platform==='win32'?'.exe':''),...sources.map(f=>'app/'+f)]
   assert.deepEqual(Object.keys(zip.files).sort(),expected.sort())
-  for (const [name,entry] of Object.entries(zip.files)) {
-    assert.doesNotMatch(name,/\.env|\.sqlite|\.log|config|\.ini|\.pem|\.test|HANDOFF|node_modules/i)
-    const path=join(cwd,name)
-    mkdirSync(join(path,'..'),{recursive:true})
-    writeFileSync(path,await entry.async('nodebuffer'),{mode:entry.unixPermissions & 0o777})
+  for (const name of Object.keys(zip.files)) {
+    assert.doesNotMatch(name,/\.env|\.sqlite|\.log|config|\.ini|\.pem|\.test|HANDOFF|node_modules|private\/|database\.json|install-code/i)
   }
+  await unpack(zip,cwd)
   const demo={TB_DEMO:'1'}
   php(['install.php'],demo,0,cwd)
   php(['install.php'],demo,0,cwd)
