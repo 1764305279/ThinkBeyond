@@ -1,0 +1,114 @@
+/* Game details. Keep the primary action reachable without covering the artwork. */
+.gameDetail{max-width:1220px;padding-block:22px 0;overflow-wrap:anywhere}
+.gameDetail [hidden]{display:none!important}
+.gameDetail .breadcrumbs{margin:0 0 20px}
+.detailHero{display:grid;grid-template-columns:minmax(0,1.93fr) minmax(302px,1fr);gap:clamp(22px,3vw,48px)}
+.gameDetail .gallery,.inlineGame,.feature{min-width:0}
+.gameDetail .feature{position:relative;isolation:isolate;aspect-ratio:16/9;overflow:hidden;border-radius:18px;background:#111522;box-shadow:0 12px 32px #0003}
+.feature>.poster,.feature>canvas,.feature>video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.feature>.poster{container-type:inline-size;border-radius:0}
+.feature .decor>.sprite{width:13%;height:auto}
+.gameDetail .feature .poster:after{background:linear-gradient(180deg,transparent 75%,#07102138)}
+.gameDetail .filmstrip,.gameDetail .filmstrip button,.detailStats,.detailStats span,.gameDetail .playNow,.detailHeading,.detailHeading h2,.releaseTools,.privateNote,.gitHead,.commentForm>div,.pageEnd,.clipTools,.clipTools button,.howTo{display:flex;align-items:center}
+.filmstrip{gap:10px;margin-top:14px}
+.gameDetail .filmstrip button{flex:0 1 auto;gap:9px;color:#b3bbcf;font-size:13px;font-weight:500;padding:4px 12px 4px 4px;background:var(--panel);border:1px solid var(--bd);border-radius:11px;position:relative;min-height:44px}
+.filmstrip .poster,.filmstrip img{width:59px;aspect-ratio:16/9;object-fit:cover;border-radius:7px;min-width:0}
+.filmstrip .poster img{width:100%}
+.filmstrip .ico{position:absolute;left:26px;color:white;filter:drop-shadow(0 1px 5px #000)}
+.filmstrip button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#242c47}
+.filmstrip button:hover{border-color:#7987a6}
+.clipTools{position:absolute;inset:auto 0 0;gap:14px;z-index:2;padding:18px 16px 8px 6px;background:linear-gradient(transparent,#080c1aee);color:#fff;font-size:13px}
+.clipTools button{justify-content:center;width:44px;height:44px}
+.clipTools progress{flex:1;min-width:0;height:5px;accent-color:#b5c5ff}
+.mediaError:not(:empty){position:absolute;bottom:0;left:0;right:0;padding:12px;background:#090b18da}
+.gameDetail .launchPanel{align-self:stretch;display:flex;flex-direction:column;align-items:start;padding:clamp(6px,2.4vw,40px) 0 62px;border:0;background:none;border-radius:0}
+.launchPanel>.row{gap:10px}
+.gameDetail .launchPanel h1{font-size:clamp(28px,2.9vw,45px);line-height:1.22;letter-spacing:-.025em;margin:16px 0 14px;font-weight:750}
+.gameDetail .launchPanel p{line-height:1.7;font-size:15px;margin:22px 0;color:#c3cadd}
+.launchActions{width:100%;margin-top:auto}
+.gameDetail .playNow{justify-content:center;gap:12px;height:62px;color:#101830;background:var(--btn);font-size:20px;border:none;border-radius:14px;font-weight:700;box-shadow:0 5px 25px #95abff19}
+.gameDetail .playNow:hover{background:#cad4ff}
+.detailStats{justify-content:space-between;margin:17px 0 2px;gap:8px;flex-wrap:wrap}
+.detailStats span,.privateNote,.gitHead{gap:7px;font-size:13px;color:#aab4ca}
+.inlineGame .boardBar{padding:0 8px}
+.gameDetail>section{padding:28px 0;border-top:1px solid var(--bd)}
+.gameDetail>.description{margin-top:30px}
+.detailHeading{justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.detailHeading h2{font-size:22px;font-weight:650;margin:0}
+.releaseTools{flex-wrap:wrap;gap:8px}
+.description>p,.howTo,.comment p,.forkRow p,.detailEmpty{font-size:15px;line-height:1.8;color:#c5ccde;margin:0;white-space:pre-wrap}
+.gameDetail .summary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.gameDetail .summary .tag{font-size:13px}
+.howTo{align-items:baseline;gap:18px;font-size:14px;color:#aab4ca}
+.howTo b{flex-shrink:0;color:#e4eafa}
+.forkHere{color:var(--accent);gap:8px}
+.gitHead{flex-wrap:wrap;margin:0 0 12px}
+.gitHead code,.ruleDiff code{font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
+.detailEmpty{font-size:14px;color:var(--muted);padding:10px 0}
+.forkRow{display:grid;grid-template-columns:164px minmax(0,1fr) auto;gap:22px;padding:20px 0;border-top:1px solid #ffffff12;align-items:start}
+.forkRow .btn{align-self:center;text-decoration:none}
+.forkRow h3{font-size:18px;margin:0 0 6px}
+.forkRow small,.forkRow div>span,.comment small,.comment button,.commentForm span{font-size:13px;color:#a6b1cb;font-weight:400}
+.forkRow p,.comment p{margin:6px 0;font-size:14px}
+.ruleDiff summary{color:var(--accent);cursor:pointer;font-size:14px;padding:4px 0}
+.ruleDiff div{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px;max-height:180px;overflow:auto}
+.ruleDiff b{min-width:64px}
+.ruleDiff del{color:#ffb8b8}
+.ruleDiff ins{color:var(--green);text-decoration:none}
+.commentForm{background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:16px}
+.commentForm:focus-within{border-color:#7987a6}
+.commentForm textarea{width:100%;border:none;background:none;resize:vertical;padding:0;box-shadow:none;min-height:58px;font-size:15px}
+.commentForm>div{gap:12px;flex-wrap:wrap;margin-top:10px}
+.commentForm input{width:154px;height:40px}
+.commentForm button{margin-left:auto}
+.commentForm small:not(:empty){display:block;color:#ffb8b8;padding-top:10px}
+.comment{display:flex;align-items:flex-start;gap:14px;padding:20px 0;border-bottom:1px solid #ffffff12}
+.comment .avatar{width:36px;flex-shrink:0}
+.comment>div{flex:1;min-width:0}
+.comment .row{flex-wrap:wrap}
+.comment button{margin-left:auto}
+.comment button:hover{color:#ffb8b8}
+.pageEnd{justify-content:center;gap:12px;font-size:14px;color:var(--muted)}
+.pageEnd:not(:empty){margin:16px 0}
+@media(max-width:960px){
+ .detailHero{grid-template-columns:minmax(0,1.65fr) minmax(240px,1fr);gap:20px}
+ .gameDetail .launchPanel{padding:0 0 12px}
+ .gameDetail .launchPanel p{margin:16px 0}
+ .gameDetail .filmstrip button{padding-inline:4px 9px;gap:6px}
+ .filmstrip img,.filmstrip .poster{width:42px}
+ .filmstrip .ico{left:18px}
+}
+@media(max-width:760px){
+ .gameDetail{width:92%;padding-top:14px}
+ .gameDetail .breadcrumbs{margin-bottom:14px}
+ .detailHero{display:block}
+ .gameDetail .feature{border-radius:13px}
+ .gameDetail .filmstrip{gap:6px;margin-top:10px}
+ .gameDetail .filmstrip button{flex:1 1 0;justify-content:center;font-size:12px;padding:4px}
+ .gameDetail .filmstrip .ico{position:static}
+ .filmstrip button:last-child img{display:none}
+ .gameDetail .launchPanel{padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin-top:20px}
+ .launchPanel>.row{grid-area:1/2;flex-wrap:wrap}
+ .gameDetail .launchPanel h1{margin:0;grid-area:1/1;font-size:25px}
+ .launchPanel>.by,.launchPanel>p,.launchActions{grid-column:1/-1}
+ .gameDetail .launchPanel p{margin:4px 0}
+ .gameDetail .playNow{height:50px;font-size:18px}
+ .detailStats{margin-top:12px}
+ .gameDetail>section{padding:20px 0}
+ .gameDetail>.description{margin-top:20px}
+ .detailHeading h2{font-size:19px}
+ .forkRow{grid-template-columns:94px minmax(0,1fr);gap:8px 12px}
+ .forkRow .btn{grid-area:2/1;font-size:13px;padding-inline:4px;align-self:start}
+ .forkRow>div{grid-area:1/2/3/3}
+ .commentForm{padding:12px}
+ .commentForm input{flex:1;min-width:0}
+ .commentForm span{order:1;width:100%}
+ .ruleDiff div{gap:6px;flex-wrap:wrap}
+ .howTo{gap:12px}
+}
+@media(max-width:420px){
+ .filmstrip img,.filmstrip .poster{width:28px}
+ .gameDetail .launchPanel .tag{display:none}
+}
+
+.feature>[data-a=previewFull]{position:absolute;z-index:2;top:12px;right:12px;background:#0a1027aa;color:white;backdrop-filter:blur(8px)}

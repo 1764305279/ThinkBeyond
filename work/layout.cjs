@@ -98,7 +98,7 @@ let b
     actions.create();checkGuide('repair')
     actions.cancel()
     go('discover');check('discover')
-    go('player','sky');game.exit();check('play')
+    go('player','sky');check('play')
     remix(lookup('sky'));check('fork')
     makeProject(hints[0],defaults);check('studio')
     actions.adjust();checkGuide('adjust')

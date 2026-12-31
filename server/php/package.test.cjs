@@ -6,11 +6,16 @@ const Zip = require('jszip')
 const {lab,unpack} = require('./lab.cjs')
 const {bundle,sources} = require('./package.cjs')
 
-test('PHP publishing uses the main Web catalog titles, authors and remix permissions',()=>{
-  const {seedData}=require('../../work/src/catalog.js')
+test('PHP publishing preserves every built-in Web game snapshot and remix permission',()=>{
+  const {readFileSync}=require('node:fs')
+  const {loadEngine}=require('../library.cjs')
+  const {builtInGames}=require('../../work/src/catalog.js')
+  const {arcadeSeeds}=require('../../work/src/arcade.js')
+  const engine=loadEngine(readFileSync(join(__dirname,'../../outputs/ThinkBeyond.html'),'utf8'))
+  const games=[...Object.values(builtInGames(engine)).flat(),...arcadeSeeds]
   const {seeds}=require('../../outputs/service-catalog.json')
-  assert.deepEqual(seeds,Object.fromEntries(seedData.map(([id,,title,author,...rest])=>
-    [id,{id,title,author,allow:rest.at(-1),v:1,line:[]}])))
+  assert.equal(Object.keys(seeds).length,games.length)
+  for (const game of games) assert.deepEqual(seeds[game.id],game,game.id)
 })
 
 test('install a self-contained admin archive with no local data',async t=>{

@@ -30,6 +30,7 @@ async function openPlayer(t,id='sky'){
   await p.clock.pauseAt(new Date(60000))
   await p.goto(url)
   await p.locator('[data-a=play][data-id='+id+']').first().tap()
+  await p.click('[data-a=previewFull]')
   await control(p,'run').tap()
   await state(p,'run')
   return p

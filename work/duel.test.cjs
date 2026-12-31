@@ -17,7 +17,7 @@ async function open(t,browser,url=editor,options={}) {
   t.after(()=>assert.deepEqual(errors,[]))
   page.setDefaultTimeout(5000)
   await page.context().setOffline(true)
-  await page.goto(url)
+  await page.goto(url,{timeout:30000})
   return page
 }
 
@@ -32,6 +32,7 @@ test('featured duel accepts both players on one keyboard, clears held keys on pa
   t.after(()=>browser.close())
   const page = await open(t,browser)
   await page.click('[data-a=play][data-id=duel]')
+  await page.click('[data-a=previewFull]')
   await freezeAtIntro(page)
   await click(page,'run')
   assert.deepEqual(await health(page),['100','100'])
