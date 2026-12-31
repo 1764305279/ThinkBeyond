@@ -67,7 +67,11 @@ test('agent v4 and v5 stores keep edits and gain budgets and risk policies exact
     try {
       // Reproduce both agent-only schemas. Their v4 and v5 markers predate
       // the budget and risk migrations with the same numbers.
-      store.db.exec(`DROP TABLE risk_decisions;
+      store.db.exec(`ALTER TABLE jobs DROP COLUMN team_revision;
+        ALTER TABLE jobs DROP COLUMN team;
+        ALTER TABLE calls DROP COLUMN agent_role;
+        DROP TABLE agent_teams;
+        DROP TABLE risk_decisions;
         ALTER TABLE jobs DROP COLUMN policy_group;
         ALTER TABLE jobs DROP COLUMN policy_revision;
         DROP TABLE risk_policies;
@@ -93,7 +97,9 @@ test('agent v4 and v5 stores keep edits and gain budgets and risk policies exact
     for (let i=0;i<2;i++) {
       const upgraded = openStore(file,channels,true)
       try {
-        assert.ok(upgraded.one('PRAGMA user_version').user_version >= 7)
+        assert.ok(upgraded.one('PRAGMA user_version').user_version >= 8)
+        // Legacy models are not an implicit team assignment.
+        assert.equal(upgraded.one('SELECT count(*) n FROM agent_teams').n,0)
         assert.deepEqual(upgraded.all('PRAGMA foreign_key_check'),[])
         assert.equal(upgraded.account(1).balance,18)
         assert.equal(upgraded.one('SELECT count(*) n FROM budgets').n,0)

@@ -81,10 +81,10 @@ function review(store,body,actor){
   return {ok:true}
 }
 function restriction(row,now){
-  if(row.suspended)return {code:'suspended',message:'云端生成已暂停，请联系管理员复核。仍可使用本地规则。'}
+  if(row.suspended)return {code:'suspended',message:'云端生成已暂停，请联系管理员复核。仍可编辑和试玩。'}
   if(row.cooldown_until>now){
     const time=new Date(row.cooldown_until+8*3600000).toISOString().slice(0,19).replace('T',' ')
-    return {code:'cooldown',message:'云端生成暂时限速，北京时间 '+time+' 恢复。仍可使用本地规则。'}
+    return {code:'cooldown',message:'云端生成暂时限速，北京时间 '+time+' 恢复。仍可编辑和试玩。'}
   }
   return null
 }
@@ -92,17 +92,20 @@ function allowed(rule,model){
   return rule.models===null || rule.models.some(m=>m.id===model.id && m.revision===model.revision)
 }
 function catalog(store,user,settings){
-  if(!user)return {models:store.catalog(),daily:settings.daily}
+  const models=store.catalog()
+  if(!user)return {models,teams:settings.online?store.publicTeams(models):[],daily:settings.daily}
   const row=member(store,user.id)
   const rule=current(store).groups[row.risk_group]
-  return {models:store.catalog().filter(m=>allowed(rule,m)),daily:Math.min(settings.daily,rule.daily),
+  const permitted=models.filter(m=>allowed(rule,m))
+  const teams=settings.online && rule.tasks.length && !restriction(row,Date.now()) ? store.publicTeams(permitted) : []
+  return {models:permitted,teams,daily:Math.min(settings.daily,rule.daily),
     minute:rule.minute,chars:rule.chars,tasks:rule.tasks,restriction:restriction(row,Date.now())?.message??''}
 }
 function authorize(row,rule,input,model,now){
   const block=restriction(row,now)
   if(block)check(false,block.message,block.code==='cooldown'?429:403,block.code)
-  check(rule.tasks.includes(input.kind),'该账号未开放此云端任务，可使用本地规则。',403,'scope')
-  check(allowed(rule,model),'该账号未获此模型授权，请重新选择。',403,'model')
+  check(rule.tasks.includes(input.kind),'该账号未开放此云端任务，仍可编辑和试玩。',403,'scope')
+  check(allowed(rule,model),'该账号未获此团队授权，请重新选择。',403,'model')
   check(input.prompt.length<=rule.chars,'云端描述最多 '+rule.chars+' 字，请缩短后重试。',400,'length')
 }
 // Only direct API submissions reach this point. Do not upload offline editor decisions.

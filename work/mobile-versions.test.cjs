@@ -112,8 +112,7 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
       await p.tap('#guided [data-a=cancel]')
       await p.tap('.studio [data-a=mine]')
       await p.tap('nav [data-a=home]')
-      for(const [mode,text] of [['avoid','森林，收集 12 颗星星'],['','两个人联网在森林里点萤火虫']]){
-        await p.selectOption('#mode',mode)
+      for(const text of ['两个人联网在森林里点萤火虫','两个人联网收集星星']){
         await p.fill('#idea',text)
         await p.tap('[data-a=create]')
         assert.equal(await p.getAttribute('#guided','data-step'),'fix')

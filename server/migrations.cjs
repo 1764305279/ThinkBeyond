@@ -141,7 +141,19 @@ const changes = [
      enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
      revision INTEGER NOT NULL,
      updated INTEGER NOT NULL
-   ) STRICT;`
+   ) STRICT;`,
+  `CREATE TABLE agent_teams (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE,
+     description TEXT NOT NULL,
+     model INTEGER NOT NULL REFERENCES models(id),
+     roles TEXT NOT NULL,
+     enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL
+   ) STRICT;
+   ALTER TABLE jobs ADD COLUMN team INTEGER REFERENCES agent_teams(id);
+   ALTER TABLE jobs ADD COLUMN team_revision TEXT;
+   ALTER TABLE calls ADD COLUMN agent_role TEXT;`
 ]
 
 function version(db) {

@@ -77,7 +77,7 @@ function openStore(file, channels, demo) {
         WHERE j.channel=? ORDER BY j.id DESC LIMIT 1`,id)
     }))
   }
-  const catalog = () => models().filter(m => m.enabled).map(m => ({
+  const catalog = () => models().filter(m => m.enabled && channelState(m.channel).ready && modelId(m.upstream)).map(m => ({
     id: m.id, name: m.name, price: m.price, description: m.description, revision: m.revision,
     provider: channels[m.channel]?.name, ready: channelState(m.channel).ready
   }))
@@ -147,6 +147,14 @@ function openStore(file, channels, demo) {
         saveModel({name, channel, upstream, description, price, enabled: true})
     }
     seedAgents(run)
+    if (demo && !one('SELECT id FROM agent_teams LIMIT 1')) {
+      for (const [name,description,upstream,roles] of [
+        ['玩法策划组','设计目标与挑战节奏','demo-light',['game-designer']],
+        ['体验优化组','复核规则与新手体验','demo-plus',['rules','experience']]
+      ]) run(`INSERT INTO agent_teams(name,description,model,roles,enabled,revision)
+        SELECT ?,?,id,?,1,1 FROM models WHERE channel='sandbox' AND upstream=?`,
+        name,description,JSON.stringify(roles),upstream)
+    }
   })
 
   // Only called inside a write transaction. Pending jobs reserve available points
@@ -205,7 +213,7 @@ function openStore(file, channels, demo) {
     lead.soul = settings.soul
     lead.default_prompt = settings.default_prompt
     const leadSkills = all('SELECT id,name,instructions,enabled,revision FROM agent_lead_skills ORDER BY position')
-    return {settings, roles, leadSkills, skills: all(`SELECT ${skillColumns},enabled,revision FROM agent_skills ORDER BY role_id,id`)}
+    return {settings, roles, leadSkills, ...teams.adminTeams(catalog()), skills: all(`SELECT ${skillColumns},enabled,revision FROM agent_skills ORDER BY role_id,id`)}
   }
   function publicAgent() {
     return one(`SELECT r.name,r.description FROM agent_settings s
@@ -335,14 +343,15 @@ function openStore(file, channels, demo) {
     transaction(() => {
       const now = Date.now()
       run('DELETE FROM risk_decisions WHERE created<?', now - 30 * day)
-      run("UPDATE jobs SET status='failed',reason='interrupted',duration=?-created WHERE status='pending' AND created<?",
+      run("UPDATE jobs SET status='failed',reason='interrupted',duration=?-created WHERE status='pending' AND created<?-CASE WHEN team IS NULL THEN 0 ELSE 120000 END",
         now, now - 120000)
       run(`UPDATE calls SET status='failed',reason='interrupted',duration=?-started
         WHERE status='pending' AND job IN (SELECT id FROM jobs WHERE status='failed' AND reason='interrupted')`, now)
     })
   }
   maintenance()
-  return {db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
+  const teams = require('./teams.cjs')({one,all,run,model,agentSettings,agentContext,agentRole,channelState,audit,digest})
+  return {...teams, db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
     needsAdmin, signIn, signOut, current, authenticate, saveModel, importModels, changeUser, adjust, updateSettings,
     agentConfig, publicAgent, agentContext, saveAgentSettings, saveAgentRole, changeAgentRoleStatus,
     changeAgentSkillStatus, saveLeadSkill, maintenance}

@@ -549,10 +549,9 @@ async function exportRevision(p,cfg,play,allow){
 }
 async function independentReleases(browser,{title,prompt,cfg,edit,patch,play,seed}){
   const author=await pageFor(browser)
-  await author.selectOption('#mode','avoid')
   await author.getByRole('button',{name:title,exact:true}).click()
   assert.equal(await author.inputValue('#idea'),prompt)
-  assert.equal(await author.inputValue('#mode'),'')
+  assert.equal(await author.locator('#mode').count(),0)
   assert.ok(await author.locator('#idea').evaluate(el=>!el.readOnly&&document.activeElement===el))
   assert.equal(await author.evaluate(()=>db.projects.length),0)
   await button(author,'create').click()

@@ -57,7 +57,7 @@ async function buildArchive() {
   add('crates/weft-wasm/src/bridge/playtest.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','teams.cjs','tests/teams.test.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','downloads.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {

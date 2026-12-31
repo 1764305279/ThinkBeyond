@@ -1,4 +1,4 @@
-.modelBar.home{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;justify-self:center;min-width:0;width:100%;max-width:300px;font-size:13px}
+.modelBar.home{grid-column:2;position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;justify-self:center;min-width:0;width:100%;max-width:300px;font-size:13px}
 .modelTrigger{max-width:100%;min-width:0;min-height:40px;border-radius:22px;padding:0 13px;gap:8px;color:#ebefff;background:#9fafff14;border:1px solid #afc2ff40}
 .modelTrigger:hover,.modelTrigger[aria-expanded=true]{background:#a3b9ff26;border-color:#b7c7ff85}
 .modelTrigger[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
@@ -13,28 +13,26 @@
 .modelPopup input{margin-bottom:6px;padding:8px 11px}
 .modelPopup [hidden]{display:none}
 .modelPopup .noModels{display:none;padding:14px 8px;color:#c2cee9;text-align:center}
-.modelPopup:not(:has([data-model]:not([hidden]))) .noModels{display:block}
-#homeModels button:not([hidden]){display:grid;grid-template-columns:32px minmax(0,1fr) auto 16px;gap:9px;text-align:left;white-space:normal;width:100%;border-radius:11px;padding:11px 9px}
-#homeModels button[aria-checked=true]{background:#9ab0ff1c;color:#d7e2ff}
-#homeModels button:enabled:hover,#homeModels button:focus-visible{background:#323d5d}
-#homeModels button:focus-visible{outline-offset:-2px}
-#homeModels button:disabled{opacity:.65;cursor:not-allowed}
+.modelPopup:not(:has([data-team]:not([hidden]))) .noModels{display:block}
+#homeTeams button:not([hidden]){display:grid;grid-template-columns:32px minmax(0,1fr) auto 16px;gap:9px;text-align:left;white-space:normal;width:100%;border-radius:11px;padding:11px 9px}
+#homeTeams button[aria-checked=true]{background:#9ab0ff1c;color:#d7e2ff}
+#homeTeams button:enabled:hover,#homeTeams button:focus-visible{background:#323d5d}
+#homeTeams button:focus-visible{outline-offset:-2px}
+#homeTeams button:disabled{opacity:.65;cursor:not-allowed}
 .modelIcon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#a8bbff1c;color:#aec2ff}
-[data-model=""] .modelIcon{color:#87eaca;background:#6ae3b717}
 .modelInfo{overflow-wrap:anywhere}
 .modelInfo strong{font-size:14px}
 .modelInfo small,.modelCost small{display:block;margin-top:3px;line-height:1.45}
 .modelCost{font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;color:#c4d1f2}
-[data-model=""] .modelCost{color:#87eaca}
-#homeModels button.modelGuide{grid-template-columns:18px 1fr auto;align-items:center;padding:10px;margin-top:5px;color:#c2cee9;border-top:1px solid #c0cfff20}
+button.modelGuide{grid-template-columns:18px 1fr auto;align-items:center;padding:10px;margin-top:5px;color:#c2cee9;border-top:1px solid #c0cfff20}
 @media(max-width:600px){
  .modelTrigger{min-height:42px}
  .modelPopup input{font-size:16px}
 }
 @media(max-width:375px){
- #homeModels button:not([hidden]){grid-template-columns:minmax(0,1fr) auto 16px;gap:6px}
+ #homeTeams button:not([hidden]){grid-template-columns:minmax(0,1fr) auto 16px;gap:6px}
  .modelIcon{display:none}
- #homeModels button.modelGuide:not([hidden]){grid-template-columns:18px 1fr auto}
+ button.modelGuide:not([hidden]){grid-template-columns:18px 1fr auto}
 }
 .details a.btn{text-decoration:none;margin-bottom:14px}
 .reviewSheet label.listingChoice{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
@@ -47,3 +45,6 @@
 .shelfNotice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:#b1bad1}
 .shelfNotice:not(:empty){margin-top:16px}
 .shelfNotice:empty{display:none}
+.modelBar.home .modelGuide{display:flex;gap:8px;width:100%;justify-content:center}
+.modelBar.home .modelGuide:hover{color:white}
+.modelBar.home .modelHint{overflow-wrap:anywhere;text-align:center}

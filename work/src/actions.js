@@ -15,7 +15,6 @@ function go(dest,id,back=false){
  screen=dest;render()
  if(previous?.dbkey===dbkey){
   $('#idea').value=previous.idea
-  $('#mode').value=previous.mode
   $('[data-a=aiCreate]').focus({preventScroll:true})
  }
 }
@@ -28,7 +27,7 @@ function modal(title,body,cls=''){
 function help(){
  modal('原型体验指南',`<div class="details"><h3>挖土引水</h3><p>试试“帮小水獭泡温泉，每关 60 秒，接满 30 滴水”。拖动挖开泥土，绕过岩石，连通水源与温泉。</p><h3>海滨羽毛球</h3><p>用“羽毛球，抢 7 分”创作。用 A、D 移动，F 发球或回球，G 扣杀。双人时右方用方向键和 K、L。</p><h3>泡泡对战</h3><p>用“泡泡对战，60 秒，每人两条命”创作，或在首页点《泡泡岛大作战》。1P 用 WASD 和空格，2P 用方向键和回车，P 暂停。手机可用方向盘和彩色泡泡键。</p><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>${Object.values(themes).join("、")}。飞行收集、极限躲避、点选寻宝、贪吃蛇、打砖块、翻牌配对、打地鼠、大鱼吃小鱼和剁鱼挑战。目标物包括${Object.values(items).join("、")}。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。云港打捞可设 1 至 90 分，点按或按空格出钩，回站才计分。花圃连片可设 2 至 6 种颜色，目标 1 至 360 分。星图连线可设 1 至 16 对，同图案之间沿空格或一圈外沿连接，最多转两次弯。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p> <h3>横版闯关</h3><p>输入“横版跳跃”“躲机关”或“双人闯关”，也可以在首页直接打开模板。每局可挑战 1 至 3 关，时限与生命整局共用。试试“森林双人闯关，60 秒过两关，5 条命”。</p>
  <p>单人用方向键或 A、D、W 移动和跳跃。双人共用一台设备，青色用 A、D、W，橙色用方向键。触屏可同时按住方向和跳跃键。空格暂停。</p>
-<h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
+<h3>互动场景</h3><p>试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'选择 Agent 团队并明确要求平衡难度后，才会提交描述和必要规则。整单成功按团队标价扣一次积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择创作团队。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){
  const b=$('dialog[open] #err')||$(screen==='studio'&&tab==='params'?'#paramError':screen==='studio'&&tab==='design'?'#designError':'#err')
@@ -71,7 +70,7 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
 }
 function submitIdea(prompt,kind,source=null){
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
- const forced=kind==='create'?$('#mode').value:''
+ const forced=''
  requestGame({kind,prompt,base,forced,source},(cfg,receipt,text=prompt,report='')=>{
   if(kind==='edit')change(text,cfg,'',receipt)
   else makeProject(text,cfg,source,receipt,report)
@@ -152,12 +151,7 @@ function guideRead(text,selected){
  return result
 }
 function guideStart(direct=false){
- const q=$('#idea').value.trim(),selected=$('#mode').value
- if(selected&&!guidedModes.includes(selected)){
-  if(direct)return false
-  error('引导支持点选寻宝、飞行收集和极限躲避。请切换到自动玩法，或用「开始创作」打开当前模板。')
-  return true
- }
+ const q=$('#idea').value.trim(),selected=''
  if(direct&&q){
   const legacy=decode(q,defaults,selected)
   if(legacy.cfg&&!guidedModes.includes(legacy.cfg.mode))return false
@@ -381,9 +375,8 @@ function applyPrompt(create){
  if(create&&screen==='creation')return $('#creation').requestSubmit()
  if(!create&&editingLocked())return error('请先停止试玩，再应用修改。')
  const t=$(create?'#idea':'#say')
- const q=t.value.trim()||(create&&$('#mode').value==='duel'?duelExample:'')
- if(create&&!q&&(isPlatform($('#mode').value)||['chop','bubble'].includes($('#mode').value)))return actions.template($('#mode').value)
- if(create&&(!cloud||!selectedModel)&&guideStart(true))return
+ const q=t.value.trim()
+ if(create&&!cloud&&guideStart(true))return
  if(!q){t.focus();return error(create?'写下游戏想法，或点选一个灵感示例。':'请描述想修改的内容。')}
  submitIdea(q,create?'create':'edit')
 }
@@ -394,7 +387,7 @@ function remix(r){
  modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <p id="forkDiff" class="changePreview" role="status" hidden></p>
- <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
+ <div class="suggest">${chips(edits,'forkHint')}</div>${teamBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
@@ -487,7 +480,7 @@ const actions={
  ...serviceActions,
  ...projectFiles.actions,
  aiCreate(){
-  const homeInput={dbkey,idea:$('#idea').value,mode:$('#mode').value}
+  const homeInput={dbkey,idea:$('#idea').value}
   go('creation')
   $('#creation').homeInput=homeInput
   $('#idea').value=homeInput.idea
@@ -506,16 +499,16 @@ const actions={
   else go('discover')
  },
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
- duelHint(){$('#idea').value=duelExample;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
- inspire(i){for(const b of $$('.starter'))b.classList.toggle('selected',b.dataset.id===String(i));$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
- waterHint(){$('#idea').value=waterIdea;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
- badmintonHint(){$('#idea').value=badmintonExample;$('#mode').value='badminton';$('#err').textContent='';$('#idea').focus()},
+ duelHint(){$('#idea').value=duelExample;$('#err').textContent='';$('#idea').focus()},
+ inspire(i){for(const b of $$('.starter'))b.classList.toggle('selected',b.dataset.id===String(i));$('#idea').value=hints[i];$('#err').textContent='';$('#idea').focus()},
+ waterHint(){$('#idea').value=waterIdea;$('#err').textContent='';$('#idea').focus()},
+ badmintonHint(){$('#idea').value=badmintonExample;$('#err').textContent='';$('#idea').focus()},
  template(mode){
   if(mode==='bubble')return makeProject('泡泡对战，90 秒，每人三条命',bubbleEdition.cfg)
   if(mode==='chop')return makeProject('剁鱼，30 秒命中 12 刀',fishEdition.cfg)
   makeProject(adventures[mode].prompt,arcade.find(r=>r.id===mode).cfg)
  },
- sceneHint(i){$('#idea').value=sceneExamples[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
+ sceneHint(i){$('#idea').value=sceneExamples[i];$('#err').textContent='';$('#idea').focus()},
  sceneEdit(){
   const p=project(),revision=p.versions[0]
   if(!isScene(revision.cfg))return
@@ -573,9 +566,9 @@ function toggleModels(open,restore=false){
  if(open){
   const search=popup.querySelector('input')
   if(search)search.value=''
-  for(const item of $$('[data-model]'))item.hidden=false
+  for(const item of $$('[data-team]'))item.hidden=false
   positionModels()
-  const initial=search||popup.querySelector('[aria-checked=true]')
+  const initial=search||popup.querySelector('[aria-checked=true]')||popup.querySelector('[data-team]')
   initial.focus()
  }else if(restore)trigger.focus()
 }
@@ -585,26 +578,27 @@ for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>
 })
 document.addEventListener('keydown',e=>{
  if(e.isComposing||!e.target.closest('.modelBar.home'))return
- const open=$('.modelTrigger').getAttribute('aria-expanded')==='true'
+ const open=$('.modelTrigger')?.getAttribute('aria-expanded')==='true'
  if(e.key==='Escape'&&open){e.preventDefault();toggleModels(false,true);return}
  const input=e.target.matches('input')
  if(!['ArrowDown','ArrowUp'].includes(e.key)&&(input||!open||!['Home','End'].includes(e.key)))return
  e.preventDefault()
  if(!open){toggleModels(true);return}
- const items=$$('#homeModels button:not(:disabled):not([hidden])')
+ const items=$$('#homeTeams button:not(:disabled):not([hidden])')
  const i=items.indexOf(e.target)
  if(i===0&&e.key==='ArrowUp'&&$('.modelPopup input'))return $('.modelPopup input').focus()
  const next={Home:0,End:-1,ArrowUp:i<1?-1:i-1,ArrowDown:(i+1)%items.length}
- items.at(next[e.key]).focus()
+ items.at(next[e.key])?.focus()
 })
 document.addEventListener('click',e=>{
  if(generating)return
+ if(e.target.closest('.modelGuide'))toggleModels(false,true)
  if(e.target.closest('.modelTrigger'))return toggleModels($('.modelPopup').hidden)
- const item=e.target.closest('#homeModels button')
+ const item=e.target.closest('#homeTeams button')
  if(item){
   toggleModels(false,true)
-  if(item.hasAttribute('data-model')){
-   serviceActions.chooseModel?.(item.dataset.model)
+  if(item.hasAttribute('data-team')){
+   serviceActions.chooseTeam?.(item.dataset.team)
    $('.modelTrigger').focus()
    return
   }
@@ -625,7 +619,7 @@ document.addEventListener('focusin',e=>{if(e.target.closest('.assistant'))game?.
 document.addEventListener('input',e=>{
  if(e.target.matches('.modelPopup input')){
   const q=e.target.value.trim().toLowerCase()
-  for(const item of $$('[data-model]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
+  for(const item of $$('[data-team]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
   positionModels()
  }
  if(e.target.id==='forkidea')reviewFork()

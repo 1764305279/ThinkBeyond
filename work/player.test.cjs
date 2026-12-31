@@ -216,7 +216,6 @@ test('water puzzle plays from the home card, pauses, retries the current level a
 test('AI creation offers playable genre and theme combinations and preserves unfinished home input',async t=>{
   const p=await player(t)
   await p.fill('#idea','收集 8 颗星星')
-  await p.selectOption('#mode','collect')
   await p.click('[data-a=aiCreate]')
   const {genres,styles,cases}=await p.evaluate(async()=>{
     const choices=name=>Array.from(document.querySelectorAll('#creation input[name='+name+']'),input=>input.value)
@@ -253,7 +252,7 @@ test('AI creation offers playable genre and theme combinations and preserves unf
   await p.fill('#creation #idea','限时 60 秒')
   await p.click('[data-a=home]')
   assert.equal(await p.inputValue('#idea'),'收集 8 颗星星')
-  assert.equal(await p.inputValue('#mode'),'collect')
+  assert.equal(await p.locator('#mode').count(),0)
   assert.equal(await p.evaluate(()=>db.projects.length),0)
   // Older releases may have neither the original theme name nor the new one in the title.
   await p.evaluate(()=>db.releases.push({...lookup('neon'),id:'legacy',pid:'legacy',title:'夜行者',intro:'躲开尖刺'}))
@@ -998,22 +997,16 @@ const examples=[
 for(const {title,prompt,cfg,edited,patch} of examples)
 test(title+' fills an editable prompt and creates only the edited rules',async t=>{
   const p=await player(t,{hasTouch:true,isMobile:true,viewport:{width:375,height:667}})
-  const selected=cfg.mode==='avoid'?'tap':'avoid'
-  await p.selectOption('#mode',selected)
   await p.tap('[data-a=create]')
-  assert.equal(await p.getAttribute('#guided','data-step'),selected==='tap'?'target':'time')
+  assert.equal(await p.getAttribute('#guided','data-step'),'mode')
   await p.tap('#guided [data-a=cancel]')
   assert.equal(await p.evaluate(()=>db.projects.length),0)
-  // A template outside guided creation still requires an idea.
-  await p.selectOption('#mode','fish')
-  await p.tap('[data-a=create]')
-  assert.match(await p.innerText('#err'),/想法/)
   await p.locator('.samples').getByRole('button',{name:title}).tap()
   const idea=p.locator('#idea')
   assert.equal(await idea.inputValue(),prompt)
   assert.ok(await idea.isEditable())
   assert.ok(await idea.evaluate(el=>document.activeElement===el))
-  assert.equal(await p.inputValue('#mode'),'')
+  assert.equal(await p.locator('#mode').count(),0)
   assert.equal(await p.innerText('#err'),'')
   assert.equal(await p.evaluate(()=>db.projects.length),0)
   await idea.fill(edited)

@@ -319,8 +319,7 @@ function home(){
  <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="composeTools">
- <label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label>
- ${modelBar('home')}
+ ${teamBar('home')}
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
  ${btn('guided',icon('idea',18)+'带我做一局'+icon('right',15),'guideStart')}
@@ -333,38 +332,26 @@ function home(){
  <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,spring,badmintonSeed,...featuredSeeds])}</section>${minor()}`
 }
-// Both adapters use the same picker. The offline adapter supplies no catalog.
-function homeModelPicker(infoAction,current,balance){
- const local={id:'',name:'本地规则',description:'免费离线创作，无需登录'}
- const selected=current||local
- const price=m=>m===local?'免费':m.price+' 积分/次'
- const status=!cloud?'本机离线':!cloud.online?'服务暂停':cloud.user?`可用 ${balance} 积分`:cloud.demo?'模拟体验':'云端需登录'
+// The service supplies only ready teams. Offline snapshots have no picker.
+function homeTeamPicker(teams,current,balance){
+ const status=cloud.user?`可用 ${balance} 积分`:cloud.demo?'模拟体验':'登录后使用'
  const hint=current?(!cloud.user?'登录使用':balance<current.price?'积分不足':''):''
- const models=cloud?.models||[]
- const option=m=>{
-  const active=m===selected
-  const reason=m===local?'':!cloud.online?'服务暂停':!m.ready?'待配置':''
-  const detail=[m.provider,m.description].filter(Boolean).join(' · ')
-  return `<button type="button" role="menuitemradio" tabindex="-1" data-model="${esc(m.id)}" aria-checked="${active}" ${reason?'disabled':''}>
-   <span class="modelIcon">${icon(m===local?'monitor':'star',18)}</span>
-   <span class="modelInfo"><strong>${esc(m.name)}</strong><small>${esc(detail)}</small></span>
-   <span class="modelCost">${price(m)}${reason?`<small>${reason}</small>`:''}</span>
-   ${active?icon('check',16):''}</button>`
- }
+ const option=t=>`<button type="button" role="menuitemradio" tabindex="-1" data-team="${esc(t.id)}" aria-checked="${t===current}">
+   <span class="modelIcon">${icon('star',18)}</span>
+   <span class="modelInfo"><strong>${esc(t.name)}</strong><small>${esc(t.description)}</small><small>${esc(t.members.join(' → '))}</small></span>
+   <span class="modelCost">${t.price} 积分/次</span>${t===current?icon('check',16):''}</button>`
+ const label=current?esc(current.name):'选择 Agent 团队'
  return `<div class="modelBar home">
-  <button type="button" class="modelTrigger" aria-haspopup="menu" aria-controls="homeModels" aria-expanded="false"
-   aria-label="选择创作模型，当前${esc(selected.name)}，${price(selected)}${hint?'，'+hint:''}" title="${esc(selected.name)}">
-   ${icon(current?'star':'monitor',17)}<span class="modelName">${esc(selected.name)}</span>
-   <span class="modelNote">${price(selected)}</span>${icon('down',14)}</button>
+  <button type="button" class="modelTrigger" aria-haspopup="menu" aria-controls="homeTeams" aria-expanded="false"
+   aria-label="选择 Agent 编排团队${current?'，当前'+label+'，'+current.price+' 积分/次':''}" title="${label}">
+   ${icon('star',17)}<span class="modelName">${label}</span>
+   ${current?'<span class="modelNote">'+current.price+' 积分/次</span>':''}${icon('down',14)}</button>
   ${hint?btn('account',hint,'modelAccount'):''}
   <div class="modelPopup" hidden>
-   <div class="modelHeading"><b>选择创作模型</b><span>${status}</span></div>
-   ${models.length>5?'<input type="search" aria-label="搜索模型" placeholder="搜索模型或提供方" autocomplete="off"><span class="noModels" role="status">没有匹配的模型</span>':''}
-   <div id="homeModels" role="menu" aria-label="创作模型">
-    ${option(local)}${models.map(option).join('')}
-    <button type="button" data-a="${infoAction}" class="modelGuide" role="menuitem" tabindex="-1">
-     ${icon('help',16)}${cloud?'模型与计费说明':'选择云端模型'}${icon('right',14)}</button>
-   </div>
+   <div class="modelHeading"><b>Agent 编排团队</b><span>${status}</span></div>
+   ${teams.length>5?'<input type="search" aria-label="搜索团队" placeholder="搜索团队或成员" autocomplete="off"><span class="noModels" role="status">没有匹配的团队</span>':''}
+   <div id="homeTeams" role="menu" aria-label="Agent 编排团队">${teams.map(option).join('')}</div>
+   ${btn('teamsInfo',icon('help',16)+'团队与计费说明','modelGuide')}
   </div>
  </div>`
 }
@@ -493,7 +480,7 @@ function chat(p){
  return `<div class="chatlog">${msgs}${undo}</div>
  <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${guidedModes.includes(c.mode)?btn('adjust',icon('sliders',14)+'改一项再玩','chip adjustGuide'):''}${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
- <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
+ <div class="row">${teamBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
 function studio(){
  const p=project(),c=newest(p)
