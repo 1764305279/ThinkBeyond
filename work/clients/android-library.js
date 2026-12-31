@@ -6,13 +6,17 @@ const phoneLibrary=(()=>{
  const empty=()=>({records:[],favorites:[],recent:[]})
  const normalize=release=>decodeRelease(JSON.stringify({format:'ThinkBeyondRelease',version:1,release}))
  let data=empty(),warning='',readOnly=false
+ function retainListed(next){
+  const keep=new Set([...next.favorites,...next.recent])
+  next.records=next.records.filter(r=>keep.has(r.id))
+ }
  function load(){
   let raw
   try{
    const text=localStorage.getItem(key)
    if(text===null)return
    raw=JSON.parse(text)
-   if(![raw?.records,raw?.favorites,raw?.recent].every(Array.isArray))throw Error()
+   if(!Array.isArray(raw?.records))throw Error()
   }catch{
    readOnly=true
    warning='暂时无法读取本机收藏和记录，已保留原数据。仍可打开作品游玩。'
@@ -29,12 +33,18 @@ const phoneLibrary=(()=>{
    }catch{skipped()}
   }
   for(const name of Object.keys(limits)){
+   if(!Array.isArray(raw[name])){
+    readOnly=true
+    continue
+   }
    for(const id of raw[name]){
     if(!seen.has(id)){skipped();continue}
     if(!data[name].includes(id))data[name].push(id)
     if(data[name].length>=limits[name])break
    }
   }
+  if(readOnly)warning='部分列表损坏，收藏和最近游玩暂时只读。已保留原数据，仍可打开其他作品。'
+  retainListed(data)
  }
  load()
  const find=id=>data.records.find(r=>r.id===id)
@@ -44,8 +54,7 @@ const phoneLibrary=(()=>{
  const favorite=r=>data.favorites.includes(r.id)&&matches(r)
  function save(next){
   if(readOnly)return toast(warning)
-  const keep=new Set([...next.favorites,...next.recent])
-  next.records=next.records.filter(r=>keep.has(r.id))
+  retainListed(next)
   try{localStorage.setItem(key,JSON.stringify(next))}
   catch{return toast('无法保存，请检查手机存储空间。原记录已保留。')}
   data=next

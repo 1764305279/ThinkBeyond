@@ -107,6 +107,49 @@ test('Android isolates malformed entries and failed writes without redirecting a
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),key),'{broken')
 })
 
+test('Android keeps the intact list playable without overwriting a broken index',async t=>{
+ const p=await player(t)
+ for(const [valid,broken] of [['favorites','recent'],['recent','favorites']]){
+  const raw=await p.evaluate(({key,valid,broken})=>{
+   const r={...seeds[2],id:'saved'}
+   const text=JSON.stringify({records:[r],[valid]:[r.id],[broken]:null})
+   localStorage.setItem(key,text)
+   return text
+  },{key,valid,broken})
+  await p.reload()
+  await tab(p,valid)
+  assert.deepEqual(await ids(p),['saved'])
+  assert.match(await p.innerText('main'),/只读/)
+  await p.tap('[data-a=play]')
+  await p.tap('[data-a=run]')
+  await p.waitForSelector('#board[data-state=run]')
+  await back(p)
+  await p.tap('[data-a=favorite]')
+  await back(p)
+  await tab(p,broken)
+  assert.deepEqual(await ids(p),[])
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key),key),raw)
+ }
+})
+
+test('Android ignores unreferenced snapshots when saving a new favorite with the same ID',async t=>{
+ const p=await player(t)
+ await p.evaluate(key=>{
+  const wood=seeds.find(r=>r.id==='wood')
+  const orphan={...wood,title:'旧记录'}
+  localStorage.setItem(key,JSON.stringify({records:[orphan],favorites:[],recent:[]}))
+ },key)
+ await p.reload()
+ await p.tap('[data-id=wood]')
+ await back(p)
+ await p.tap('[data-a=favorite]')
+ assert.equal(await p.getAttribute('[data-a=favorite]','aria-pressed'),'true')
+ await p.reload()
+ await tab(p,'favorites')
+ assert.deepEqual(await ids(p),['wood'])
+ assert.doesNotMatch(await p.innerText('.pocketGames'),/旧记录/)
+})
+
 test('Android bounds and deduplicates recent games and fits narrow screens',async t=>{
  const p=await player(t)
  assert.equal(await p.locator('[data-a=library]').count(),3)
