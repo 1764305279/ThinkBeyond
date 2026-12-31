@@ -1,10 +1,12 @@
 # 思无界的模型接入与定价
 
-这是一份基于 Sub2API 的设计调研。思无界现有服务仍按成功生成的次数扣积分。本文的采购价、渠道实例、自动对账和预算控制属于设计建议，试算页不连接管理后台。
+> **历史资料**　这是后台第一阶段开发前的调研，保留网关边界、计价示例和对账方法。独立渠道、目录导入和采购价版本已进入主线。后续工作见[管理后台升级计划](../ADMIN-UPGRADE-PLAN.md)。
 
-[打开离线试算页](model-cost.html) · [查看现有服务说明](../server/README.md)
+这是一份基于 Sub2API 的设计调研。思无界现有服务仍按成功生成的次数扣积分。调研时采购价、渠道实例、自动对账和预算控制均属设计建议，试算页不连接管理后台。
 
-后续开发的先后顺序、验收用例和回滚方案见[管理后台升级计划](ADMIN-UPGRADE-PLAN.md)。
+[打开离线试算页](../model-cost.html) · [查看现有服务说明](../../server/README.md)
+
+后续开发的先后顺序、验收用例和回滚方案见[管理后台升级计划](../ADMIN-UPGRADE-PLAN.md)。
 
 ## 先回答运营最常问的三个问题
 
@@ -24,9 +26,9 @@
 | [用量记录](https://github.com/Wei-Shaw/sub2api/blob/0cc9f5da4aadcc557fd0dad2be1b2b3e73ad12df/backend/internal/service/usage_log.go#L109-L195)保留映射、输入输出、缓存、金额和倍率。[计费指令](https://github.com/Wei-Shaw/sub2api/blob/0cc9f5da4aadcc557fd0dad2be1b2b3e73ad12df/backend/internal/service/usage_billing.go#L18-L106)处理去重和金额精度。 | 把一次创作任务与每次上游调用分开。合理重试可能有多笔采购成本，用户最多付一次。网关计费金额不能直接当供应商采购成本。 |
 | [服务路由](https://github.com/Wei-Shaw/sub2api/blob/0cc9f5da4aadcc557fd0dad2be1b2b3e73ad12df/backend/internal/server/routes/gateway.go#L209-L265)提供多协议入口。[响应转换](https://github.com/Wei-Shaw/sub2api/blob/0cc9f5da4aadcc557fd0dad2be1b2b3e73ad12df/backend/internal/pkg/apicompat/responses_to_chatcompletions.go#L640-L686)处理用量字段。 | 先把兼容的非流式文本生成跑通。模型目录、结构化输出、用量可得性分别验证。无需在创作台实现每家供应商的协议。 |
 
-## 现在能接到哪一步
+## 调研时的接入能力
 
-核对基线是包含管理后台的 `integration/scene-v2` 分支、提交 `430253f`。当前实现见[渠道适配器](../server/providers.cjs)、[任务与扣分](../server/jobs.cjs)、[数据库结构](../server/schema.sql)、[管理界面](../server/admin/ui.js)和[报表](../server/reports.cjs)。
+核对基线是包含管理后台的 `integration/scene-v2` 分支、提交 `430253f`。当前实现见[渠道适配器](../../server/providers.cjs)、[任务与扣分](../../server/jobs.cjs)、[数据库结构](../../server/schema.sql)、[管理界面](../../server/admin/ui.js)和[报表](../../server/reports.cjs)。
 
 1. **现有路径。** 直接使用已支持的供应商，或由思无界服务端向一个兼容服务发送请求。两条路径都必须经过 Rust 规则校验。普通离线创作、游玩和分享保持独立。
 2. **可选网关路径。** 由思无界服务端对接运营者有权使用的 Sub2API 实例。现有兼容接口要求完整的 HTTPS 地址，例如 `https://gateway.example.invalid/v1/chat/completions`。只填站点、只填 `/v1` 或直接填本机 HTTP 服务均不合适。这里的地址是不可用的示例。实际接入需要受信任的 HTTPS 入口。客户端无须知道网关地址。
