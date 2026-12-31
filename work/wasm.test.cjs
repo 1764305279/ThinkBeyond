@@ -353,6 +353,57 @@ test('潮汐图鉴 locks the third card until the miss clears and never rescores
   assert.equal(lastLife.tap(c).outcome,'lost')
 })
 
+test('青芽巡游 wraps, scores across the edge and loses one life per self collision',t=>{
+  const run=arcadeReplay(t,'森林贪吃蛇，吃 3 颗星星，限时 60 秒',832)
+  assert.equal(run.step(16).count,1)
+  const top=run.step(15,0,-1)
+  assert.deepEqual([top.arcade.body[0].y,top.count],[102,2])
+  assert.equal(run.step(4).arcade.body[0].y,498)
+  const win=run.step(11)
+  assert.deepEqual([win.outcome,win.count,win.hp],['won',3,3])
+  assert.deepEqual(run.step(1,1),{...win,events:[]})
+  const crash=arcadeReplay(t,'森林贪吃蛇，吃 3 颗星星，速度慢一点，2 条命')
+  for(const hp of [1,0]){
+    crash.step(20)
+    crash.step(5,0,-1)
+    crash.step(5,-1)
+    const hit=crash.step(5,0,1)
+    assert.deepEqual([hit.hp,hit.events.length,hit.events[0].bad],[hp,1,true])
+    assert.equal(hit.outcome,hp?'running':'lost')
+  }
+  assert.equal(crash.step(10).hp,0)
+})
+
+test('霓光碎阵 changes the outgoing angle at the edges and serves once after a miss',t=>{
+  const prompt='霓虹打砖块，击碎 12 块砖，限时 50 秒，4 条命'
+  // Take the same incoming ball at three different positions on the paddle.
+  function rebound(offset){
+    const game=arcadeReplay(t,prompt)
+    let frame=game.step(26)
+    for(let i=0;i<20&&frame.arcade.ball.y<430;i++)frame=game.step(1)
+    const x=frame.arcade.ball.x-offset
+    game.tap({x,y:460})
+    const after=game.step(2).arcade.ball
+    const next=game.step(1).arcade.ball
+    assert.ok(next.y<after.y)
+    return next.x-after.x
+  }
+  const left=rebound(-72),center=rebound(0),right=rebound(72)
+  assert.ok(left<0&&right>0)
+  assert.ok(Math.abs(center)<Math.min(-left,right))
+  const game=arcadeReplay(t,prompt)
+  game.step(26)
+  game.tap({x:game.read().arcade.ball.x<480?900:60,y:460})
+  let miss=game.read()
+  for(let i=0;i<30&&miss.hp===4;i++)miss=game.step(1)
+  assert.deepEqual([miss.hp,miss.arcade.serve,miss.events[0].bad],[3,1,true])
+  const held=game.step(19)
+  assert.deepEqual(held.arcade.ball,miss.arcade.ball)
+  const served=game.step(2)
+  assert.ok(served.arcade.ball.y<held.arcade.ball.y)
+  assert.deepEqual([served.hp,served.count,served.arcade.serve],[3,miss.count,0])
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

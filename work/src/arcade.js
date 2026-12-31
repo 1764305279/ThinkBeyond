@@ -13,7 +13,7 @@ const arcadeInfo={
     intro:'带小青芽穿过森林，追上发光的星星。越吃越长，穿过边界能从另一侧绕回来。',
     guide:'方向键或点按蛇头四周转向，可穿墙，别撞到自己',
     progress:'吃到',unit:'',
-    hints:['目标改为 5 颗星星','换成深海，吃 6 颗宝石','慢一点，给我 5 条命'],
+    hints:['目标改为 5 颗星星','速度慢一点','换成深海，吃 6 颗宝石'],
     cfg:{theme:'wood',time:60,target:8,lives:3,speed:2,item:'star'}
   },
   bricks:{
@@ -21,7 +21,7 @@ const arcadeInfo={
     intro:'在晚霞褪去前击碎霓虹晶墙。用挡板边缘接球可以打出更大的角度，漏球会失去一条命。',
     guide:'左右拖动或按左右键接球，让球弹回砖墙',
     progress:'击碎',unit:'块砖',
-    hints:['目标改为 8 块砖','换成深海，时间改为 60 秒','慢一点，给我 5 条命'],
+    hints:['砖块数改为 8','给我 5 条命','换成深海，时间改为 60 秒'],
     cfg:{theme:'neon',time:50,target:12,lives:4,speed:2,item:'gem'}
   },
   memory:{

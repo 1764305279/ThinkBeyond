@@ -27,7 +27,9 @@ let b
        {theme:'wood',mode:'tap',target:12},
        {theme:'sea',mode:'collect',target:8},
        {theme:'sky',mode:'mole',target:16,time:25},
-       {theme:'sea',mode:'memory',target:6,lives:6,speed:1}
+       {theme:'sea',mode:'memory',target:6,lives:6,speed:1},
+       {theme:'wood',mode:'snake',target:3,time:60,speed:2},
+       {theme:'neon',mode:'bricks',target:12,time:50,lives:4}
      ][i]]),
      ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机'].map(s=>[s,null])
     ]

@@ -489,7 +489,7 @@ function mountGame(c,title,ui,onStart,onInput){
    }else if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
-    if(next.count>state.count){
+    if(c.mode==='snake'||next.count>state.count){
      onInput?.()
      if(scene)next.events=[{x,y,bad:false}]
     }
