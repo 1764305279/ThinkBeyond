@@ -119,6 +119,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       return catalog(id ? store.account(id) : null)
     }
     if (get && path === '/api/catalog') return catalog(user)
+    if (get && path === '/api/v1/catalog') return reviews.gameCatalog(url.searchParams)
     if (!get && path === '/api/logout') return session(null)
     if (!get && demo && path === '/api/demo') return session(demoId)
     if (!get && ['/api/setup','/api/login','/api/register'].includes(path)) {

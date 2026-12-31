@@ -37,3 +37,13 @@
  #homeModels button.modelGuide:not([hidden]){grid-template-columns:18px 1fr auto}
 }
 .details a.btn{text-decoration:none;margin-bottom:14px}
+.reviewSheet label.listingChoice{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.reviewSheet .listingChoice input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:#8eacf9}
+.platformShelf{margin-bottom:36px}
+.platformShelf .card{color:inherit;text-decoration:none}
+.platformShelf .card:focus-visible{outline:2px solid #a7c6ff;outline-offset:5px;border-radius:14px}
+.platformShelf .by,.shelfIntro{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelfIntro{display:block;color:#b1bad1;font-size:13px;margin-top:7px}
+.shelfNotice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:#b1bad1}
+.shelfNotice:not(:empty){margin-top:16px}
+.shelfNotice:empty{display:none}

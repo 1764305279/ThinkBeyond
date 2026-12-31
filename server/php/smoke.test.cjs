@@ -37,6 +37,45 @@ test('demo dashboard, generation, moderation and sharing against MySQL', async t
   }
   const [[key]] = JSON.parse(query('SELECT public_id FROM reviews',demo))
   assert.equal((await fetch(origin+'/play/'+key)).status,200)
+  const feed=async (query='')=>{
+    const result=await fetch(origin+'/api/v1/catalog'+query)
+    assert.equal(result.status,200)
+    assert.equal(result.headers.get('cache-control'),'no-store')
+    return result.json()
+  }
+  const empty={items:[],nextCursor:null}
+  const send=(value,code)=>api('reviews',{owner:user.id,release:value},code)
+  assert.deepEqual(await feed(),empty)
+  await send({...release,listed:true},409)
+  for (const listed of [1,'true',null]) await send({...release,listed},400)
+  for (const params of ['?limit=0','?limit=51','?cursor=bad']) await api('v1/catalog'+params,undefined,400)
+  const listed={...release,id:'visible-1',listed:true}
+  const first=await send(listed)
+  assert.deepEqual(await send(listed),first)
+  await send({...listed,listed:false},409)
+  const other=await send({...listed,id:'visible-2',v:2,allow:false})
+  assert.deepEqual(await feed(),empty)
+  assert.equal((await api('reviews')).rows.find(r=>r.id===first.id).listed,true)
+  assert.equal((await api('admin/reviews')).rows.find(r=>r.id===id).listed,false)
+  for(const row of [first,other]) await api('admin/reviews',{id:row.id,action:'approve'})
+  const page=await feed('?limit=1')
+  assert.ok(page.nextCursor)
+  const tail=await feed('?limit=1&cursor='+page.nextCursor)
+  assert.equal(tail.nextCursor,null)
+  const items=(await feed()).items
+  assert.deepEqual(items,[...page.items,...tail.items])
+  assert.deepEqual(items.map(row=>row.v).sort(),[1,2])
+  for (const card of items) {
+    const {releaseId,v}=card
+    assert.deepEqual(card,{releaseId,v,title:release.title,intro:release.intro,author:release.author,
+      allow:v===1,mode:base.mode})
+    assert.equal((await fetch(origin+'/play/'+releaseId)).status,200)
+  }
+  await api('reviews/withdraw',{owner:user.id,id:first.id,status:'approved'})
+  assert.deepEqual((await feed()).items,items.filter(i=>i.v===2))
+  await api('admin/reviews',{id:other.id,action:'remove',reason:'测试下架'})
+  assert.deepEqual(await feed(),empty)
+  for (const item of items) assert.equal((await fetch(origin+'/play/'+item.releaseId)).status,404)
   await api('logout',{})
   await api('admin/costs',undefined,401)
 })

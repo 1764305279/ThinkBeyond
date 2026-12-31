@@ -80,6 +80,7 @@ function list({one, all}, type, params, owner = null) {
     ...args, size, (page - 1) * size)
   if (type === 'reviews') for (const row of rows) {
     const snapshot = JSON.parse(row.snapshot)
+    row.listed = snapshot.listed === true
     delete row.snapshot
     if (owner) {
       delete row.reports

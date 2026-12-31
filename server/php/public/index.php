@@ -146,6 +146,9 @@ function dispatch(): array
         return $path === '/api/install/check' ? checkInstallation($body) : installFromBrowser($body);
     }
     ready();
+    if ($get && $path === '/api/v1/catalog') {
+        return gameCatalog();
+    }
     $user = current();
     $route = substr($path, 5);
     if ($get && $route === 'catalog') {

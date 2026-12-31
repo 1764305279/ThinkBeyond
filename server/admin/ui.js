@@ -565,7 +565,7 @@ function review(id){
   const pending=r.status==='pending', live=r.status==='approved'
   const content=details([
     ['作品',s.title+' · v'+s.v],['提交账号',r.username],['公开署名',s.author],['玩法简介',s.intro],
-    ['二创许可',s.allow?'允许二创':'仅游玩'],
+    ['发布范围',r.listed?'公开上架':'仅链接分享'],['二创许可',s.allow?'允许二创':'仅游玩'],
     ['来源',s.line.map(x=>x.title+' v'+x.v+' · '+x.author).join(' → ')||'原创'],
     ['审核状态',reviewStates[r.status]],
     ...(r.decided?[['处理人',r.actor],['处理时间',when(r.decided)]]:[]),
@@ -573,7 +573,7 @@ function review(id){
   ])+`<a class="text trial" target="_blank" rel="noopener" href="/admin/preview/${id}">试玩送审版本 ${icon('link',15)}</a>
     <details class="snapshot"><summary>查看规则和界面配置</summary><pre>${safe(JSON.stringify({cfg:s.cfg,ui:s.ui},null,2))}</pre></details>`
   if(!pending&&!live)return modal('审核详情 #'+id,content)
-  const choice=pending?`<label>审核决定${select('action',{'':'请选择审核决定',approve:'通过并开放链接',reject:'退回修改'},'','审核决定')}</label>`:
+  const choice=pending?`<label>审核决定${select('action',{'':'请选择审核决定',approve:r.listed?'通过并公开上架':'通过并开放链接',reject:'退回修改'},'','审核决定')}</label>`:
     '<p class="callout">下架会关闭该版本的在线链接，同时结束所有待处理举报。</p>'
   modal('作品审核 #'+id,content+choice+
     `<label id="reviewReason">${pending?'退回':'下架'}原因（作者可见）<textarea name="reason" rows="3" minlength="2" maxlength="240" required placeholder="指出具体问题，方便作者修改"></textarea></label>`,
