@@ -14,7 +14,7 @@ MySQL 5.7 使用 `utf8mb4_bin`，账号和模型名称使用 `utf8mb4_unicode_52
 
 ## 从发布包安装
 
-下载 `ThinkBeyond-Admin.zip` 并与同一正式版的 `SHA256SUMS.txt` 比对。正式包包含 Linux x64 与 Windows x64 规则程序。源码执行 `pnpm run package:admin` 只构建本机平台包。无需 Node.js 或编译器即可运行独立包。
+下载 `ThinkBeyond-Admin.zip` 并与同一正式版的 `SHA256SUMS.txt` 比对。正式包包含 Linux x64 与 Windows x64 规则程序。Linux 版静态链接 musl，无需另装 glibc。解压或覆盖后请检查站点当前版本目录下的 `target/release/thinkbeyond-rules` 可执行，权限建议为 `0755`。源码执行 `pnpm run package:admin` 只构建本机平台包。无需 Node.js 或编译器即可运行独立包。
 
 ### 网页安装
 
