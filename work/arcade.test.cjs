@@ -314,13 +314,36 @@ async function playMemory(p,cfg,trial){
     if(trial)return
   }
 }
+async function playSnake(p,cfg,trial){
+  // Seed 832 places the next two stars in the same column, across the top edge.
+  const slow=cfg.speed===1
+  await p.clock.runFor(slow?1050:830)
+  assert.equal(await score(p),'1 / '+cfg.target)
+  if(touchPages.has(p))await hit(p,{x:502,y:148})
+  else await p.keyboard.press('ArrowUp')
+  await p.clock.runFor(slow?250:190)
+  assert.deepEqual((await board(p)).direction,[0,-1])
+  if(trial)return
+  await p.clock.runFor(slow?800:580)
+  assert.equal(await score(p),'2 / '+cfg.target)
+  if(cfg.target===3){
+    assert.equal((await board(p)).body[0].y,102)
+    await p.clock.runFor(200)
+    assert.equal((await board(p)).body[0].y,498)
+    await p.clock.runFor(600)
+    assert.equal(await score(p),'3 / 3')
+  }
+}
 const recipes=[
   {title:'云田鼹鼠',prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠',play:playMole,
     cfg:{mode:'mole',theme:'sky',target:16,time:25,speed:2,lives:3,item:'star'},
     edit:'命中数改为 8，限时 20 秒',patch:{target:8,time:20}},
-  {title:'潮汐图鉴',prompt:'深海翻牌配对，配成 6 对，6 条命，速度慢一点',play:playMemory,
+  {title:'潮汐图鉴',prompt:'深海翻牌配对，配成 6 对，6 条命，速度慢一点',play:playMemory,seed:417,
     cfg:{mode:'memory',theme:'sea',target:6,time:45,speed:1,lives:6,item:'star'},
-    edit:'配对数改为 4，给我 5 条命',patch:{target:4,lives:5}}
+    edit:'配对数改为 4，给我 5 条命',patch:{target:4,lives:5}},
+  {title:'青芽巡游',prompt:'森林贪吃蛇，吃 3 颗星星，限时 60 秒',play:playSnake,seed:832,
+    cfg:{mode:'snake',theme:'wood',target:3,time:60,speed:2,lives:3,item:'star'},
+    edit:'速度慢一点，吃到 2 颗星星',patch:{target:2,speed:1}}
 ]
 async function exportRevision(p,cfg,play,allow){
   await observe(p)
@@ -328,6 +351,7 @@ async function exportRevision(p,cfg,play,allow){
   await start(p)
   await play(p,cfg,true)
   await exitGame(p)
+  assert.ok(await p.evaluate(()=>playtested.has(project().versions[0])),cfg.mode+' input unlocks publishing')
   await publish(p,allow)
   const pending=p.waitForEvent('download')
   await p.locator('#dialog [data-a=export]').click()
@@ -335,7 +359,7 @@ async function exportRevision(p,cfg,play,allow){
   await (await pending).saveAs(file)
   return url(file)
 }
-async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
+async function independentReleases(browser,{title,prompt,cfg,edit,patch,play,seed}){
   const author=await pageFor(browser)
   await author.selectOption('#mode','avoid')
   await author.getByRole('button',{name:title,exact:true}).click()
@@ -383,6 +407,8 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
     const frozen=await board(p)
     await advance(p,800)
     assert.deepEqual(await board(p),frozen)
+    // Fix only the restart seed in this isolated player, after generating both release IDs.
+    if(seed!==undefined)await p.evaluate(value=>{Math.random=()=>value/2**32},seed)
     await p.locator('#board .curtain [data-a=restart]').click()
     assert.equal(await score(p),'0 / '+rules.target)
     assert.equal(await p.innerText('#life'),String(rules.lives))

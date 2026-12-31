@@ -395,6 +395,9 @@ function mountGame(c,title,ui,onStart,onInput){
    const r=canvas.getBoundingClientRect()
    return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
  }
+ // A winning tap can put the restart button under the same finger. Pointer
+ // events already handled the hit, so suppress the synthesized touch click.
+ if(c.mode==='memory'||c.mode==='mole')canvas.ontouchstart=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
    if(status!=='run')return
    if(platform){focus();return}
@@ -402,7 +405,8 @@ function mountGame(c,title,ui,onStart,onInput){
    if(tap){
     const {x,y}=point(e)
     const next=session.tap(x,y)
-    if(next.count>state.count){
+    // A snake tap queues a turn. Its score can change only on a later grid step.
+    if(c.mode==='snake'||next.count>state.count){
      onInput?.()
      if(scene)next.events=[{x,y,bad:false}]
     }

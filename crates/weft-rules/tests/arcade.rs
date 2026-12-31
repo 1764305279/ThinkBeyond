@@ -38,6 +38,36 @@ fn memory_pairs_and_lives_are_independent() {
 }
 
 #[test]
+fn snake_food_edits_preserve_the_mode_unless_flight_is_requested() {
+    let recipe = decode(
+        "森林贪吃蛇，吃 3 颗星星，限时 60 秒",
+        &GameSpec::default(),
+        None,
+    )
+    .unwrap();
+    let copy = decode("速度慢一点，吃到 2 颗星星", &recipe, None).unwrap();
+    assert_eq!((copy.mode, copy.target, copy.speed), (Mode::Snake, 2, 1));
+    assert_eq!(
+        (recipe.mode, recipe.target, recipe.speed),
+        (Mode::Snake, 3, 2)
+    );
+    assert_eq!(
+        decode("收集 4 颗宝石", &copy, None).unwrap().mode,
+        Mode::Snake
+    );
+    assert_eq!(
+        decode("改成飞行收集", &copy, None).unwrap().mode,
+        Mode::Collect
+    );
+    assert_eq!(
+        decode("收集 4 颗星星", &copy, Some(Mode::Collect))
+            .unwrap()
+            .mode,
+        Mode::Collect
+    );
+}
+
+#[test]
 fn arcade_names_override_generic_verbs_and_accept_specific_units() {
     for (description, mode, target) in [
         ("做一个森林贪吃蛇，收集八颗星星", Mode::Snake, 8),

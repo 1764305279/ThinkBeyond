@@ -213,6 +213,27 @@ test('潮汐图鉴 locks the third card until the miss clears and never rescores
   assert.equal(lastLife.tap(c).outcome,'lost')
 })
 
+test('青芽巡游 wraps, scores across the edge and loses one life per self collision',t=>{
+  const run=arcadeReplay(t,'森林贪吃蛇，吃 3 颗星星，限时 60 秒',832)
+  assert.equal(run.step(16).count,1)
+  const top=run.step(15,0,-1)
+  assert.deepEqual([top.arcade.body[0].y,top.count],[102,2])
+  assert.equal(run.step(4).arcade.body[0].y,498)
+  const win=run.step(11)
+  assert.deepEqual([win.outcome,win.count,win.hp],['won',3,3])
+  assert.deepEqual(run.step(1,1),{...win,events:[]})
+  const crash=arcadeReplay(t,'森林贪吃蛇，吃 3 颗星星，速度慢一点，2 条命')
+  for(const hp of [1,0]){
+    crash.step(20)
+    crash.step(5,0,-1)
+    crash.step(5,-1)
+    const hit=crash.step(5,0,1)
+    assert.deepEqual([hit.hp,hit.events.length,hit.events[0].bad],[hp,1,true])
+    assert.equal(hit.outcome,hp?'running':'lost')
+  }
+  assert.equal(crash.step(10).hp,0)
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

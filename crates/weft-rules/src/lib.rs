@@ -35,13 +35,13 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
         || (q.contains('鱼') && contains(&q, &["砧板", "菜刀", "躲刀"]));
     let platform_mode = platform::intent(&q);
     let requested = chop.then_some(Mode::Chop).or(platform_mode).or_else(|| {
-        // An edit such as “收集三封信” changes the jump collectible.
+        // Generic pickups edit the current jump or snake game, e.g. “吃到两颗星星”.
         // Explicit flight and tap requests can still leave platform mode.
         mode(&q).filter(|m| {
             if old.mode == Mode::Chop && contains(&q, &["命中", "落刀", "剁中", "刀数"]) {
                 return false;
             }
-            !(old.mode == Mode::Jump
+            !(matches!(old.mode, Mode::Jump | Mode::Snake)
                 && *m == Mode::Collect
                 && !contains(&q, &["飞行", "飞机", "collect"]))
         })
