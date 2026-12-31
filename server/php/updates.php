@@ -95,14 +95,14 @@ function savePolicy(array $input, int $actor): array
             foreach ($files as $name=>$bytes) {
                 $before = readUpdateFile($name);
                 if ($before !== $bytes) {
-                    writeUpdateFile($name,$bytes);
+                    storePrivateSetting($name,$bytes);
                     $restore[$name] = $before;
                 }
             }
         });
     } catch (\Throwable $error) {
         foreach ($restore as $name=>$bytes) {
-            writeUpdateFile($name,$bytes);
+            storePrivateSetting($name,$bytes);
         }
         throw $error;
     } finally {
@@ -139,7 +139,7 @@ function stageVersion(string $dir, string $path, array $release): void
         $engine = 'target/release/thinkbeyond-rules'.(PHP_OS_FAMILY === 'Windows'?'.exe':'');
         $required = ['server/php/core.php','server/php/install.php','server/php/public/index.php','server/php/schema.sql',
             'server/php/installer.php','server/php/setup.php','server/php/setup-page.php',
-            'server/php/accounts.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
+            'server/php/accounts.php','server/php/mail.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
             'server/php/reports.php','server/php/updates.php','server/php/github.php','server/php/scheduled.php',
             'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',
             'outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html','outputs/service-catalog.json',$engine];

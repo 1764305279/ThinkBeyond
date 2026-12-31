@@ -221,6 +221,8 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 ### 部署管理后台
 
+首次安装或升级后，在「系统管理 → 邮箱设置」保存 SMTP 发件配置并发送测试邮件，再到「运营设置」确认开放注册。新创作者用邮箱验证码注册，已有用户可继续用原账号名登录。详见[邮箱设置与创作者注册](server/php/README.md#邮箱设置与创作者注册)。
+
 解压独立包 `ThinkBeyond-Admin.zip`，将站点根目录设为 `public`，按 [PHP 8.6 和 MySQL 安装说明](server/php/README.md) 配置站点。支持 MySQL 5.7.9 及以上的 5.7 系列和 8.x。首次打开首页，输入安装码后自动检测运行环境。检测数据库并填写管理员账号，完成安装后自动进入后台。旧库迁移仍提供命令行入口。`pnpm run package:admin` 可生成本机平台包。正式包同时包含 Windows 和 Linux x64 规则程序。离线创作、游玩和 Windows 桌面版仍可单独使用。
 
 ## 代码与测试

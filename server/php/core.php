@@ -83,11 +83,36 @@ function demo(): bool
     return getenv('TB_DEMO') === '1';
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 function privateDirectory(): string
 {
     return (defined('TB_HOME') ? TB_HOME : __DIR__).'/private';
+}
+
+function storePrivateSetting(string $name, ?string $bytes): void
+{
+    $path = privateDirectory().'/'.$name;
+    $error = '无法保存私有配置，请检查 private 目录权限';
+    if ($bytes === null) {
+        check(!is_file($path) || @unlink($path), $error, 503);
+        return;
+    }
+    $tmp = $path.'.'.bin2hex(random_bytes(8));
+    $file = @fopen($tmp, 'xb');
+    check($file, $error, 503);
+    try {
+        check(chmod($tmp,0600) && fwrite($file,$bytes) === strlen($bytes) && fflush($file), $error, 503);
+        fclose($file);
+        check(@rename($tmp,$path), $error, 503);
+    } finally {
+        if (is_resource($file)) {
+            fclose($file);
+        }
+        if (is_file($tmp)) {
+            unlink($tmp);
+        }
+    }
 }
 
 function databaseEnvironment(): bool
