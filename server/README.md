@@ -163,7 +163,7 @@ WEFT_PORT=4173
 
 按次可选仅生成成功计费，或收到完整 JSON 响应计费（含规则失败）。后者未确认收到响应时待核对。按每百万 Token 计价时，输入含缓存读取和写入，输出含推理。读取识别 `prompt_tokens_details.cached_tokens` 或 `prompt_cache_hit_tokens`，写入识别 `prompt_tokens_details.cache_write_tokens`。缓存价留空沿用普通输入价。缺少单独计价的用量或用量矛盾时待核对。单价最多六位小数，内部按万亿分之一币种单位存储，汇总前不舍入。金额均为估算。
 
-运营评估可参考[模型接入与定价调研](../docs/MODEL-PRICING.md)，或在浏览器中打开[离线成本试算页](../docs/model-cost.html)。示例价格均为虚构，试算不会修改后台设置。
+运营评估可参考[模型接入与定价调研存档](../docs/archive/MODEL-PRICING.md)，或在浏览器中打开[离线成本试算页](../docs/model-cost.html)。示例价格均为虚构，试算不会修改后台设置。
 
 默认零售示例为 DeepSeek Flash 2 积分、GPT-4.1 mini 4 积分、DeepSeek Pro 8 积分，每次成功生成收取一次。后台允许 0 到 100000 的整数价格。积分为站内计量单位，没有现金兑换、自动充值或供应商账单结算功能。定价时请使用自己的实际采购账单、模型用量和失败率。上游可能对无效输出或超时请求收费。
 
