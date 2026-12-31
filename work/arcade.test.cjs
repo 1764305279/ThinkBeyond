@@ -334,6 +334,19 @@ async function playSnake(p,cfg,trial){
     assert.equal(await score(p),'3 / 3')
   }
 }
+async function playBricks(p,cfg,trial){
+  await hit(p,{x:400,y:460})
+  assert.ok(Math.abs((await board(p)).paddle-400)<5)
+  await advance(p,1360)
+  assert.match(await score(p),/^[1-9]/)
+  if(trial)return
+  for(let i=0;i<250&&await p.getAttribute('#board','data-state')==='run';i++){
+    const {ball}=await board(p)
+    await hit(p,{x:ball.x,y:460})
+    await advance(p,160)
+  }
+  assert.equal(await score(p),cfg.target+' / '+cfg.target)
+}
 const recipes=[
   {title:'云田鼹鼠',prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠',play:playMole,
     cfg:{mode:'mole',theme:'sky',target:16,time:25,speed:2,lives:3,item:'star'},
@@ -343,7 +356,10 @@ const recipes=[
     edit:'配对数改为 4，给我 5 条命',patch:{target:4,lives:5}},
   {title:'青芽巡游',prompt:'森林贪吃蛇，吃 3 颗星星，限时 60 秒',play:playSnake,seed:832,
     cfg:{mode:'snake',theme:'wood',target:3,time:60,speed:2,lives:3,item:'star'},
-    edit:'速度慢一点，吃到 2 颗星星',patch:{target:2,speed:1}}
+    edit:'速度慢一点，吃到 2 颗星星',patch:{target:2,speed:1}},
+  {title:'霓光碎阵',prompt:'霓虹打砖块，击碎 12 块砖，限时 50 秒，4 条命',play:playBricks,seed:417,
+    cfg:{mode:'bricks',theme:'neon',target:12,time:50,speed:2,lives:4,item:'star'},
+    edit:'砖块数改为 8，生命改为 5',patch:{target:8,lives:5}}
 ]
 async function exportRevision(p,cfg,play,allow){
   await observe(p)

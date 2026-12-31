@@ -21,7 +21,7 @@ const arcadeInfo={
     intro:'在晚霞褪去前击碎霓虹晶墙。用挡板边缘接球可以打出更大的角度，漏球会失去一条命。',
     guide:'左右拖动或按左右键接球，让球弹回砖墙',
     progress:'击碎',unit:'块砖',
-    hints:['目标改为 8 块砖','换成深海，时间改为 60 秒','慢一点，给我 5 条命'],
+    hints:['砖块数改为 8','给我 5 条命','换成深海，时间改为 60 秒'],
     cfg:{theme:'neon',time:50,target:12,lives:4,speed:2,item:'gem'}
   },
   memory:{
