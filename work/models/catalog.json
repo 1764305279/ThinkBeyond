@@ -96,5 +96,33 @@
     "triangles": 1128,
     "license": "ThinkBeyond original",
     "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "floor",
+    "version": 1,
+    "file": "floor-v1.glb",
+    "sha256": "b733c74dbb65d4738486e8e6b1bb6bce4199d1a6edddaeb4e95fbac66c4686e2",
+    "size": [
+      12.03,
+      0.67948,
+      8.03
+    ],
+    "triangles": 1320,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "wall",
+    "version": 1,
+    "file": "wall-v1.glb",
+    "sha256": "4c66f2e9b496149e1cdb1bfcc3ee842aea8d07f70132c24cdd2f16429ee81492",
+    "size": [
+      3.65,
+      1.035,
+      0.485
+    ],
+    "triangles": 216,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
   }
 ]

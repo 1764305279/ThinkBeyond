@@ -2,6 +2,7 @@
 //! The caller owns no allocations. Input is writable until dispatch, output
 //! is readable until the next request. Neither buffer is held across calls.
 // The same dispatcher can be exercised from a native host and from WASM.
+mod assistant;
 pub mod bridge;
 
 #[cfg(target_arch = "wasm32")]

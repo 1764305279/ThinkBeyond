@@ -6,7 +6,7 @@ const projectFiles=(()=>{
  let busy=false
  function tools(studio=false){
   const open=btn('openProject',icon('folder',17)+'<span>打开工程</span>','history openFile','','打开工程 (Ctrl+O)')
-  if(!studio)return btn('openGame',icon('game',17)+'<span>导入游戏</span>','history openFile','','导入 .tbgame 游戏包')+open
+  if(!studio)return '<a class="history" href="mobile.html">手机创作台</a>'+btn('openGame',icon('game',17)+'<span>导入游戏</span>','history openFile','','导入 .tbgame 游戏包')+open
   return open+btn('saveProject',icon('download',17)+'<span>保存工程</span>','history saveFile','','保存工程 (Ctrl+S)')
  }
  async function choose(action,fromPublish=false){
@@ -18,8 +18,8 @@ const projectFiles=(()=>{
   finally{busy=false}
  }
  // Use an explicit public projection. Local revisions, statistics and prompts stay here.
- function published({id,v,title,intro,author,allow,line,cfg,ui}){
-  return {id,v,title,intro,author,allow,line:line.map(({id,title,author,v})=>({id,title,author,v})),cfg,ui:gameDesign(ui)}
+ function published({id,v,title,intro,author,allow,line,cfg,ui,effects}){
+  return {id,v,title,intro,author,allow,line:line.map(({id,title,author,v})=>({id,title,author,v})),cfg,ui:gameDesign(ui),effects}
  }
  function share(r){
   return choose(async()=>{
@@ -60,7 +60,8 @@ const projectFiles=(()=>{
     format:'ThinkBeyond',version:1,title:p.title,
     line:p.line.map(({id,title,author,v})=>({id,title,author,v})),
     versions:p.versions.map(v=>v.cfg),
-    designs:p.versions.map(v=>gameDesign(v.ui))
+    designs:p.versions.map(v=>gameDesign(v.ui)),
+    effects:p.versions.some(v=>v.effects!==undefined)?p.versions.map(v=>v.effects??null):undefined
    })
    if(await native.invoke('save_project',{data}))toast('已保存工程文件，包含全部草稿版本和来源署名。')
   })
@@ -80,7 +81,8 @@ const projectFiles=(()=>{
    }
    // The Rust reader checks the entire document before any draft is created.
    const versions=file.versions.map((cfg,i)=>({
-    cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg)
+    cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg),
+    ...(file.effects?.[i]?{effects:copy(file.effects[i])}:{})
    }))
    const p={id:uid(),title:file.title,avatar:0,line:file.line,versions}
    db.projects.unshift(p)

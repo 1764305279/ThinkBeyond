@@ -82,7 +82,7 @@ function bubbleSounds() {
     return enabled
   },dispose(){ctx?.close().catch(()=>{})}}
 }
-function mountBubble(original,onStart,onInput) {
+function mountBubble(original,onStart,onInput,test=null,onMode=null) {
   const root=document.querySelector('.bubbleShell')
   const el=q=>root.querySelector(q),canvas=el('canvas'),shade=el('.bbShade')
   const audio=bubbleSounds(),controller=new AbortController()
@@ -96,6 +96,7 @@ function mountBubble(original,onStart,onInput) {
   const keys=new Map(),pointers=new Map(),drops=[false,false],taps=[0,0]
   const btn=bubbleButton,icon=bubbleIcon
   const keymap={KeyD:1,KeyS:2,KeyA:3,KeyW:4,ArrowRight:1,ArrowDown:2,ArrowLeft:3,ArrowUp:4}
+  let advance
   let mode='title',duel=false,session,state,frame,prev=0,ready=0,back='title',lastTitle=0
   function resetInput() {
     keys.clear();pointers.clear();drops.fill(false);taps.fill(0)
@@ -105,6 +106,7 @@ function mountBubble(original,onStart,onInput) {
   function setMode(next) {
     mode=next
     root.dataset.mode=mode
+    onMode?.(({title:'new',end:'over',ready:'run',help:'pause'})[mode]||mode)
     resetInput()
     shade.hidden=!['pause','help','end'].includes(mode)
     el('.bbTools').inert=!shade.hidden
@@ -114,6 +116,7 @@ function mountBubble(original,onStart,onInput) {
     prev=performance.now()
   }
   function title() {
+    if(test?.locked())test.finish({duel})
     release()
     state=null
     setMode('title')
@@ -123,7 +126,9 @@ function mountBubble(original,onStart,onInput) {
     release()
     duel=two
     root.dataset.duel=String(duel)
-    session=weft.newGame(cfg,Math.floor(Math.random()*4294967296))
+    const seed=Math.floor(Math.random()*4294967296)
+    session=test?test.open(cfg,seed):weft.newGame(cfg,seed)
+    if(test){advance=simulationClock();test.begin()}
     state=session.snapshot()
     ready=1.25
     el('.bbReady').innerHTML='<strong>准备！</strong><span>'+(duel?'1P 青团　 VS　 2P 桃桃':'1P 青团　 VS　 电脑桃桃')+'</span>'
@@ -164,6 +169,7 @@ function mountBubble(original,onStart,onInput) {
     else setMode(back)
   }
   function finish() {
+    test?.finish({duel})
     release()
     setMode('end')
     const [p,q]=state.arena.players
@@ -279,7 +285,7 @@ function mountBubble(original,onStart,onInput) {
   listen(window,'blur',blur)
   listen(document,'visibilitychange',()=>{if(document.hidden)blur()})
   function tick(now) {
-    const dt=Math.max(0,Math.min(.06,(now-prev)/1000))
+    const elapsed=(now-prev)/1000,dt=Math.max(0,Math.min(.06,elapsed))
     prev=now
     if(mode==='title'&&!quiet&&now-lastTitle>32) {
       paint(null,false,now/1000)
@@ -296,7 +302,12 @@ function mountBubble(original,onStart,onInput) {
     }
     if(mode==='run'&&dt>0){
       const old=state.arena
-      state=session.bubbleStep(dt,command(0),duel?command(1):null)
+      const step=seconds=>{
+        state=session.bubbleStep(seconds,command(0),duel?command(1):null)
+        return state.outcome==='running'
+      }
+      if(!test)step(dt)
+      else if(!advance(elapsed,step)){pause();frame=requestAnimationFrame(tick);return}
       const a=state.arena
       if(a.players.some((p,i)=>p.hp<old.players[i].hp)) {
         audio.effect('hit')
@@ -311,7 +322,15 @@ function mountBubble(original,onStart,onInput) {
   }
   title()
   frame=requestAnimationFrame(tick)
-  return {start:()=>begin(false),restart:()=>begin(duel),pause,blur,toggleFull,destroy(){
+  return {start:()=>mode==='pause'?resume():begin(false),stop:title,get active(){return !!session},restart:()=>begin(duel),pause,blur,toggleFull,
+   playtestDetails:()=>({duel}),
+   showReplay(snapshot,viewer,record){
+    if(mode!=='replay'){
+     duel=record.duel;root.dataset.duel=String(duel)
+     setMode('replay');root.inert=true
+    }
+    state=snapshot;paint(state,duel,state.time)
+   },destroy(){
     controller.abort();cancelAnimationFrame(frame);release();audio.dispose()
   }}
 }

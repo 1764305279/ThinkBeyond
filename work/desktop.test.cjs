@@ -25,9 +25,16 @@ test('Windows icon has valid small and large PNG frames', async()=>{
   }
 })
 
-test('desktop and offline editors have identical embedded content', () => {
+test('desktop preparation refreshes the editor, key preview and both standalone games', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
   assert.ok(fs.readFileSync(index).equals(html))
+  const key = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond-Key.html'))
+  assert.ok(key.length > 0 && fs.readFileSync(path.join(path.dirname(index), 'key.html')).equals(key))
+  for(const [game,source] of [['Fish','fish-ui.js'],['Bubble','bubble-ui.js']]){
+    const code=fs.readFileSync(path.join(__dirname,'src',source),'utf8')
+    const solo=fs.readFileSync(path.resolve(__dirname,'../outputs/ThinkBeyond-'+game+'.html'),'utf8')
+    assert.ok(html.toString().includes(code)&&solo.includes(code),game+' uses current controls in both builds')
+  }
   const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../desktop/src-tauri/tauri.conf.json')))
   assert.equal(config.app.withGlobalTauri, true)
   assert.equal(config.build.frontendDist, 'dist')
@@ -71,7 +78,7 @@ test('legacy v1 projects reopen independently and acquire a default design for e
   })
 })
 
-test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
+async function projectWindow(t){
   const browser=await launch()
   t.after(()=>browser.close())
   const page=await browser.newPage({offline:true})
@@ -84,6 +91,61 @@ test('a co-op remix keeps its credits, stage goals and designs across a desktop 
     }}}
   })
   await page.goto(url)
+  return page
+}
+
+for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,target:8}],['bubble','森林，每人两条命',{theme:'wood',lives:2}]]){
+  test(mode+' saves and reopens an independent desktop remix with rules and credit', async t=>{
+    const page=await projectWindow(t)
+    const press=action=>page.locator(pick(action)).first().click()
+    await page.click('[data-a=play][data-id='+mode+']')
+    await press('remix')
+    await page.fill('#forkidea',edit)
+    await page.click('#fork button[type=submit]')
+    const original=await page.evaluate(()=>project())
+    const cfg=original.versions[0].cfg
+    assert.equal(cfg.mode,mode)
+    for(const [key,value] of Object.entries(goal))assert.equal(cfg[key],value)
+    assert.equal(original.line.at(-1).id,mode)
+    await press('saveProject')
+    await page.waitForFunction(()=>window.saved)
+    await press('openProject')
+    await page.waitForFunction(id=>project().id!==id,original.id)
+    const copy=await page.evaluate(()=>project())
+    assert.deepEqual(copy.versions[0].cfg,cfg)
+    assert.deepEqual(copy.line,original.line)
+    assert.equal(await page.locator(mode==='bubble'?'.bubbleShell':'.fishGo').count(),1)
+    assert.equal(await page.locator(pick('design')).count(),0)
+    assert.deepEqual(await page.evaluate(()=>db.projects[1]),original)
+  })
+}
+
+test('remix titles keep complete Unicode characters when a desktop project is saved and reopened', async t => {
+  const page=await projectWindow(t)
+  for (const length of [14,15,16]) {
+    const prefix='甲'.repeat(length)
+    const title=prefix+'🎮双人'
+    const originalId=await page.evaluate(title=>{
+      const source={...lookup('duo'),title}
+      makeProject('创建独立副本',source.cfg,source)
+      return project().id
+    },title)
+    await page.keyboard.press('Control+s')
+    await page.waitForFunction(title=>window.saved?.line.at(-1).title===title,title)
+    const expected=prefix+(length===14?'🎮':'')+' · 新篇'
+    const saved=await page.evaluate(()=>window.saved)
+    assert.equal(saved.title,expected)
+    await page.keyboard.press('Control+o')
+    await page.waitForFunction(id=>project().id!==id,originalId)
+    const reopened=await page.evaluate(()=>project())
+    assert.equal(reopened.title,expected)
+    assert.equal(reopened.line.at(-1).title,title)
+    assert.equal(reopened.line.at(-1).author,'思无界')
+  }
+})
+
+test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
+  const page=await projectWindow(t)
   const press=action=>page.locator(pick(action)).first().click()
   await page.click('[data-a=play][data-id=duo]')
   await press('remix')
@@ -91,6 +153,7 @@ test('a co-op remix keeps its credits, stage goals and designs across a desktop 
   for(const prompt of ['只玩一关','换成横版跳跃，闯两关','改成躲机关','集齐三把钥匙开门']){
     await page.fill('#say',prompt)
     await press('send')
+    await press('confirmAssistant')
   }
   await page.keyboard.press('Control+s')
   const saved=await page.evaluate(()=>window.saved)
@@ -132,6 +195,7 @@ test('mixed scene and classic revisions reopen as an editable independent deskto
   await press('create')
   await page.fill('#say','点亮两座灯塔后出现救援船')
   await press('send')
+  await press('confirmAssistant')
   await press('sceneEdit')
   await page.fill('#sceneEditor [name=x]','303')
   await page.click('#sceneEditor [type=submit]')
@@ -152,6 +216,77 @@ test('mixed scene and classic revisions reopen as an editable independent deskto
   assert.deepEqual(await page.evaluate(()=>newest(project())),saved.versions[2])
   assert.deepEqual(await page.evaluate(()=>db.projects[1].versions.map(v=>v.cfg)),saved.versions)
   assert.deepEqual(await page.evaluate(()=>window.saved),saved)
+})
+
+test('effects follow each revision through restore, file round trip, publication and remix', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({offline:true})
+  const cfg = {theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:1,item:'light'}
+  const effects = {schemaVersion:1,damage:[],pickup:[{
+    id:'gold',version:1,preset:'ring',delayMs:80,
+    params:{color:'#ffdd88',radiusPx:42,durationMs:350,lineWidthPx:4}
+  }]}
+  await page.addInitScript(file => {
+    window.saved = file
+    window.__TAURI__ = {core:{async invoke(command,args) {
+      if(command === 'open_project') return structuredClone(window.saved)
+      if(command === 'save_project') { window.saved=JSON.parse(args.data); return true }
+      throw Error('unexpected command')
+    }}}
+  }, {format:'ThinkBeyond',version:1,title:'星光',line:[],versions:[cfg,cfg],effects:[effects,null]})
+  await page.goto(url)
+  const press = action => page.locator(pick(action)).first().click()
+  const restore = async i => {
+    await press('history')
+    await page.click('[data-a="restore"][data-id="'+i+'"]')
+  }
+  await press('openProject')
+  await restore(1)
+  assert.equal(await page.evaluate(() => 'effects' in project().versions[0]), false)
+  await restore(1)
+  await page.fill('#say','把数量改成 8 只萤火虫。')
+  await press('send')
+  await press('confirmAssistant')
+  assert.equal(await page.evaluate(() => {
+    const v=project().versions
+    return v[0].effects.pickup[0].params !== v[1].effects.pickup[0].params
+  }),true)
+  await press('saveProject')
+  assert.deepEqual(await page.evaluate(() => window.saved.effects),[effects,effects,null,effects,null])
+  const playRevision=async()=>{
+    await press('run')
+    await page.waitForSelector('#board[data-state=run]')
+    const surface=await page.locator('#surface').boundingBox()
+    await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
+    await page.waitForFunction(()=>playtested.has(project().versions[0]))
+    await press('pause')
+    await press('exitGame')
+  }
+  await press('openProject')
+  await playRevision()
+  await press('publish')
+  await page.check('input[name=allow]')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  const frozen = {...effects,win:[],loss:[]}
+  assert.deepEqual(await page.evaluate(() => db.releases[0].effects),frozen)
+  await press('play')
+  await press('exitGame')
+  await press('remix')
+  await page.click('#fork button[type=submit]')
+  assert.deepEqual(await page.evaluate(() => project().versions[0].effects),frozen)
+  assert.equal(await page.evaluate(() => {
+    const v=project().versions[0]
+    return v.cfg.target===8 && v.effects.pickup[0]!==db.releases[0].effects.pickup[0]
+  }),true)
+  await playRevision()
+  await page.evaluate(() => { project().versions[0].effects.schemaVersion=99 })
+  await press('publish')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  assert.match(await page.innerText('#publishForm #err'),/特效无法发布/)
+  assert.deepEqual(await page.evaluate(() => db.releases.map(r=>r.effects)),[frozen])
 })
 
 test('offline project picker, independent histories, cancellation and browser isolation', async t => {
@@ -192,6 +327,7 @@ test('offline project picker, independent histories, cancellation and browser is
   const prompt = '把数量改成 8 只萤火虫。'
   await page.fill('#say', prompt)
   await press('send')
+  await press('confirmAssistant')
   await press('design')
   await page.locator('#design input[name="tone"][value="blue"]').evaluate(input => input.click())
   await page.locator('#design').evaluate(form => form.requestSubmit())
@@ -240,6 +376,7 @@ test('offline project picker, independent histories, cancellation and browser is
   await page.waitForSelector('#board[data-state=run]')
   const surface=await page.locator('#surface').boundingBox()
   await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
+  await page.waitForFunction(()=>document.querySelector('#score').textContent==='1 / 12')
   assert.equal(await page.innerText('#score'),'1 / 12')
   await press('pause')
   await press('exitGame')
@@ -253,7 +390,7 @@ test('offline project picker, independent histories, cancellation and browser is
   assert.equal(pack.release.cfg.target,12)
   assert.equal(pack.release.allow,false)
   assert.deepEqual(pack.release.line,original.line)
-  assert.deepEqual(Object.keys(pack.release).sort(),['allow','author','cfg','id','intro','line','title','ui','v'])
+  assert.deepEqual(Object.keys(pack.release).sort(),['allow','author','cfg','effects','id','intro','line','title','ui','v'])
   assert.equal(JSON.stringify(pack).includes(prompt),false)
   await press('cancel')
   await press('mine')
@@ -337,6 +474,9 @@ test('only desktop subscribes, shows update details and preserves edits across b
   ])
   await press('cancel')
   await press('create')
+  await press('guideSkip')
+  await press('guideConfirm')
+  await press('exitGame')
   await page.locator(pick('history')).waitFor()
   await page.fill('#say','保留未提交的编辑')
   await page.evaluate(change=>window.notify(change),available)

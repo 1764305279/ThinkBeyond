@@ -22,6 +22,17 @@ async function offline(b,t,file=url,mobile=false){
    let frame,now=performance.now()
    window.requestAnimationFrame=fn=>fn.name==='frame'?(frame=fn,0):raf(fn)
    performance.now=()=>now
+   // Input can occur between two draws, including on the deadline itself.
+   let origin=now
+   window.resetTime=()=>{origin=now}
+   window.at=(ms,draw=false)=>{
+     now=origin+ms
+     if(draw&&frame){
+       const cb=frame
+       frame=null
+       cb(now)
+     }
+   }
    window.ticks=count=>{
      while(count>0){
        const n=Math.min(count,6)
@@ -35,6 +46,67 @@ async function offline(b,t,file=url,mobile=false){
  })
  return p
 }
+
+test('timing: a single interaction inside a slow frame reaches the same key',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去')
+ await click(p,'create')
+ await click(p,'run')
+ await p.waitForSelector('#board[data-state=run]')
+ const scores=await p.evaluate(()=>{
+   const key=(type,code,repeat=false)=>document.querySelector('#surface').dispatchEvent(
+     new KeyboardEvent(type,{code:'Key'+code.toUpperCase(),key:code,repeat,bubbles:true}))
+   return [[10,1095],[30,1095],[60,1095],[120,1095],[10,1195]].map(([hz,ms],i)=>{
+     resetTime()
+     if(i)game.restart()
+     key('keydown','w')
+     for(let n=1;n<=hz*1.5;n++){
+       if((n-1)*1000/hz<ms&&n*1000/hz>=ms){
+         at(ms)
+         key('keydown','e')
+         key('keydown','e',true)
+         key('keyup','e')
+       }
+       at(n*1000/hz,true)
+     }
+     key('keyup','w')
+     return document.querySelector('#score').textContent
+   })
+ })
+ assert.deepEqual(scores,Array(5).fill('1 / 3'))
+})
+
+test('timing: 2D exit depends on click time including the deadline, never the last draw',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','集齐三把钥匙开门，限时 10 秒')
+ await click(p,'create')
+ await click(p,'run')
+ await p.waitForSelector('#board[data-state=run]')
+ const results=await p.evaluate(()=>{
+   const cfg=newest(project()),surface=document.querySelector('#surface')
+   const clickAt=({x,y})=>{
+     const r=surface.getBoundingClientRect()
+     surface.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,
+       clientX:r.left+x*r.width/960,clientY:r.top+y*r.height/540}))
+   }
+   return [[9900,9995],[9900,10025],[10000,10055],[9900,10000],
+           [9900,10000-1000/60],[9900,10000+1000/60]].map(([last,ms],i)=>{
+     resetTime()
+     if(i)game.restart()
+     cfg.entities.slice(0,-1).forEach(clickAt)
+     for(let n=100;n<=last;n+=100)at(n,true)
+     at(ms)
+     clickAt(cfg.entities.at(-1))
+     at(10100,true)
+     return document.querySelector('.result h2')?.textContent
+   })
+ })
+ assert.deepEqual(results,['挑战成功！','时间到','时间到','挑战成功！','挑战成功！','时间到'])
+})
 
 async function play(p,{touch=false,rescue=false,skip=false,photo=''}={}){
  await click(p,'run')
@@ -103,6 +175,59 @@ async function share(p,name,allow){
  return {url:pathToFileURL(file).href,gift}
 }
 
+test('3D issue navigation and model replacement preserve the last playable draft and the other instances',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.setViewportSize({width:320,height:690})
+ await p.fill('#idea','3D 密室')
+ await click(p,'create')
+ const initial=await p.evaluate(()=>newest(project()))
+ await click(p,'sceneEdit')
+ const field=name=>p.locator('#spatialEditor [name='+name+']')
+ const apply=p.locator('#spatialEditor [type=submit]')
+ await p.click('[data-spatial-asset]')
+ await p.click('[data-spatial-select="1"]')
+ assert.ok((await p.innerText('.spatialAssetInfo')).includes(initial.entities[1].id))
+ assert.ok(await p.isVisible('.spatialAssetInfo canvas'))
+ await field('z').fill('3.2')
+ await field('z').press('Tab')
+ assert.ok(await apply.isDisabled())
+ assert.ok(await p.locator('#dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1))
+ await p.click('[data-spatial-select="0"]')
+ await p.click('#spatialIssues [data-issue-field=z]')
+ assert.equal(await p.evaluate(()=>document.activeElement.name),'z')
+ assert.equal(await field('z').inputValue(),'3.2')
+ await field('undo').click()
+ await field('target').fill('4')
+ await field('target').press('Tab')
+ await p.click('#spatialIssues [data-issue-field=target]')
+ assert.equal(await p.evaluate(()=>document.activeElement.name),'target')
+ await field('undo').click()
+ await field('model').selectOption('beacon')
+ assert.ok((await p.innerText('.assetConfirm')).includes(initial.entities[1].id))
+ assert.ok(await p.locator('.assetConfirm').evaluate(d=>d.scrollWidth<=d.clientWidth+1))
+ await p.keyboard.press('Escape')
+ assert.equal(await field('model').inputValue(),'key')
+ assert.ok(await field('redo').isEnabled())
+ await field('model').selectOption('beacon')
+ await p.click('[data-asset-confirm]')
+ assert.ok(await field('redo').isDisabled())
+ assert.match(await p.innerText('.spatialAssetInfo'),/灯塔/)
+ await field('undo').click()
+ assert.equal(await field('model').inputValue(),'key')
+ await field('redo').click()
+ assert.deepEqual(await p.evaluate(()=>project().versions.map(v=>v.cfg)),[initial])
+ await apply.click()
+ const changed=structuredClone(initial)
+ Object.assign(changed.entities[1],{kind:'beacon',model:{id:'beacon',version:1}})
+ assert.deepEqual(await p.evaluate(()=>newest(project())),changed)
+ await click(p,'undo')
+ assert.deepEqual(await p.evaluate(()=>project().versions.map(v=>v.cfg)),[initial,changed,initial])
+ await click(p,'redo')
+ assert.deepEqual(await p.evaluate(()=>newest(project())),changed)
+})
+
 test('3D editing, undo, keyboard, touchscreen, fixed releases and independent offline remix',async t=>{
  mkdirSync('work/shots',{recursive:true})
  const b=await launch()
@@ -148,6 +273,9 @@ test('3D editing, undo, keyboard, touchscreen, fixed releases and independent of
  await click(guest,'remix')
  await guest.fill('#forkidea','目标改为两把')
  await guest.click('#fork [type=submit]')
+ await click(guest,'sceneEdit')
+ assert.deepEqual(await guest.locator('#spatialEditor [name=model] option').evaluateAll(opts=>opts.map(o=>o.value)),['key','door'])
+ await guest.click('#dialog [data-a=cancel]')
  await play(guest,{touch:true,skip:true})
  const child=await share(guest,'child3d',false)
  assert.equal(child.gift.line[0].id,original.gift.id)
@@ -170,4 +298,69 @@ test('same spatial controls light two beacons, then reach a newly visible boat',
  await play(p,{rescue:true,photo:'rescue3d'})
  const release=await share(p,'rescue3d',true)
  await play(await offline(b,t,release.url,true),{rescue:true,touch:true})
+})
+
+test('wall editor upgrades only on edit, rejects overlap and preserves undo history offline',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','3D 密室')
+ await click(p,'create')
+ const before=await p.evaluate(()=>newest(project()))
+ await click(p,'sceneEdit')
+ const field=name=>p.locator('#spatialEditor [name='+name+']')
+ const change=async(name,value)=>{
+   await field(name).fill(value)
+   await field(name).press('Tab')
+ }
+ await change('x','-3.9')
+ await field('entity').selectOption('wall')
+ await change('z','-0.8')
+ assert.match(await p.innerText('#sceneError'),/key-2/)
+ assert.equal(await p.isDisabled('#spatialEditor [type=submit]'),true)
+ assert.deepEqual(await p.evaluate(()=>newest(project())),before)
+ await field('undo').click()
+ assert.equal(await field('z').inputValue(),'0')
+ await change('x','2.1')
+ await field('undo').click()
+ assert.equal(await field('x').inputValue(),'0')
+ await field('redo').click()
+ assert.equal(await field('x').inputValue(),'2.1')
+ await p.click('#spatialEditor [type=submit]')
+ const after=await p.evaluate(()=>newest(project()))
+ assert.equal(after.version,4)
+ assert.equal(after.wall.x,21)
+ assert.equal(after.entities[0].x,-39)
+ assert.equal(before.version,3)
+ assert.equal(before.wall,undefined)
+ const projectId=await p.evaluate(()=>project().id)
+ await p.reload()
+ assert.deepEqual(await p.evaluate(id=>newest(db.projects.find(d=>d.id===id)),projectId),after)
+})
+
+test('secondary group editor keeps explicit membership, both thresholds and revision history',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','3D 密室')
+ await click(p,'create')
+ await click(p,'sceneEdit')
+ const field=name=>p.locator('#spatialEditor [name='+name+']')
+ await field('group2').check()
+ assert.match(await p.innerText('#sceneError'),/第一组/)
+ await field('target').fill('2')
+ await field('target').press('Tab')
+ assert.equal(await p.innerText('#sceneError'),'')
+ await field('undo').click()
+ assert.match(await p.innerText('#sceneError'),/第一组/)
+ await field('redo').click()
+ await p.click('#spatialEditor [type=submit]')
+ const versions=await p.evaluate(()=>project().versions.map(v=>v.cfg))
+ assert.deepEqual(versions[0].secondary,{sources:['key-1'],value:1})
+ assert.equal(versions[1].version,3)
+ assert.equal(versions[1].secondary,undefined)
+ await click(p,'sceneEdit')
+ assert.equal(await field('group2').isChecked(),true)
+ await field('entity').selectOption('1')
+ assert.equal(await field('group2').isChecked(),false)
 })

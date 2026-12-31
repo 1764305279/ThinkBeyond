@@ -15,23 +15,26 @@
 #playWindow .board{border-radius:0}
 #playWindow .board:before{content:"";position:absolute;inset:0;background:var(--scene) center/cover;filter:blur(38px) brightness(.48);transform:scale(1.13)}
 .arena{position:absolute;inset:0;margin:auto;width:min(100cqw,177.7778cqh);aspect-ratio:16/9;background:var(--scene) center/cover}
-/* Classic taps and scenes use y=100…470 with radii of 45 and 44 respectively.
-   Keep y=55…515 clear of both toolbars and share the remaining margins. */
-.sceneArena,:where(#playWindow) .arena{
+/* Keep the entire hit area clear of the controls. Scene targets have a 44px
+   radius. Moving bullseyes travel another 19px and have a 45px radius. */
+.arena{--first-y:55;--last-y:515}
+.shootingArena{--first-y:36;--last-y:534}
+.sceneArena,.shootingArena,:where(#playWindow) .arena{
  --hud-size:clamp(32px,5cqw,44px);
  --control-size:var(--hud-size);
  --top-bar:calc(var(--edge) + max(var(--hud-size),var(--control-size)));
  --bottom-bar:0px;
- --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--top-bar)) / 485,
-   (100cqh - var(--bottom-bar)) / 515,(100cqh - var(--top-bar) - var(--bottom-bar)) / 460);
+ --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--top-bar)) / (540 - var(--first-y)),
+   (100cqh - var(--bottom-bar)) / var(--last-y),
+   (100cqh - var(--top-bar) - var(--bottom-bar)) / (var(--last-y) - var(--first-y)));
  width:calc(960 * var(--unit));
- top:clamp(var(--top-bar) - 55 * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bottom-bar) - 515 * var(--unit));
+ top:clamp(var(--top-bar) - var(--first-y) * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bottom-bar) - var(--last-y) * var(--unit));
  bottom:auto
 }
 #playWindow .arena{--control-size:44px}
 .board[data-dock^=b] .arena{
- --top-bar:calc(var(--edge) + var(--hud-size));
- --bottom-bar:calc(var(--edge) + var(--control-size))
+ --top-bar:calc(max(env(safe-area-inset-top),var(--edge)) + var(--hud-size));
+ --bottom-bar:calc(max(env(safe-area-inset-bottom),var(--edge)) + var(--control-size))
 }
 .waterArena+.hud .score svg{color:#65e9ff;fill:#119de5}
 .waterArena+.hud #level{color:var(--ink)}
@@ -41,7 +44,7 @@
  .waterArena+.hud>*{padding:0 4px}
 }
 #surface{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;outline:none!important}
-.board[data-state=run] canvas{cursor:crosshair}
+.board[data-state=run] .shootingArena canvas{cursor:crosshair}
 .board [hidden],.curtain.hidden,.gameSlot .exitGame,.board:is([data-state=new],[data-state=loading]) .hud,.board[data-state=loading] [data-a=settings]{display:none}
 .board .btn,.board .iconBtn,.exitGame,.hud>*{border:1px solid #ffffff29;background:var(--shade);border-radius:var(--chip);backdrop-filter:var(--frost);color:white}
 .gameControls,.hud{position:absolute;z-index:2;display:flex;gap:clamp(4px,1cqw,10px);align-items:center;top:var(--edge);font-variant-numeric:tabular-nums}
@@ -81,6 +84,14 @@
 .board .playPrimary:hover,.playSettings .btn:hover{filter:brightness(1.1);transform:translateY(-2px)}
 .board .playSecondary{padding:0 16px}
 .result h2{font-size:clamp(22px,5cqw,54px)}
+.resultActions{display:flex;gap:10px}
+.resultActions .btn{padding:0 14px;font-size:14px}
+.gameSlot .resultActions{display:none}
+@container (max-height:320px){
+ #playWindow .curtain:has(.resultActions){padding:50px 3% 4px;gap:8px}
+ #playWindow [data-dock^=b] .curtain:has(.resultActions){padding:4px 3% 50px}
+}
+@container (max-height:225px){.resultActions{display:none}}
 .board[data-align=left] .curtain{align-items:flex-start;text-align:left}
 .board[data-align=right] .curtain{align-items:flex-end;text-align:right}
 .board[data-align=left] .intro{background:linear-gradient(90deg,#070e29c9,#070e2940)}
@@ -109,7 +120,7 @@
  .exitGame span{display:none}
  .exitGame{width:44px;padding:0}
  #fps{position:absolute;top:calc(100% + 6px);height:24px}
- .sceneArena+.hud #fps{position:static}
+ :is(.sceneArena,.shootingArena)+.hud #fps{position:static}
  .board[data-dock$=l] #fps{right:0}
  .hud>*{gap:3px}
 }
@@ -130,8 +141,8 @@
  .hud{font-size:11px;gap:3px}
  .hud>*{padding:0 5px}
  .time svg{display:none}
- .sceneArena+.hud .score svg{display:none}
- .sceneArena+.hud>*{padding:0 3px}
+ :is(.sceneArena,.shootingArena)+.hud .score svg{display:none}
+ :is(.sceneArena,.shootingArena)+.hud>*{padding:0 3px}
  .board .btn{padding:0 15px;font-size:14px}
 }
 @container (max-height:360px){

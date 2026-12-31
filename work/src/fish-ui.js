@@ -130,7 +130,7 @@ function fishEffects(ctx,swings,fish,now,reduce){
  }
 }
 
-function mountFish(c,onStart,onInput){
+function mountFish(c,onStart,onInput,test=null,onMode=null){
  const root=document.querySelector('.fishBoard')
  const find=s=>root.querySelector(s)
  const canvas=find('#surface'),ctx=canvas.getContext('2d'),kitchen=find('.fishKitchen')
@@ -138,6 +138,7 @@ function mountFish(c,onStart,onInput){
  const speaker=find('[data-fish=sound]'),pauseBtn=find('[data-fish=pause]'),full=find('[data-fish=full]')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const audio=fishSound(),listeners=new AbortController(),options={signal:listeners.signal}
+ let advance
  let mode='ready',last=0,frameId,view,session,state,swings=[],idle=0,ending=0,aim=null
  const focus=()=>canvas.focus({preventScroll:true})
  const rate=()=>state.count+state.fish.misses?Math.round(100*state.count/(state.count+state.fish.misses))+'%':'—'
@@ -199,7 +200,7 @@ function mountFish(c,onStart,onInput){
  }
  function tick(now){
   if(!['ready','run','ending'].includes(mode))return
-  const dt=Math.max(0,Math.min((now-last)/1000,.06));last=now
+  const elapsed=(now-last)/1000,dt=Math.max(0,Math.min(elapsed,.06));last=now
   if(mode==='ready'){
    idle+=dt
   }else if(mode==='ending'){
@@ -207,17 +208,22 @@ function mountFish(c,onStart,onInput){
    const duration=state.outcome==='won'&&!reduced ? .79 : .46
    if(ending>=duration){paint();report();return}
   }else{
-   const before=state.fish.action
-   state=session.step(dt,0,0,null)
-   if(state.fish.action==='jump'&&before!=='jump')audio.play('jump')
-   for(const hit of state.events){
-    audio.play(hit.bad?'miss':'hit')
-    swings.push({...hit,at:state.time,combo:state.fish.combo})
+   const step=seconds=>{
+    const before=state.fish.action
+    state=session.step(seconds,0,0,null)
+    if(state.fish.action==='jump'&&before!=='jump')audio.play('jump')
+    for(const hit of state.events){
+     audio.play(hit.bad?'miss':'hit')
+     swings.push({...hit,at:state.time,combo:state.fish.combo})
+    }
+    return state.outcome==='running'
    }
+   if(!test)step(dt)
+   else if(!advance(elapsed,step))return pause()
    swings=swings.filter(s=>state.time-s.at<.64)
    sync()
    if(state.outcome!=='running'){
-    mode='ending';session.free();session=null;pauseBtn.disabled=true
+    mode='ending';test?.finish();session.free();session=null;pauseBtn.disabled=true
    }
   }
   paint()
@@ -227,10 +233,13 @@ function mountFish(c,onStart,onInput){
   cancelAnimationFrame(frameId);last=performance.now();frameId=requestAnimationFrame(tick)
  }
  function reset(){
+  if(test?.locked())test.finish()
   session?.free()
-  session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
+  const seed=Math.floor(Math.random()*0x100000000)
+  session=test?test.open(c,seed):weft.newGame(c,seed)
+  if(test)advance=simulationClock()
   state=session.snapshot()
-  mode='ready';swings=[];idle=ending=0;aim=null
+  mode='ready';onMode?.('new');swings=[];idle=ending=0;aim=null
   go.hidden=false;stats.hidden=true;panel.hidden=true;pauseBtn.disabled=false
   panel.classList.remove('served')
   setIcon(pauseBtn,'pause','暂停')
@@ -240,7 +249,8 @@ function mountFish(c,onStart,onInput){
   if(mode==='pause'){resume();return}
   if(mode==='over')reset()
   if(mode!=='ready')return
-  audio.unlock();mode='run';go.hidden=true;stats.hidden=false
+  test?.begin()
+  audio.unlock();mode='run';onMode?.('run');go.hidden=true;stats.hidden=false
   root.classList.add('active');focus();animate();onStart?.()
  }
  function strike(pt){
@@ -258,7 +268,7 @@ function mountFish(c,onStart,onInput){
  }
  function report(){
   const paused=mode==='pause',won=state.outcome==='won'
-  if(!paused){mode='over';stats.hidden=true;audio.play(won?'win':'lost')}
+  if(!paused){mode='over';onMode?.('over');stats.hidden=true;audio.play(won?'win':'lost')}
   root.classList.remove('active')
   panel.hidden=false
   panel.classList.toggle('served',won)
@@ -277,12 +287,12 @@ function mountFish(c,onStart,onInput){
   if(mode==='pause'){resume();return}
   if(mode!=='run'&&mode!=='ready')return
   cancelAnimationFrame(frameId)
-  mode='pause';setIcon(pauseBtn,'play','继续游戏');report()
+  mode='pause';onMode?.('pause');setIcon(pauseBtn,'play','继续游戏');report()
  }
  function resume(){
   if(mode!=='pause')return
   if(!go.hidden){reset();focus();return}
-  mode='run';panel.hidden=true;root.classList.add('active');setIcon(pauseBtn,'pause','暂停')
+  mode='run';onMode?.('run');panel.hidden=true;root.classList.add('active');setIcon(pauseBtn,'pause','暂停')
   audio.unlock();focus();animate()
  }
  function restart(){root.classList.remove('active');reset();focus()}
@@ -342,7 +352,14 @@ function mountFish(c,onStart,onInput){
  },options)
  const observer=new ResizeObserver(resize)
  showSound();reset();resize();observer.observe(root)
- return {start,pause,restart,blur,toggleFull,destroy(){
+ return {start,pause,restart,blur,toggleFull,
+ get active(){return mode==='run'||mode==='pause'},
+ showReplay(snapshot){
+  cancelAnimationFrame(frameId)
+  mode='replay';root.inert=true;go.hidden=panel.hidden=true;stats.hidden=false
+  aim=null;swings=[];idle=ending=0
+  state=snapshot;sync();paint()
+ },destroy(){
   mode='destroyed';cancelAnimationFrame(frameId);observer.disconnect();listeners.abort()
   audio.stop();session?.free();session=null
  }}

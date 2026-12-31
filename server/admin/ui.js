@@ -27,17 +27,23 @@ const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" widt
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 paths.costs = paths.ledger
 paths.updates = paths.refresh
+paths.agents = 'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3'
 const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
 titles.reviews='作品审核'
 const reviewStates={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
+paths.budgets = paths.settings
+paths.risk = 'M12 3 4 6v5c0 5 3 8 8 11 5-3 8-6 8-11V6l-8-3ZM8.5 12l2.5 2.5 4.5-5'
 const sub = {
+  agents:'配置主要负责人的协作规则，预览每个职位收到的内容。',
   reviews:'核对公开内容、来源署名和玩法。只有通过审核的版本可通过链接游玩。',
   overview:'按北京时间统计。创作指标排除渠道测试，采购成本单列测试开销。',
-  costs:'按调用统计估算成本。未定价、用量不明和旧记录单列待核对。',
+  budgets:'按北京时间统计，币种独立。达到 80% 提醒，达到上限暂停。变更限额后按原调用记录复算。',
+  costs:'按调用统计估算成本。采购估算保留原始用量口径，预算待核对可按账单核销。',
   jobs:'查看每次生成的模型、计费结果与上游用量。',users:'管理创作者账号、访问状态与积分余额。',
   models:'按成功生成次数计价。新价格仅对后续提交生效。',channels:'检查服务端配置和最近一次调用结果。',
   ledger:'按入账时间排列，已预留的积分暂不计入流水。',audit:'查看管理员操作与账号创建记录。',settings:'配置新用户权益和全站生成限制。'
 }
+sub.risk = '限制云端生成，复核异常账号。本地规则、试玩和已发布作品仍可使用。'
 const kinds = {probe:'渠道测试',create:'新建',edit:'修改',remix:'二创',gift:'开户赠送',adjust:'人工调整',generate:'生成扣费'}
 const reasons = {format:'响应格式错误',network:'无法连接上游',upstream:'上游服务异常',timeout:'上游超时',limited:'上游繁忙',
   unsupported:'超出支持范围',auth:'渠道授权失败',rules:'规则校验未通过',unchanged:'无有效改动',disabled:'账号已停用',interrupted:'任务中断',internal:'服务异常'}
@@ -93,6 +99,11 @@ const go = () => {
 }
 function mount() {
   if (info.user?.role !== 'admin') return gate()
+  if (info.usagePolicy) {
+    titles.risk = 'AI 风控'
+    titles.budgets = '采购预算'
+  }
+  if (info.agents) titles.agents='Agent 编排'
   if (info.updates) {
     titles.updates='后台升级'
     sub.updates='从 GitHub 正式版检查并安装管理后台更新。'
@@ -100,7 +111,7 @@ function mount() {
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
-    <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs','costs'])}${group('模型服务',['models','channels'])}
+    <aside>${logo}<nav>${group('运营中心',info.usagePolicy?['overview','reviews','jobs','costs','budgets','risk']:['overview','reviews','jobs','costs'])}${group('模型服务',info.agents?['agents','models','channels']:['models','channels'])}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',info.updates?['audit','settings','updates']:['audit','settings'])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -142,16 +153,25 @@ async function load() {
     let ops = ''
     if (page==='overview') ops = `<div class="tabs">${[7,14,30].map(n=>btn('period','近 '+n+' 天',n,'tab'+(period===n?' active':''))).join('')}</div>`
     if (page==='users') ops = btn('create-user',icon('add',16)+'创建账号','','btn primary')
+    if (page==='budgets') ops = btn('newBudget','新增币种','','btn primary')
     if (page==='costs') ops = btn('exportCosts',icon('export',16)+'导出筛选结果','','btn',!data.total)
     if (page==='models') ops = btn('importModels','批量导入','','btn')+btn('model',icon('add',16)+'新增模型','','btn primary')
     if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
+    if (info.usagePolicy && ['jobs','costs','settings'].includes(page)) ops += '<a class="btn" href="#risk">AI 风控</a>'
+    if (page==='risk') ops = '<a class="btn" href="#budgets">采购预算</a><a class="btn" href="#settings">全站开关</a>'
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
     chart = null
-    main.innerHTML = title + ({overview, models, channels, settings, updates}[page] || records)()
+    // Keep unsaved lead edits and their base revision across role and skill updates.
+    const draft = main.querySelector('#agentSettings[data-dirty]')
+    main.innerHTML = title + ({overview, models, channels, settings, updates, agents, budgets, risk}[page] || records)()
+    if (draft && page==='agents') $('#agentSettings').replaceWith(draft)
     if (chart) draw()
   } catch(e) {
-    if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
+    if (t === ticket && page) {
+      if (main.querySelector('#agentSettings')) toast(e.message)
+      else main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
+    }
   } finally {
     if (t === ticket) main.removeAttribute('aria-busy')
   }
@@ -251,7 +271,10 @@ function table(k, rows, compact=false) {
       } else if (k==='costs') {
         values[2]=cellName(r.name)
         values[4]=status(r.status)
-        values.push(btn('callDetail','查看调用',rows.indexOf(r)))
+        const review=info.usagePolicy && r.currency && r.status!=='pending' && r.reviewed==null
+        values.push(btn('callDetail','查看调用',rows.indexOf(r))+
+          (review?btn('reviewCall',r.anomaly?'异常核销':'核销',rows.indexOf(r)):''))
+        if(r.reviewed!=null)values[6]+='<small>核销 '+safe(r.posted+' '+r.currency)+'</small>'
       } else if (k==='users') {
         values[0]=`<div class="flex"><span class="sqr">${safe(r.name[0])}</span><b>${cellName(r.name)}</b></div>`
         values[2]=r.enabled?pill('正常','ok'):pill('停用','bad')
@@ -263,7 +286,7 @@ function table(k, rows, compact=false) {
 }
 function costSummary(summary) {
   return `<section class="panel cost-summary"><div class="head"><h2>采购成本估算</h2>
-    <a class="text" href="#costs">待核对 ${num(summary.unknown)} / ${num(summary.total)} 笔</a></div>
+    <a class="text" href="#costs">缺少估算 ${num(summary.unknown)} / ${num(summary.total)} 笔</a></div>
     ${summary.currencies.map(c=>`<div class="tools"><b>${safe(c.currency)} · ${safe(c.total)}</b>
     <span>创作成功 ${safe(c.success)}</span><span>创作失败 ${safe(c.failed)}</span><span>管理员测试 ${safe(c.probe)}</span></div>`).join('') ||
     '<div class="tools">暂无已知成本</div>'}</section>`
@@ -273,7 +296,7 @@ function costFilters() {
   const models = Object.fromEntries(data.models.map(m=>[m.id,m.name+' #'+m.id]))
   return select('channel',{'':'全部渠道',...channels},query.channel||'','筛选渠道')+
     select('model',{'':'全部模型',...models},query.model||'','筛选模型')+
-    select('type',{'':'全部调用',creator:'创作请求',probe:'管理员测试',unknown:'待核对'},query.type||'','调用类型')
+    select('type',{'':'全部调用',creator:'创作请求',probe:'管理员测试',unknown:'缺少估算',review:'预算待核对'},query.type||'','调用类型')
 }
 function records() {
   const opts = {reviews:{'':'全部状态',...reviewStates,reported:'有待处理举报'},users:{'':'全部状态',1:'正常',0:'停用'},jobs:{'':'全部状态',success:'成功',failed:'失败',pending:'生成中'},ledger:{'':'全部类型',gift:'赠送',adjust:'调整',generate:'扣费'}}[page]
@@ -289,6 +312,120 @@ function records() {
   ${btn('page','上一页',data.page-1,'btn',data.page<=1)}${data.page} / ${pages}${btn('page','下一页',data.page+1,'btn',data.page>=pages)}
   </div></div></section>`
 }
+const taskOptions={create:'taskCreate',edit:'taskEdit',remix:'taskRemix'}
+const riskNote=()=>input('note','变更原因（请勿填写用户原文）','','required minlength="2" maxlength="80"')
+const authorized=(rule,m)=>rule.models===null || rule.models.some(x=>x.id===m.id && x.revision===m.revision)
+function risk(){
+  const pages=Math.max(1,Math.ceil(data.total/data.size))
+  const groups=Object.entries(data.groups).map(([key,rule],index)=>{
+    const models=data.models.filter(m=>authorized(rule,m))
+    const expired=(rule.models?.length||0)-models.length
+    const grants=rule.models===null?'跟随上架':models.length?models.map(m=>safe(m.name)).join('、'):'未授权'
+    return `<tr><td><b>${safe(data.names[key])}</b></td><td>${rule.minute}</td>
+      <td>${num(Math.min(data.daily,rule.daily))}${rule.daily>data.daily?'<small>受全站上限约束</small>':''}</td>
+      <td>${rule.chars} 字</td><td>${rule.tasks.map(k=>kinds[k]).join('、')||'未开放'}</td>
+      <td class="wrap">${grants}${expired>0?'<small>'+expired+' 项授权已失效</small>':''}</td>
+      <td>${btn('groupEdit','调整',index)}</td></tr>`
+  }).join('')
+  const members=data.rows.map(r=>{
+    const cooling=r.cooldown_until>data.now
+    const state=r.suspended?pill('暂停 · 待复核','bad'):cooling?pill('冷却中','wait')+'<small>至 '+when(r.cooldown_until)+'</small>':pill('正常','ok')
+    const limit=Math.min(data.daily,data.groups[r.risk_group].daily)
+    return `<tr><td>${cellName(r.name)}<small>#${r.id}</small></td><td>${safe(data.names[r.risk_group])}</td>
+      <td>${r.used} / ${limit}</td><td>${r.rejected}</td><td>${state}</td><td>${btn('assign','分组',r.id)}
+      ${cooling||r.suspended?btn('release','复核解除',r.id):''}${!r.suspended?btn('suspend','暂停',r.id,'text red'):''}</td></tr>`
+  }).join('')
+  const stats=Object.keys(taskOptions).map(k=>{
+    const row=data.today.find(r=>r.kind===k)||{}
+    return '<tr><td>'+kinds[k]+'</td>'+['local','confirmed_preview','clarified','unsupported','rejected','retried','admitted','success']
+      .map(field=>'<td>'+num(row[field]||0)+'</td>').join('')+'</tr>'
+  }).join('')
+  return `<section class="panel" id="risk-groups">
+    <div class="head"><h2>分组额度 · 策略 #${data.revision}</h2>${pill(data.online?'云端开放':'全站暂停',data.online?'ok':'wait')}</div>
+    <div class="scroll"><table><thead><tr><th>分组</th><th>每分钟</th><th>每日有效上限</th><th>描述</th><th>任务</th><th>模型授权</th><th>操作</th></tr></thead>
+    <tbody>${groups}</tbody></table></div>
+    <div class="head"><p>60 秒内 ${data.threshold} 次用途无关，冷却 ${data.cooldown} 分钟。恢复后 24 小时内再次触发，暂停至人工复核。</p>
+    ${btn('cooldown','调整冷却规则','','btn')}</div></section>
+    <section class="panel" id="risk-members"><div class="head"><h2>账号与复核</h2><a class="text" href="#audit">操作日志</a></div>
+    <form class="tools" id="search"><input type="search" name="q" value="${safe(query.q)}" aria-label="搜索账号" maxlength="80" placeholder="搜索账号">
+    ${select('filter',{'':'全部账号',restricted:'冷却与暂停'},query.filter,'云端权限')}
+    <button class="btn primary">查询</button>${btn('reset','重置')}</form>
+    <div class="scroll"><table><thead><tr><th>账号</th><th>分组</th><th>今日生成 / 上限</th><th>近 24 小时无关拒绝</th><th>云端权限</th><th>操作</th></tr></thead>
+    <tbody>${members||'<tr><td colspan="6">'+empty('没有符合条件的账号')+'</td></tr>'}</tbody></table></div>
+    <div class="pager"><span>共 ${num(data.total)} 条</span><div class="flex">${btn('page','上一页',data.page-1,'btn',data.page<=1)}
+    ${data.page} / ${pages}${btn('page','下一页',data.page+1,'btn',data.page>=pages)}</div></div></section>
+    <section class="panel"><div class="head"><h2>今日用途判断</h2><a class="text" href="#costs">查看调用成本</a></div>
+    <div class="scroll"><table><thead><tr><th>任务</th><th>本地完成</th><th>待确认</th><th>追问</th><th>未支持</th><th>无关拒绝</th><th>拒绝后再接单账号</th><th>云端接单</th><th>生成成功</th></tr></thead>
+    <tbody>${stats}</tbody></table></div><div class="head"><p>按北京时间统计，仅含服务端收到的创作请求。再接单统计拒绝后 5 分钟内同类任务获接单的账号，无法据此确定误判。</p></div></section>
+    <section class="panel"><div class="head"><h2>今日采购</h2><a class="text" href="#budgets">核对预算</a></div>
+    <div class="scroll"><table><thead><tr><th>任务</th><th>币种</th><th>已知估算</th><th>缺估算笔数</th><th>预算入账</th><th>在途笔数</th><th>待核对笔数</th></tr></thead>
+    <tbody>${data.costs.map(c=>'<tr>'+[kinds[c.kind],c.currency??'—',c.estimated??'—',c.unknown,c.posted??'—',c.pending,c.review]
+      .map(v=>'<td>'+safe(v)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="7">'+empty('今日暂无采购记录')+'</td></tr>'}</tbody></table></div></section>`
+}
+function groupEdit(index){
+  const [group,rule]=Object.entries(data.groups)[index]
+  const follow=group==='default'?check('follow','自动允许全部上架模型（含以后新增）',rule.models===null):''
+  const tasks=Object.entries(taskOptions).map(([k,name])=>check(name,kinds[k],rule.tasks.includes(k))).join('')
+  const models=data.models.map(m=>check('model'+m.id,safe(m.name)+' · #'+m.revision+(m.enabled?'':'（下架）'),
+    authorized(rule,m))).join('')
+  modal('调整'+data.names[group]+'组',
+    '<p>每日与全站上限 '+num(data.daily)+' 次取较小值。只影响新任务，已接单次数保留。</p>'+
+    number('minute','每分钟次数',rule.minute,1,10)+number('daily','每日次数',rule.daily,1,10000)+
+    number('chars','云端描述字数',rule.chars,1,240)+'<fieldset><legend>允许的任务</legend>'+tasks+'</fieldset>'+
+    '<p>未选择任务或模型时，本组不可生成。指定授权在模型或价格修订后失效。</p>'+follow+
+    '<fieldset id="risk-models"><legend>指定模型</legend>'+models+'</fieldset>'+riskNote(),
+    '保存分组',async b=>{
+      const rule={minute:+b.minute,daily:+b.daily,chars:+b.chars,
+        tasks:Object.keys(taskOptions).filter(k=>b[taskOptions[k]]),
+        models:b.follow?null:data.models.filter(m=>b['model'+m.id]).map(({id,revision})=>({id,revision}))}
+      await api('admin/risk',{group,rule,revision:data.revision,note:b.note})
+    })
+  const toggle=dialog.querySelector('[name=follow]')
+  if(toggle){
+    const update=()=>{dialog.querySelector('#risk-models').disabled=toggle.checked}
+    toggle.onchange=update
+    update()
+  }
+}
+function reviewAccount(id,action){
+  const r=data.rows.find(row=>row.id===id)
+  const label={assign:'调整分组',pause:'暂停云端生成',release:'复核解除'}[action]
+  const text=action==='assign'?'本次变更不重置已用次数，也不解除暂停。':
+    action==='pause'?'暂停后仍可登录、查看历史并使用本地规则。已提交任务继续结算。':
+    '解除后重新累计违规次数。已用次数、模型授权和采购预算保持不变。'
+  modal(label,'<p>'+safe(r.name)+' · #'+id+'。'+text+'</p>'+
+    (action==='assign'?'<label>账号分组'+select('group',data.names,r.risk_group,'账号分组')+'</label>':'')+riskNote(),
+    label,async b=>{
+      await api('admin/risk-account',{...b,owner:id,action,version:r.risk_version,revision:data.revision})
+    },action==='pause')
+}
+function budgets() {
+  const label=key=>key==='month'?'全站本月':key==='day'?'全站今日':
+    key.startsWith('account:')?'账号 #'+key.slice(8)+' 今日':'渠道 '+key.slice(8)+' 今日'
+  const state=s=>s==='warning'?pill('已达 80%','wait'):s==='paused'?pill('暂停','bad'):pill('正常','ok')
+  return data.policies.map((p,i)=>`<section class="panel">
+    <div class="head"><h2>${safe(p.currency)} · #${p.revision}</h2>${btn('budgetEdit','调整预算',i,'btn')}</div>
+    <p>单次上限 ${safe(p.limits.single)} · 每账号每日 ${safe(p.limits.account)}</p>
+    ${p.paused.length?'<p class="callout">暂停渠道 '+safe(p.paused.join('、'))+'。请核对调用和预算。</p>':''}
+    <div class="scroll"><table><thead><tr><th>范围</th><th>限额</th><th>已入账</th><th>在途</th><th>待核对</th><th>可用</th><th>状态</th></tr></thead>
+    <tbody>${p.scopes.map(s=>'<tr>'+[label(s.scope),s.limit,s.confirmed,s.pending,s.review,s.remaining]
+      .map(v=>'<td>'+safe(v)+'</td>').join('')+'<td>'+state(s.state)+'</td></tr>').join('')}</tbody></table></div>
+    </section>`).join('')+`<div class="callout">付费渠道需同时设置采购价、币种和渠道限额。管理员测试及零积分生成也计入。未收到完整响应或计费用量不明时保留预留金额。
+    请在 <a class="text" href="#costs?type=review">调用成本</a> 按供应商账单核销。已入账含按合同与用量计算的金额及人工核销金额。</div>`
+}
+function budgetEdit(p) {
+  const limits=p?.limits
+  const money=(key,title,value='',required=true)=>input(key,title,value,'inputmode="decimal" maxlength="25" '+(required?'required':''))
+  modal('设置采购预算',input('currency','币种',p?.currency??'CNY','required pattern="[A-Z]{3}" '+(p?'readonly':''))+
+    money('single','单次上限',limits?.single)+money('account','每账号每日',limits?.account)+
+    money('day','全站每日',limits?.day)+money('month','全站每月',limits?.month)+
+    '<p>渠道日限额留空或填 0 即暂停。请按合同币种填写。</p>'+
+    data.channels.map(k=>money('limit-'+k,safe(k)+' 每日',limits?.channels[k],false)).join('')+
+    input('note','调整原因','','required minlength="2" maxlength="80"'),'保存预算',async b=>{
+      const channels=Object.fromEntries(data.channels.map(k=>[k,b['limit-'+k]]).filter(([,v])=>v))
+      await api('admin/budgets',{...b,channels,revision:p?.revision??0})
+    })
+}
 function models() {
   return `<section class="panel"><div class="head"><h2>模型目录 <small>　${data.models.length} 个</small></h2><a class="text" href="#channels">检查渠道${icon('right',14)}</a></div>
   <div class="scroll" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr><th>模型 / 上游 ID</th><th>算力渠道</th><th>单次价格</th><th>可用状态</th><th>操作</th></tr></thead>
@@ -298,7 +435,7 @@ function models() {
     <td>${safe(c.name)}</td><td><b>${num(m.price)}</b> 积分
     ${btn('purchase',m.purchase?'采购价 #'+m.purchase.id+' · '+safe(m.purchase.terms.currency):'设置采购价',m.id)}</td>
     <td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill(c.configured?'已停用':'缺少配置','wait')}</td>
-    <td>${btn('probe','测试',m.id,'text',!c.configured)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
+    <td>${btn('probe','测试',m.id,'text',!c.ready)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
   }).join('')}</tbody></table></div></section>
   <p class="table-note">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
 }
@@ -371,6 +508,89 @@ async function requestUpdate(sha) {
     action.append(install)
   } catch (err) { status.textContent=err.message }
   finally { button.disabled=false }
+}
+
+const roleKinds = {specialist:'专业职位', reviewer:'审核职位'}
+const agentText = (name,label,value,max,rows) => `<label>${label}<textarea class="agentText" name="${name}"
+  required minlength="20" maxlength="${max}" rows="${rows}">${safe(value)}</textarea></label>`
+const agentStatus = enabled => enabled ? pill('已启用','ok') : pill('已停用')
+function agents() {
+  const {settings:s,roles,skills,leadSkills}=data
+  const team=roles.filter(r=>!r.system)
+  const count=list=>`${list.filter(r=>r.enabled).length} / ${list.length} 已启用`
+  const toggle=(kind,r)=>btn('agent-'+kind+'-toggle',r.enabled?'停用':'启用',safe(r.id))
+  const leadSkillRow=k=>`<article class="agentRow">
+    <div><div class="flex"><h3>${safe(k.name)}</h3>${agentStatus(k.enabled)}</div>
+      <p>${safe(k.instructions)}</p></div>
+    ${btn('agent-lead-skill','编辑与启停',safe(k.id))}</article>`
+  const roleRow=r=>`<article class="agentRow">
+    <div><div class="flex"><h3>${safe(r.name)}</h3>${agentStatus(r.enabled)}</div>
+      <p>${safe(r.description)}</p><small>${roleKinds[r.kind]} · ${safe(r.id)}</small></div>
+    <div class="tools">${r.enabled?btn('agent-preview','预览',safe(r.id)):''}
+      ${btn('agent-role-edit','编辑',safe(r.id))}${toggle('role',r)}</div></article>`
+  const skillRow=k=>{
+    const role=roles.find(r=>r.id===k.role_id)
+    return `<article class="agentRow">
+      <div><div class="flex"><h3>${safe(k.name)}</h3>${agentStatus(k.enabled)}</div>
+        <p>${safe(role.name)}${role.enabled?'':'（职位已停用）'} · ${safe(k.description)}</p>
+        <small>${k.kind==='skill'?'技能':'参考资料'} · ${safe(k.license)} ·
+          <a href="${safe(k.source_url)}" target="_blank" rel="noopener noreferrer">${safe(k.repo)} @ ${safe(k.pinned_commit.slice(0,12))} ↗</a>
+        </small></div><div class="tools">${toggle('skill',k)}</div></article>`
+  }
+  return `<section class="panel agentPanel">
+    <div class="head"><div><h2>主要负责人</h2><p>唯一对外角色，始终启用。保存配置不会发起模型调用。</p></div>
+      ${btn('agent-preview','预览已保存配置',safe(s.main_role),'btn')}</div>
+    <form id="agentSettings" data-revision="${s.revision}">
+      <div class="agentFields"><div>
+        ${agentText('soul','负责人灵魂 · 身份与原则',s.soul,12000,7)}
+        ${agentText('questionPolicy','主动提问策略',s.question_policy,8000,5)}
+      </div>${agentText('defaultPrompt','默认提示词',s.default_prompt,18000,15)}</div>
+      <div class="agentFields">${number('maxParallel','最多同时执行的任务数',s.max_parallel,1,8)}
+        ${number('maxAttempts','每项任务最多尝试次数（含首次）',s.max_attempts,1,3)}</div>
+      ${warn}<div class="head"><small>每段至少 20 个字符。请勿填写密钥或个人信息。</small>
+        <div class="tools">${btn('agent-discard','放弃修改')}<button type="submit" class="btn primary">保存负责人配置</button></div></div>
+    </form></section>
+    <section class="panel agentPanel"><div class="head"><div><h2>负责人技能</h2>
+      <p>${count(leadSkills)} · 这些内置指引只供负责人使用。每项单独保存，停用后保留原文。</p></div></div>
+      ${leadSkills.map(leadSkillRow).join('')}</section>
+    <section class="panel agentPanel"><div class="head"><div><h2>协作职位</h2><p>${count(team)} · 停用后从负责人的可选职位中移除。</p></div>
+      ${btn('agent-role-new',icon('add',16)+'新增职位','','btn')}</div>${team.map(roleRow).join('')}</section>
+    <section class="panel agentPanel"><div class="head"><div><h2>技能来源</h2>
+      <p>${count(skills)} · 启用后仅向对应职位提供指定版本的参考信息，不下载或执行外部代码。</p></div></div>
+      ${skills.map(skillRow).join('')}</section>`
+}
+function editAgentRole(role) {
+  const r=role||{}
+  modal(role?'编辑职位':'新增职位',
+    input('id','职位编号',r.id,role?'readonly':'required minlength="2" maxlength="48" pattern="[a-z][a-z0-9\\-]{1,47}" placeholder="如 level-design"')+
+    input('name','职位名称',r.name,'required maxlength="60"')+
+    `<label>职责类型${select('kind',roleKinds,r.kind||'specialist','职责类型')}</label>`+
+    input('description','职责简介',r.description,'required maxlength="240"')+
+    agentText('soul','职位灵魂 · 至少 20 个字符',r.soul,8000,3)+
+    agentText('defaultPrompt','默认提示词 · 至少 20 个字符',r.default_prompt,12000,5)+
+    check('enabled','启用职位',r.enabled??true),'保存职位',async b=>{
+      await api('admin/agents/role',{...b,revision:r.revision,enabled:!!b.enabled})
+    })
+}
+function toggleAgent(kind,r) {
+  const word=r.enabled?'停用':'启用'
+  const note=kind==='role'?'此操作会更新负责人可选的协作职位。':
+    `仅影响对应职位的参考信息。请核对许可和来源。<br>${safe(r.repo)} · ${safe(r.license)}<br>${safe(r.pinned_commit)}`
+  modal(word+(kind==='role'?'职位':'技能来源'),`<p>确认${word}「${safe(r.name)}」？</p><p>${note}</p>`,
+    '确认'+word,async()=>{
+      await api('admin/agents/'+kind+'-status',{id:r.id,revision:r.revision,enabled:!r.enabled})
+    },!!r.enabled)
+}
+async function previewAgent(id) {
+  const current=ticket
+  const c=await api('admin/agents/context?id='+encodeURIComponent(id))
+  if (current!==ticket || dialog.open) return
+  const fields=[['职责',c.description],['灵魂',c.soul],['默认提示词',c.defaultPrompt]]
+  if (c.roles) fields.push(['主动提问',c.questionPolicy],['任务上限',`并行 ${c.maxParallel} 项，每项最多 ${c.maxAttempts} 次`],
+    ['可选职位',c.roles.map(r=>r.name).join('、')||'暂无启用职位'],
+    ['负责人技能',c.skills.map(k=>k.name+'\n'+k.instructions).join('\n\n')||'暂无启用技能'])
+  else fields.push(['技能来源',c.skills.map(k=>`${k.name} · ${k.license}\n${k.source_url}`).join('\n\n')||'暂无启用来源'])
+  modal(c.name+' · 上下文预览',`<div class="agentPreview">${details(fields)}</div>`)
 }
 function settings() {
   return `<form class="settings panel" id="settings">
@@ -491,13 +711,14 @@ function purchaseEdit(m) {
     input('currency','币种',t.currency || 'CNY','required maxlength="3" pattern="[A-Z]{3}"')+
     '<label>计价单位'+select('unit',{million:'每百万 Token',call:'按次'},t.unit,'计价单位')+'</label>'+
     '<fieldset id="per-token">'+rate('input','普通输入')+rate('output','输出')+
+    input('inputLimit','供应商保证的整次输入 Token 上限（含系统指令，留空暂停）',t.inputLimit??'','type="number" min="1" max="9999999"')+
     rate('read','缓存读取（选填）',true)+rate('write','缓存写入（选填）',true)+
     '<small>缓存已含在总输入内。留空按普通输入价计算，填 0 表示免费。</small></fieldset>'+
     '<fieldset id="per-call">'+rate('perCall','每次单价')+
     '<label>计费条件'+select('event',{response:'收到完整响应，含规则失败',success:'仅规则生成成功'},t.event,'计费条件')+'</label></fieldset>'+
     input('note','调价原因','','required minlength="2" maxlength="80"'),
     '预览调价',async b=>{
-      const body = {...b,model:m.id,revision:m.revision,previous:m.purchase?.id??null}
+      const body = {...b,inputLimit:b.inputLimit?Number(b.inputLimit):null,model:m.id,revision:m.revision,previous:m.purchase?.id??null}
       const {before,after} = await api('admin/preview-price',body)
       if (!form.isConnected) return
       const money = (q,key)=>q?q[key]+' '+q.currency:'未定价'
@@ -537,11 +758,12 @@ function modelEdit(m) {
     price.oninput = ()=>$('#price-change').textContent = '成功一次 '+m.price+' → '+price.value+' 积分，失败不扣分。'
   }
 }
+const policyLabel=r=>r.policy_revision?'#'+r.policy_revision+' · '+({default:'默认',free:'免费',standard:'普通付费',premium:'高级'}[r.policy_group]||'—'):'—'
 function detail(r) {
   modal('生成详情 #'+r.id,details([
     ['账号',r.username],['任务类型',kinds[r.kind]],['提交时间',when(r.created)],['模型',r.name],
     ['渠道',r.channel],['上游模型',r.upstream],['下单单价',num(r.price)+' 积分'],
-    ['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
+    ...(info.usagePolicy?[['风控策略',policyLabel(r)]]:[]),['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
     ['结果',r.status==='success'?'成功':r.status==='pending'?'生成中':reasons[r.reason]||'失败'],
     ['耗时',duration(r.duration)],['输入 Token',num(r.input)],['输出 Token',num(r.output)]
   ])+'<a class="text" href="#costs?job='+r.id+'">查看调用与成本</a>')
@@ -556,6 +778,10 @@ function callDetail(r) {
     ['结果',reasons[r.reason??r.job_reason]||cells('costs',r)[4]],['耗时',duration(r.duration)],
     ['输入 / 输出',num(r.input)+' / '+num(r.output)],['缓存读 / 写',num(r.cache_read)+' / '+num(r.cache_write)],
     ['合同计价模型',r.billing??'未知'],['采购价版本',r.purchase?'#'+r.purchase:'未知'],['单价',terms],
+    ...(info.usagePolicy?[
+      ['风控策略',policyLabel(r)],['预算版本',r.budget_revision?'#'+r.budget_revision:'—'],['预留上限',r.reserved??'—'],
+      ['预算入账',r.posted??(r.status==='pending'?'在途':'待核对')],['人工核销',r.reviewed==null?'否':'已核销']
+    ]:[]),
     ['估算成本',r.amount==null?'待核对':r.amount+' '+r.currency],
     ['积分报价版本',r.quote_revision??'未知'],['任务扣分',num(Math.abs(r.delta||0))],['流水号',r.ledger?'#'+r.ledger:'无']
   ])+(r.ledger?'<a class="text" href="#ledger?job='+r.job+'">核对积分流水</a>':''))
@@ -605,6 +831,47 @@ async function reports(id,n=1){
 }
 const commands = {
   checkUpdate(){return requestUpdate()},
+  'agent-lead-skill'(id){
+    const k=data.leadSkills.find(item=>item.id===id)
+    modal('负责人技能 · '+k.name,
+      agentText('instructions','技能指引 · 20 至 4000 个字符',k.instructions,4000,9)+
+      check('enabled','在负责人的上下文中启用',k.enabled),'保存技能',async b=>{
+        await api('admin/agents/lead-skill',{id,revision:k.revision,instructions:b.instructions,enabled:!!b.enabled})
+      })
+  },
+  'agent-discard'(){
+    modal('放弃修改','<p>放弃尚未保存的负责人配置并重新读取最新版本？</p>','放弃并刷新',()=>{
+      delete $('#agentSettings').dataset.dirty
+      return '正在读取最新配置'
+    },true)
+  },
+  'agent-role-new':()=>editAgentRole(),
+  'agent-role-edit':id=>editAgentRole(data.roles.find(r=>r.id===id)),
+  'agent-role-toggle':id=>toggleAgent('role',data.roles.find(r=>r.id===id)),
+  'agent-skill-toggle':id=>toggleAgent('skill',data.skills.find(k=>k.id===id)),
+  'agent-preview':previewAgent,
+  groupEdit,
+  assign(id){reviewAccount(id,'assign')},
+  suspend(id){reviewAccount(id,'pause')},
+  release(id){reviewAccount(id,'release')},
+  cooldown(){
+    modal('调整冷却规则','<p>只统计 60 秒内不同编号的用途无关请求。新设置不改变已有冷却的恢复时间。</p>'+
+      number('threshold','触发次数',data.threshold,2,30)+number('cooldown','冷却分钟数',data.cooldown,1,60)+riskNote(),
+      '保存规则',async b=>{
+        await api('admin/risk',{threshold:+b.threshold,cooldown:+b.cooldown,revision:data.revision,note:b.note})
+      })
+  },
+  newBudget(){budgetEdit()},
+  budgetEdit(index){budgetEdit(data.policies[index])},
+  reviewCall(index){
+    const row=data.rows[index]
+    modal('核销调用 #'+row.call,
+      '<p>任务 #'+row.job+' · '+safe(row.channel)+'。按供应商最终账单核对，保存后不可重复修改。核销不改变用户积分。</p>'+
+      input('amount','实际金额（'+safe(row.currency)+'）',row.posted??'','required inputmode="decimal" maxlength="25"')+
+      input('note','核销依据','','required minlength="2" maxlength="80"'),'确认核销',async b=>{
+        await api('admin/reconcile',{...b,call:row.call})
+      })
+  },
   exportCosts(){
     const a=document.createElement('a')
     a.href='/api/admin/costs.csv?'+new URLSearchParams(query)
@@ -617,7 +884,7 @@ const commands = {
   'channel-state'(index) {
     const c = data.channels[index]
     const action = c.enabled?'停用渠道':'启用渠道'
-    modal(action,`<p>${safe(c.name)} · ${c.enabled?'停止接收新的创作请求，正在生成的任务按原报价结算。管理员仍可主动测试。':'已上架模型将可供创作者使用。'}</p>`,action,
+    modal(action,`<p>${safe(c.name)} · ${c.enabled?'停止接收新的创作请求，正在生成的任务按原报价结算。测试调用也会暂停。':'已上架模型将可供创作者使用。'}</p>`,action,
       async()=>{await api('admin/channels',{id:c.id,revision:c.revision,enabled:!c.enabled})},c.enabled)
   },
   review,reports,
@@ -670,8 +937,12 @@ const commands = {
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-do]')
   if(!b || b.disabled) return
-  try{await commands[b.dataset.do](Number(b.dataset.id))}
+  const {do:action,id}=b.dataset
+  try{await commands[action](action.startsWith('agent-')?id:Number(id))}
   catch(err){toast(err.message)}
+})
+el.addEventListener('input',e=>{
+  if (e.target.form?.id==='agentSettings') e.target.form.dataset.dirty='true'
 })
 el.addEventListener('submit',e=>{
   e.preventDefault()
@@ -688,6 +959,12 @@ el.addEventListener('submit',e=>{
         proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
         githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
+      await load()
+    } else if (form.id==='agentSettings') {
+      await api('admin/agents/settings',{...b,mainRole:data.settings.main_role,revision:+form.dataset.revision,
+        maxParallel:+b.maxParallel,maxAttempts:+b.maxAttempts})
+      delete form.dataset.dirty
+      toast('主要负责人配置已更新')
       await load()
     } else if (form.id==='settings') {
       await api('admin/settings',{revision:data.revision,daily:+b.daily,gift:+b.gift,registration:!!b.registration,online:!!b.online})

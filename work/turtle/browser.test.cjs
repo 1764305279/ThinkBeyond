@@ -29,6 +29,7 @@ async function setup(browser,mobile) {
     }
   })
   await page.goto(file)
+  await page.waitForFunction(()=>!document.body.inert && typeof state==='object')
   const tap=id=>mobile?page.locator('#'+id).tap():page.locator('#'+id).click()
   const paint=n=>page.evaluate(count=>window.paint(count),n)
   const read=()=>page.evaluate(()=>state)

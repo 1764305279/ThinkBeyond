@@ -12,7 +12,11 @@ const {list} = require('../reports.cjs')
 
 const base = {theme:'wood', mode:'tap', item:'light', time:30, target:12, lives:3, speed:1}
 const input = {kind:'create', prompt:'森林点选', base, forced:''}
-const engine = {validate: () => '', defaults: () => base, decodeWater: () => null}
+const engine = {validate: () => '', decodeWater:()=>null, defaults: () => base,
+  classify: prompt => {
+    assert.equal(prompt,'森林寻宝，帮新手平衡难度')
+    return {kind:'create',status:'cloud',reason:'balance',fields:['time','target','lives','speed'],cfg:null}
+  }}
 const channels = {sandbox:{name:'模拟',ready:true}}
 
 function fixture(t) {
@@ -56,6 +60,52 @@ test('old database upgrades twice without rewriting quotes, results, balances or
   }
 })
 
+test('agent v4 and v5 stores keep edits and gain budgets and risk policies exactly once', t => {
+  for (const version of [4,5]) {
+    const {file} = fixture(t)
+    const store = openStore(file,channels,true)
+    try {
+      // Reproduce both agent-only schemas. Their v4 and v5 markers predate
+      // the budget and risk migrations with the same numbers.
+      store.db.exec(`DROP TABLE risk_decisions;
+        ALTER TABLE jobs DROP COLUMN policy_group;
+        ALTER TABLE jobs DROP COLUMN policy_revision;
+        DROP TABLE risk_policies;
+        ALTER TABLE accounts DROP COLUMN risk_group;
+        ALTER TABLE accounts DROP COLUMN risk_version;
+        ALTER TABLE accounts DROP COLUMN cooldown_until;
+        ALTER TABLE accounts DROP COLUMN suspended;
+        ALTER TABLE accounts DROP COLUMN risk_reset;
+        DROP TABLE budgets;
+        DROP INDEX calls_period;
+        DROP INDEX calls_anomaly;
+        ALTER TABLE calls DROP COLUMN budget_revision;
+        ALTER TABLE calls DROP COLUMN reserved_pico;
+        ALTER TABLE calls DROP COLUMN posted_pico;
+        ALTER TABLE calls DROP COLUMN anomaly;
+        ALTER TABLE calls DROP COLUMN reviewed;
+        ALTER TABLE calls DROP COLUMN pause_revision;
+        UPDATE agent_settings SET soul='样例主理人设定',revision=9;
+        PRAGMA user_version=${version};`)
+      if (version === 4) store.db.exec('DROP TABLE agent_lead_skills')
+      else store.run("UPDATE agent_lead_skills SET instructions='样例自定义指引',revision=3 WHERE id='clarify'")
+    } finally { store.db.close() }
+    for (let i=0;i<2;i++) {
+      const upgraded = openStore(file,channels,true)
+      try {
+        assert.ok(upgraded.one('PRAGMA user_version').user_version >= 7)
+        assert.deepEqual(upgraded.all('PRAGMA foreign_key_check'),[])
+        assert.equal(upgraded.account(1).balance,18)
+        assert.equal(upgraded.one('SELECT count(*) n FROM budgets').n,0)
+        assert.equal(upgraded.one('SELECT count(*) n FROM risk_policies').n,1)
+        assert.equal(upgraded.one('SELECT soul FROM agent_settings WHERE revision=9').soul,'样例主理人设定')
+        assert.equal(upgraded.one('SELECT count(*) n FROM agent_lead_skills').n,4)
+        if (version === 5) assert.equal(upgraded.one("SELECT instructions FROM agent_lead_skills WHERE id='clarify' AND revision=3").instructions,'样例自定义指引')
+      } finally { upgraded.db.close() }
+    }
+  }
+})
+
 test('a newer schema is refused without touching the old balance or ledger', t => {
   const {file} = fixture(t)
   const db = new DatabaseSync(file)
@@ -73,7 +123,7 @@ test('calls retain the quoted revision and record interrupted work without a deb
   const s = openStore(file,channels,true)
   try {
     const jobs = jobService(s,channels,engine,async () => base)
-    const task = {...input,model:7,revision:4,request:'example-request-02'}
+    const task = {...input,prompt:'森林寻宝，帮新手平衡难度',model:7,revision:4,request:'example-request-02'}
     const success = await jobs.execute(1,task)
     await jobs.execute(1,task)
     const row = list(s,'jobs',new URLSearchParams()).rows[0]

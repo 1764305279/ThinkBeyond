@@ -109,11 +109,16 @@ pub(super) fn check(q: &str, mode: Mode, requested: Option<Mode>) -> Result<(), 
         return Err("横版跳跃每次只可选择一种目标物，整条要求未应用。".into());
     }
     for clause in q.split(['，', ',', '。', '；', ';']) {
-        if clause
-            .split_once("每关")
-            .is_some_and(|(_, tail)| contains(tail, &["秒", "分钟", "命"]))
-            || (contains(clause, &["碰到", "撞到", "掉落", "每次", "受伤", "触发"])
-                && contains(clause, &["扣", "损失", "增加", "减少", "失去"]))
+        if clause.split_once("每关").is_some_and(|(_, tail)| {
+            contains(
+                tail,
+                &["秒", "分钟", "命", "次机会", "血量", "限时", "时间"],
+            ) || tail
+                .split(|c: char| c.is_ascii_digit())
+                .skip(1)
+                .any(super::numbers::seconds)
+        }) || (contains(clause, &["碰到", "撞到", "掉落", "每次", "受伤", "触发"])
+            && contains(clause, &["扣", "损失", "增加", "减少", "失去"]))
         {
             return Err("时限和生命由整局共用，整条要求未应用。请写整局的总时长和生命数。".into());
         }

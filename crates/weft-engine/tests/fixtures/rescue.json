@@ -1,0 +1,232 @@
+{
+  "version": 4,
+  "mode": "scene3d",
+  "theme": "sea",
+  "time": 30,
+  "stage": {"id": "floor", "version": 1},
+  "actor": {"id": "actor", "version": 1},
+  "marker": {"id": "marker", "version": 1},
+  "wall": {
+    "id": "wall",
+    "model": {"id": "wall", "version": 1},
+    "x": 0,
+    "z": 0
+  },
+  "entities": [
+    {
+      "id": "key-1",
+      "kind": "key",
+      "model": {"id": "key", "version": 1},
+      "x": -40,
+      "z": 5,
+      "visible": true,
+      "enabled": true
+    },
+    {
+      "id": "key-2",
+      "kind": "key",
+      "model": {"id": "key", "version": 1},
+      "x": -40,
+      "z": -15,
+      "visible": true,
+      "enabled": true
+    },
+    {
+      "id": "key-3",
+      "kind": "key",
+      "model": {"id": "key", "version": 1},
+      "x": -20,
+      "z": -25,
+      "visible": true,
+      "enabled": true
+    },
+    {
+      "id": "door",
+      "kind": "door",
+      "model": {"id": "door", "version": 1},
+      "x": 0,
+      "z": -25,
+      "visible": true,
+      "enabled": false
+    },
+    {
+      "id": "battery",
+      "kind": "key",
+      "model": {"id": "key", "version": 1},
+      "x": 20,
+      "z": -25,
+      "visible": false,
+      "enabled": false
+    },
+    {
+      "id": "west",
+      "kind": "beacon",
+      "model": {"id": "beacon", "version": 1},
+      "x": 40,
+      "z": -25,
+      "visible": true,
+      "enabled": true
+    },
+    {
+      "id": "east",
+      "kind": "beacon",
+      "model": {"id": "beacon", "version": 1},
+      "x": 40,
+      "z": 0,
+      "visible": true,
+      "enabled": true
+    },
+    {
+      "id": "boat",
+      "kind": "boat",
+      "model": {"id": "boat", "version": 1},
+      "x": 40,
+      "z": 25,
+      "visible": false,
+      "enabled": false
+    }
+  ],
+  "rules": [],
+  "behaviors": {
+    "version": 1,
+    "counters": [
+      {"id": "keys", "value": 0, "target": 3},
+      {"id": "beacons", "value": 0, "target": 2}
+    ],
+    "variables": [
+      {"id": "power", "value": 0}
+    ],
+    "timers": [
+      {"id": "rescue", "duration": 10}
+    ],
+    "events": [
+      {
+        "id": "use-key-1",
+        "trigger": {"trigger": "interact", "entity": "key-1"},
+        "conditions": [],
+        "actions": [
+          {"action": "set_entity_visible", "entity": "key-1", "visible": false},
+          {"action": "set_entity_enabled", "entity": "key-1", "enabled": false},
+          {"action": "increment_counter", "counter": "keys", "amount": 1}
+        ]
+      },
+      {
+        "id": "use-key-2",
+        "trigger": {"trigger": "interact", "entity": "key-2"},
+        "conditions": [],
+        "actions": [
+          {"action": "set_entity_visible", "entity": "key-2", "visible": false},
+          {"action": "set_entity_enabled", "entity": "key-2", "enabled": false},
+          {"action": "increment_counter", "counter": "keys", "amount": 1}
+        ]
+      },
+      {
+        "id": "use-key-3",
+        "trigger": {"trigger": "interact", "entity": "key-3"},
+        "conditions": [],
+        "actions": [
+          {"action": "set_entity_visible", "entity": "key-3", "visible": false},
+          {"action": "set_entity_enabled", "entity": "key-3", "enabled": false},
+          {"action": "increment_counter", "counter": "keys", "amount": 1}
+        ]
+      },
+      {
+        "id": "full-keys",
+        "trigger": {"trigger": "counter_reached", "counter": "keys"},
+        "conditions": [],
+        "actions": [
+          {"action": "set_entity_enabled", "entity": "door", "enabled": true}
+        ]
+      },
+      {
+        "id": "use-door",
+        "trigger": {"trigger": "interact", "entity": "door"},
+        "conditions": [
+          {"condition": "counter_at_least", "counter": "keys", "value": 3}
+        ],
+        "actions": [
+          {"action": "set_entity_active", "entity": "door", "active": true},
+          {"action": "set_entity_enabled", "entity": "door", "enabled": false},
+          {"action": "set_entity_visible", "entity": "battery", "visible": true},
+          {"action": "set_entity_enabled", "entity": "battery", "enabled": true}
+        ]
+      },
+      {
+        "id": "use-battery",
+        "trigger": {"trigger": "interact", "entity": "battery"},
+        "conditions": [
+          {"condition": "entity_active", "entity": "door"}
+        ],
+        "actions": [
+          {"action": "set_entity_visible", "entity": "battery", "visible": false},
+          {"action": "set_entity_enabled", "entity": "battery", "enabled": false},
+          {"action": "set_variable", "variable": "power", "value": 1}
+        ]
+      },
+      {
+        "id": "power-on",
+        "trigger": {"trigger": "variable_changed", "variable": "power"},
+        "conditions": [],
+        "actions": [
+          {"action": "start_timer", "timer": "rescue"}
+        ]
+      },
+      {
+        "id": "use-west",
+        "trigger": {"trigger": "interact", "entity": "west"},
+        "conditions": [
+          {"condition": "variable_equals", "variable": "power", "value": 1},
+          {"condition": "timer_running", "timer": "rescue"}
+        ],
+        "actions": [
+          {"action": "set_entity_active", "entity": "west", "active": true},
+          {"action": "set_entity_enabled", "entity": "west", "enabled": false},
+          {"action": "increment_counter", "counter": "beacons", "amount": 1}
+        ]
+      },
+      {
+        "id": "use-east",
+        "trigger": {"trigger": "interact", "entity": "east"},
+        "conditions": [
+          {"condition": "variable_equals", "variable": "power", "value": 1},
+          {"condition": "timer_running", "timer": "rescue"}
+        ],
+        "actions": [
+          {"action": "set_entity_active", "entity": "east", "active": true},
+          {"action": "set_entity_enabled", "entity": "east", "enabled": false},
+          {"action": "increment_counter", "counter": "beacons", "amount": 1}
+        ]
+      },
+      {
+        "id": "full-beacons",
+        "trigger": {"trigger": "counter_reached", "counter": "beacons"},
+        "conditions": [],
+        "actions": [
+          {"action": "set_entity_enabled", "entity": "boat", "enabled": true},
+          {"action": "set_entity_visible", "entity": "boat", "visible": true},
+          {"action": "set_entity_active", "entity": "boat", "active": true}
+        ]
+      },
+      {
+        "id": "use-boat",
+        "trigger": {"trigger": "interact", "entity": "boat"},
+        "conditions": [
+          {"condition": "entity_active", "entity": "west"},
+          {"condition": "entity_active", "entity": "east"}
+        ],
+        "actions": [
+          {"action": "stop_timer", "timer": "rescue"},
+          {"action": "win"}
+        ]
+      },
+      {
+        "id": "too-late",
+        "trigger": {"trigger": "timer_elapsed", "timer": "rescue"},
+        "conditions": [],
+        "actions": [
+          {"action": "lose"}
+        ]
+      }
+    ]
+  }
+}
