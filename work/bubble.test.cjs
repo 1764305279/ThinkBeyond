@@ -134,6 +134,7 @@ test('portrait and landscape accept simultaneous touch movement and placement',a
 
 test('create, play to completion, export an immutable edition and republish a credited remix',async t=>{
   const p=await open(t,studio)
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=bubble]')
   await nav(p,'template')
   await nav(p,'params')

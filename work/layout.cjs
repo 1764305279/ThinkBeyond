@@ -10,7 +10,7 @@ async function checkSafeArea(browser){
  await p.clock.pauseAt(new Date(60000))
  await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  await p.tap('[data-a=play][data-id=wood]')
- await p.tap('#playWindow [data-a=run]')
+ await p.tap('.playNow')
  await p.waitForSelector('#board[data-state=run]')
  for(const [width,height,insets] of [
   [390,664,{top:47,right:0,bottom:34,left:0}],
@@ -76,7 +76,9 @@ let b
       const rect=document.querySelector(selector)?.getBoundingClientRect()
       if(!rect||!rect.width||Math.abs(rect.left+rect.width/2-center)>1)findings.push(['off center',selector])
     }
-    for(const selector of ['.hero h1','.composer'])checkCenter(selector)
+    checkCenter('.composer')
+    if($('.pcCreate')){go('catalog');check('catalog');go('home')}
+    else checkCenter('.hero h1')
     if($('#mode,.modelTrigger,[data-model]'))findings.push(['unexpected offline picker'])
     actions.aiCreate();check('AI creation')
     $('#creation input[value=adventure]').click();check('AI scene preview')
@@ -89,6 +91,8 @@ let b
         if(button.getBoundingClientRect().height<43)findings.push([where,'small target',button.dataset.a])
       }
     }
+    // Returning home restores the previous viewport's repair prompt.
+    $('#idea').value=''
     actions.guided();checkGuide('choose action')
     $('#guided [data-id=tap]').click();checkGuide('choose count')
     $('#guided [data-id="12"]').click();checkGuide('review')

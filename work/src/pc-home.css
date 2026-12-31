@@ -1,0 +1,92 @@
+/* Desktop workspace switch sits in the same corner on both landing pages. */
+.workspaceSwitch{
+ display:inline-flex;align-items:center;gap:3px;padding:4px;
+ background:#191d28;border:1px solid #ffffff16;border-radius:13px;
+ box-shadow:0 2px 5px #0002;flex:none
+}
+.workspaceSwitch button{
+ height:33px;gap:7px;padding:0 14px;border-radius:9px;font-size:14px;
+ font-weight:550;color:#abb3c6;transition:background .15s,color .15s
+}
+.workspaceSwitch button:hover{color:#fff;background:#ffffff09}
+.workspaceSwitch button[aria-pressed=true]{
+ color:#f6f7ff;background:#33394d;box-shadow:inset 0 1px 0 #ffffff14,0 1px 4px #0004
+}
+.workspaceSwitch [aria-pressed=true] .ico{color:#b8c6ff}
+.pcCreate{display:grid;min-height:100vh;min-height:100dvh;place-items:center;padding:92px 24px;position:relative;background:#0e1017}
+.pcCreate>.workspaceSwitch{position:absolute;left:22px;top:17px}
+.pcCreate .composeArea{width:min(100%,744px)}
+.pcCreate .composer{
+ padding:21px 18px 15px;border:1px solid #3b4151;border-radius:21px;
+ background:#1a1e29;box-shadow:0 12px 36px #0003;backdrop-filter:none
+}
+.pcCreate .composer:focus-within{border-color:#8c9de4;box-shadow:0 0 0 3px #aabaff13,0 12px 36px #0003}
+.pcCreate textarea{font-size:16px;padding:0 4px;margin-bottom:17px}
+.pcCreate textarea::placeholder{color:#9ba5bb}
+.pcCreate .composeTools{display:flex;align-items:center;gap:8px}
+.pcCreate .composer .primary{margin-left:auto;min-height:39px;padding:0 14px;gap:8px;font-size:14px;border-radius:11px}
+.pcCreate .error:empty,.pcCreate .generationState:empty{display:none}
+.creationTools{position:relative}
+.creationTools summary,.chooseStyle{
+ border:1px solid #ffffff1c;border-radius:10px;min-height:36px;
+ display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:#c8cede
+}
+.creationTools summary{cursor:pointer;width:36px;list-style:none}
+.creationTools summary::-webkit-details-marker{display:none}
+.chooseStyle{padding:0 12px}
+.chooseStyle .ico{color:var(--accent)}
+.creationTools summary:hover,.chooseStyle:hover,.creationTools[open] summary{background:#ffffff0c;color:white}
+.creationMenu{
+ position:absolute;bottom:calc(100% + 7px);left:0;z-index:3;width:212px;
+ max-height:calc(50vh + 18px);overflow:auto;background:#222735;border:1px solid #3c4255;
+ padding:6px;box-shadow:0 8px 36px #0008;border-radius:13px
+}
+.creationMenu :is(button,a){display:flex;align-items:center;justify-content:flex-start;width:100%;padding:9px 12px;font:14px/1.5 var(--font);border-radius:8px;color:#e1e6f5;text-decoration:none}
+.creationMenu :is(button,a):hover{background:#ffffff12}
+.creationMenu :is(button,a):focus-visible{outline-offset:-2px}
+.ideaLibrary{width:min(850px,92vw)}
+.ideaLibrary .starterShelf{width:100%}
+.ideaLibrary .samples{margin-bottom:8px}
+.catalogHeader{
+ padding:17px 22px;display:flex;align-items:center;gap:26px;
+ position:sticky;top:0;z-index:4;background:#10121af5;backdrop-filter:blur(18px)
+}
+.catalogHeader nav{margin:0;gap:20px}
+.catalogHeader nav button{gap:7px;font-size:14px;min-height:34px}
+.catalogHeader .tools{margin-left:auto;gap:14px}
+.catalogHeader .tools a{font-size:13px;text-decoration:none}
+.catalogHeader .tools .demo{display:none}
+.gameCatalog .wrap{width:min(92%,1540px)}
+.gameCatalog .sectionHead{margin-bottom:16px}
+.gameCatalog h2{font-size:21px}
+.gameCatalog .wrap+.wrap{margin-top:32px;padding-top:0}
+.gameCatalog .poster{border-radius:15px}
+.gameCatalog .offlineList{gap:23px 18px}
+.gameCatalog .offlineList .titleRow{margin-top:9px}
+.gameCatalog .offlineList img{transition:transform .2s}
+.gameCatalog .offlineList a:hover img{transform:scale(1.04)}
+.gameCatalog .offlineList a:hover .playDot{opacity:1;transform:translate(-50%,-50%)}
+.gameCatalog .friendShelf{padding-top:26px}
+.friendShelf .sectionHead{justify-content:flex-start;gap:12px;margin-bottom:10px}
+.friendShelf h2 span{color:#bfc7dd;font-weight:500}
+.friendRow{display:flex;gap:18px;overflow:auto;padding:6px 4px;scrollbar-width:thin}
+.friend{flex:none;display:flex;flex-direction:column;gap:8px;width:86px;font-size:14px;border-radius:12px}
+.friend:focus-visible{outline-offset:0}
+.friend span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.friendPortrait{width:78px;border-radius:50%;transition:box-shadow .16s,transform .16s}
+.friend:hover .friendPortrait{box-shadow:0 0 0 3px var(--accent);transform:translateY(-2px)}
+@media(max-width:1199px){
+ .catalogHeader{gap:18px}
+ .catalogHeader .tools{gap:10px}
+ .catalogHeader .tools .openFile span{display:none}
+ .catalogHeader nav{gap:15px}
+}
+@media(max-width:959px){
+ .catalogHeader{flex-wrap:wrap;padding:12px;gap:8px}
+ .catalogHeader .tools{flex-wrap:wrap;justify-content:flex-end}
+}
+@media(prefers-reduced-motion:reduce){
+ .friendPortrait,.workspaceSwitch button,.gameCatalog .offlineList img{transition:none}
+}
+
+.creationMenu .teamButton span,.creationMenu .openFile span,.creationMenu .updates span{display:inline}

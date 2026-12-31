@@ -4,6 +4,7 @@ shell.removeAttribute('data-service')
 shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
 function go(dest,id,back=false){
+ if(dest==='catalog'&&!pcHome())dest='home'
  const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
  if(dest==='player'&&!lookup(id))return toast('这个版本在本机不可用。')
  if(!back&&dest==='player')historyStack.push({screen,id:screen==='studio'?pid:chosen,y:scrollY})
@@ -12,7 +13,9 @@ function go(dest,id,back=false){
  if(dest==='studio'){pid=id;tab='chat'}
  if(dest==='discover'&&!back){filter=id==='classic'?'classic':'all';search=''}
  if(dest==='mine'&&!back)library='all'
+ const created=screen==='home'&&dest==='studio'
  screen=dest;render()
+ if(created)pendingIdea=null
  if(previous?.dbkey===dbkey){
   $('#idea').value=previous.idea
   $('[data-a=aiCreate]').focus({preventScroll:true})
@@ -61,15 +64,17 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  if(!diff(old,c).length&&JSON.stringify(settings.effects)===JSON.stringify(p.versions[0].effects)&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
  const revision={q,...copy({cfg:c,effects:settings.effects}),ui,note:note||explain(c,old),receipt}
- pendingInputs.delete(old)
- // Move the session stacks only after all checks pass, before the next render.
- recordRevision(p,from)
  if(preview){
   revision.assistant=true
   const next={...p,versions:[revision,...p.versions]}
   if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+  pendingInputs.delete(old)
+  recordRevision(p,from)
+  revisionHistory.set(next.versions,historyFor(p))
   return render(false)
  }
+ pendingInputs.delete(old)
+ recordRevision(p,from)
  p.versions.unshift(revision)
  if(assistant)revision.assistant=true
  if(tab==='params'&&isScene(c))tab='chat'
@@ -388,6 +393,10 @@ function applyPrompt(create){
  const q=t.value.trim()
  if(create&&!cloud&&guideStart(true))return
  if(!q){t.focus();return error(create?'写下游戏想法，或点选一个灵感示例。':'请描述想修改的内容。')}
+ if(!create&&!cloud&&canPreview(previewBase())){
+  const plan=previewPlan(q,previewBase())
+  if(live||plan.tone||plan.keepTarget||plan.keepTime)return canChange('chat')&&localStudioEdit(q)
+ }
  submitIdea(q,create?'create':'edit')
 }
 function remix(r){
@@ -498,7 +507,9 @@ const actions={
   $('#idea').value=homeInput.idea
  },
  ...desktopUpdates.actions,
- home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
+ home(id,b){if(b?.closest('.workspaceSwitch'))return switchWorkspace('home');go('home')},
+ catalog(){switchWorkspace('catalog')},friendGame(id){go('player',id)},ideas:showIdeas,
+ discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
  back(){
   const previous=historyStack.pop()
   if(!previous)return go('discover')

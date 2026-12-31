@@ -139,6 +139,7 @@ function simulationClock(){
   return true
  }
 }
+const effectRandom=(a,b)=>a+Math.random()*(b-a)
 function spritePainter(x){
  return function drawSprite(k,a,b,s=3,r=0){
    const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
@@ -155,15 +156,14 @@ function spritePainter(x){
  }
 }
 function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles){
-  const platform=isPlatform(c.mode),water=isWater(c),scene=isScene(c),duel=isDuel(c)
-  const tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode)
-  const rand=(a,b)=>a+Math.random()*(b-a)
+  const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode)
+  const water=isWater(c),duel=isDuel(c),platform=isPlatform(c.mode)
   const {player:p,objects,time:t,inv}=state
   if(texture)x.drawImage(texture,0,0,960,540)
   else x.clearRect(0,0,960,540)
   x.save()
   if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
-  if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
+  if(!reduce&&shake>0)x.translate(effectRandom(-5,5),effectRandom(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(water&&state.grid)paintWater(x,c,state,reduce)
   if(platform)drawPlatform(x,c,state,reduce,drawSprite)
@@ -211,8 +211,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  let origin=0,seq=0,lastReplay=null
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const drawSprite=spritePainter(x)
  const reef=c.mode==='fish'?reefPainter(x,c.theme,reduce):null
- const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,drag=null
  const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input):null
@@ -392,7 +392,6 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   session?.free()
   session=null
  }
- const drawSprite=spritePainter(x)
  function paint(){
   if(court)return paintBadminton(x,state===coverState?null:state,reduce)
   if(spatial){
@@ -435,7 +434,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    sound.play(o.bad?'hit':'pickup')
    if(reduce||hasEffects)continue
    if(o.bad)shake=.2
-   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
+   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:effectRandom(-130,130),vy:effectRandom(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
   }
   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
   particles=particles.filter(o=>o.tt>0)
@@ -541,8 +540,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    const cfg=retry?{...c,level:state.level}:c
    try{
     const seed=rehearsal?.seed??Math.floor(Math.random()*0x100000000)
-     const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
-      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
+    const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
     if(!hasEffects)session=open()
     else try{session=open({effects,reducedMotion:reduce})}

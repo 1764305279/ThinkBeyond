@@ -146,6 +146,7 @@ async function saveClassic(p,browser,mode){
 async function desktopGames(browser){
   const p=await pageFor(browser)
   await observe(p)
+  await button(p,'catalog').click()
   await p.locator('.classics').screenshot({path:shot('gallery')})
   for(const mode of modes){
     await button(p,'play','classic-'+mode).click()
@@ -191,8 +192,9 @@ async function desktopGames(browser){
       assert.ok((await board(p)).paddle>265)
     }
     await exitGame(p)
-    await button(p,'home').click()
+    await button(p,'catalog').click()
   }
+  await button(p,'home').click()
   for(const [i,mode] of modes.entries()){
     await p.locator('#idea').fill('做一个'+names[i]+'，目标改为1')
     await button(p,'create').click()
@@ -292,6 +294,7 @@ async function tryRevision(p,mode){
 async function sharing(browser,mode,unit,source){
   const p=await pageFor(browser)
   await observe(p)
+  await button(p,'catalog').click()
   await button(p,'play','classic-'+mode).click()
   await p.click('[data-a=previewFull]')
   await fork(p,4,unit)

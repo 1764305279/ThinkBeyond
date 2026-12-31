@@ -200,6 +200,7 @@ test('keyboard play unlocks all three second stages, restart and pause release h
   const p = await offline(t)
   await freezeClock(p)
   for (const mode of ['jump', 'traps', 'duo']) {
+    if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
     await action(p, 'play', mode).click()
     await p.click('.playNow')
     await p.waitForSelector('[data-state=run]')
@@ -304,6 +305,7 @@ test('all three built-in games can be exported directly, reopened offline and re
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}))
   const p = await offline(t)
   for (const mode of ['jump', 'traps', 'duo']) {
+    if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
     await action(p, 'play', mode).click()
     const downloading = p.waitForEvent('download')
     await action(p, 'export', mode).click()
@@ -405,6 +407,7 @@ test('a shared co-op version remains playable after an offline one-stage remix a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-platform-'))
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}))
   const p = await offline(t)
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await action(p, 'template', 'duo').click()
   assert.equal((await draft(p)).mode, 'duo')
   const privateEdit = '草稿备注甲，限时80秒'
