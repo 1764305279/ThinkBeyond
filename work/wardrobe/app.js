@@ -24,14 +24,15 @@
     hair:'hair-wave', top:'top-red', bottom:'bottom-ivory', shoes:'shoes-red',
     bag:'bag-red', ornament:'ornament-bow', outer:null, dress:null
   });
+  const looks = items.filter(i => i.slot === 'top' || i.slot === 'dress');
+  WD.lookNumber = outfit => String(1 + looks.findIndex(i => i.id === (outfit.dress || outfit.top))).padStart(2,'0');
   let current;
   function draw({outfit}) {
     const key = JSON.stringify(outfit);
     if (key !== current) {
       $('#model').innerHTML = WD.render(outfit);
       current = key;
-      const list = items.filter(i => i.slot === 'top' || i.slot === 'dress');
-      $('#look').textContent = String(1 + list.findIndex(i => i.id === (outfit.dress || outfit.top))).padStart(2,'0');
+      $('#look').textContent = WD.lookNumber(outfit);
     }
     $('#undo').disabled = !store.canUndo();
   }
@@ -61,6 +62,7 @@
     ${bloom(183,210,.66,20)}${bloom(215,206,.42,0)}${bloom(76,142,.63,18)}
     ${bloom(132,117,.77,40)}${bloom(109,69,.46,19)}${bloom(190,61,.44,6)}
     <path d="M193 53Q177 16 208 13Q223 38 193 53M246 189Q241 153 271 152Q278 174 246 189" fill="url(#rose)" stroke="#c97768"/></g>`;
+  WD.flowerSpray = spray;
   $('#garden').innerHTML = `<svg aria-hidden="true" viewBox="0 0 800 900" preserveAspectRatio="none" width="100%" height="100%">
     <defs>
     <linearGradient id="sage" x2=".86" y2=".2"><stop stop-color="#797e53"/><stop offset=".48" stop-color="#b9b68c"/><stop offset="1" stop-color="#7d8b68"/></linearGradient>

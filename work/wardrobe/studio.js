@@ -33,30 +33,46 @@
     return looks;
   }
 
-  // The on-screen proof and exported image use the very same SVG.
-  function printLayout(svg) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200"
-        role="img" aria-label="衣橱画报封面" font-family="Songti SC,SimSun,serif" fill="#98283b">
-      <defs>
-        <radialGradient id="paper-wash" cx=".47" cy=".33" r=".8"><stop stop-color="#fffef7"/><stop offset="1" stop-color="#f5ded0"/></radialGradient>
-        <radialGradient id="paper-shadow"><stop stop-color="#8a5a43" stop-opacity=".28"/><stop offset="1" stop-color="#97684a" stop-opacity="0"/></radialGradient>
+  const papers = {
+    rose: {name:'樱桃', ink:'#98283b', edge:'#f5ded0', petal:'#facbc1', leaf:'#899268'},
+    blue: {name:'海盐', ink:'#315580', edge:'#cfdfed', petal:'#c6daef', leaf:'#65909b'},
+    jade: {name:'青瓷', ink:'#315c54', edge:'#d9e6d6', petal:'#e6e9cc', leaf:'#608570'}
+  };
+
+  // The preview and the PNG share a single self-contained print plate.
+  function printLayout(svg, number, paper) {
+    const {ink, edge, petal, leaf} = papers[paper];
+    const flowers = (WD.flowerSpray || '').replaceAll('#sage)', '#leaves)').replaceAll('#rose)', '#petals)');
+    const layout = `<defs>
+        <radialGradient id="wash" cx=".47" cy=".33" r=".8"><stop stop-color="#fffef7"/><stop offset="1" stop-color="${edge}"/></radialGradient>
+        <radialGradient id="shadow"><stop stop-color="#8a5a43" stop-opacity=".28"/><stop offset="1" stop-color="#97684a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="leaves" x2=".86" y2=".2"><stop stop-color="${leaf}"/><stop offset=".48" stop-color="#ccc5a1"/><stop offset="1" stop-color="${leaf}"/></linearGradient>
+        <linearGradient id="petals" x1=".3" y1="0" x2=".56" y2="1"><stop stop-color="#fffaf1"/><stop offset=".55" stop-color="${petal}"/><stop offset="1" stop-color="${ink}"/></linearGradient>
+        <g id="sprig">${flowers}</g>
+        <clipPath id="crop"><rect x="30" y="30" width="740" height="1140"/></clipPath>
       </defs>
-      <rect width="800" height="1200" fill="url(#paper-wash)"/>
-      <path d="M70 1034V440A330 330 0 0 1 730 440V1034" fill="#fffdf5" opacity=".45"/>
-      <rect x="29" y="29" width="742" height="1142" fill="none" stroke="#a16856" stroke-width="1.3"/>
-      <g text-anchor="middle">
-        <text x="409" y="134" font-size="98" font-weight="bold" letter-spacing="18">衣橱画报</text>
-        <text x="400" y="177" font-size="22" letter-spacing="8" font-family="Georgia,serif">THE WARDROBE</text>
-        <path d="M72 167H212M588 167H728" stroke="#ad7059" stroke-width="1.5"/>
-        <ellipse cx="400" cy="1026" rx="178" ry="22" fill="url(#paper-shadow)"/>
-        <text x="115" y="277" font-size="18" font-family="Georgia,serif" letter-spacing="4">LOOK</text>
-        <text x="113" y="342" font-size="64" font-family="Georgia,serif" font-style="italic">01</text>
-        <text transform="translate(693 445) rotate(90)" font-size="18" letter-spacing="5" font-family="Georgia,serif">PERSONAL EDITION</text>
-        <text data-headline="" x="400" y="1102" font-weight="bold"></text>
-        <text x="400" y="1147" font-size="17" letter-spacing="6" font-family="Georgia,serif">THINKBEYOND</text>
+      <rect width="800" height="1200" fill="url(#wash)"/>
+      <path d="M70 1034V500A330 330 0 0 1 730 500V1034" fill="#fffdf5" opacity=".48"/>
+      <g clip-path="url(#crop)" opacity=".78">
+        <use href="#sprig" transform="translate(16 651) scale(.95)"/>
+        <use href="#sprig" transform="translate(797 463) rotate(178) scale(.68)"/>
       </g>
-      ${svg.replace('<svg ', '<svg x="181" y="183" width="438" height="876" ')}
-    </svg>`;
+      <rect x="29" y="29" width="742" height="1142" fill="none" stroke="#ab8660" stroke-width="1.5"/>
+      <path d="M45 98V45H98M702 45H755V98M755 1102V1155H702M98 1155H45V1102" stroke="#b6916b" stroke-width="2" fill="none"/>
+      <g text-anchor="middle" fill="${ink}" font-family="Georgia,serif">
+        <text x="409" y="134" font-family="Songti SC,SimSun,serif" font-size="98" font-weight="bold" letter-spacing="18">衣橱画报</text>
+        <text x="400" y="177" font-size="22" letter-spacing="8">THE WARDROBE</text>
+        <path d="M72 167H212M588 167H728" stroke="#ad8664" stroke-width="1.5"/>
+        <ellipse cx="400" cy="1026" rx="178" ry="22" fill="url(#shadow)"/>
+        <text x="115" y="277" font-size="18" letter-spacing="4">LOOK</text>
+        <text x="113" y="342" font-size="64" font-style="italic">${number}</text>
+        <text transform="translate(693 574) rotate(90)" font-size="18" letter-spacing="5">PERSONAL EDITION</text>
+        <text data-headline="" x="400" y="1102" font-family="Songti SC,SimSun,serif" font-weight="bold"></text>
+        <text x="400" y="1147" font-size="17" letter-spacing="6">THINKBEYOND</text>
+      </g>
+      ${svg.replace('<svg ', '<svg x="181" y="183" width="438" height="876" ')}`;
+    return WD.svg([{z:0,svg:layout}], [0,0,800,1200], '衣橱画报封面')
+      .replace('<svg ', '<svg width="800" height="1200" ');
   }
 
   async function download(svg, title) {
@@ -90,15 +106,19 @@
     dialog.setAttribute('aria-labelledby', 'studio-name');
     el.append(dialog);
     const $ = selector => dialog.querySelector(selector);
-    let album = [];
+    let album = [], lastWorn;
     try {
       const data = JSON.parse(localStorage.getItem(albumKey));
-      if (Array.isArray(data)) album = data.filter(entry => {
-        if (typeof entry?.title !== 'string' || !entry.outfit) return false;
-        const o = entry.outfit;
-        return (o.dress ? !o.top && !o.bottom : o.top && o.bottom) && o.shoes && o.hair &&
-          slots.every(slot => o[slot] === null || catalog.get(o[slot])?.slot === slot);
-      });
+      if (Array.isArray(data)) for (const entry of data) {
+        if (typeof entry?.title !== 'string' || !entry.outfit) continue;
+        const outfit = Object.fromEntries(slots.map(slot => [slot, entry.outfit[slot]]));
+        const clothed = outfit.dress ? !outfit.top && !outfit.bottom : outfit.top && outfit.bottom;
+        if (!clothed || !outfit.shoes || !outfit.hair ||
+          !slots.every(slot => outfit[slot] === null || catalog.get(outfit[slot])?.slot === slot)) continue;
+        // Earlier albums only stored a title and an outfit.
+        const paper = typeof entry.paper === 'string' && Object.hasOwn(papers, entry.paper) ? entry.paper : 'rose';
+        album.push({title:entry.title.slice(0,16), outfit, paper});
+      }
     } catch { /* Keep an in-memory album when file storage is disabled. */ }
 
     function open(title, body) {
@@ -151,12 +171,21 @@
     }
 
     function shoot() {
-      const {outfit} = store.get();
+      const worn = store.get().outfit;
+      const matches = entry => entry && same(entry.outfit, worn);
+      const original = matches(lastWorn) ? lastWorn : album.find(matches);
+      const draft = {outfit:worn, title:original?.title || '我的今日穿搭', paper:original?.paper || 'rose'};
+      let current = draft;
       open('拍封面', `<div class="studio-shoot">
-        <div class="studio-proof">${printLayout(render(outfit))}</div>
+        <div class="studio-proof"></div>
         <div class="studio-editor">
-          <label for="cover-title">封面标题</label>
-          <input id="cover-title" maxlength="16" value="我的今日穿搭" autocomplete="off">
+          <div class="studio-field"><label for="cover-title">封面标题</label>
+            <button id="back-to-outfit" hidden>返回当前穿搭</button>
+          </div>
+          <input id="cover-title" maxlength="16" autocomplete="off">
+          <div class="studio-papers" role="group" aria-label="封面配色">
+            ${Object.entries(papers).map(([id,p]) => `<button data-paper="${id}" style="--tone:${p.ink}">${p.name}</button>`).join('')}
+          </div>
           <div class="studio-actions">
             <button id="save-look">保存造型</button>
             <button id="export-cover" class="studio-primary">导出 PNG</button>
@@ -167,32 +196,75 @@
         </div>
       </div>`);
       const input = $('#cover-title');
-      const title = () => input.value.trim() || '我的今日穿搭';
+      const title = () => current.title.trim() || '我的今日穿搭';
       const note = $('.studio-note');
-      const update = () => {
+      function update() {
         const heading = $('[data-headline]');
         heading.textContent = title();
-        heading.setAttribute('font-size', Math.min(54, 660 / title().length));
+        heading.setAttribute('font-size', Math.min(54, 660 / Array.from(title()).length));
+      }
+      function proof() {
+        for (const btn of dialog.querySelectorAll('[data-paper]')) {
+          btn.setAttribute('aria-pressed', btn.dataset.paper === current.paper);
+        }
+        const {outfit, paper} = current;
+        $('.studio-proof').innerHTML = printLayout(render(outfit), WD.lookNumber(outfit), paper);
+        $('#back-to-outfit').hidden = current === draft;
+        input.value = current.title;
+        update();
+      }
+      input.oninput = () => { current.title = input.value; update(); };
+      $('.studio-papers').onclick = e => {
+        const paper = e.target.closest('[data-paper]')?.dataset.paper;
+        if (paper) { current.paper = paper; proof(); }
       };
-      input.oninput = update;
-      update();
-      const refresh = () => {
+      $('#back-to-outfit').onclick = () => {
+        current = draft;
+        note.textContent = '';
+        proof();
+      };
+      proof();
+
+      function refresh() {
         const list = $('.studio-album');
-        list.textContent = album.length ? '' : '保存后，可以在这里重新穿上。';
+        list.textContent = album.length ? '' : '保存后，点封面可查看原图，点「穿回」可试穿。';
         album.forEach((entry, index) => {
+          const row = document.createElement('div');
+          const preview = document.createElement('button');
+          preview.dataset.openCover = index;
+          preview.setAttribute('aria-label', '查看封面 ' + entry.title);
+          preview.innerHTML = '<img alt="" loading="lazy"><strong></strong>';
+          const thumb = preview.querySelector('img');
+          thumb.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(render(entry.outfit));
+          thumb.style.backgroundColor = papers[entry.paper].edge;
+          preview.querySelector('strong').textContent = entry.title;
+          preview.onclick = () => {
+            current = {...entry};
+            proof();
+            note.textContent = '正在查看已存封面，试衣镜保持原样';
+            dialog.scrollTop = 0;
+            $('#back-to-outfit').focus({preventScroll:true});
+          };
           const restore = document.createElement('button');
           restore.dataset.restore = index;
-          restore.innerHTML = render(entry.outfit) + '<strong></strong><span>穿回</span>';
-          restore.querySelector('strong').textContent = entry.title;
-          restore.onclick = () => apply(entry.outfit);
-          list.append(restore);
+          restore.textContent = '穿回';
+          restore.setAttribute('aria-label','穿回 ' + entry.title);
+          restore.onclick = () => {
+            apply(entry.outfit);
+            if (!dialog.open) lastWorn = entry;
+            else note.scrollIntoView({block:'nearest'});
+          };
+          row.append(preview,restore);
+          list.append(row);
         });
         list.scrollTop = 0;
-      };
+      }
       refresh();
       $('#save-look').onclick = () => {
-        const current = {title: title(), outfit};
-        album = [current, ...album.filter(e => e.title !== current.title || !same(outfit, e.outfit))];
+        const entry = {...current, title:title()};
+        if (matches(entry)) lastWorn = entry;
+        album = [entry, ...album.filter(e => e.title !== entry.title ||
+          e.paper !== entry.paper || !same(entry.outfit, e.outfit))];
         try {
           localStorage.setItem(albumKey, JSON.stringify(album));
           note.textContent = '造型已保存到本机';
