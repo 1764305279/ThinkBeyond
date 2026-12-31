@@ -342,7 +342,7 @@ async function requestGame(input,apply) {
  if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={...input,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
  const draft=kind==='edit'?project().versions[0]:null
  const key=dbkey
  const unchanged=()=>{
@@ -355,6 +355,8 @@ async function requestGame(input,apply) {
   }catch{return false}
  }
  if(!unchanged())return error('本机草稿已变化或无法读取，请刷新后再提交。')
+ const origin=kind==='edit'?editOrigin(prompt):null
+ const analysis=weft.analyzeEdit(prompt,base,forced)
  pending(true)
  try{
   const result=await service('generate',payload)
@@ -366,7 +368,9 @@ async function requestGame(input,apply) {
   if(result.user?.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
    throw new Error('请从生成记录中核对本次结果。')
   cloud.user=result.user
-  apply(result.cfg,receiptText(result))
+  const report='本地规则分析 · '+coverageText(analysis.coverage)
+  if(origin)previewAssistant(origin,result.cfg,report,receiptText(result))
+  else apply(result.cfg,receiptText(result),prompt,report)
  }catch(e){
   if(['stale','balance','paused','unavailable','scope','model','length','suspended','cooldown','daily','limited'].includes(e.code)){
    const fresh=await service('catalog').catch(()=>null)

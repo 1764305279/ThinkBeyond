@@ -289,6 +289,7 @@ async function sharing(browser,mode,unit,source){
   await fork(p,4,unit)
   await p.locator('#say').fill('限时 55 秒 测试私有文本')
   await button(p,'send').click()
+  await button(p,'confirmAssistant').click()
   await tryRevision(p,mode)
   await publish(p)
   const download=p.waitForEvent('download')
