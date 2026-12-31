@@ -39,7 +39,13 @@ if (require.main === module) {
   const out = process.argv[2] || path.join(root, 'outputs', 'ThinkBeyond.html')
   const wasm = compile()
   const html = build(wasm)
+  const dorm = require('./dorm/build.cjs')
+  const game = !process.argv[2] && dorm.build(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
+  if (game) {
+    fs.writeFileSync(path.join(root, 'outputs', dorm.name), game)
+    console.log('Built', dorm.name, Buffer.byteLength(game), 'bytes')
+  }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }
