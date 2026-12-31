@@ -105,6 +105,16 @@ test('install, resume, migrate SQLite once and authenticate a legacy user', asyn
   assert.equal(query("SELECT enabled FROM agent_roles WHERE id='vfx'",legacy),'[[0]]')
   assert.equal(query("SELECT enabled FROM agent_skills WHERE id='ue-vfx'",legacy),'[[1]]')
   assert.equal(query("SELECT enabled FROM agent_lead_skills WHERE id='clarify'",legacy),'[[0]]')
+  // SQLite v4 predates lead skills. Keep the other saved choices and add the four defaults.
+  const v4 = new DatabaseSync(old)
+  v4.exec('DROP TABLE agent_lead_skills; PRAGMA user_version=4')
+  v4.close()
+  const legacy4 = {TB_DB_NAME:'tb_import_v4_test'}
+  php(migrate,legacy4)
+  assert.equal(query('SELECT max_parallel,revision FROM agent_settings',legacy4),'[[6,7]]')
+  assert.equal(query("SELECT enabled FROM agent_roles WHERE id='vfx'",legacy4),'[[0]]')
+  assert.equal(query("SELECT enabled FROM agent_skills WHERE id='ue-vfx'",legacy4),'[[1]]')
+  assert.equal(query('SELECT COUNT(*) FROM agent_lead_skills WHERE enabled=1',legacy4),'[[4]]')
   const migrated = await serve(legacy)
   await migrated.api('login',{...admin,password:'invalid-fixture'},401)
   assert.equal((await migrated.api('login',admin)).user.balance,77)

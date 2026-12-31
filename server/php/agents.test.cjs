@@ -44,7 +44,7 @@ test('agent catalog in MySQL isolates admin edits, checks revisions and preserve
   await write('settings',{...draft,soul:'短'},400)
   await write('settings',{...draft,soul:'测'.repeat(50000)},413)
   await write('role-status',{id:'vfx',enabled:false,revision:1,padding:'测'.repeat(6000)},413)
-  await write('settings',draft)
+  await write('settings',{...draft,defaultPrompt:'　'+draft.defaultPrompt+'　'})
   await write('settings',draft,409)
   assert.equal((await context('lead')).soul,draft.soul)
   await write('role-status',{id:'lead',enabled:false,revision:1},400)
@@ -64,7 +64,10 @@ test('agent catalog in MySQL isolates admin edits, checks revisions and preserve
   await context(role.id,409)
   await context('no-such-role',404)
   const skill={id:'clarify',enabled:false,instructions:'此处仅使用虚构需求维护测试环境中的澄清技能指引。',revision:1}
-  await write('lead-skill',skill)
+  await write('lead-skill',{...skill,instructions:'　'.repeat(22)},400)
+  await write('lead-skill',{...skill,instructions:'💡'.repeat(2001)},400)
+  skill.instructions='💡'.repeat(10)
+  await write('lead-skill',{...skill,instructions:'　'+skill.instructions+'\uFEFF'})
   await write('lead-skill',skill,409)
   const source={id:'ue-vfx',enabled:true,revision:1}
   await write('skill-status',source)
@@ -82,6 +85,7 @@ test('agent catalog in MySQL isolates admin edits, checks revisions and preserve
   assert.equal(query("SELECT COUNT(*) FROM audit WHERE action='修改主Agent配置'"),'[[1]]')
   const saved=await api(route)
   assert.equal(saved.settings.soul,draft.soul)
+  assert.equal(saved.settings.default_prompt,draft.defaultPrompt)
   assert.equal(saved.leadSkills.find(s=>s.id===skill.id).instructions,skill.instructions)
   php([...install,'--upgrade'])
   assert.deepEqual(await api(route),saved)
