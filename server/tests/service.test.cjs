@@ -35,6 +35,155 @@ async function start(t, options={}) {
   }
   return {client,server,store}
 }
+test('agent catalog restricts administration and exposes only the single lead to creators', async t=>{
+  const {client}=await start(t)
+  const a=client(), u=client(), anon=client()
+  await a('setup',admin)
+  await u('register',creator)
+  const visible=await anon('agent')
+  assert.deepEqual(Object.keys(visible).sort(),['description','name'])
+  assert.deepEqual(await u('agent'),visible)
+  for(const endpoint of ['agents','agents/context?id=lead','agents/settings','agents/lead-skill','agents/role','agents/role-status','agents/skill-status']){
+    const body=endpoint==='agents'||endpoint.includes('?')?null:{}
+    await anon('admin/'+endpoint,body,401)
+    await u('admin/'+endpoint,body,403)
+  }
+  const {roles,skills,settings}=await a('admin/agents')
+  assert.deepEqual(roles.filter(r=>r.kind==='lead').map(r=>r.id),['lead'])
+  assert.equal(settings.main_role,'lead')
+  for(const id of ['vfx','modeler','ui-ux','game-designer','experience','technical-artist','audio','qa','release','security','accessibility']){
+    const r=roles.find(r=>r.id===id)
+    assert.ok(r?.soul && r.default_prompt && r.enabled,id)
+  }
+  assert.equal(skills.length,10)
+  for(const k of skills){
+    assert.equal(k.enabled,0)
+    assert.match(k.pinned_commit,/^[0-9a-f]{40}$/)
+    assert.ok(k.source_url.includes('/'+k.pinned_commit+'/'+k.source_path))
+    assert.ok(k.license && roles.some(r=>r.id===k.role_id))
+    assert.equal('content' in k,false)
+  }
+})
+
+test('agent settings and role edits reject stale revisions and cannot replace or disable the lead',async t=>{
+  const {client}=await start(t)
+  const a=client()
+  await a('setup',admin)
+  const {settings:s,roles}=await a('admin/agents')
+  const lead=roles.find(r=>r.id==='lead'), role=roles.find(r=>r.id==='vfx')
+  const b={mainRole:s.main_role,soul:'负责任的模拟创作负责人，保留作品并依据测试说明结果。',defaultPrompt:'示例'.repeat(3500),
+    questionPolicy:s.question_policy,maxParallel:5,maxAttempts:3,revision:s.revision}
+  await a('admin/agents/settings',{...b,mainRole:'vfx'},400)
+  await a('admin/agents/settings',{...b,maxParallel:9},400)
+  await a('admin/agents/settings',{...b,maxAttempts:0},400)
+  await a('admin/agents/settings',{...b,soul:'过短'},400)
+  await a('admin/agents/settings',{...b,defaultPrompt:'测'.repeat(45000)},413)
+  await a('admin/agents/role-status',{id:'vfx',enabled:false,revision:1,padding:'测'.repeat(6000)},413)
+  await a('admin/agents/settings',b)
+  await a('admin/agents/settings',b,409)
+  const context=await a('admin/agents/context?id=lead')
+  assert.equal(context.soul,b.soul)
+  assert.equal(context.defaultPrompt,b.defaultPrompt)
+  assert.equal(context.questionPolicy,b.questionPolicy)
+  assert.ok(context.roles.some(r=>r.id==='vfx'))
+  assert.ok(!JSON.stringify(await a('agent')).includes(b.soul))
+  const edit={...role,enabled:true,defaultPrompt:role.default_prompt,name:'模拟特效师'}
+  await a('admin/agents/role-status',{id:lead.id,revision:lead.revision,enabled:false},400)
+  await a('admin/agents/role',{...edit,id:'lead',enabled:false},400)
+  await a('admin/agents/role',{...edit,kind:'lead'},400)
+  await a('admin/agents/role',{...edit,id:'second-lead',kind:'lead'},400)
+  await a('admin/agents/role',edit)
+  await a('admin/agents/role',edit,409)
+  await a('admin/agents/role-status',{id:edit.id,revision:edit.revision,enabled:false},409)
+  const updated=await a('admin/agents/context?id=vfx')
+  assert.equal(updated.name,edit.name)
+  assert.equal(updated.defaultPrompt,edit.defaultPrompt)
+  assert.ok(!JSON.stringify(updated).includes(b.soul))
+  const fresh={...edit,id:'level-design',revision:undefined,kind:'reviewer',enabled:false}
+  await a('admin/agents/role',{...fresh,id:'bad id'},400)
+  await a('admin/agents/role',{...fresh,enabled:'false'},400)
+  await a('admin/agents/role',fresh)
+  await a('admin/agents/role',fresh,409)
+  await a('admin/agents/context?id=level-design',null,409)
+  assert.ok(!(await a('admin/agents/context?id=lead')).roles.some(r=>r.id===fresh.id))
+})
+
+test('lead skills are independently editable and isolated from public and specialist contexts',async t=>{
+  const {client}=await start(t)
+  const a=client()
+  await a('setup',admin)
+  const {leadSkills,settings}=await a('admin/agents')
+  assert.deepEqual(leadSkills.map(k=>k.id),['clarify','delegate','monitor','acceptance'])
+  const lead=()=>a('admin/agents/context?id=lead')
+  assert.deepEqual((await lead()).skills.map(k=>k.id),leadSkills.map(k=>k.id))
+  const update={id:'clarify',revision:leadSkills[0].revision,enabled:true,
+    instructions:'虚构验收说明，只有玩法出现重要分歧时才请创作者做决定。'}
+  const save=(body,status)=>a('admin/agents/lead-skill',body,status)
+  await save({...update,id:'vfx'},404)
+  await save({...update,instructions:'太短'},400)
+  await save({...update,instructions:'测'.repeat(4001)},400)
+  await save({...update,enabled:1},400)
+  await save(update)
+  await save(update,409)
+  assert.equal((await lead()).skills[0].instructions,update.instructions)
+  for(const view of ['agent','admin/agents/context?id=vfx','admin/audit']){
+    assert.ok(!JSON.stringify(await a(view)).includes(update.instructions))
+  }
+  await save({...update,revision:update.revision+1,enabled:false})
+  assert.deepEqual((await lead()).skills.map(k=>k.id),['delegate','monitor','acceptance'])
+  const saved=await a('admin/agents')
+  assert.equal(saved.leadSkills[0].instructions,update.instructions)
+  assert.deepEqual(saved.settings,settings)
+})
+
+test('enabled skill references persist, stay scoped to active roles and respect revision checks',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'thinkbeyond-agents-'))
+  let active
+  t.after(async()=>{
+    if(active?.listening)await stop(active)
+    rmSync(dir,{recursive:true,force:true})
+  })
+  const file=join(dir,'agents.sqlite')
+  const first=await start(t,{file})
+  active=first.server
+  const a=first.client()
+  await a('setup',admin)
+  const {skills,roles,leadSkills}=await a('admin/agents')
+  const instructions='重启检查专用的虚构指引，确保已保存的内容不会被默认值覆盖。'
+  await a('admin/agents/lead-skill',{id:'clarify',revision:leadSkills[0].revision,enabled:false,instructions})
+  const k=skills.find(k=>k.role_id==='modeler'), role=roles.find(r=>r.id===k.role_id)
+  const skill={id:k.id,revision:k.revision,enabled:true}
+  const toggle={id:role.id,revision:role.revision,enabled:false}
+  await a('admin/agents/skill-status',{...skill,id:'unknown'},404)
+  await a('admin/agents/role-status',{...toggle,id:'unknown'},404)
+  assert.deepEqual((await a('admin/agents/context?id=modeler')).skills,[])
+  await a('admin/agents/skill-status',skill)
+  await a('admin/agents/skill-status',skill,409)
+  assert.deepEqual((await a('admin/agents/context?id=vfx')).skills,[])
+  await a('admin/agents/role-status',toggle)
+  await a('admin/agents/role-status',toggle,409)
+  await a('admin/agents/context?id=modeler',null,409)
+  assert.ok(!(await a('admin/agents/context?id=lead')).roles.some(r=>r.id===role.id))
+  await stop(first.server)
+  const second=await start(t,{file})
+  active=second.server
+  const b=second.client()
+  await b('login',admin)
+  const restored=(await b('admin/agents')).leadSkills
+  assert.equal(restored.length,4)
+  assert.equal(restored[0].enabled,0)
+  assert.equal(restored[0].instructions,instructions)
+  assert.ok(!(await b('admin/agents/context?id=lead')).skills.some(k=>k.id==='clarify'))
+  await b('admin/agents/context?id=modeler',null,409)
+  await b('admin/agents/role-status',{...toggle,revision:role.revision+1,enabled:true})
+  const refs=(await b('admin/agents/context?id=modeler')).skills
+  assert.deepEqual(refs.map(r=>r.id),[k.id])
+  assert.equal(refs[0].source_url,k.source_url)
+  assert.equal('content' in refs[0],false)
+  await b('admin/agents/skill-status',{...skill,revision:k.revision+1,enabled:false})
+  assert.deepEqual((await b('admin/agents/context?id=modeler')).skills,[])
+})
+
 function task(owner, model, extra={}) {
   return {kind:'create',prompt:'森林中点击 8 只萤火虫',base,forced:'',owner,model:model.id,revision:model.revision,request:randomUUID(),...extra}
 }

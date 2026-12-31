@@ -27,10 +27,12 @@ const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" widt
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 paths.costs = paths.ledger
 paths.updates = paths.refresh
+paths.agents = 'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3'
 const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
 titles.reviews='作品审核'
 const reviewStates={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
 const sub = {
+  agents:'配置主要负责人的协作规则，预览每个职位收到的内容。',
   reviews:'核对公开内容、来源署名和玩法。只有通过审核的版本可通过链接游玩。',
   overview:'按北京时间统计。创作指标排除渠道测试，采购成本单列测试开销。',
   costs:'按调用统计估算成本。未定价、用量不明和旧记录单列待核对。',
@@ -93,6 +95,8 @@ const go = () => {
 }
 function mount() {
   if (info.user?.role !== 'admin') return gate()
+  if (info.agents) titles.agents='Agent 编排'
+  else delete titles.agents
   if (info.updates) {
     titles.updates='后台升级'
     sub.updates='从 GitHub 正式版检查并安装管理后台更新。'
@@ -100,7 +104,7 @@ function mount() {
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
-    <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs','costs'])}${group('模型服务',['models','channels'])}
+    <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs','costs'])}${group('模型服务',info.agents?['agents','models','channels']:['models','channels'])}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',info.updates?['audit','settings','updates']:['audit','settings'])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -148,10 +152,16 @@ async function load() {
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
     chart = null
-    main.innerHTML = title + ({overview, models, channels, settings, updates}[page] || records)()
+    // Keep unsaved lead edits and their base revision across role and skill updates.
+    const draft = main.querySelector('#agentSettings[data-dirty]')
+    main.innerHTML = title + ({overview, models, channels, settings, updates, agents}[page] || records)()
+    if (draft && page==='agents') $('#agentSettings').replaceWith(draft)
     if (chart) draw()
   } catch(e) {
-    if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
+    if (t === ticket && page) {
+      if (main.querySelector('#agentSettings')) toast(e.message)
+      else main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
+    }
   } finally {
     if (t === ticket) main.removeAttribute('aria-busy')
   }
@@ -371,6 +381,88 @@ async function requestUpdate(sha) {
     action.append(install)
   } catch (err) { status.textContent=err.message }
   finally { button.disabled=false }
+}
+const roleKinds = {specialist:'专业职位', reviewer:'审核职位'}
+const agentText = (name,label,value,max,rows) => `<label>${label}<textarea class="agentText" name="${name}"
+  required minlength="20" maxlength="${max}" rows="${rows}">${safe(value)}</textarea></label>`
+const agentStatus = enabled => enabled ? pill('已启用','ok') : pill('已停用')
+function agents() {
+  const {settings:s,roles,skills,leadSkills}=data
+  const team=roles.filter(r=>!r.system)
+  const count=list=>`${list.filter(r=>r.enabled).length} / ${list.length} 已启用`
+  const toggle=(kind,r)=>btn('agent-'+kind+'-toggle',r.enabled?'停用':'启用',safe(r.id))
+  const leadSkillRow=k=>`<article class="agentRow">
+    <div><div class="flex"><h3>${safe(k.name)}</h3>${agentStatus(k.enabled)}</div>
+      <p>${safe(k.instructions)}</p></div>
+    ${btn('agent-lead-skill','编辑与启停',safe(k.id))}</article>`
+  const roleRow=r=>`<article class="agentRow">
+    <div><div class="flex"><h3>${safe(r.name)}</h3>${agentStatus(r.enabled)}</div>
+      <p>${safe(r.description)}</p><small>${roleKinds[r.kind]} · ${safe(r.id)}</small></div>
+    <div class="tools">${r.enabled?btn('agent-preview','预览',safe(r.id)):''}
+      ${btn('agent-role-edit','编辑',safe(r.id))}${toggle('role',r)}</div></article>`
+  const skillRow=k=>{
+    const role=roles.find(r=>r.id===k.role_id)
+    return `<article class="agentRow">
+      <div><div class="flex"><h3>${safe(k.name)}</h3>${agentStatus(k.enabled)}</div>
+        <p>${safe(role.name)}${role.enabled?'':'（职位已停用）'} · ${safe(k.description)}</p>
+        <small>${k.kind==='skill'?'技能':'参考资料'} · ${safe(k.license)} ·
+          <a href="${safe(k.source_url)}" target="_blank" rel="noopener noreferrer">${safe(k.repo)} @ ${safe(k.pinned_commit.slice(0,12))} ↗</a>
+        </small></div><div class="tools">${toggle('skill',k)}</div></article>`
+  }
+  return `<section class="panel agentPanel">
+    <div class="head"><div><h2>主要负责人</h2><p>唯一对外角色，始终启用。保存配置不会发起模型调用。</p></div>
+      ${btn('agent-preview','预览已保存配置',safe(s.main_role),'btn')}</div>
+    <form id="agentSettings" data-revision="${s.revision}">
+      <div class="agentFields"><div>
+        ${agentText('soul','负责人灵魂 · 身份与原则',s.soul,12000,7)}
+        ${agentText('questionPolicy','主动提问策略',s.question_policy,8000,5)}
+      </div>${agentText('defaultPrompt','默认提示词',s.default_prompt,18000,15)}</div>
+      <div class="agentFields">${number('maxParallel','最多同时执行的任务数',s.max_parallel,1,8)}
+        ${number('maxAttempts','每项任务最多尝试次数（含首次）',s.max_attempts,1,3)}</div>
+      ${warn}<div class="head"><small>每段至少 20 个字符。请勿填写密钥或个人信息。</small>
+        <div class="tools">${btn('agent-discard','放弃修改')}<button type="submit" class="btn primary">保存负责人配置</button></div></div>
+    </form></section>
+    <section class="panel agentPanel"><div class="head"><div><h2>负责人技能</h2>
+      <p>${count(leadSkills)} · 这些内置指引只供负责人使用。每项单独保存，停用后保留原文。</p></div></div>
+      ${leadSkills.map(leadSkillRow).join('')}</section>
+    <section class="panel agentPanel"><div class="head"><div><h2>协作职位</h2><p>${count(team)} · 停用后从负责人的可选职位中移除。</p></div>
+      ${btn('agent-role-new',icon('add',16)+'新增职位','','btn')}</div>${team.map(roleRow).join('')}</section>
+    <section class="panel agentPanel"><div class="head"><div><h2>技能来源</h2>
+      <p>${count(skills)} · 启用后仅向对应职位提供指定版本的参考信息，不下载或执行外部代码。</p></div></div>
+      ${skills.map(skillRow).join('')}</section>`
+}
+function editAgentRole(role) {
+  const r=role||{}
+  modal(role?'编辑职位':'新增职位',
+    input('id','职位编号',r.id,role?'readonly':'required minlength="2" maxlength="48" pattern="[a-z][a-z0-9\\-]{1,47}" placeholder="如 level-design"')+
+    input('name','职位名称',r.name,'required maxlength="60"')+
+    `<label>职责类型${select('kind',roleKinds,r.kind||'specialist','职责类型')}</label>`+
+    input('description','职责简介',r.description,'required maxlength="240"')+
+    agentText('soul','职位灵魂 · 至少 20 个字符',r.soul,8000,3)+
+    agentText('defaultPrompt','默认提示词 · 至少 20 个字符',r.default_prompt,12000,5)+
+    check('enabled','启用职位',r.enabled??true),'保存职位',async b=>{
+      await api('admin/agents/role',{...b,revision:r.revision,enabled:!!b.enabled})
+    })
+}
+function toggleAgent(kind,r) {
+  const word=r.enabled?'停用':'启用'
+  const note=kind==='role'?'此操作会更新负责人可选的协作职位。':
+    `仅影响对应职位的参考信息。请核对许可和来源。<br>${safe(r.repo)} · ${safe(r.license)}<br>${safe(r.pinned_commit)}`
+  modal(word+(kind==='role'?'职位':'技能来源'),`<p>确认${word}「${safe(r.name)}」？</p><p>${note}</p>`,
+    '确认'+word,async()=>{
+      await api('admin/agents/'+kind+'-status',{id:r.id,revision:r.revision,enabled:!r.enabled})
+    },!!r.enabled)
+}
+async function previewAgent(id) {
+  const current=ticket
+  const c=await api('admin/agents/context?id='+encodeURIComponent(id))
+  if (current!==ticket || dialog.open) return
+  const fields=[['职责',c.description],['灵魂',c.soul],['默认提示词',c.defaultPrompt]]
+  if (c.roles) fields.push(['主动提问',c.questionPolicy],['任务上限',`并行 ${c.maxParallel} 项，每项最多 ${c.maxAttempts} 次`],
+    ['可选职位',c.roles.map(r=>r.name).join('、')||'暂无启用职位'],
+    ['负责人技能',c.skills.map(k=>k.name+'\n'+k.instructions).join('\n\n')||'暂无启用技能'])
+  else fields.push(['技能来源',c.skills.map(k=>`${k.name} · ${k.license}\n${k.source_url}`).join('\n\n')||'暂无启用来源'])
+  modal(c.name+' · 上下文预览',`<div class="agentPreview">${details(fields)}</div>`)
 }
 function settings() {
   return `<form class="settings panel" id="settings">
@@ -605,6 +697,25 @@ async function reports(id,n=1){
 }
 const commands = {
   checkUpdate(){return requestUpdate()},
+  'agent-lead-skill'(id){
+    const k=data.leadSkills.find(item=>item.id===id)
+    modal('负责人技能 · '+k.name,
+      agentText('instructions','技能指引 · 20 至 4000 个字符',k.instructions,4000,9)+
+      check('enabled','在负责人的上下文中启用',k.enabled),'保存技能',async b=>{
+        await api('admin/agents/lead-skill',{id,revision:k.revision,instructions:b.instructions,enabled:!!b.enabled})
+      })
+  },
+  'agent-discard'(){
+    modal('放弃修改','<p>放弃尚未保存的负责人配置并重新读取最新版本？</p>','放弃并刷新',()=>{
+      delete $('#agentSettings').dataset.dirty
+      return '正在读取最新配置'
+    },true)
+  },
+  'agent-role-new':()=>editAgentRole(),
+  'agent-role-edit':id=>editAgentRole(data.roles.find(r=>r.id===id)),
+  'agent-role-toggle':id=>toggleAgent('role',data.roles.find(r=>r.id===id)),
+  'agent-skill-toggle':id=>toggleAgent('skill',data.skills.find(k=>k.id===id)),
+  'agent-preview':previewAgent,
   exportCosts(){
     const a=document.createElement('a')
     a.href='/api/admin/costs.csv?'+new URLSearchParams(query)
@@ -670,8 +781,12 @@ const commands = {
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-do]')
   if(!b || b.disabled) return
-  try{await commands[b.dataset.do](Number(b.dataset.id))}
+  const {do:action,id}=b.dataset
+  try{await commands[action](action.startsWith('agent-')?id:Number(id))}
   catch(err){toast(err.message)}
+})
+el.addEventListener('input',e=>{
+  if (e.target.form?.id==='agentSettings') e.target.form.dataset.dirty='true'
 })
 el.addEventListener('submit',e=>{
   e.preventDefault()
@@ -688,6 +803,12 @@ el.addEventListener('submit',e=>{
         proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
         githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
+      await load()
+    } else if (form.id==='agentSettings') {
+      await api('admin/agents/settings',{...b,mainRole:data.settings.main_role,revision:+form.dataset.revision,
+        maxParallel:+b.maxParallel,maxAttempts:+b.maxAttempts})
+      delete form.dataset.dirty
+      toast('主要负责人配置已更新')
       await load()
     } else if (form.id==='settings') {
       await api('admin/settings',{revision:data.revision,daily:+b.daily,gift:+b.gift,registration:!!b.registration,online:!!b.online})
