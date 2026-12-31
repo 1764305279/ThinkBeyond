@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Geometry is authored Y-up, facing +Z. Each editable object becomes a single
 // unindexed mesh with flat normals and linear vertex colours, in world metres.
-class Shapes {
+export class Shapes {
   positions = []
   colors = []
 
