@@ -27,6 +27,7 @@ wire_enum!(Mode {
     Memory,
     Mole,
     Fish,
+    Salvage,
     Chop
 });
 impl Mode {
@@ -34,6 +35,19 @@ impl Mode {
     pub const fn is_platform(self) -> bool {
         matches!(self, Self::Jump | Self::Traps | Self::Duo)
     }
+}
+
+/// Salvage v1 uses points in "target" without changing the seven-field wire format.
+/// The array index is a persistent parcel ID. Coordinates are in the 960x540 world.
+pub const SALVAGE_V1: [(i32, i32, i32); 5] = [
+    (480, 300, 10),
+    (675, 360, 20),
+    (260, 400, 30),
+    (120, 230, 10),
+    (840, 230, 20),
+];
+pub fn salvage_total() -> i32 {
+    SALVAGE_V1.iter().map(|p| p.2).sum()
 }
 
 pub const MAX_STAGES: i32 = 3;

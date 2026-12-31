@@ -19,6 +19,7 @@ mod bricks;
 mod memory;
 mod mole;
 mod reef;
+pub mod salvage;
 mod snake;
 pub use arcade::Arcade;
 
@@ -139,6 +140,8 @@ impl Game {
             1,
             if spec.mode.is_platform() {
                 MAX_STAGES
+            } else if spec.mode == Mode::Salvage {
+                weft_spec::salvage_total()
             } else {
                 50
             },
@@ -267,7 +270,7 @@ impl Game {
             return;
         }
         if let Some(board) = &mut self.arcade {
-            if let Some(event) = board.tap(x, y) {
+            if let Some(event) = board.tap(x, y, self.time) {
                 self.resolve(event);
             }
             return;
@@ -338,6 +341,7 @@ impl Game {
                     | Mode::Snake
                     | Mode::Bricks
                     | Mode::Memory
+                    | Mode::Salvage
                     | Mode::Mole
                     | Mode::Fish
                     | Mode::Chop => unreachable!(),
@@ -398,13 +402,17 @@ impl Game {
     }
 
     fn resolve(&mut self, event: Hit) {
+        self.resolve_points(event, 1)
+    }
+
+    fn resolve_points(&mut self, event: Hit, points: i32) {
         if event.bad {
             self.hp -= 1;
             if self.arcade.is_none() || self.spec.mode == Mode::Fish {
                 self.inv = INVINCIBILITY;
             }
         } else {
-            self.count += 1;
+            self.count += points;
         }
         self.events.push(event);
         if self.hp == 0 {

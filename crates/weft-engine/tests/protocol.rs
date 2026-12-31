@@ -23,3 +23,12 @@ fn legacy_and_scene_documents_are_distinct_and_round_trip() {
     invalid["rules"][0]["script"] = json!("unsupported");
     assert!(from_value::<SceneSpec>(invalid).is_err());
 }
+
+#[test]
+fn salvage_v1_reopens_with_seven_fields() {
+    let saved = json!({"theme":"sky","mode":"salvage","time":45,"target":60,
+        "lives":3,"speed":2,"item":"mail"});
+    let cfg = from_value::<GameSpec>(saved.clone()).unwrap();
+    assert_eq!(to_value(cfg).unwrap(), saved);
+    assert_eq!(weft_engine::Game::new(cfg, 123).snapshot().count, 0);
+}

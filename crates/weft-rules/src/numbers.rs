@@ -84,6 +84,10 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
     let mut lives = Amount::default();
     let mut time = Amount::default();
     let mut target = Amount::default();
+    let scoring = next.mode == Mode::Salvage;
+    if scoring {
+        check_score_request(q)?;
+    }
     let mut rest = q;
     while let Some(start) = rest.find(|ch: char| ch.is_ascii_digit()) {
         let number = &rest[start..];
@@ -127,6 +131,18 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
         } else if seconds(rest) {
             time.explicit = Some(n);
+        } else if scoring {
+            if rest.starts_with('分') || (score_label(before) && !quantity(rest)) {
+                target.explicit = Some(n);
+            } else if labelled(
+                before,
+                &["限时", "时间", "时长", "时限"],
+                &["调为", "设为", "改为", "改成", "为"],
+            ) {
+                time.label = Some(n);
+            } else if !starts(rest, &["局", "款", "人", "次出钩"]) {
+                return Err(SCORE_HINT.into());
+            }
         } else if next.mode != Mode::Chop
             && !next.mode.is_platform()
             && (quantity(rest)
@@ -184,7 +200,9 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
     } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.target = 12.min(super::collection_cap(next.mode, next.time));
-    } else if (old_mode.is_platform() || old_mode == Mode::Chop)
+    } else if scoring && old_mode != next.mode {
+        next.target = 60;
+    } else if (old_mode.is_platform() || matches!(old_mode, Mode::Chop | Mode::Salvage))
         && old_mode != next.mode
         && !next.mode.is_platform()
     {
@@ -193,4 +211,54 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
             .min(super::collection_cap(next.mode, next.time));
     }
     Ok(changed | target.assign(&mut next.target))
+}
+
+const SCORE_HINT: &str = "请写完整的时间或目标分，例如“限时 45 秒，目标 60 分”。整条要求未应用。";
+
+fn score_label(before: &str) -> bool {
+    labelled(
+        before,
+        &[
+            "目标",
+            "目标分",
+            "目标分数",
+            "分数",
+            "收够",
+            "得到",
+            "达到",
+            "得分",
+        ],
+        &["改为", "改成", "设为", "调为", "改到", "为"],
+    )
+}
+
+// A valid timer must not hide a missing goal (and vice versa).
+fn check_score_request(q: &str) -> Result<(), String> {
+    for clause in q.split(['，', ',', '。', '；', ';', '、']) {
+        for label in [
+            "目标", "收够", "达到", "限时", "时限", "时间", "时长", "分数",
+        ] {
+            for tail in clause.split(label).skip(1) {
+                let value = tail.trim_start_matches([
+                    '分', '数', '改', '为', '成', '到', '设', '调', '是', '：', ':', '得', '收',
+                    '够', '达',
+                ]);
+                if !value.starts_with(|ch: char| ch.is_ascii_digit() || ch == '-') {
+                    return Err(SCORE_HINT.into());
+                }
+            }
+        }
+        for (index, unit) in clause.char_indices() {
+            if (unit == '秒'
+                || (unit == '分'
+                    && !clause[..index].ends_with("目标")
+                    && !clause[..index].ends_with('得')
+                    && !clause[index..].starts_with("分数")))
+                && !clause[..index].ends_with(|ch: char| ch.is_ascii_digit())
+            {
+                return Err(SCORE_HINT.into());
+            }
+        }
+    }
+    Ok(())
 }

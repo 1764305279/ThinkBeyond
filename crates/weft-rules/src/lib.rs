@@ -120,6 +120,15 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
     }
+    if c.mode == Mode::Salvage {
+        let max = weft_spec::salvage_total();
+        if !(1..=max).contains(&c.target) {
+            return Err(format!(
+                "云港打捞全关共 {max} 分，请将目标设为 1 到 {max} 分。"
+            ));
+        }
+        return Ok(());
+    }
     if c.mode == Mode::Avoid {
         return Ok(());
     }
@@ -216,6 +225,8 @@ fn arcade_mode(q: &str) -> Option<Mode> {
         Some(Mode::Memory)
     } else if contains(q, &["打地鼠", "敲地鼠", "打鼹鼠", "云田鼹鼠", "mole"]) {
         Some(Mode::Mole)
+    } else if contains(q, &["云港打捞", "打捞", "黄金矿工", "salvage"]) {
+        Some(Mode::Salvage)
     } else {
         None
     }

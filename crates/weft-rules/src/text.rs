@@ -99,7 +99,7 @@ fn normalize_quantities(mut q: &str) -> String {
         let digits = &part[..part.len() - q.len()];
         if q.starts_with([
             '秒', '个', '只', '封', '颗', '条', '次', '命', '枚', '关', '人', '对', '块', '组',
-            '刀',
+            '刀', '分',
         ]) || q.starts_with("分钟")
             || q.starts_with("点生命")
             || (q.is_empty() || q.starts_with(['，', '。', ',', '；']))
