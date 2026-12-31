@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#92dcff">
+<title>逐风环线 · 思无界</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .45-1 1.7m0 3v.1"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M6 4h12c0 7-2 11-6 11S6 11 6 4zM6 6H2q0 6 6 6m10-6h4q0 6-6 6m-4 3v5m-4 0h8"/></symbol>
+  <symbol id="duo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 19q0-5 7-5t7 5zm13-14q6 1 2 6m0 3q5 0 5 5h-3"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path stroke-width="3.2" d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path stroke-width="4" d="m4 5 6 7-6 7m10-14 6 7-6 7"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="m3 21 3-17h16l-2 11H4" /><path fill="currentColor" stroke="none" d="M6 4h5l-1 5.5H5zm4 5.5h6L15 15H9zM17 4h5l-1 5.5h-5z"/></symbol>
+  <symbol id="spin" viewBox="0 0 24 24"><path d="M8 7C-2 9 0 17 12 17s14-8 4-10m-7 7 4 3-4 3"/></symbol>
+  <pattern id="checks" width="24" height="24" patternUnits="userSpaceOnUse"><path fill="white" d="M0 0h12v12H0zm12 12h12v12H12z"/></pattern>
+  <linearGradient id="deep" x2="0" y2="1"><stop stop-color="#1169cc"/><stop offset="1" stop-color="#08285b"/></linearGradient>
+  <linearGradient id="surf" x2="0" y2="1"><stop stop-color="#22b9eb"/><stop offset="1" stop-color="#67ffe8"/></linearGradient>
+  <linearGradient id="cliff" x2="0" y2="1"><stop stop-color="#ff8c66"/><stop offset="1" stop-color="#ffda72"/></linearGradient>
+  <linearGradient id="twilight" x2="0" y2="1"><stop stop-color="#26238e"/><stop offset="1" stop-color="#fd69dc"/></linearGradient>
+  <g id="cloud"><path fill="#fff" d="M0 55Q8 37 35 40Q42 14 62 21Q75 -13 107 5Q123 14 121 28Q147 18 158 41Q178 38 191 55Z"/><path fill="#ddf6ff" d="M7 55Q17 45 37 46Q55 33 77 45Q90 23 108 34Q117 34 119 47Q146 41 154 55Z"/></g>
+  <g id="palm"><path fill="#66415a" d="M0 0Q28-91 4-157Q37-100 13 0"/><path fill="#0c7390" d="M10-146Q-31-186-87-127L-61-137L-54-149L-54-138Q-24-150 10-146Q-70-138-55-64L-41-96L-41-108L-37-104Q-25-133 10-146Q67-162 92-93L73-108L67-125L67-114Q33-142 10-146Q55-121 28-75Q29-122 10-146"/><path fill="#0caf87" d="M10-146Q-19-211-63-179Q-30-179 10-146Q8-210 69-198L49-191L35-189L40-185Q15-170 10-146Q77-202 112-149L82-157L71-166L71-159Q47-164 10-146"/><path fill="#73d570" d="M10-146Q-40-188-83-135Q-47-185 10-146M10-146Q64-181 105-154Q66-196 10-146"/></g>
+  <g id="tower"><path fill="#fff6e4" d="M-12 0l5-74H7l6 74"/><path fill="#fa5042" d="M-11-11l1-16h20l1 16zm2-31 1-16H8l1 16zM-13-84l13-9 13 9z"/><path fill="#254976" d="M-12-74h24v5h-24zm4-11h16v11H-8z"/><path fill="#ffda61" d="M-5-83H5v8H-5z"/></g>
+  <symbol id="coast" viewBox="0 0 180 112"><path fill="#6ad8ff" d="M0 0h180v112H0z"/><use href="#cloud" transform="translate(41 24) scale(.73)"/><path fill="#288fb7" d="M0 70L35 45l46 21 52-14 47 17v26H0z"/><path fill="url(#surf)" d="M0 70h180v42H0z"/><path fill="#267875" d="M60 79l21-14 52-4 19 18"/><use href="#tower" transform="translate(108 69) scale(.66)"/><use href="#palm" transform="translate(29 97) scale(.46)"/><path fill="#fcf5bc" d="M0 92q75-11 120 20H0"/><path fill="#fff" d="M75 87h38l-34 2zm44 9h45l-41 3zm-93-18h32l-30 2z"/></symbol>
+  <symbol id="desert" viewBox="0 0 180 112"><path fill="url(#cliff)" d="M0 0h180v112H0z"/><circle fill="#fff8b3" cx="106" cy="40" r="24"/><path fill="#fe804e" d="M0 72l56-25 60 26 64-40v79H0"/><path fill="#b24140" d="M0 28h42l5 29 12 10 4 14L0 99zm180-7-35 6-3 21-12 4-6 20-24 9 80 26z"/><path fill="#732d46" d="M0 28h28l4 28-19 3 20 6 11 21-44 17zm180-7-24 5-3 38 17 7-29-2-11 18 50 14z"/><path fill="#ffad4b" d="M0 112Q98 79 85 66l17 11 78 35"/><path fill="#863b4e" d="M37 112q77-23 53-40 43 14-2 40z"/></symbol>
+  <symbol id="night" viewBox="0 0 180 112"><path fill="url(#twilight)" d="M0 0h180v112H0z"/><circle cx="84" cy="42" r="22" fill="#ffa0ea"/><path fill="#372991" d="M0 30h54v20h20v18h26V43h12V19h17v11h51v82H0"/><path fill="#171457" d="M0 10h32v31h22v35h64V40h20V10h32v34h10v68H0z"/><path stroke="#37faff" stroke-width="4" d="M16 6v56m9-42v11m11 21h14m-14 9h14m99-36h16m-16 9h16m-16 9h16M32 112l44-37"/><path stroke="#ff48bd" stroke-width="5" d="M5 6v76m120-36v24m11-55v59m-32 2 63 36M0 106l65-32"/></symbol>
+</defs>
+</svg>
+<div id="scene" aria-hidden="true">
+  <svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice">
+    <use href="#cloud" transform="translate(-130 170) scale(2.4)"/><use href="#cloud" transform="translate(320 266) scale(1.6)"/><use href="#cloud" transform="translate(760 121) scale(3.6)"/><use href="#cloud" transform="translate(1330 174) scale(2)"/>
+    <path fill="#a4dff4" d="M0 416l100-70 141 38 203-34 54 25 125-18 83 41 75-30 83 20 139-55 197 59 400-88v156H0z"/>
+    <path fill="#70c6e7" d="M0 393l170-12 120 32 186-14 53-18 151 26 98-24 56 15 88-26 74 21 120-58 484 40v70H0z"/>
+    <path fill="url(#surf)" d="M0 411h1600v147H0z"/>
+    <path fill="#c6fff9" d="M172 429h246l-177 3zm303-9h157l-89 4zm83 32h145l-112 6zm195-12h176l-119 3zm-730 30h263L77 478zm357-25h97l-72 4z"/>
+    <path fill="#4299aa" d="M661 419l51-26 98-11 87 15 37 22z"/><path fill="#72cb78" d="M704 399l24-16 92-6 65 17z"/>
+    <use href="#tower" transform="translate(799 388) scale(1.28)"/>
+    <g fill="#fffdf3"><path d="M295 429l35-63v63zm39 0v-48l24 48zm-49 4h79l-14 8h-49zm288-20 14-34v34zm17 0v-27l15 27zm-19 2h36l-5 4h-26z"/></g>
+    <use href="#palm" transform="translate(29 488) scale(1.68)"/><use href="#palm" transform="translate(166 488) scale(-.91 .91)"/>
+    <path fill="#acdbe9" d="M0 512Q780 403 1600 492V960H0z"/>
+    <path fill="#f9ffff" d="M0 482Q702 425 1600 470v11Q720 440 0 501z"/>
+    <path fill="#6ba8c5" d="M0 499Q702 437 1600 481v5Q720 448 0 507z"/>
+    <path fill="#dcf2fc" d="M0 535Q810 432 1600 518v442H0z"/>
+    <path fill="#fff" d="M0 570Q394 482 850 484Q361 498 0 596zM0 826Q462 508 1590 533Q522 532 0 879z"/>
+    <path fill="#78c6f8" d="M0 886Q569 519 1600 534Q532 543 0 957z"/>
+    <path fill="#29abfa" d="M0 921Q537 534 1574 536L1600 960H0Z"/>
+    <path fill="#e4f8ff" d="M230 960Q608 543 1600 544v416Z"/>
+    <path d="m440 248 14-4 9 3 10-9 14-3-13 7-10 11-12-5zm75-47 12 1 7 6 9-4 12 1-12 2-10 6-8-8z" fill="#427baa"/>
+  </svg>
+</div>
+<canvas id="screen" aria-label="3D 赛车画面"></canvas>
+<main id="garage" hidden>
+  <header>
+    <h1><svg viewBox="0 0 86 64" aria-hidden="true"><path fill="url(#deep)" d="M17 6h67L66 53H0z"/><path fill="url(#checks)" transform="skewX(-20)" d="M24 9h56v40H24z"/></svg><span>逐风环线</span><em>WIND CIRCUIT</em></h1>
+    <nav><button id="guide" aria-label="操作说明" title="操作说明"><svg><use href="#help"/></svg></button>
+    <button class="sound" title="音效"><svg><use href="#volume"/></svg></button>
+    <button id="fullscreen" title="全屏" aria-label="全屏"><svg><use href="#expand"/></svg></button></nav>
+  </header>
+  <section id="showroom" aria-label="选择赛车">
+    <div id="drivers" hidden><button>1P <b></b></button><button>2P <b></b></button></div>
+    <div id="hero" aria-label="拖动旋转赛车"></div>
+    <div id="spinHint"><svg><use href="#spin"/></svg>拖动旋转</div>
+    <div id="cars"></div>
+  </section>
+  <section id="panel" aria-label="赛事设置">
+    <div id="modes"><button id="solo"><svg><use href="#cup"/></svg>单人闯关</button><button id="duel"><svg><use href="#duo"/></svg>双人对战</button></div>
+    <div class="heading"><h2>选择赛道</h2><span id="progress"></span></div>
+    <div id="tracks"></div>
+    <button id="start" class="primary"><svg><use href="#flag"/></svg>开始比赛<svg><use href="#arrow"/></svg></button>
+  </section>
+</main>
+<div id="hud" hidden></div>
+<dialog id="overlay">
+  <div id="sheet">
+    <h2 id="heading"></h2>
+    <p id="subtitle"></p>
+    <section id="instructions">
+      <div class="keys"><b>操作</b><b>单人 / 1P</b><b>2P</b>
+        <span>油门 / 刹车</span><kbd>W / S</kbd><kbd>↑ / ↓</kbd>
+        <span>左右转向</span><kbd>A / D</kbd><kbd>← / →</kbd>
+        <span>漂移</span><kbd>左 Shift</kbd><kbd>右 Shift</kbd>
+        <span>氮气</span><kbd>空格</kbd><kbd>回车</kbd>
+      </div>
+      <p>单人也可用方向键。按 P 或 Esc 暂停。触屏可同时按住油门与方向键。</p>
+      <p>跟随弯道转向，驶过蓝色箭头加速。高速转向时按住漂移可蓄满氮气，持续半秒后松开漂移可短暂提速。</p>
+    </section>
+    <div id="actions"></div>
+  </div>
+</dialog>
+<div id="loading" role="status">正在打开车库…</div>
+<script>
+'use strict'
+/*SCRIPT*/
+</script>
+</body>
+</html>

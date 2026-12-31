@@ -30,7 +30,7 @@ async function buildArchive() {
     'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/CLIENTS.md', 'docs/3D-ENGINE-PLAN.md',
     'android/AndroidManifest.xml', 'android/MainActivity.java', 'work/android.cjs',
     'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
-    'work/startup.test.cjs', 'work/live-preview.cjs',
+    'work/startup.test.cjs', 'work/live-preview.cjs', 'work/artwork.cjs',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
@@ -71,7 +71,9 @@ async function buildArchive() {
   }
   add('crates/weft-engine/tests/fixtures/rescue.json')
   add('crates/weft-model/examples/verify.rs')
-  addFiles('work/models', /^(assets|controls|editor|preview)\.mjs$/)
+  addFiles('work/models', /^(assets|controls|editor|preview|shapes)\.mjs$/)
+  addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
+  addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
   for (const dir of ['weft-engine/src/run','weft-engine/src/scene','weft-wasm/src/bridge']) {
     addFiles('crates/' + dir, /^[\w-]+\.rs$/)
   }
@@ -91,7 +93,8 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
-  addFiles('work/art', /^(hero|neon|sea|sky|wood|aurora|egypt|gothic|hellas|ink|modern|orbit|palace|classic-(snake|bricks|memory|mole|fish))\.webp$/)
+  addFiles('work/shrine', /^[\w-]+\.mjs$/)
+  for (const name of require('./artwork.cjs').all) add('work/art/' + name + '.webp')
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')

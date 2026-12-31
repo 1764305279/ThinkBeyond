@@ -1742,3 +1742,54 @@ test("portrait timed input replays independently of landscape and accepts effect
     assert.throws(()=>weft.newGame({...cfg,mode:"garden"},31,true),/竖屏/)
   } finally {phone.free();wide.free()}
 })
+
+test('two embedded 3D games isolate their assets, frames and lifetimes',()=>{
+  const assets=sceneAssets()
+  const room=weft.decode3d('3D 密室').cfg
+  const coast=weft.decode3d('3D 灯塔救援').cfg
+  const withoutBeacons={...assets,'beacon-v1':''}
+  const first=weft.spatial(room,withoutBeacons)
+  const before=Buffer.from(first.pixels(480,270))
+  assert.throws(()=>weft.spatial(coast,withoutBeacons),/beacon/)
+  assert.throws(()=>weft.spatial(room,{...assets,'key-v1':'AAAA'}))
+  const second=weft.spatial(coast,assets)
+  const other=Buffer.from(second.pixels(480,270))
+  assert.ok(!other.equals(before))
+  assert.ok(before.equals(Buffer.from(first.pixels(480,270))))
+  first.free()
+  assert.throws(()=>first.pixels(480,270),/结束/)
+  assert.ok(other.equals(Buffer.from(second.pixels(480,270))))
+  second.free()
+})
+
+test('movement-only routes around wall, lock, beacons and rescue',()=>{
+  const assets=sceneAssets()
+  for(const coast of [false,true]){
+    const spec=weft.decode3d(coast?'3D 灯塔救援':'3D 密室').cfg
+    const g=weft.spatial(spec,assets)
+    function walk(dx,dz,ticks){
+      for(let i=0;i<ticks;i++)g.advance(1/60,{dx,dz,interact:false})
+    }
+    function use(count){
+      const state=g.advance(1/60,{dx:0,dz:0,interact:true})
+      assert.equal(state.count,count)
+      return state.outcome
+    }
+    walk(0,-1,90)
+    use(1)
+    use(1)
+    if(!coast){
+      walk(1,0,80)
+      walk(0,1,23)
+      use(2)
+      walk(0,-1,23)
+    }
+    walk(1,0,coast?132:52)
+    walk(0,1,90)
+    walk(1,0,28)
+    assert.equal(use(coast?2:3),'running')
+    walk(0,-1,90)
+    assert.equal(use(coast?2:3),'won')
+    g.free()
+  }
+})

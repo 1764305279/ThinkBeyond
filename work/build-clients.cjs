@@ -13,7 +13,7 @@ const output = (file, data) => {
 function build(wasm) {
   const logo = fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64')
   const art = {}
-  for (const key of ['sky','wood','neon','sea','hero']) {
+  for (const key of [...require('./artwork.cjs').themes, 'hero']) {
     const image = fs.readFileSync(path.join(__dirname, 'art', key + '.webp'))
     art[key] = 'data:image/webp;base64,' + image.toString('base64')
   }
