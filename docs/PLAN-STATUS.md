@@ -1,5 +1,40 @@
 # 思无界计划核对表
 
+## 集成分支整合快照（2026-12-31）
+
+为收拢多会话并行产生的分支与工作树，建立了集成分支 [`integration/final-jan1`](https://github.com/1764305279/ThinkBeyond/tree/integration/final-jan1)，以 main · r218 · `0dbacf7` 为基线，分批合入已完成的功能线。截至本次核对，该分支领先基线 **191 个提交**、改动 **285 个文件（+31554 / −1590）**，HEAD 为 `8f2c881`。已通过全部改动 JS 的 `node --check`、全部改动 PHP 的 `php -l`，以及 `cargo check -p weft-engine -p weft-rules -p weft-wasm -p weft-spec`（引擎 crate 全部通过；`thinkbeyond-desktop` 仅因本工作树缺少 Tauri 构建资源 `icons/icon.ico` 而无法编译，与合并代码无关）。
+
+### 已合入集成分支的功能线
+
+| 功能 | 合入时点的提交 | 说明 |
+| --- | --- | --- |
+| converge 集成线 | r390 · `8ab60e0`、r392 · `060669f` | 引导创作、独立游戏库（含换装）、离线封面、手机竖屏、AI 预算、PHP 后台（邮箱验证、Agent 管理、安装器访问检查）。 |
+| 工坊编辑器 | engine-studio r379 · `b7c4618`、r380 · `5fd9def` | 空间碰撞、组件与事件规则编辑、海岛逃生离线二创、workshop 套件。 |
+| 创作团队 | creation-teams · `ce7c68f` | 用配置的 Agent 团队替换玩法与模型选择器，与邮箱注册融合。 |
+| 游戏社区 | web-game-detail r209 · `e0bb24f` | Git 追踪获准二创版本、按版本评论、公开来源链接。 |
+| 桌面 MCP | engine-mcp r209 · `8f8f071` | 通过本地 MCP stdio 暴露思无界引擎，`--mcp` 启动桌面程序。 |
+
+### 与 main 主线的分叉（需决策）
+
+核对时 origin/main 已由并行会话推进到 **r230 · `45680a7`**（"integrate Agent configuration with live game previews"），领先集成分支基线 10 个提交（r224–r230）；集成分支独有 189 个提交。两者在 **工坊／预览架构**上存在根本分歧，不能简单并集：
+
+- main 的 r219–r230 引入 **AI 实时预览线**：`mountGame(...,rehearsal)` 排练签名、`live-preview.js/css`、`stageContent`、`submitIdea` 的 `startPreview/remote:modelPreview` 流程、`[data-live=apply]` UI。
+- 集成分支（经 converge）保留 **特效／团队线**：`mountGame(...,test,effects)`、workshop/library/effects/creation/assistant 脚本、`submitIdea` 的云端任务/team/guided/receipt 流程、`confirmAssistant` UI。
+
+两侧是同一批核心函数（`submitIdea`、`makeProject`、`change`、`mountGame`）的**两套竞争实现**，融合等于重写创作主流程，属功能开发而非整理合并。**因此未将集成分支快进为 main**——直接快进会使 main 丢失 r224–r230。需先就「保留哪套工坊／预览架构」作出决策，再由熟悉代码的会话完成深度融合。
+
+### 单列、未并入的竞争或冗余分支
+
+经逐一评估，以下分支或与集成分支架构冲突、或功能已被主线吸收，暂不单方并入，留待决策：
+
+| 分支 | 评估结论 |
+| --- | --- |
+| `feat/app-games`、`fix/scene-prompts` | 「原生 Rust 播放器＋应用内创作」产品方向重构，带旧构建签名（`build(wasm,studio)`）与 `native.js/art.js/web-share.js`，与 converge 浏览器创作台架构分歧。 |
+| `feat/agent-admin-php` | 与 converge 各自独立实现了同一套 PHP Agent 后台（`agents.php` 两种架构），converge 版已合入。 |
+| `feat/studio-ui-r34`、`fix/studio-playtest` | 工坊线早期增量（r189–r193、保留待处理编辑），核心功能已被主线 r312/r379 演进吸收或超越。 |
+| `feat/cloud-platform-design` | 云平台设计文档与原型，按惯例单列，不据原型认定生产已上线。 |
+| `feat/4399-*` 系列 | 历史约定单列、不进主线。 |
+
 **主线基准**　2026-12-31 核对 [main · r208 · `4fc769d92435`](https://github.com/1764305279/ThinkBeyond/tree/4fc769d92435a59f48d7a8e13aa7b4123277f7df)。这里只判断仓库中的实现和验证记录。正式版以[发布页](https://github.com/1764305279/ThinkBeyond/releases/latest)为准。
 
 主线已有桌面工程、2D 和固定俯视 3D、送审与公开目录。**引导创作、独立试玩回放、扩展规则、手机收藏和 AI 预算控制仍在开发分支。** 真机体验、供应商对账与新手试用仍缺完整验收。
