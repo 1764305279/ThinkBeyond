@@ -226,17 +226,6 @@ enum Request {
         id: u32,
         dt: f64,
     },
-    NewRun {
-        seed: u32,
-    },
-    RunStep {
-        id: u32,
-        dt: f64,
-        input: Command,
-    },
-    RunSnapshot {
-        id: u32,
-    },
     NewStarfall {
         level: u8,
     },

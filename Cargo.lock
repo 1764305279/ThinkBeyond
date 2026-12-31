@@ -3813,7 +3813,6 @@ dependencies = [
  "serde_json",
  "subtle",
  "weft-engine",
- "weft-model",
  "weft-rules",
  "weft-spec",
 ]
