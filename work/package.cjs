@@ -63,8 +63,10 @@ async function buildArchive() {
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
   add('outputs/' + require('./rabbit/catalog.json').file)
+  add('work/wardrobe/tests/store.test.cjs')
   for (const game of require('./standalone.cjs')) {
-    addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
+    add('work/' + game.cover)
+    addFiles('work/' + game.dir, /^(?!START\.md$)[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()
       const vendor = 'work/' + game.dir + '/vendor/'

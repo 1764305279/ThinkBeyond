@@ -8,6 +8,7 @@
 
 | 范围 | 已有实现和复验入口 | 保留的边界 |
 | --- | --- | --- |
+| [独立游戏库](../README.md#在首页打开独立游戏) | 在 r208 的《兔子快跑》基础上加入牛马跑酷、宿舍防守、滑雪和换装，共 20 款。运行 `pnpm run test:browser` 检查离线入口与封面。 | 触屏使用浏览器模拟。单独复制创作台 HTML 时，还需把游戏 HTML 放在同一目录。 |
 | 离线创作与桌面版 | [使用说明](../README.md#项目进度)、[Windows 工程与游戏包](../desktop/README.md)。中文改规则、试玩当前修订、发布、导出 HTML、导入 `.tbgame`、授权二创与署名 | 离线副本不能远程收回。独立游戏页和创作台模板的二创能力不同。 |
 | 场景与模型 | `430253f`、`2f783f8` 均已进入主线。[场景编辑、密室与灯塔](3D-ENGINE-PLAN.md)采用共用 Rust 规则，支持离线试玩与二创 | 固定俯视，保留旧 2D 路径。相机、通用回放文件和真机帧时继续验收。 |
 | 手机浏览器 | [触控与中断](../work/mobile.test.cjs)、[原作 12 只与二创 8 只](../work/mobile-versions.test.cjs)有模拟回归 | Android、iPhone 实机和安装版分别记录。 |
@@ -36,7 +37,6 @@
 | [feat/studio-ui-r34 · `8a1ef1a`](https://github.com/1764305279/ThinkBeyond/tree/8a1ef1ae2f72031d77a1ff24113025e83b34a7dd) | 对象联动、三维选取、设备预览与性能记录 | 桌面 P95 中位数 16.9 ms，目标 ≤ 16.7 ms。手机仅有模拟数据。与 `fix/studio-playtest` 的早期面板修复按行为比对。 |
 | `feat/app-games`、`fix/scene-prompts`、`feat/modeling` | 原生 Rust 游玩窗口、模型选择、三维二创数量校验、建模和 GLB 导出 | 区分主线已有的桌面工程与独立原生播放器。验证资源版本和旧工程兼容。 |
 | [feat/cloud-platform-design · `e665dba`](https://github.com/1764305279/ThinkBeyond/tree/e665dba7e44ae9e47561d7f06d6b73f4b3875c92) | 版本化内容包、A03 样例、规则执行、预览分发及恢复 | 对照现有审核和分享接口复验离线恢复、旧链接与失败回退。不能据此认定生产云平台已上线。 |
-| [integration/local-games · `86b0f5a`](https://github.com/1764305279/ThinkBeyond/tree/86b0f5a71e076183d8684e7677f580d530be1505) | 牛马跑酷、宿舍防守、滑雪、换装及游戏库封面 | `feat/cow-run`、`feat/dorm-defense`、`feat/ski` 与 `feat/device-play` 有重叠。逐项核对触屏、离线入口和封面，保留主线 r208 的兔子跑酷。 |
 
 `integration/resolve-main-r202` 在上述集成快照以外只有一笔合并提交 `81d211b`，需核对冲突解决结果。`integration/all-branches`、`integration/gameplay`、`integration/games-desktop`、`integration/offline-suite` 的已提交历史已包含在 `integration/converge` 中。未提交或合并中的文件不计入上述结果。
 

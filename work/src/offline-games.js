@@ -5,8 +5,12 @@ function offlineShelf() {
   if (!entries.length) return ''
   return `<section class="wrap featured offlineShelf" aria-labelledby="offlineTitle">
     <div class="sectionHead"><h2 id="offlineTitle">独立游戏</h2></div>
-    <div class="offlineList">${entries.map(({title,genre,name}) =>
-      `<a href="./${name}"><small>${genre}</small><strong>${title}</strong></a>`).join('')}</div>
+    <div class="offlineList">${entries.map(({title,genre,name,cover}) =>
+      `<a href="./${esc(name)}">
+        <span class="poster"><img src="${cover}" width="768" height="432" alt="" decoding="async">
+          <span class="playDot" aria-hidden="true">${icon('play',19)}</span></span>
+        <span class="titleRow"><strong>${esc(title)}</strong><small>${esc(genre)}</small></span>
+      </a>`).join('')}</div>
   </section>`
 }
 

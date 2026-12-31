@@ -202,6 +202,13 @@ addEventListener('keydown',e=>{
   }
 })
 addEventListener('keyup',e=>keys.delete(e.code))
+// Screen width alone cannot tell a narrow desktop window from a phone.
+function usePad(show) {
+  document.body.classList.toggle('touch',show)
+}
+usePad(matchMedia('(pointer:coarse)').matches)
+addEventListener('pointerdown',e=>usePad(e.pointerType!=='mouse'||!!e.target.closest('#pad')),true)
+addEventListener('keydown',e=>{if(controls[e.code]&&!touches.size)usePad(false)})
 for(const btn of $('pad').querySelectorAll('button')) {
   const key=btn.dataset.key
   btn.onpointerdown=e=>{
