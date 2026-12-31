@@ -141,7 +141,7 @@ function lineage(r){
  if(!r.line.length)return ''
  return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
 }
-const configTable=c=>`<div class="summary">${[['game',modeName(c)],['clock',c.time+' 秒'],c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]].map(([i,s])=>tag(s,i)).join('')}</div>`
+const configTable=c=>`<div class="summary">${[['game',modeName(c)],['clock',c.time+' 秒'],pointGame(c.mode)?['star',c.target+' 分']:c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]].map(([i,s])=>tag(s,i)).join('')}</div>`
 function player(){
  const r=lookup(chosen),c=r.cfg
  const own=db.releases.includes(r)
@@ -165,8 +165,8 @@ function player(){
 function params(c){
  const stages=isPlatform(c.mode)
  const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${key==='item'&&!usesItem(c.mode)?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&c.mode==='avoid')||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
- return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',modes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,stages?3:50)}${select('item',items)}</div>
+ const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&c.mode==='avoid')||(key==='lives'&&!usesLives(c.mode))?'disabled':''}></label>`
+ return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',modes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,targetMax(c.mode))}${select('item',items)}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
  <p id="chopNote" class="footnote" ${c.mode==='chop'?'':'hidden'}>场景决定厨房配色。剁鱼不扣生命，目标最多 50 刀且不能超过限时秒数。</p>
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`

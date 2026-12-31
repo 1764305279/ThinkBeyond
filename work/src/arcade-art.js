@@ -177,7 +177,73 @@ function arcadeArt(x,board,cfg,sprite){
       box(-62,59,124*board.remaining/board.period,7,4,hole.bad?'#ff5d70':'#fff372')
     })
   }
-  return {snake,grid,bricks,memory,mole,local,sparkle,oval,path,box,gradient}
+  function salvage(){
+    const {origin,hook,cast,angle,phase}=board
+    const ink='#203454',cream='#fff5d4'
+    // Wind trails and distant cloud banks frame the shipping lanes.
+    for(const [a,b,s] of [[-5,170,1],[876,355,1.5],[208,472,.8],[590,495,.65]]){
+      local(a,b,()=>{
+        x.scale(s,s)
+        path('M-70 0Q-59-29-25-21Q-7-76 39-39Q68-44 73-21Q115-24 134 0Z','#edffff46')
+        box(-77,9,121,4,2,'#edffff69')
+        box(60,9,22,4,2,'#edffff69')
+      })
+    }
+    local(origin.x,origin.y,()=>{
+      for(const side of [-1,1])local(0,0,()=>{
+        x.scale(side,1)
+        path('M43-33H100L76-13H38Z','#f6ba55',ink,4)
+        path('M55-25H80',null,cream,4)
+        path('M34-25L61-62',null,ink,5)
+      })
+      box(-98,-76,196,43,22,gradient(-76,43,'#fff4bd','#fcac51'),ink,5)
+      box(-68,-73,136,37,17,'#ed624c')
+      box(-44,-74,88,40,8,cream)
+      for(const a of [-23,0,23])oval(a,-54,7,7,'#63d5e5',ink,3)
+      box(-47,-33,94,24,8,'#4583a6',ink,5)
+      box(-30,-25,60,5,2,'#adf4ee')
+    })
+    if(phase==='swing'){
+      local(origin.x,origin.y,()=>{
+        x.rotate(-angle)
+        x.setLineDash([6,14])
+        path('M0 40V422',null,'#fff9d49c',4)
+        x.setLineDash([])
+        path('M-12 66L0 81L12 66',null,ink,10)
+        path('M-12 66L0 81L12 66',null,'#ffe269',5)
+      })
+    }else{
+      x.beginPath();x.moveTo(origin.x,origin.y);x.lineTo(hook.x,hook.y)
+      shape(null,ink,8);shape(null,'#ffe3a0',3)
+    }
+    function parcel(p,a,b){
+      local(a,b,()=>{
+        const paint=({10:'#48cabb',20:'#ffb44d',30:'#fe7984'})[p.value]
+        oval(0,31,32,7,'#18315242')
+        box(-32,-24,64,53,10,paint,ink,4)
+        box(-9,-22,18,49,2,cream)
+        box(-34,-29,68,18,6,paint,ink,4)
+        box(-10,-27,20,14,2,cream)
+        box(-24,-12,48,34,8,ink)
+        x.font='900 28px system-ui';x.textAlign='center';x.textBaseline='middle'
+        x.fillStyle=cream;x.fillText(p.value,0,4)
+        sparkle(30,-26,7)
+      })
+    }
+    const carried=phase==='return'?cast.target:null
+    for(const p of board.parcels)if(p.id!==carried)parcel(p,p.x,p.y)
+    local(origin.x,origin.y,()=>{
+      oval(0,0,19,19,'#fabf53',ink,5);oval(0,0,9,9,ink)
+    })
+    local(hook.x,hook.y,()=>{
+      x.rotate(-angle)
+      path('M-5-9L-13 2Q-16 14-6 16M5-9L13 2Q16 14 6 16',null,ink,9)
+      path('M-5-9L-13 2Q-16 14-6 16M5-9L13 2Q16 14 6 16',null,cream,4)
+      oval(0,-6,6,6,'#f37654',ink,3)
+    })
+    if(carried!==null)parcel(board.parcels.find(p=>p.id===carried),hook.x,hook.y+29)
+  }
+  return {snake,grid,bricks,memory,mole,salvage,local,sparkle,oval,path,box,gradient}
 }
 
 function drawArcade(x,board,cfg,sprite,reef,state){

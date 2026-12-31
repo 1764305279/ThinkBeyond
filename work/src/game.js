@@ -54,7 +54,7 @@ function board(c,studio=false){
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
   <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
-  ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
+  ${isScene(c)||!usesLives(c.mode)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
   <span id="fps" hidden></span>
@@ -201,7 +201,7 @@ function mountGame(c,title,ui,onStart,onInput){
   release()
   cancelLoading()
   state=coverState
-  if(platform)refresh()
+  if(platform||pointGame(c.mode))refresh()
   particles=[];shake=0
   setStatus('new')
   texture=null
@@ -224,7 +224,11 @@ function mountGame(c,title,ui,onStart,onInput){
  const cover=tap
   ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
   : [[338,223,avoid],[476,173,avoid],[607,210,avoid],[716,322,true],[857,232,avoid]]
- const coverState=platform?platformPreview(c):{
+ function arcadePreview(){
+  const preview=weft.newGame(c,0)
+  try{return preview.snapshot()}finally{preview.free()}
+ }
+ const coverState=pointGame(c.mode)?arcadePreview():platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
@@ -395,8 +399,17 @@ function mountGame(c,title,ui,onStart,onInput){
    const r=canvas.getBoundingClientRect()
    return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
  }
+ function cast(){
+  const next=session.cast()
+  if(next.arcade.cast?.id!==state.arcade.cast?.id)onInput?.()
+  present(next)
+ }
  canvas.onpointerdown=e=>{
    if(status!=='run')return
+   if(c.mode==='salvage'){
+    if(e.isPrimary&&e.button===0){focus();cast()}
+    return
+   }
    if(platform){focus();return}
    if(spatial){spatial.act();return}
    if(tap){
@@ -414,6 +427,11 @@ function mountGame(c,title,ui,onStart,onInput){
     onInput?.()
     if(c.mode==='bricks'||reef)present(session.tap(drag.target.x,drag.target.y))
    }
+ }
+ // A winning touch can reveal the replay button under the same fingertip.
+ // Suppress its synthetic click without blocking the next deliberate tap.
+ canvas.ontouchend=e=>{
+  if(status==='over'&&e.cancelable)e.preventDefault()
  }
  canvas.onpointermove=e=>{
   if(drag?.id===e.pointerId)drag.target=point(e)
@@ -436,6 +454,11 @@ function mountGame(c,title,ui,onStart,onInput){
   }
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
   if(e.target.matches('input,textarea,select,button'))return
+  if(c.mode==='salvage'&&status==='run'&&e.code==='Space'){
+   e.preventDefault()
+   if(!e.repeat)cast()
+   return
+  }
   if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){
    e.preventDefault()
    if(!e.repeat)status==='run'?pause():start()
@@ -445,7 +468,7 @@ function mountGame(c,title,ui,onStart,onInput){
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);endDrag()
    if(c.mode==='snake'||c.mode==='bricks'||reef)pressed.add(e.key)
-   if(!tap||c.mode==='snake')onInput?.()
+   if((!tap&&c.mode!=='salvage')||c.mode==='snake')onInput?.()
   }
  }
  const up=e=>{keys.delete(e.key);controls?.keyup(e)}
@@ -466,7 +489,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform)refresh()
+ if(platform||pointGame(c.mode))refresh()
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
@@ -480,7 +503,7 @@ function mountGame(c,title,ui,onStart,onInput){
    sound.close();observer.disconnect()
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
-   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
+   canvas.ontouchend=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)

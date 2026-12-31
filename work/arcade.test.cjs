@@ -7,8 +7,8 @@ const launch=require('./browser.cjs')
 const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
-const modes=['snake','bricks','memory','mole','fish']
-const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼']
+const modes=['snake','bricks','memory','mole','fish','salvage']
+const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼','云港打捞']
 const errors=[]
 const touchPages=new WeakSet()
 const pageFor=async(browser,mobile=false,file=release)=>{
@@ -75,6 +75,8 @@ async function mobileGames(browser){
         document.querySelector(selector).getBoundingClientRect().right
           <document.querySelector('.time').getBoundingClientRect().left))
       assert.ok(hud,'phone score and timer do not overlap')
+    }else if(mode==='salvage'){
+      await playSalvage(p,{target:60},true)
     }else if(mode==='snake'){
       await p.clock.runFor(830)
       assert.equal(await score(p),'1 / 8')
@@ -114,7 +116,7 @@ async function mobileGames(browser){
     assert.equal(await p.locator('#search').inputValue(),names[i])
   }
   await p.context().close()
-  console.log('PASS mobile catalog search, touch controls, pause, restart and scoring in all five games')
+  console.log('PASS mobile catalog search, touch controls, pause, restart and scoring in all arcade games')
 }
 async function saveClassic(p,browser,mode){
   const pending=p.waitForEvent('download')
@@ -123,7 +125,7 @@ async function saveClassic(p,browser,mode){
   const file=path.resolve('outputs','classics',download.suggestedFilename())
   await download.saveAs(file)
   const guest=await pageFor(browser,true,url(file))
-  assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow,showList().length]),[mode,'思无界',true,13])
+  assert.deepEqual(await guest.evaluate(()=>[gift.cfg.mode,gift.author,gift.allow,showList().length]),[mode,'思无界',true,8+modes.length])
   await start(guest)
   assert.ok(await guest.locator('#playWindow [data-a=remix]').isVisible())
   await guest.context().close()
@@ -191,6 +193,11 @@ async function desktopGames(browser){
       const f=(await board(p)).school.find(f=>!f.danger)
       await p.mouse.click(...await point(p,f.x,f.y))
       await p.clock.runFor(650)
+    }else if(mode==='salvage'){
+      assert.equal(await p.locator('[name=target]').getAttribute('max'),'90')
+      assert.equal(await p.innerText('[data-label=target]'),'目标分')
+      await p.keyboard.press('Space')
+      await advance(p,750)
     }else if(mode==='mole'){
       const tile=(await board(p)).holes.find(h=>h.open&&!h.bad)
       await p.mouse.click(...await point(p,tile.x,tile.y))
@@ -203,7 +210,7 @@ async function desktopGames(browser){
     await button(p,'home').click()
   }
   await p.context().close()
-  console.log('PASS five offline game downloads, keyboard, drag, Chinese creation and five playable victories')
+  console.log('PASS offline downloads, keyboard, drag, Chinese creation and all playable victories')
 }
 async function publish(p,allow=true){
   await button(p,'publish').click()
@@ -306,15 +313,56 @@ async function playMemory(p,cfg,trial){
   await advance(p,800)
   assert.ok((await board(p)).cards.every(c=>c.face===null))
   let pairs=0
-  for(const face of new Set(cards.map(c=>c.face))){
-    const pair=cards.filter(c=>c.face===face)
+  // Finish directly above the replay button on a phone. The same touch must
+  // not restart the game when the result replaces the board on pointerdown.
+  const last=touchPages.has(p)&&cfg.target===4?cards[5]:cards.at(-1)
+  const faces=new Set(cards.filter(c=>c!==last&&c.face!==last.face).map(c=>c.face))
+  for(const face of [...faces,last.face]){
+    const pair=cards.filter(c=>c.face===face&&c!==last)
+    if(face===last.face)pair.push(last)
     for(const tile of pair)await hit(p,tile)
     if(++pairs===1)for(const tile of pair)await hit(p,tile)
     assert.equal(await score(p),pairs+' / '+cfg.target)
     if(trial)return
   }
 }
+async function playSalvage(p,cfg,trial){
+  const first=await board(p)
+  assert.equal(first.phase,'swing')
+  assert.equal(first.parcels.length,5)
+  assert.equal(first.cast,null)
+  const press=()=>hit(p,{x:380,y:320})
+  if(touchPages.has(p))await press()
+  else await p.keyboard.press('Space')
+  assert.equal((await board(p)).phase,'extend')
+  await advance(p,350)
+  const returning=await board(p)
+  assert.equal(returning.phase,'return')
+  assert.equal(returning.cast.target,0)
+  assert.equal(await score(p),'0 / '+cfg.target)
+  await press()
+  assert.deepEqual(await board(p),returning)
+  await advance(p,400)
+  assert.equal((await board(p)).cast.id,1)
+  assert.equal(await score(p),'10 / '+cfg.target)
+  if(trial)return
+  // Both releases play the same 10 + 30 opening. Only the original needs the 20.
+  for(const [id,total] of [[2,40],[1,60]]){
+    const {x,y}=first.parcels[id]
+    const aim=Math.atan2(x-first.origin.x,y-first.origin.y)
+    for(let i=0;i<125&&Math.abs((await board(p)).angle-aim)>.045;i++)await advance(p,50)
+    await press()
+    await advance(p,1650)
+    assert.equal((await board(p)).cast.target,id)
+    assert.equal(await score(p),total+' / '+cfg.target)
+    assert.equal(await p.getAttribute('#board','data-state'),total===cfg.target?'over':'run')
+    if(total===cfg.target)break
+  }
+}
 const recipes=[
+  {title:'云港打捞',prompt:'做一局云港打捞，45 秒内收够 60 分',play:playSalvage,
+    cfg:{mode:'salvage',theme:'sky',target:60,time:45,speed:2,lives:3,item:'star'},
+    edit:'目标分改为四十分',patch:{target:40}},
   {title:'云田鼹鼠',prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠',play:playMole,
     cfg:{mode:'mole',theme:'sky',target:16,time:25,speed:2,lives:3,item:'star'},
     edit:'命中数改为 8，限时 20 秒',patch:{target:8,time:20}},
@@ -380,12 +428,14 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
     await start(p)
     await advance(p,400)
     await button(p,'pause').click()
-    const frozen=await board(p)
-    await advance(p,800)
+    const frozen=await board(p),time=await p.innerText('#time')
+    await advance(p,1800)
+    assert.equal(await p.innerText('#time'),time)
     assert.deepEqual(await board(p),frozen)
     await p.locator('#board .curtain [data-a=restart]').click()
     assert.equal(await score(p),'0 / '+rules.target)
-    assert.equal(await p.innerText('#life'),String(rules.lives))
+    if(rules.mode==='salvage')assert.equal(await p.locator('#life').count(),0)
+    else assert.equal(await p.innerText('#life'),String(rules.lives))
     const preview=(await board(p)).preview
     assert.equal(await p.innerText('#time'),preview?'记牌 '+Math.ceil(preview)+'s':rules.time+'s')
     await play(p,rules,false)
