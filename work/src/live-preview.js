@@ -168,7 +168,7 @@ function endPreview(s){
 function failPreview(s,message){
  if(!previewCurrent(s))return
  s.busy=false
- if(s.kind!=='edit'&&!s.receipt){
+ if((s.kind!=='edit'||s.remote)&&!s.receipt){
   endPreview(s)
   return error(message)
  }
@@ -190,26 +190,20 @@ function applyPreview(s){
  if(s.kind==='create'){
   if(!receipt)return
   if($('#idea').value.trim()!==s.prompt)return failPreview(s,'想法已变化，请重新提交或恢复原来的描述。')
-  return makeProject(s.prompt,cfg,null,receipt,s)
+  return makeProject(s.prompt,cfg,null,receipt,'',s)
  }
  if(!previewChanged(s,s.visible))return
  const nextText=$('#say').value
  const note=(!sameRules(s.old.cfg,cfg)?explain(cfg,s.old.cfg):'')+
   (s.old.ui.tone!==ui.tone?'开场配色改为'+designOptions.tone[ui.tone]+'。':'')
- change(s.prompt,cfg,note,receipt,ui,s)
+ change(s.prompt,cfg,note,receipt,ui,'chat',true,s.revision,s)
  if(!live&&nextText)$('#say').value=nextText
 }
 // Save a single revision atomically, so quota errors leave the draft and preview intact.
 function savePreview(s,next){
- try{
-  localStorage.setItem(dbkey,JSON.stringify(next))
- }catch{
-  failPreview(s,'本机保存失败，请释放空间后重试。预览仍在。')
-  return false
- }
- db=next
- volatile=false
- return true
+ if(save(next))return true
+ failPreview(s,storageIssue===changedElsewhere?storageIssue:'本机保存失败，请释放空间后重试。预览仍在。')
+ return false
 }
 function undoPreview(){
  const p=project(),prior=p.versions[1]
@@ -243,7 +237,7 @@ async function startPreview({kind,prompt,base,plan,local,remote,source}){
   title:p?.title||'新游戏',panel,visible:initial,candidate:initial,omit:new Set(),
   busy:true,original:false,paused:false,status:remote?'正在提交生成请求…':'正在核对规则…',receipt:''}
  if(edit){
-  $('.assistant').insertBefore(panel,$('.chatBox'))
+  $('#chatPanel .chatBox').before(panel)
   s.surface=$('.preview')
   s.bar=s.surface.querySelector('.boardBar')
   $('#say').value=''

@@ -61,17 +61,18 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  if(!diff(old,c).length&&JSON.stringify(settings.effects)===JSON.stringify(p.versions[0].effects)&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
  const revision={q,...copy({cfg:c,effects:settings.effects}),ui,note:note||explain(c,old),receipt}
- pendingInputs.delete(old)
- // Move the session stacks only after all checks pass, before the next render.
- recordRevision(p,from)
+ if(assistant)revision.assistant=true
  if(preview){
-  revision.assistant=true
   const next={...p,versions:[revision,...p.versions]}
   if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+  pendingInputs.delete(old)
+  recordRevision(p,from)
+  revisionHistory.set(next.versions,historyFor(p))
   return render(false)
  }
+ pendingInputs.delete(old)
+ recordRevision(p,from)
  p.versions.unshift(revision)
- if(assistant)revision.assistant=true
  if(tab==='params'&&isScene(c))tab='chat'
  if(from!=='chat'&&text)pendingInputs.set(newest(p),{text})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
@@ -388,6 +389,11 @@ function applyPrompt(create){
  const q=t.value.trim()
  if(create&&!cloud&&guideStart(true))return
  if(!q){t.focus();return error(create?'写下游戏想法，或点选一个灵感示例。':'请描述想修改的内容。')}
+ if(!create&&live?.remote)return error('请先应用或放弃这轮预览。')
+ if(!create&&!cloud&&canPreview(previewBase())){
+  const plan=previewPlan(q,previewBase())
+  if(live||plan.tone||plan.keepTime||plan.keepTarget)return canChange('chat')&&localStudioEdit(q)
+ }
  submitIdea(q,create?'create':'edit')
 }
 function remix(r){

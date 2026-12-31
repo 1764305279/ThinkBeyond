@@ -10,7 +10,8 @@ async function checkSafeArea(browser){
  await p.clock.pauseAt(new Date(60000))
  await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  await p.tap('[data-a=play][data-id=wood]')
- await p.tap('#playWindow [data-a=run]')
+ await p.tap('.playNow')
+ await p.waitForSelector('#playWindow [data-state=run]')
  await p.waitForSelector('#board[data-state=run]')
  for(const [width,height,insets] of [
   [390,664,{top:47,right:0,bottom:34,left:0}],

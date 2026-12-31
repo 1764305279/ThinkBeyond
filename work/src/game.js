@@ -139,6 +139,47 @@ function simulationClock(){
   return true
  }
 }
+function spritePainter(x){
+ return function drawSprite(k,a,b,s=3,r=0){
+   const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
+   x.save();x.translate(Math.round(a),Math.round(b));x.rotate(r)
+   if(!['plane','sub'].includes(k)){
+    const rad=w*s
+    let light=x.createRadialGradient(0,0,0,0,0,rad)
+    light.addColorStop(0,k==='trap'?'#ff3156bf':'#ffd85bd1');light.addColorStop(1,'#ffd66400')
+    x.fillStyle=light;x.fillRect(-rad,-rad,rad*2,rad*2)
+   }
+   x.translate(-Math.round(w*s/2),-Math.round(h*s/2))
+   for(let i=0;i<h;i++)for(let j=0;j<m[i].length;j++){const a=+m[i][j];if(!a)continue;x.fillStyle=palettes[k][a-1];x.fillRect(j*s,i*s,s,s)}
+   x.restore()
+ }
+}
+function usesTapInput(c){return isScene(c)||['tap','memory','mole','snake','garden','link'].includes(c.mode)}
+function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles){
+ const platform=isPlatform(c.mode),water=isWater(c),scene=isScene(c),duel=isDuel(c)
+ const tap=usesTapInput(c),rand=(a,b)=>a+Math.random()*(b-a)
+ const {player:p,objects,time:t,inv}=state
+ if(texture)x.drawImage(texture,0,0,960,540)
+ else x.clearRect(0,0,960,540)
+ x.save()
+ if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
+ if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
+ x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
+ if(water&&state.grid)paintWater(x,c,state,reduce)
+ if(platform)drawPlatform(x,c,state,reduce,drawSprite)
+ if(scene)paintScene(x,c,state,reduce)
+ if(duel)paintDuel(x,state,reduce)
+ else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
+ else if(!water&&!tap&&!platform){
+  x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
+  x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
+  drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
+ }
+ if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+ drawEffects(x,state.feedback)
+ for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
+ x.restore()
+}
 function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
@@ -161,7 +202,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const water=isWater(c)
  const platform=isPlatform(c.mode)
- const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode),avoid=c.mode==='avoid'
+ const scene=isScene(c),tap=usesTapInput(c),avoid=c.mode==='avoid'
  const court=isBadminton(c)?mountCourt(board,c):null
  const target=scene?sceneGoal(c).value:c.target
  const progress=s=>c.behaviors?workshopProgress(c,s):c.secondary?`① ${s.count}/${target} · ② ${s.secondaryCount}/${c.secondary.value}`:`${s.count} / ${target}`
@@ -199,8 +240,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   setStatus('new')
   curtain.className='curtain intro'
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
-   <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
-   ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
+   <h2>${esc(studio?project().title:title)}</h2><p>${studio||rehearsal?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
+   ${btn('run',icon('play',20)+(studio||rehearsal?'开始试玩':'开始游戏'),'btn playPrimary')}
    ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
  }
@@ -351,19 +392,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   session?.free()
   session=null
  }
- function drawSprite(k,a,b,s=3,r=0){
-   const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
-   x.save();x.translate(Math.round(a),Math.round(b));x.rotate(r)
-   if(!['plane','sub'].includes(k)){
-    const rad=w*s
-    let light=x.createRadialGradient(0,0,0,0,0,rad)
-    light.addColorStop(0,k==='trap'?'#ff3156bf':'#ffd85bd1');light.addColorStop(1,'#ffd66400')
-    x.fillStyle=light;x.fillRect(-rad,-rad,rad*2,rad*2)
-   }
-   x.translate(-Math.round(w*s/2),-Math.round(h*s/2))
-   for(let i=0;i<h;i++)for(let j=0;j<m[i].length;j++){const a=+m[i][j];if(!a)continue;x.fillStyle=palettes[k][a-1];x.fillRect(j*s,i*s,s,s)}
-   x.restore()
- }
+ const drawSprite=spritePainter(x)
  function paint(){
   if(court)return paintBadminton(x,state===coverState?null:state,reduce)
   if(spatial){
@@ -371,27 +400,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    else if(status!=='over')x.clearRect(0,0,960,540)
    return
   }
-  const {player:p,objects,time:t,inv}=state
-  if(texture)x.drawImage(texture,0,0,960,540)
-  else x.clearRect(0,0,960,540)
-  x.save()
-  if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
-  if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
-  x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
-  if(water&&state.grid)paintWater(x,c,state,reduce)
-  if(platform)drawPlatform(x,c,state,reduce,drawSprite)
-  if(scene)paintScene(x,c,state,reduce)
-  if(duel)paintDuel(x,state,reduce)
-  else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
-  else if(!water&&!tap&&!platform){
-   x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
-   x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
-   drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
-  }
-  if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
-  drawEffects(x,state.feedback)
-  for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
-  x.restore()
+  paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles)
  }
  function refresh(){
   if(court)return court.refresh(state)
@@ -465,8 +474,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   curtain.className='curtain dark'
   const adjust=studio&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
   curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
-   ${adjust}${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
-  if(!studio)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
+   ${adjust}${!studio&&!rehearsal&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
+  if(!studio&&!rehearsal)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
  }
  // Sample the same monotonic clock for events and frames. RAF's supplied
  // timestamp can predate input already delivered during this browser turn.
@@ -532,8 +541,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    const cfg=retry?{...c,level:state.level}:c
    try{
     const seed=rehearsal?.seed??Math.floor(Math.random()*0x100000000)
-     const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
-      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
+    const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
     if(!hasEffects)session=open()
     else try{session=open({effects,reducedMotion:reduce})}
