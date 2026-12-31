@@ -10,6 +10,9 @@ function setupNeeded(): bool
 function catalog(?array $user): array
 {
     $cfg = settings();
+    if ($user) {
+        $user['email'] = scalar('SELECT email FROM account_emails WHERE owner=?', [$user['id']]) ?: null;
+    }
     $list = [];
     $channels = channels();
     foreach (sql('SELECT * FROM models WHERE enabled=1 ORDER BY price,id') as $row) {
@@ -19,6 +22,7 @@ function catalog(?array $user): array
     }
     return ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(), 'updates'=>!demo(),
         'registration' => (bool)$cfg['registration'], 'online' => (bool)$cfg['online'],
+        'emailRegistration' => !demo(), 'mailReady' => !demo() && is_readable(privateDirectory().'/'.MAIL_FILE),
         'daily' => $cfg['daily'], 'gift' => $cfg['gift']];
 }
 
@@ -54,27 +58,73 @@ function sessionFor(?int $id): array
 
 function accountCredentials(array $body, bool $creating): array
 {
-    $name = text($body['name'] ?? null, 24, 2);
-    check(preg_match('/^[\p{L}\p{N}_-]+$/uD', $name), '请检查账号名称');
+    $input = $body['name'] ?? null;
+    if (!$creating && is_string($input) && str_contains($input, '@')) {
+        $name = emailAddress($input);
+    } else {
+        $name = text($input, 24, 2);
+        check(preg_match('/^[\p{L}\p{N}_-]+$/uD', $name), '请检查账号名称');
+    }
+    return [$name,preparedPassword($body,$creating)];
+}
+
+function preparedPassword(array $body, bool $creating): string
+{
     $pass = $body['password'] ?? null;
     check(is_string($pass) && mb_strlen($pass) <= 128 && (!$creating || mb_strlen(trim($pass)) >= 10),
         '密码须为 10 至 128 个字符');
-    return [$name,base64_encode(hash('sha384', $pass, true))];
+    return base64_encode(hash('sha384', $pass, true));
+}
+
+function clientHash(): string
+{
+    $ip = (siteOrigin() ? $_SERVER['HTTP_X_REAL_IP'] ?? null : null) ?: $_SERVER['REMOTE_ADDR'];
+    return hash('sha256', $ip);
+}
+
+function registerCreator(array $body): int
+{
+    $email = emailAddress($body['email'] ?? null);
+    $code = $body['code'] ?? null;
+    check(is_string($code) && preg_match('/^\d{6}$/D',$code), '请输入 6 位邮箱验证码');
+    $prepared = preparedPassword($body,true);
+    registrationMailer();
+    $verifier = password_hash($prepared, PASSWORD_DEFAULT);
+    $id = transaction(function () use ($email,$code,$verifier) {
+        if (!consumeRegistrationCode($email,$code)) {
+            return null;
+        }
+        check(!one('SELECT owner FROM account_emails WHERE email=?', [$email]), '该邮箱已注册，请直接登录', 409);
+        $name = '创作者_'.bin2hex(random_bytes(6));
+        $id = addAccount($name,$verifier,'user',settings()['gift'],null);
+        sql('INSERT INTO account_emails(email,owner) VALUES(?,?)', [$email,$id]);
+        return $id;
+    });
+    check($id, '验证码不正确或已失效，请检查邮箱或重新获取', 400, 'verification');
+    return $id;
 }
 
 function loginOrCreate(string $action, array $body, ?int $actor = null): int
 {
-    $ip = (siteOrigin() ? $_SERVER['HTTP_X_REAL_IP'] ?? null : null) ?: $_SERVER['REMOTE_ADDR'];
-    $hash = hash('sha256', $ip);
+    $hash = clientHash();
     $hits = transaction(function () use ($hash) {
         sql('DELETE FROM attempts WHERE start_ms<=?', [now()-60000]);
         sql('INSERT INTO attempts(ip_hash,start_ms,hits) VALUES(?,?,1) ON DUPLICATE KEY UPDATE hits=hits+1', [$hash, now()]);
         return scalar('SELECT hits FROM attempts WHERE ip_hash=?', [$hash]);
     });
     check($hits <= 12, '请求过于频繁，请稍后再试', 429, 'limited');
+    if ($action === 'register') {
+        return registerCreator($body);
+    }
+    if ($action === 'login' && isset($body['email'])) {
+        $body['name'] = emailAddress($body['email']);
+    }
     [$name,$prepared] = accountCredentials($body, $action !== 'login');
     if ($action === 'login') {
-        $row = one('SELECT id,enabled,verifier FROM accounts WHERE name=?', [$name]);
+        $row = str_contains($name, '@')
+            ? one('SELECT id,enabled,verifier FROM accounts JOIN account_emails ON owner=id WHERE email=?', [$name])
+            : one('SELECT id,enabled,verifier FROM accounts LEFT JOIN account_emails ON owner=id
+                WHERE name=? AND owner IS NULL', [$name]);
         $legacy = $row && preg_match('/^[0-9a-f]{64}\.[0-9a-f]{128}$/D', $row['verifier']);
         $valid = $legacy
             ? rules(['password'=>$body['password'],'verifier'=>$row['verifier']], true) === true
@@ -93,10 +143,8 @@ function loginOrCreate(string $action, array $body, ?int $actor = null): int
         $setup = $action === 'setup';
         if ($setup) {
             check(!siteOrigin() && setupNeeded(), '管理员已初始化或当前不允许初始化', 403);
-        } elseif ($actor) {
-            check((account($actor)['role'] ?? null) === 'admin', '无管理权限', 403);
         } else {
-            check($cfg['registration'] && !setupNeeded(), '暂未开放注册', 403);
+            check($action === 'create' && $actor && (account($actor)['role'] ?? null) === 'admin', '无管理权限', 403);
         }
         $gift = $actor ? number($body['gift'] ?? null, 0, 10000) : $cfg['gift'];
         return addAccount($name, $verifier, $setup ? 'admin' : 'user', $gift, $actor);

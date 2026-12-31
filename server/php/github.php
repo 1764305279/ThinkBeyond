@@ -52,31 +52,6 @@ function githubTokenStatus(): array
     return ['authorized'=>$token !== null,'tokenSource'=>$token === null ? null : 'private'];
 }
 
-function writeUpdateFile(string $name, ?string $bytes): void
-{
-    $path = privateDirectory().'/'.$name;
-    $error = '无法保存升级配置，请检查 private 目录权限';
-    if ($bytes === null) {
-        check(!is_file($path) || @unlink($path), $error, 503);
-        return;
-    }
-    $tmp = $path.'.'.bin2hex(random_bytes(8));
-    $file = @fopen($tmp, 'xb');
-    check($file, $error, 503);
-    try {
-        check(chmod($tmp,0600) && fwrite($file,$bytes) === strlen($bytes) && fflush($file), $error, 503);
-        fclose($file);
-        check(@rename($tmp,$path), $error, 503);
-    } finally {
-        if (is_resource($file)) {
-            fclose($file);
-        }
-        if (is_file($tmp)) {
-            unlink($tmp);
-        }
-    }
-}
-
 // Legacy policies have only a host and port. Never reuse credentials for a different endpoint.
 function updateProxy(array $policy): array
 {

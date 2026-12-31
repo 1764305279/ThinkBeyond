@@ -27,6 +27,7 @@ const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" widt
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 paths.costs = paths.ledger
 paths.updates = paths.refresh
+paths.mail = 'M3 5h18v14H3zM3 6l9 7 9-7'
 const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
 titles.reviews='作品审核'
 const reviewStates={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
@@ -93,6 +94,10 @@ const go = () => {
 }
 function mount() {
   if (info.user?.role !== 'admin') return gate()
+  if (info.emailRegistration) {
+    titles.mail='邮箱设置'
+    sub.mail='设置创作者注册时接收验证码的发件邮箱。'
+  }
   if (info.updates) {
     titles.updates='后台升级'
     sub.updates='从 GitHub 正式版检查并安装管理后台更新。'
@@ -101,7 +106,7 @@ function mount() {
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
     <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs','costs'])}${group('模型服务',['models','channels'])}
-    ${group('用户与积分',['users','ledger'])}${group('系统管理',info.updates?['audit','settings','updates']:['audit','settings'])}</nav><div class="grow"></div>
+    ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings',...(info.emailRegistration?['mail']:[]),...(info.updates?['updates']:[])])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
     <div><header><button class="menu" data-do="menu" aria-label="导航菜单">${icon('menu')}</button>
@@ -148,7 +153,7 @@ async function load() {
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
     chart = null
-    main.innerHTML = title + ({overview, models, channels, settings, updates}[page] || records)()
+    main.innerHTML = title + ({overview, models, channels, settings, mail, updates}[page] || records)()
     if (chart) draw()
   } catch(e) {
     if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
@@ -254,6 +259,7 @@ function table(k, rows, compact=false) {
         values.push(btn('callDetail','查看调用',rows.indexOf(r)))
       } else if (k==='users') {
         values[0]=`<div class="flex"><span class="sqr">${safe(r.name[0])}</span><b>${cellName(r.name)}</b></div>`
+        if (r.email) values[0]+=`<small class="account-email">${cellName(r.email)}</small>`
         values[2]=r.enabled?pill('正常','ok'):pill('停用','bad')
         values.push(btn('adjust','调积分',r.id)+(r.role==='admin'?'':btn('status',r.enabled?'停用':'启用',r.id,r.enabled?'text red':'text')))
       } else if (k==='ledger') values[3]=`<b class="${r.delta<0?'minus':'plus'}">${delta(r.delta)}</b>`
@@ -277,7 +283,7 @@ function costFilters() {
 }
 function records() {
   const opts = {reviews:{'':'全部状态',...reviewStates,reported:'有待处理举报'},users:{'':'全部状态',1:'正常',0:'停用'},jobs:{'':'全部状态',success:'成功',failed:'失败',pending:'生成中'},ledger:{'':'全部类型',gift:'赠送',adjust:'调整',generate:'扣费'}}[page]
-  const placeholder = {reviews:'作品名、账号或 #审核号',users:'搜索账号',ledger:'账号、备注或任务号',audit:'操作人、动作或变更内容',jobs:'账号、模型或任务号'}[page]
+  const placeholder = {reviews:'作品名、账号或 #审核号',users:info.emailRegistration?'搜索账号或邮箱':'搜索账号',ledger:'账号、备注或任务号',audit:'操作人、动作或变更内容',jobs:'账号、模型或任务号'}[page]
   const pages = Math.max(1,Math.ceil(data.total/data.size))
   return `${page==='costs'?costSummary(data):''}<section class="panel"><form class="tools" id="search">
   <input type="search" name="q" value="${safe(query.q)}" aria-label="搜索" maxlength="80" placeholder="${placeholder||'账号、模型或任务号'}">
@@ -372,6 +378,39 @@ async function requestUpdate(sha) {
   } catch (err) { status.textContent=err.message }
   finally { button.disabled=false }
 }
+function mail() {
+  const ready=data.configured
+  return `<form id="mail" class="panel settings" autocomplete="off">
+    <h2>发件服务器 ${pill(ready?'已保存':'待配置',ready?'ok':'wait')}</h2>
+    <div class="mail-row">
+      ${input('from','发件邮箱',data.from,'type="email" maxlength="254" required placeholder="hello@example.com"')}
+      ${input('sender','发件人名称',data.sender,'required maxlength="40"')}
+    </div>
+    ${input('host','SMTP 服务器',data.host,'required maxlength="253" placeholder="smtp.example.com" autocapitalize="none" spellcheck="false"')}
+    <div class="mail-row">
+      <label>加密方式${select('security',{tls:'TLS（通常为 465）',starttls:'STARTTLS（通常为 587）'},data.security,'加密方式')}</label>
+      ${number('port','端口',data.port,1,65535)}
+    </div>
+    ${input('username','SMTP 账号（留空使用发件邮箱）',data.username,'maxlength="254" autocomplete="off" autocapitalize="none"')}
+    ${input('password','SMTP 授权码或密码','',`type="password" maxlength="512" autocomplete="new-password" ${ready?'placeholder="留空保留已保存的授权码"':'required placeholder="在邮箱服务商处开通 SMTP 后获取"'}`)}
+    <p class="muted">更换服务器、端口、加密方式或账号时，请重新输入授权码。保存后，未使用的验证码将失效。</p>
+    ${warn}<div class="mail-actions"><button class="btn primary">保存邮箱设置</button>
+    ${ready?btn('clear-mail','清除配置','','text red'):''}</div>
+  </form>
+  <div class="mail-side">
+    <form id="mail-test" class="panel settings">
+      <h2>发送测试邮件</h2>
+      <p>使用已保存的配置发送一封测试邮件。请在收件箱或垃圾邮件中确认送达。</p>
+      ${input('email','收件邮箱','','type="email" required maxlength="254" placeholder="you@example.com"')}
+      ${warn}<button class="btn" ${ready?'':'disabled'}>${icon('mail',16)}发送测试邮件</button>
+      <p role="status"></p>
+    </form>
+    <section class="panel settings"><h2>创作者注册</h2>
+      <p>${!data.registration?'注册开关已关闭。':ready?'已开放邮箱注册，建议先确认测试邮件能够送达。':'请先配置发件邮箱。已有账号仍可登录。'}</p>
+      <a href="#settings" class="text">前往运营设置${icon('right',14)}</a>
+    </section>
+  </div>`
+}
 function settings() {
   return `<form class="settings panel" id="settings">
     <section class="setting-group"><h2>创作服务</h2>
@@ -380,6 +419,7 @@ function settings() {
   </section>
     <section class="setting-group"><h2>注册与积分</h2>${check('registration','开放创作者注册',data.registration)}
   ${number('gift','新注册账号赠送积分',data.gift,0,10000)}
+  ${info.emailRegistration?'<p>开放注册需要先完成 <a class="text" href="#mail">邮箱设置</a>。</p>':''}
   </section>
     <p class="callout">按北京时间每日零点重置次数。暂停后，已提交的生成任务继续结算。注册赠送只对新账号生效，开放注册前请评估赠送成本。</p>
   ${warn}<button class="btn primary">保存设置</button></form>`
@@ -673,6 +713,19 @@ document.addEventListener('click',async e=>{
   try{await commands[b.dataset.do](Number(b.dataset.id))}
   catch(err){toast(err.message)}
 })
+commands['clear-mail']=()=>{
+  const revision=data.revision
+  modal('清除发件配置','<p>将删除已保存的 SMTP 设置和授权码，暂停邮箱注册。已有账号仍可登录。</p>','确认清除',async()=>{
+    await api('admin/mail',{revision,clear:true})
+    return '已清除发件配置'
+  },true)
+}
+el.addEventListener('change',e=>{
+  if (e.target.matches('#mail [name=security]')) {
+    const port=e.target.form.elements.port
+    if (['465','587'].includes(port.value)) port.value=e.target.value==='tls'?465:587
+  }
+})
 el.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target
@@ -689,6 +742,21 @@ el.addEventListener('submit',e=>{
         githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
       await load()
+    } else if (form.id==='mail') {
+      await api('admin/mail',{...b,port:Number(b.port),revision:data.revision})
+      form.elements.password.value=''
+      toast('邮箱设置已保存')
+      if (form.isConnected) await load()
+    } else if (form.id==='mail-test') {
+      const state=form.querySelector('[role=status]')
+      state.textContent='正在发送…'
+      try {
+        await api('admin/mail-test',{email:b.email,revision:data.revision})
+        state.textContent='邮件服务器已接收，请查收测试邮件。'
+      } catch (error) {
+        state.textContent=''
+        throw error
+      }
     } else if (form.id==='settings') {
       await api('admin/settings',{revision:data.revision,daily:+b.daily,gift:+b.gift,registration:!!b.registration,online:!!b.online})
       toast('运营设置已更新')

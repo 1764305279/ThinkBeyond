@@ -246,7 +246,23 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
             sql('INSERT IGNORE INTO update_policy(id) VALUES(1)');
             sql('UPDATE service_meta SET schema_version=2 WHERE id=1');
         });
+        $version = 2;
+    }
+    if ($version === 2) {
+        // Keep existing names and public bylines separate from verified login addresses.
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS account_emails (
+            email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+            owner INT NOT NULL UNIQUE, FOREIGN KEY(owner) REFERENCES accounts(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS mail_attempts (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY, recipient CHAR(64) NOT NULL, ip_hash CHAR(64) NOT NULL,
+            created BIGINT NOT NULL, digest CHAR(64) DEFAULT NULL, failures INT NOT NULL DEFAULT 0,
+            INDEX(recipient,created), INDEX(ip_hash,created), INDEX(created)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        sql('UPDATE service_meta SET schema_version=3 WHERE id=1');
     }
     ready($mode);
     check(one('SELECT revision FROM update_policy WHERE id=1'), '升级设置表不完整');
+    sql('SELECT email,owner FROM account_emails LIMIT 0');
+    sql('SELECT id,recipient,ip_hash,created,digest,failures FROM mail_attempts LIMIT 0');
 }
