@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node work/build.cjs",
     "test": "cargo test --workspace --locked && node work/build.cjs && node --test work/wasm.test.cjs",
-    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/platform.test.cjs work/fish.test.cjs work/flight/browser.test.cjs work/overtime/browser.test.cjs work/capy/browser.test.cjs work/starfall/browser.test.cjs",
+    "test:browser": "node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test work/platform.test.cjs work/fish.test.cjs work/flight/browser.test.cjs work/overtime/browser.test.cjs work/capy/browser.test.cjs work/starfall/browser.test.cjs work/ski/browser.test.cjs",
     "build:games": "pnpm run build && node work/devices/build.cjs",
     "test:games": "node --test work/devices/browser.test.cjs && node work/devices/check-sources.cjs",
     "package": "node work/package.cjs"

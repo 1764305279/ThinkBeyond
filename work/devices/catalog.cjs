@@ -1,6 +1,7 @@
 'use strict'
 // File stem, title, category, touch controls, PC controls, optional built-in edition.
 module.exports = [
+  ['Ski','雪脊回响','跑酷','左手转向，右手起跳、织雪','A D 转向，空格起跳，E 织雪'],
   ['Starfall','冒险王：星冠远征','闯关','左手移动，右手跳跃、挥剑和星爆','A D 移动，空格二段跳，J 连斩，K 星爆'],
   ['Chick','菜鸡起飞！','射击','拖动战机，点大招清场','WASD 移动，空格释放大招'],
   ['Hotpot','别煮我兄弟！','合作','左右两组按键分别控制两名角色','A D W 和 ← → ↑ 分别控制两人'],
