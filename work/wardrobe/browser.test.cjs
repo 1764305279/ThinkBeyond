@@ -135,7 +135,8 @@ test('cover number, title and paper are consistent across saving and wearing aga
   const png = readFileSync(await download.path())
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1600,2400])
   const sharp = require('sharp')
-  const channels = (await sharp(png).extract({left:580,top:450,width:440,height:1550}).stats()).channels
+  const portrait = await sharp(png).extract({left:580,top:450,width:440,height:1550}).toBuffer()
+  const channels = (await sharp(portrait).stats()).channels
   assert.ok(channels[0].stdev > 20, 'rendered artwork, not an empty file')
   await page.tap('[data-close]')
   await page.tap('#undo')
@@ -180,4 +181,90 @@ test('storage denial keeps the album and the fitting room usable in memory', asy
   await page.tap('#shoot')
   await page.tap('[data-restore="0"]')
   assert.equal((await read(page)).outfit.top,'top-shirt')
+})
+
+test('locked skirt previews, single undo, alternate outfits and split recovery', async t => {
+  const page = await sourcePage(t, [390,844])
+  await page.tap('[data-fav="top-jade"]')
+  await page.tap('[data-tab="下装"]')
+  await page.tap('[data-lock="bottom"]')
+  const before = await read(page)
+  await page.tap('#suggest')
+  const previews = await page.locator('[data-look]').evaluateAll(cards => cards.map(card => card.innerHTML))
+  assert.equal(previews.length,3)
+  for (const [i,top] of ['top-red','top-tee','top-jade'].entries()) {
+    assert.ok(previews[i].includes(top))
+    assert.match(previews[i],/bottom-ivory/)
+  }
+  assert.match(previews[1],/outer-blue/)
+  await page.tap('[data-look="2"]')
+  assert.deepEqual(await read(page),before)
+  await page.tap('.studio-actions [data-close]')
+  assert.deepEqual(await read(page),before)
+  await page.tap('#suggest')
+  await page.tap('[data-look="1"]')
+  await page.tap('#apply-look')
+  const next = await read(page)
+  assert.equal(next.outfit.bottom,'bottom-ivory')
+  assert.equal(next.outfit.top,'top-tee')
+  assert.equal(next.outfit.outer,'outer-blue')
+  assert.deepEqual(next.favorites,before.favorites)
+  await page.tap('#undo')
+  assert.deepEqual(await read(page),before)
+  await page.tap('[data-lock="bottom"]')
+  await page.tap('[data-wear="bottom-plaid"]')
+  await page.tap('#suggest')
+  await page.tap('#next-looks')
+  assert.deepEqual(await page.locator('[data-look] strong').allTextContents(),['可可学院','星月晚宴','初夏花园'])
+  await page.tap('[data-look="1"]')
+  await page.tap('#apply-look')
+  const evening = await read(page)
+  assert.equal(evening.outfit.dress,'dress-night')
+  assert.equal(evening.outfit.bottom,null)
+  assert.equal(evening.outfit.top,null)
+  await page.tap('[data-tab="连衣裙"]')
+  await page.tap('[data-lock="dress"]')
+  await page.tap('#suggest')
+  for (const html of await page.locator('[data-look]').evaluateAll(cards => cards.map(card => card.innerHTML))) {
+    assert.match(html,/dress-night/)
+    assert.doesNotMatch(html,/bottom-ivory|bottom-cargo|bottom-teal/)
+  }
+  await page.tap('.studio-actions [data-close]')
+  await page.tap('[data-lock="dress"]')
+  await page.tap('[data-wear="dress-night"]')
+  assert.equal((await read(page)).outfit.bottom,'bottom-plaid')
+  assert.equal((await read(page)).outfit.top,'top-red')
+})
+
+test('every catalog layer renders with local, unique SVG references', async t => {
+  const page = await sourcePage(t,[1280,800])
+  const issues = await page.evaluate(() => {
+    const errors = []
+    const ids = new Set()
+    const visited = new WeakSet()
+    function check(svg, name) {
+      // Wearing the already selected item can leave the same DOM node in place.
+      if (visited.has(svg)) return
+      visited.add(svg)
+
+      const own = new Set()
+      for (const el of svg.querySelectorAll('[id]')) {
+        if (ids.has(el.id)) errors.push(name + ' duplicate ' + el.id)
+        own.add(el.id)
+        ids.add(el.id)
+      }
+      for (const [,id] of svg.innerHTML.matchAll(/(?:url\(#|href="#)([\w.:-]+)/g)) {
+        if (!own.has(id)) errors.push(name + ' missing ' + id)
+      }
+    }
+    for (const item of WD.items) {
+      const holder = document.createElement('div')
+      holder.innerHTML = WD.svg(item.layers, item.box, item.name)
+      check(holder.firstElementChild,item.id)
+      WD.store.dispatch('wear', item.id)
+      check(document.querySelector('#model > svg'),item.id)
+    }
+    return errors
+  })
+  assert.deepEqual(issues,[])
 })

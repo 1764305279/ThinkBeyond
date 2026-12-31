@@ -15,16 +15,30 @@
       hair: 'hair-bun', top: 'top-jade', bottom: 'bottom-teal', outer: null,
       dress: null, shoes: 'shoes-jade', bag: 'bag-pearl', ornament: 'ornament-jade',
     }},
+    {name: '可可学院', outfit: {
+      hair:'hair-pony', top:'top-shirt', bottom:'bottom-plaid', outer:'outer-camel',
+      dress:null, shoes:'shoes-red', bag:'bag-red', ornament:'ornament-bow',
+    }},
+    {name: '星月晚宴', outfit: {
+      hair:'hair-bun', top:null, bottom:null, outer:null,
+      dress:'dress-night', shoes:'shoes-jade', bag:'bag-pearl', ornament:'ornament-jade',
+    }},
+    {name: '初夏花园', outfit: {
+      hair:'hair-wave', top:null, bottom:null, outer:null,
+      dress:'dress-yellow', shoes:'shoes-jade', bag:'bag-pearl', ornament:null,
+    }},
   ];
   const same = (a, b) => Object.keys(a).every(k => a[k] === b[k]);
 
-  // Work on copies. Only the confirmation button dispatches a single apply.
+  // Apply locks to the whole silhouette before trying accessories. The store
+  // is only changed once, when the selected preview is confirmed.
   function compose({outfit, locked}, catalog) {
     const looks = [];
     for (const style of styles) {
+      if (style.outfit.dress && (locked.includes('top') || locked.includes('bottom'))) continue;
       const next = {...outfit};
       for (const [slot, id] of Object.entries(style.outfit)) {
-        if (!locked.includes(slot) && (id === null || catalog.has(id))) next[slot] = id;
+        if (!locked.includes(slot) && (id === null || catalog.get(id)?.slot === slot)) next[slot] = id;
       }
       if (next.dress) next.top = next.bottom = null;
       if (!next.dress && (!next.top || !next.bottom)) continue;
@@ -148,26 +162,44 @@
       const candidates = compose(state, catalog);
       const locked = state.locked.map(slot => catalog.get(state.outfit[slot]).name);
       open('搭配提案', `
-        <p class="studio-note" role="status"></p>
-        <div class="studio-looks">${candidates.map(({name, outfit}, i) => `
-          <button data-look="${i}" aria-pressed="${i === 0}">
-            <span>0${i + 1}</span>${render(outfit)}<strong>${name}</strong>
-          </button>`).join('')}
+        <div class="studio-options">
+          <p class="studio-note" role="status"></p>
+          <button id="next-looks" ${candidates.length <= 3 ? 'hidden' : ''}>换一组</button>
         </div>
+        <div class="studio-looks"></div>
+        <p class="studio-pieces" aria-live="polite"></p>
         <div class="studio-actions">
           <button data-close>取消</button>
           <button class="studio-primary" id="apply-look">确认试穿</button>
         </div>`);
       $('.studio-note').textContent = locked.length ? '已锁定 ' + locked.join('、') : '选择一套，确认后再换装';
-      let choice = 0;
-      const cards = [...dialog.querySelectorAll('[data-look]')];
-      cards.forEach((card, i) => card.onclick = () => {
-        cards[choice].setAttribute('aria-pressed', 'false');
-        card.setAttribute('aria-pressed', 'true');
-        choice = i;
-      });
-      $('#apply-look').disabled = !candidates.length;
-      $('#apply-look').onclick = () => apply(candidates[choice].outfit);
+      let start = 0, choice;
+      const cards = $('.studio-looks');
+      const flip = $('#next-looks');
+      function select(index) {
+        choice = candidates[start + index];
+        for (const btn of cards.children) {
+          btn.setAttribute('aria-pressed', Number(btn.dataset.look) === index);
+        }
+        $('.studio-pieces').textContent = choice ? ['top','bottom','dress','outer','shoes','bag','hair','ornament']
+          .map(slot => catalog.get(choice.outfit[slot])?.name).filter(Boolean).join(' · ') : '暂无可用搭配';
+        $('#apply-look').disabled = !choice;
+      }
+      function show() {
+        cards.innerHTML = candidates.slice(start,start + 3).map(({name, outfit}, i) => `
+          <button data-look="${i}">
+            <span>0${start + i + 1}</span>${render(outfit)}<strong>${name}</strong>
+          </button>`).join('');
+        select(0);
+        flip.textContent = start ? '上一组' : '换一组';
+      }
+      flip.onclick = () => { start = start ? 0 : 3; show(); };
+      cards.onclick = e => {
+        const card = e.target.closest('[data-look]');
+        if (card) select(Number(card.dataset.look));
+      };
+      $('#apply-look').onclick = () => apply(choice.outfit);
+      show();
     }
 
     function shoot() {
