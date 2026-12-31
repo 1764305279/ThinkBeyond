@@ -58,3 +58,22 @@ fn link_v1_rejects_partial_or_out_of_range_edits() {
     assert_eq!((cfg.target, cfg.time), (12, 45));
     assert!(validate(&GameSpec { target: 17, ..cfg }).is_err());
 }
+
+#[test]
+fn fixed_link_rules_in_the_prompt_are_not_editable_quantities() {
+    for description in [
+        "星图连线，选两个同图案星标，最多两次转弯，45 秒内连成 8 对",
+        "连连看，点击2个相同星标，最多转两次弯，8 对，45 秒",
+        "星图连线，最多 2 次转弯，8 对，45 秒",
+    ] {
+        let cfg = decode(description, &GameSpec::default(), None).unwrap();
+        assert_eq!((cfg.mode, cfg.target, cfg.time), (Mode::Link, 8, 45));
+    }
+    for edit in [
+        "连连看，最多转三次弯，8 对",
+        "星图连线，选三个相同星标，8 对",
+        "星图连线，8 对，4 次机会",
+    ] {
+        assert!(decode(edit, &GameSpec::default(), None).is_err());
+    }
+}
