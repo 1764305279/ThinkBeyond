@@ -144,6 +144,12 @@ function badmintonIntent(text,base,forced){
  return forced==='badminton'||isBadminton(base)||/羽毛?球|badminton/i.test(text.replace(/\s/g,''))
 }
 function decode(text,old=defaults,forced=''){
+ if(!forced && old===defaults && /^(?:做一个)?(?:3D)?海岛逃生$/i.test(text.normalize('NFKC').replace(/\s/g,''))){
+  const cfg=JSON.parse($('#kitData')?.textContent||'{}').example
+  if(!cfg)return {error:'请在完整创作台中创建海岛逃生。'}
+  return {cfg,error:weft.validate(cfg)}
+ }
+ if(old?.behaviors)return {error:'多步关卡请在编辑场景中调整物体、状态和事件，原稿未更改。'}
  if(isSpatial(old)||/3d|三维/i.test(text.normalize('NFKC'))){
   if(forced||(!isSpatial(old)&&old!==defaults))return {error:'请用自动玩法新建 3D 密室或 3D 灯塔救援，原稿未修改。'}
   return weft.decode3d(text.normalize('NFKC'),isSpatial(old)?old:null)

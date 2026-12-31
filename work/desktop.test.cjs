@@ -8,6 +8,8 @@ const launch = require('./browser.cjs')
 
 const index = path.resolve(__dirname, '../desktop/src-tauri/dist/index.html')
 const url = pathToFileURL(index).href
+// Loading the embedded WASM and models has a separate budget from UI actions.
+const openEditor = page => page.goto(url, {timeout: 30000})
 const pick = action => '[data-a="' + action + '"]'
 
 test('Windows icon has valid small and large PNG frames', async()=>{
@@ -61,7 +63,7 @@ test('legacy v1 projects reopen independently and acquire a default design for e
       throw new Error('unexpected file command')
     }}}
   }, legacy)
-  await page.goto(url)
+  await openEditor(page)
   const design = await page.evaluate(() => designDefaults)
   await page.keyboard.press('Control+o')
   const original = await page.evaluate(() => db.projects[0])
@@ -90,7 +92,7 @@ async function projectWindow(t){
       throw new Error('unexpected file command')
     }}}
   })
-  await page.goto(url)
+  await openEditor(page)
   return page
 }
 
@@ -189,7 +191,7 @@ test('mixed scene and classic revisions reopen as an editable independent deskto
       throw new Error('unexpected file command')
     }}}
   })
-  await page.goto(url)
+  await openEditor(page)
   const press=action=>page.locator(pick(action)).first().click()
   await page.fill('#idea','30秒内点击12只萤火虫')
   await press('create')
@@ -235,7 +237,7 @@ test('effects follow each revision through restore, file round trip, publication
       throw Error('unexpected command')
     }}}
   }, {format:'ThinkBeyond',version:1,title:'星光',line:[],versions:[cfg,cfg],effects:[effects,null]})
-  await page.goto(url)
+  await openEditor(page)
   const press = action => page.locator(pick(action)).first().click()
   const restore = async i => {
     await press('history')
@@ -299,7 +301,7 @@ test('offline project picker, independent histories, cancellation and browser is
   page.on('pageerror', err => errors.push(err.name))
   const press = action => page.locator(pick(action)).first().click()
   const projects = () => page.evaluate(() => db.projects)
-  await page.goto(url)
+  await openEditor(page)
   assert.equal(await page.locator(pick('openProject')).count(), 0)
   await page.addInitScript(() => {
     window.saved = null
@@ -407,7 +409,7 @@ test('offline project picker, independent histories, cancellation and browser is
       throw new Error('unexpected operation')
     }}}
   },pack)
-  await receiver.goto(url)
+  await openEditor(receiver)
   await receiver.click(pick('openGame'))
   await receiver.waitForSelector('.gameGrid')
   await receiver.click(pick('exitGame'))
@@ -430,7 +432,7 @@ test('only desktop subscribes, shows update details and preserves edits across b
   page.setDefaultTimeout(15000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(url)
+  await openEditor(page)
   assert.equal(await page.locator(pick('updates')).count(),0)
   await page.addInitScript(()=>{
     window.calls=[]

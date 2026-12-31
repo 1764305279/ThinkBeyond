@@ -15,7 +15,7 @@ async function offline(b,t,file=url,mobile=false){
  p.on('pageerror',e=>errors.push(e.message))
  t.after(()=>assert.deepEqual(errors,[]))
  p.setDefaultTimeout(5000)
- await p.goto(file)
+ await p.goto(file,{timeout:30000})
  // Deliver exact animation timestamps to the game only. All simulation runs in the real WASM.
  await p.evaluate(()=>{
    const raf=window.requestAnimationFrame.bind(window)
@@ -108,7 +108,7 @@ test('timing: 2D exit depends on click time including the deadline, never the la
  assert.deepEqual(results,['挑战成功！','时间到','时间到','挑战成功！','挑战成功！','时间到'])
 })
 
-async function play(p,{touch=false,rescue=false,skip=false,photo=''}={}){
+async function startSpatial(p,touch){
  await click(p,'run')
  await p.waitForSelector('#board[data-state=run]')
  await p.evaluate(()=>ticks(1))
@@ -129,6 +129,11 @@ async function play(p,{touch=false,rescue=false,skip=false,photo=''}={}){
    await p.evaluate(()=>ticks(1))
  }
  const score=()=>p.innerText('#score')
+ return {move,interact,score}
+}
+
+async function play(p,{touch=false,rescue=false,skip=false,photo=''}={}){
+ const {move,interact,score}=await startSpatial(p,touch)
  if(photo)await p.screenshot({path:'work/shots/'+photo+'.png'})
  await interact()
  assert.match(await score(),/^0 /)
@@ -157,7 +162,7 @@ async function play(p,{touch=false,rescue=false,skip=false,photo=''}={}){
  await click(p,'exitGame')
 }
 
-async function share(p,name,allow){
+async function share(p,name,allow,models){
  await click(p,'publish')
  await p.setChecked('#publishForm [name=allow]',allow)
  await p.check('#publishForm [name=confirm]')
@@ -169,9 +174,11 @@ async function share(p,name,allow){
  const json=id=>JSON.parse(html.split('id="'+id+'">')[1].split('</script>')[0])
  const gift=json('gift')
  assert(!('versions' in gift||'q' in gift))
+ assert(!html.includes('id="kitData"'))
  assert(!html.includes('GLTFExporter r180')&&!html.includes('私有测试文字'))
  const assets=Object.keys(json('models')).sort()
- assert.deepEqual(assets,(name==='rescue3d'?['actor','beacon','boat','marker','stage']:['actor','door','key','marker','stage']).map(s=>s+'-v1'))
+ const expected=models??(name==='rescue3d'?['actor','beacon','boat','marker','stage']:['actor','door','key','marker','stage'])
+ assert.deepEqual(assets,expected.map(s=>s+'-v1'))
  return {url:pathToFileURL(file).href,gift}
 }
 
@@ -363,4 +370,115 @@ test('secondary group editor keeps explicit membership, both thresholds and revi
  assert.equal(await field('group2').isChecked(),true)
  await field('entity').selectOption('1')
  assert.equal(await field('group2').isChecked(),false)
+})
+
+test('offline workshop: edit rules, place a local prefab, reject broken geometry and preserve the old revision',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await click(p,'kitStart')
+ const old=await p.evaluate(()=>JSON.stringify(newest(project())))
+ assert.equal(JSON.parse(old).behaviors.counters[0].target,3)
+ await click(p,'sceneEdit')
+ const choose=name=>p.locator('[data-kit="'+name+'"]').click()
+ const field=k=>p.locator('[data-k="'+k+'"]')
+ const change=async(k,v)=>{
+  await field(k).fill(String(v))
+  await field(k).press('Tab')
+ }
+ const ok=()=>p.locator('#kitApply').isEnabled()
+ assert.equal(await ok(),true,await p.locator('#kitTip').innerText())
+ await choose('状态')
+ await change('state.counters.0.target',2)
+ await choose('undo')
+ assert.equal(await field('state.counters.0.target').inputValue(),'3')
+ await choose('redo')
+ await choose('事件')
+ assert.equal(await field('trigger.trigger').inputValue(),'interact')
+ await choose('物体')
+ await field('shape').selectOption('circle')
+ await change('radius',0)
+ assert.equal(await ok(),false)
+ await choose('undo')
+ await choose('预制件')
+ await choose('save')
+ await choose('place-0')
+ assert.equal(await ok(),true,await p.locator('#kitTip').innerText())
+ await choose('资源')
+ assert.match(await p.locator('#kitFields').innerText(),/key-v1/)
+ await p.click('#kitApply')
+ const curr=await p.evaluate(()=>newest(project()))
+ assert.equal(curr.behaviors.counters[0].target,2)
+ assert.equal(curr.entities.length,9)
+ assert.equal(curr.entities[8].components.collider.radius,4)
+ assert.equal(curr.behaviors.events.at(-1).trigger.entity,curr.entities[8].id)
+ assert.equal(await p.evaluate(()=>JSON.stringify(project().versions[1].cfg)),old)
+})
+
+async function escapeIsland(p,keys,touch=false){
+ const {move,interact,score}=await startSpatial(p,touch)
+ const use=async (key,ticks)=>{await move(key,ticks);await interact()}
+ await use('w',40)
+ assert.ok((await score()).includes('1/'+keys))
+ await use('w',40)
+ await move('w',20)
+ await move('d',40)
+ if(keys===3)await interact()
+ assert.ok((await score()).includes(keys+'/'+keys))
+ await use('d',40) // Unlock the door, then pick up the battery.
+ await use('d',40)
+ assert.match(await score(),/10s/)
+ await use('d',40)
+ assert.match(await score(),/1\/2/)
+ await use('s',50)
+ assert.match(await score(),/救援船/)
+ await use('s',50)
+ assert.match(await p.innerText('.result'),/挑战成功/)
+ await click(p,'exitGame')
+}
+
+test('island escape: publish, remix three keys to two offline and finish both isolated releases',async t=>{
+ mkdirSync('work/shots',{recursive:true})
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await click(p,'kitStart')
+ await p.evaluate(()=>{project().versions[0].q='私有测试文字'})
+ const before=await p.evaluate(()=>newest(project()))
+ await escapeIsland(p,3)
+ const models=['actor','beacon','boat','door','floor','key','marker','wall']
+ const original=await share(p,'island-original',true,models)
+ assert.deepEqual(original.gift.cfg,before)
+ assert.deepEqual(original.gift.line,[])
+ const guest=await offline(b,t,original.url,true)
+ await escapeIsland(guest,3,true)
+ await click(guest,'remix')
+ await guest.click('#fork [type=submit]')
+ await click(guest,'sceneEdit')
+ await guest.click('[data-kit="状态"]')
+ const target=guest.locator('[data-k="state.counters.0.target"]')
+ await target.fill('2')
+ await target.press('Tab')
+ await guest.click('#kitApply')
+ const after=structuredClone(before)
+ after.behaviors.counters[0].target=2
+ after.behaviors.events.find(e=>e.id==='use-door').conditions[0].value=2
+ assert.deepEqual(await guest.evaluate(()=>project().versions.map(v=>v.cfg)),[after,before])
+ await escapeIsland(guest,2,true)
+ const child=await share(guest,'island-remix',false,models)
+ const {id,title,v,author}=original.gift
+ assert.notEqual(child.gift.id,id)
+ assert.notEqual(child.gift.pid,original.gift.pid)
+ assert.deepEqual(child.gift.line,[{id,title,v,author}])
+ for(const [release,cfg,keys] of [[original,before,3],[child,after,2]]){
+   const reopened=await offline(b,t,release.url)
+   assert.deepEqual(await reopened.evaluate(()=>gift.cfg),cfg)
+   assert.equal(await reopened.isVisible('[data-a=remix]'),keys===3)
+   if(release===child){
+     const source=await reopened.innerText('.meta .lineage')
+     assert.ok(source.includes(title+' · v'+v)&&source.includes(author))
+   }
+   await escapeIsland(reopened,keys)
+   await reopened.close()
+ }
 })

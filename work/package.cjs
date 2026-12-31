@@ -94,6 +94,7 @@ async function buildArchive() {
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
   add('work/spatial.test.cjs')
+  add('work/workshop.test.cjs')
   addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
   add('work/scene-editor.test.cjs')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
