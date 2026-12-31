@@ -3,6 +3,7 @@
 
 pub mod capy;
 mod capy_physics;
+pub mod cow_run;
 pub mod fish;
 pub mod flight;
 mod levels;
