@@ -86,10 +86,24 @@
 <noscript>请用支持 JavaScript 的浏览器打开游戏。</noscript>
 <script>
 'use strict'
+let state
+async function unpackEngine(data) {
+  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0))
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream).arrayBuffer()
+}
+async function startTurtle() {
 /*__BRIDGE__*/
 /*__CAST__*/
 /*__BEACH__*/
 /*__DRAW__*/
 /*__GAME__*/
+}
+document.body.inert = true
+startTurtle().then(() => { document.body.inert = false }, error => {
+  document.body.inert = false
+  document.body.textContent = '游戏加载失败，请使用支持解压缩的新版浏览器重新打开。'
+  console.error(error.name)
+})
 </script>
 </body></html>

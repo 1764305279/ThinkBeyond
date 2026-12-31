@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const sectors=['01 椰子湾','02 浪花街','03 破防滩']
 const panel=$('panel')
 const saveKey='ThinkBeyond.turtle.v1'
-let skin=0, best=0, audible=true, audio, race, state, last=0, dialogType=''
+let skin=0, best=0, audible=true, audio, race, last=0, dialogType=''
 try {
   const saved=JSON.parse(localStorage.getItem(saveKey))
   if(saved) {

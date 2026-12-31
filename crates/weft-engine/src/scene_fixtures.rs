@@ -22,6 +22,7 @@ pub(super) fn scene(
             visible,
             enabled: false,
         }],
+        behaviors: None,
         rules: vec![
             SceneRule::Count {
                 value: count,

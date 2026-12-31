@@ -27,6 +27,12 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
+    'docs/PLATFORM-COMMUNITY-PLAN.md',
+    'docs/EFFECT-PRESETS.md', 'docs/4399-GAME-PLAN.md',
+    'docs/AI-LIVE-PREVIEW-PLAN.md',
+    'docs/studio/ai-live-preview.svg',
+    'docs/ENGINE-IMPROVEMENT-PLAN.md',
+    'docs/MULTI-AGENT-ORCHESTRATION-PLAN.md',
     'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
@@ -38,8 +44,8 @@ async function buildArchive() {
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
-    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/book.cjs', 'work/studio.test.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
+    'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/production.test.cjs', 'work/effects.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
@@ -48,9 +54,10 @@ async function buildArchive() {
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
+  add('crates/weft-wasm/src/bridge/playtest.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
@@ -69,11 +76,17 @@ async function buildArchive() {
       zip.file(vendor + 'LICENSE', fs.readFileSync(license))
     }
   }
+  add('crates/weft-engine/src/run/replay.rs')
+  add('crates/weft-engine/src/scene/behavior.rs')
+  add('crates/weft-engine/tests/fixtures/rescue.json')
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
-  addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
+  addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
+  for (const file of ['android/AndroidManifest.xml','android/MainActivity.java','docs/CLIENTS.md','work/build-clients.cjs','work/android.cjs','work/test-clients.cjs','work/client-roles.test.cjs']) add(file)
   add('work/player.test.cjs')
+  add('work/playtest.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
   add('work/spatial.test.cjs')

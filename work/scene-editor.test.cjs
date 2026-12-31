@@ -66,11 +66,33 @@ async function editor(t,mobile=false){
  return p
 }
 
+test('雾港信号室 keeps signal and exit references through placement, undo and redo',async t=>{
+ const p=await editor(t)
+ await p.click(cmd('cancel'))
+ const original=await p.evaluate(()=>{
+  original=decode('雾港信号室，把第二枚信标移到左上角').cfg
+  openDraft()
+  return original
+ })
+ assert.equal(original.entities[1].x,120)
+ assert.match(await p.innerText('#sceneSelection'),/信标/)
+ await p.fill(field('target'),'2')
+ await p.locator(field('target')).blur()
+ await p.click(cmd('undo'))
+ assert.equal(await p.inputValue(field('target')),'3')
+ await p.click(cmd('redo'))
+ assert.match(await p.innerText('.sceneRule'),/2 个对象后，出口解锁/)
+ await p.click(submit)
+ const [edited]=await p.evaluate(()=>applied)
+ assert.deepEqual(edited,{...original,rules:original.rules.map(r=>r.event==='count'?{...r,value:2}:r)})
+})
+
 test('editing is isolated until apply, preserves references and never changes the finish role',async t=>{
  const p=await editor(t)
  assert.ok(await p.isDisabled(submit))
  await p.click('[data-select="key_2"]')
  await p.selectOption(field('kind'),'beacon')
+ await p.click('[data-asset-confirm]')
  await p.selectOption(field('action'),'light')
  await p.fill(field('x'),'533')
  await p.fill(field('y'),'138')
@@ -78,6 +100,7 @@ test('editing is isolated until apply, preserves references and never changes th
  assert.ok(await p.isHidden(field('action')))
  assert.ok(await p.isDisabled(cmd('remove')))
  await p.selectOption(field('kind'),'boat')
+ await p.click('[data-asset-confirm]')
  await p.selectOption(field('visibility'),'hidden')
  assert.ok(await p.isVisible('.sceneHidden[data-entity=door]'))
  await p.fill(field('time'),'60')
@@ -94,6 +117,46 @@ test('editing is isolated until apply, preserves references and never changes th
  expected.rules[2].value=1
  assert.deepEqual(saved,expected)
  assert.deepEqual(await p.evaluate(()=>original),scene)
+})
+
+test('selection, issue links and asset confirmation refer to the same object',async t=>{
+ const p=await editor(t,true)
+ await p.setViewportSize({width:320,height:690})
+ assert.deepEqual(await p.locator('.propertyGroup legend').allTextContents(),['外观','位置','目标'])
+ await p.tap(cmd('asset'))
+ await p.tap('[data-entity="key_2"]')
+ assert.match(await p.innerText('#sceneAssetInfo'),/key_2/)
+ assert.ok(await p.isVisible('#sceneAssetInfo svg'))
+ await p.selectOption(field('kind'),'gem')
+ assert.match(await p.innerText('.assetConfirm'),/key_2.*钥匙.*宝石/s)
+ await p.tap('[data-asset-cancel]')
+ assert.equal(await p.inputValue(field('kind')),'key')
+ assert.ok(await p.isDisabled(cmd('undo')))
+ assert.ok(await p.isDisabled(submit))
+ await p.selectOption(field('kind'),'gem')
+ await p.tap('[data-asset-confirm]')
+ assert.match(await p.innerText('#sceneAssetInfo'),/宝石/)
+ await p.tap(cmd('undo'))
+ assert.match(await p.innerText('#sceneAssetInfo'),/钥匙/)
+ await p.tap(cmd('redo'))
+ await p.fill(field('x'),'160')
+ await p.fill(field('y'),'180')
+ await p.tap('[data-select="door"]')
+ assert.ok(await p.locator('#dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1))
+ assert.equal(await p.getAttribute(field('x'),'aria-invalid'),null)
+ await p.tap('#sceneIssues [data-issue-field=x]')
+ assert.equal(await p.getAttribute('[data-select="key_2"]','aria-pressed'),'true')
+ assert.equal(await p.evaluate(()=>document.activeElement.name),'x')
+ await p.fill(field('x'),'490')
+ await p.fill(field('time'),'121')
+ await p.tap('#sceneIssues [data-issue-field=time]')
+ assert.equal(await p.getAttribute('[data-entity="key_2"]','aria-pressed'),'true')
+ await p.fill(field('time'),'30')
+ await p.tap(submit)
+ const [saved]=await p.evaluate(()=>applied)
+ assert.equal(saved.entities[0].kind,'key')
+ assert.equal(saved.entities[2].kind,'gem')
+ assert.deepEqual(saved.rules,scene.rules)
 })
 
 test('pointer drag is a single undo step, keyboard movement clamps to logical bounds',async t=>{

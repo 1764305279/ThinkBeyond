@@ -1,7 +1,7 @@
+use crate::assistant::{Assistant, Context, Draft};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
 use weft_engine::badminton::{Badminton, Input as BadmintonInput};
 use weft_engine::bubble::Input as BubbleInput;
 use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
@@ -11,25 +11,32 @@ use weft_engine::heist::{Command, Heist};
 use weft_engine::hotpot::Kitchen;
 use weft_engine::model::{self, Model};
 use weft_engine::render::Frame;
+use weft_engine::run::{Project, Run, World};
 use weft_engine::sausage::{Defense, Order};
-use weft_engine::scene::{self, SceneGame};
+use weft_engine::scene;
 use weft_engine::snack::{Defense as SnackDefense, Input as SnackInput};
-use weft_engine::spatial::{self, Intent, SpatialGame};
+use weft_engine::spatial::{self, Intent};
 use weft_engine::starfall::{Keys, Starfall};
 use weft_engine::turtle::{Action as TurtleAction, Race};
 use weft_engine::village::{Action, Save, Village};
 use weft_engine::water::WaterGame;
+use weft_engine::{Feedback, Game, PadInput, Preview, Snapshot};
 use weft_engine::{
     capy::{Capy, aim},
     chick::{Chick, Pilot},
     cloudstride::Cloudstride,
     flight::{Control, Flight},
-    legday::{Buttons, Run},
+    legday::{Buttons, Run as LegRun},
     overtime::{Input, Overtime},
 };
+use weft_rules::{FieldSource, FieldSources};
 use weft_spec::Scene3dSpec;
+use weft_spec::effects::{Effects, Event};
+use weft_spec::input::TimedInput;
 use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Mode, SceneSpec, WaterSpec};
 use weft_spec::{ModelRef, ModelView};
+
+mod playtest;
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -44,9 +51,36 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    PreviewEdit {
+        context: Box<Context>,
+        candidate: Option<Box<Draft>>,
+        text: Option<String>,
+    },
+    ApplyEdit {
+        id: u32,
+        context: Box<Context>,
+    },
+    CancelEdit {
+        id: u32,
+    },
+    Playtest {
+        start: serde_json::Value,
+    },
+    Seal {
+        id: u32,
+    },
+    Replay {
+        id: u32,
+    },
+    ReplayStep {
+        id: u32,
+    },
     Decode3d {
         text: String,
         old: Option<Scene3dSpec>,
+    },
+    Upgrade3d {
+        cfg: Scene3dSpec,
     },
     Validate3d {
         cfg: Scene3dSpec,
@@ -76,6 +110,15 @@ enum Request {
         yaw: f32,
     },
     Defaults,
+    AnalyzeCreation {
+        text: String,
+        selected: Option<Mode>,
+    },
+    AnalyzeEdit {
+        text: String,
+        old: GameSpec,
+        forced: Option<Mode>,
+    },
     Validate {
         cfg: GameSpec,
     },
@@ -138,14 +181,43 @@ enum Request {
         axes: [i32; 2],
         jumps: [bool; 2],
     },
+    Classify {
+        text: String,
+        kind: weft_rules::usage::Task,
+        old: Option<GameSpec>,
+        forced: Option<Mode>,
+    },
     Decode {
         text: String,
         old: GameSpec,
         forced: Option<Mode>,
     },
+    NormalizeEffects {
+        effects: Effects,
+        resolve: bool,
+    },
+    PreviewEffects {
+        effects: Effects,
+        event: Event,
+        #[serde(rename = "reducedMotion")]
+        reduced_motion: bool,
+    },
+    PreviewFrame {
+        id: u32,
+        dt: f64,
+    },
     NewGame {
         cfg: GameSpec,
         seed: u32,
+        #[serde(default)]
+        portrait: bool,
+        effects: Option<Effects>,
+        #[serde(default, rename = "reducedMotion")]
+        reduced_motion: bool,
+    },
+    Settle {
+        id: u32,
+        dt: f64,
     },
     NewStarfall {
         level: u8,
@@ -324,6 +396,26 @@ enum Request {
     FlightSnapshot {
         id: u32,
     },
+    Input {
+        id: u32,
+        event: TimedInput,
+    },
+    Frame {
+        id: u32,
+        ms: f64,
+    },
+    Pause {
+        id: u32,
+    },
+    Resume {
+        id: u32,
+    },
+    TimedReplay {
+        id: u32,
+    },
+    VerifyReplay {
+        id: u32,
+    },
     Snapshot {
         id: u32,
     },
@@ -333,6 +425,8 @@ enum Request {
         dx: i32,
         dy: i32,
         touch: Option<Point>,
+        #[serde(default)]
+        pad: PadInput,
     },
     BubbleStep {
         id: u32,
@@ -361,17 +455,18 @@ enum Request {
     NextLevel {
         id: u32,
     },
+    Cast {
+        id: u32,
+    },
     Free {
         id: u32,
     },
 }
 
 enum Session {
-    Spatial(Box<SpatialGame>),
+    Play(Box<Run>),
     View(ModelView, Option<Model>),
     Turtle(Box<Race>),
-    Classic(Box<Game>),
-    Scene(SceneGame),
     Duel(Duel),
     Badminton(Badminton),
     Water(Box<WaterGame>),
@@ -379,13 +474,18 @@ enum Session {
 }
 
 impl Session {
+    fn play(&mut self) -> Result<&mut Run, String> {
+        match self {
+            Self::Play(run) => Ok(run),
+            Self::View(..) => Err("模型预览不支持游戏操作。".into()),
+            _ => Err(INVALID_INPUT.into()),
+        }
+    }
     fn snapshot(&self) -> Reply {
         match self {
-            Self::Spatial(game) => encode(game.snapshot()),
+            Self::Play(run) => world_frame(run.world()),
             Self::View(..) => Err("模型预览不支持游戏操作。".into()),
             Self::Turtle(game) => encode(game.snapshot()),
-            Self::Classic(game) => encode(game.snapshot()),
-            Self::Scene(game) => encode(game.snapshot()),
             Self::Duel(game) => encode(game.snapshot()),
             Self::Badminton(game) => encode(game.snapshot()),
             Self::Water(game) => encode(game.snapshot()),
@@ -396,9 +496,12 @@ impl Session {
 
 #[derive(Default)]
 pub struct Bridge {
+    assistant: Assistant,
+    playtests: playtest::Playtests,
     binary: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
+    previews: BTreeMap<u32, Preview>,
     starfall: BTreeMap<u32, Starfall>,
     defenses: BTreeMap<u32, Defense>,
     snack_defenses: BTreeMap<u32, SnackDefense>,
@@ -406,7 +509,7 @@ pub struct Bridge {
     villages: BTreeMap<u32, Village>,
     kitchens: BTreeMap<u32, Kitchen>,
     dives: BTreeMap<u32, Dive>,
-    runs: BTreeMap<u32, Run>,
+    runs: BTreeMap<u32, LegRun>,
     chicks: BTreeMap<u32, Chick>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
@@ -417,8 +520,82 @@ pub struct Bridge {
 
 type Reply = Result<String, String>;
 
+#[derive(Serialize)]
+struct EffectFrame<'a> {
+    #[serde(flatten)]
+    game: Snapshot<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    feedback: Option<&'a Feedback>,
+}
+
+fn feedback(game: &Game) -> Option<&Feedback> {
+    game.feedback().active().then(|| game.feedback())
+}
+
+fn world_frame(world: &World) -> Reply {
+    let World::Classic(game) = world else {
+        return encode(world.snapshot());
+    };
+
+    encode(EffectFrame {
+        game: game.snapshot(),
+        feedback: feedback(game),
+    })
+}
+
 fn encode(value: impl Serialize) -> Reply {
     serde_json::to_string(&value).map_err(|_| "游戏状态暂时无法读取。".into())
+}
+
+fn source_name(source: FieldSource) -> &'static str {
+    match source {
+        FieldSource::Explicit => "explicit",
+        FieldSource::Recommended => "recommended",
+    }
+}
+
+fn encode_sources(sources: FieldSources) -> serde_json::Value {
+    json!({
+        "theme": source_name(sources.theme),
+        "mode": source_name(sources.mode),
+        "time": source_name(sources.time),
+        "target": source_name(sources.target),
+        "lives": source_name(sources.lives),
+        "speed": source_name(sources.speed),
+        "item": source_name(sources.item),
+    })
+}
+
+fn creation_options(mode: Mode) -> serde_json::Value {
+    let fields: &[&str] = match mode {
+        Mode::Avoid => &["theme", "time", "lives", "speed"],
+        Mode::Collect | Mode::Tap => &["theme", "time", "target", "lives", "speed", "item"],
+        _ => &[],
+    };
+    json!({
+        "modes": ["collect", "tap", "avoid"],
+        "fields": fields,
+    })
+}
+
+fn analyze(text: &str, old: Option<&GameSpec>, selected: Option<Mode>) -> Reply {
+    let (result, report) = weft_rules::analyze_intent(text, old, selected);
+    let coverage = json!({
+        "covered": report.covered,
+        "ignored": report.ignored,
+        "unsupported": report.unsupported,
+    });
+    match result {
+        Ok(a) => encode(json!({
+            "cfg": a.candidate, "coverage": coverage,
+            "sources": encode_sources(a.sources),
+            "options": creation_options(a.candidate.mode),
+            "validation": { "error": "" }, "error": "",
+        })),
+        Err(error) => {
+            encode(json!({"error":error,"coverage":coverage,"validation":{"error":error}}))
+        }
+    }
 }
 
 impl Bridge {
@@ -442,7 +619,7 @@ impl Bridge {
         } else {
             serde_json::from_slice(bytes)
                 .map_err(|_| INVALID_INPUT.to_owned())
-                .and_then(|req| self.handle(req))
+                .and_then(|req| self.dispatch_input(req, bytes))
         };
         result.unwrap_or_else(|error| json!({ "error": error }).to_string())
     }
@@ -465,29 +642,52 @@ impl Bridge {
         encode(json!({ "id": self.serial }))
     }
 
+    fn start(&mut self, project: Project, seed: u32) -> Reply {
+        self.insert(Session::Play(Box::new(Run::new(project, seed)?)))
+    }
+
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::PreviewEdit {
+                context,
+                candidate,
+                text,
+            } => encode(
+                self.assistant
+                    .preview(*context, candidate.map(|c| *c), text)?,
+            ),
+            Request::ApplyEdit { id, context } => {
+                let cfg = self.assistant.apply(id, *context)?;
+                encode(json!({"cfg":cfg, "error":""}))
+            }
+            Request::CancelEdit { id } => {
+                self.assistant.cancel(id);
+                encode(json!({"error":""}))
+            }
+            Request::Playtest { start } => self.start_playtest(start),
+            Request::Seal { id } => self.seal(id),
+            Request::Replay { id } => self.replay(id),
+            Request::ReplayStep { id } => self.replay_step(id),
             Request::Decode3d { text, old } => {
                 let cfg = weft_rules::spatial::decode(&text, old.as_ref())?;
                 spatial::validate(&cfg)?;
                 encode(json!({"cfg":cfg,"error":""}))
             }
+            Request::Upgrade3d { cfg } => encode(spatial::upgrade(&cfg)?),
             Request::Validate3d { cfg } => {
                 spatial::validate(&cfg)?;
                 encode(json!({"error":""}))
             }
-            Request::New3d { cfg } => {
-                self.insert(Session::Spatial(Box::new(SpatialGame::new(cfg)?)))
-            }
+            Request::New3d { cfg } => self.start(Project::Spatial(cfg), 0),
             Request::Advance3d { id, dt, input } => {
-                let Session::Spatial(game) = self.game(id)? else {
+                let World::Spatial(game) = self.game(id)?.play()?.legacy()? else {
                     return Err(INVALID_INPUT.into());
                 };
                 game.advance(dt, input)?;
                 encode(game.snapshot())
             }
             Request::Pause3d { id } => {
-                let Session::Spatial(game) = self.game(id)? else {
+                let World::Spatial(game) = self.game(id)?.play()?.legacy()? else {
                     return Err(INVALID_INPUT.into());
                 };
                 game.pause();
@@ -501,7 +701,7 @@ impl Bridge {
                 let bytes = std::mem::take(&mut self.binary);
                 let asset = Model::load(&key, &bytes)?;
                 match self.game(id)? {
-                    Session::Spatial(game) => game.install(&key, asset)?,
+                    Session::Play(run) => run.spatial()?.install(&key, asset)?,
                     Session::View(cfg, slot) if cfg.model == key => *slot = Some(asset),
                     _ => return Err(format!("资源 {} 与此场景不匹配。", key.id)),
                 }
@@ -517,7 +717,10 @@ impl Bridge {
                     return Err("视角无效。".into());
                 }
                 match self.games.get(&id).ok_or(GAME_MISSING)? {
-                    Session::Spatial(game) => {
+                    Session::Play(run) => {
+                        let World::Spatial(game) = run.world() else {
+                            return Err(INVALID_INPUT.into());
+                        };
                         self.frame.begin(width, height)?;
                         game.draw(&mut self.frame)?;
                     }
@@ -528,11 +731,13 @@ impl Bridge {
                     Session::View(cfg, None) => {
                         return Err(format!("资源 {} 尚未加载。", cfg.model.id));
                     }
-                    _ => return Err("此场景不支持三维绘制。".into()),
+                    _ => return Err(INVALID_INPUT.into()),
                 }
                 encode(())
             }
             Request::Defaults => encode(GameSpec::default()),
+            Request::AnalyzeCreation { text, selected } => analyze(&text, None, selected),
+            Request::AnalyzeEdit { text, old, forced } => analyze(&text, Some(&old), forced),
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))
@@ -541,7 +746,7 @@ impl Bridge {
                 scene::validate(&cfg)?;
                 encode(json!({ "error": "" }))
             }
-            Request::NewScene { cfg } => self.insert(Session::Scene(SceneGame::new(cfg)?)),
+            Request::NewScene { cfg } => self.start(Project::Scene(cfg), 0),
             Request::ValidateDuel { cfg } => {
                 weft_rules::validate_duel(&cfg)?;
                 encode(json!({ "error": "" }))
@@ -607,13 +812,70 @@ impl Bridge {
                 game.step(dt, axes, jumps);
                 encode(game.snapshot())
             }
+            Request::Classify {
+                text,
+                kind,
+                old,
+                forced,
+            } => encode(weft_rules::usage::classify(&text, kind, old, forced)),
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
-            Request::NewGame { cfg, seed } => {
+            Request::NormalizeEffects { effects, resolve } => {
+                if resolve {
+                    encode(effects.resolved()?)
+                } else {
+                    effects.validate()?;
+                    encode(effects)
+                }
+            }
+            Request::PreviewEffects {
+                effects,
+                event,
+                reduced_motion,
+            } => {
+                let preview = Preview::new(effects, event, reduced_motion)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.previews.insert(self.serial, preview);
+                encode(json!({"id":self.serial}))
+            }
+            Request::PreviewFrame { id, dt } => {
+                let feedback = self.previews.get_mut(&id).ok_or(GAME_MISSING)?.advance(dt);
+                encode(feedback.active().then_some(feedback))
+            }
+            Request::NewGame {
+                portrait,
+                cfg,
+                seed,
+                effects,
+                reduced_motion,
+            } => {
                 weft_rules::validate(&cfg)?;
-                self.insert(Session::Classic(Box::new(Game::new(cfg, seed))))
+                let run = Run::with_effects(
+                    if portrait {
+                        if !matches!(
+                            cfg.mode,
+                            weft_spec::Mode::Collect
+                                | weft_spec::Mode::Avoid
+                                | weft_spec::Mode::Tap
+                        ) {
+                            return Err(INVALID_INPUT.into());
+                        }
+                        Project::Portrait { portrait: cfg }
+                    } else {
+                        Project::Classic(cfg)
+                    },
+                    seed,
+                    effects.unwrap_or_default(),
+                    reduced_motion,
+                )?;
+                self.insert(Session::Play(Box::new(run)))
+            }
+            Request::Settle { id, dt } => encode(self.game(id)?.play()?.settle(dt)?),
+            Request::Input { id, event } => {
+                self.game(id)?.play()?.input(event)?;
+                encode(())
             }
             Request::NewCapy { level } => {
                 let game = Capy::new(level).ok_or(INVALID_INPUT)?;
@@ -812,7 +1074,7 @@ impl Bridge {
                 encode(game.snapshot())
             }
             Request::NewRun { bird, seed } => {
-                let game = Run::new(bird, seed).ok_or(INVALID_INPUT)?;
+                let game = LegRun::new(bird, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
                 self.runs.insert(self.serial, game);
                 encode(json!({"id":self.serial}))
@@ -857,21 +1119,39 @@ impl Bridge {
             }
             Request::FlightSnapshot { id } => encode(self.flights.get(&id).ok_or(GAME_MISSING)?),
             Request::Snapshot { id } => self.game(id)?.snapshot(),
+            Request::Frame { id, ms } => encode(self.game(id)?.play()?.frame(ms)?),
+            Request::Pause { id } => {
+                self.game(id)?.play()?.pause();
+                encode(())
+            }
+            Request::Resume { id } => {
+                self.game(id)?.play()?.resume();
+                encode(())
+            }
+            Request::TimedReplay { id } => encode(self.game(id)?.play()?.replay()?),
+            Request::VerifyReplay { id } => encode(self.game(id)?.play()?.verify()?),
             Request::Step {
                 id,
                 dt,
                 dx,
                 dy,
                 touch,
+                pad,
             } => {
-                let game = self.game(id)?;
+                let session = self.game(id)?;
+                if let Session::Water(g) = session {
+                    g.step(dt);
+                    return encode(g.snapshot());
+                }
+                let game = session.play()?.legacy()?;
                 match game {
-                    Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
-                    Session::Scene(g) => g.step(dt),
-                    Session::Water(g) => g.step(dt),
+                    World::Classic(g) => {
+                        g.step_with_pad(dt, dx, dy, touch.map(|p| (p.x, p.y)), pad)
+                    }
+                    World::Scene(g) => g.step(dt),
                     _ => return Err(INVALID_INPUT.into()),
                 }
-                game.snapshot()
+                world_frame(game)
             }
             Request::BubbleStep {
                 id,
@@ -879,7 +1159,7 @@ impl Bridge {
                 first,
                 second,
             } => {
-                let Session::Classic(game) = self.game(id)? else {
+                let World::Classic(game) = self.game(id)?.play()?.legacy()? else {
                     return Err(INVALID_INPUT.into());
                 };
                 if game.snapshot().arena.is_none()
@@ -899,7 +1179,7 @@ impl Bridge {
                 dx2,
                 jump2,
             } => {
-                let Session::Classic(game) = self.game(id)? else {
+                let World::Classic(game) = self.game(id)?.play()?.legacy()? else {
                     return Err(INVALID_INPUT.into());
                 };
                 if game.snapshot().stage.is_none() {
@@ -908,15 +1188,33 @@ impl Bridge {
                 game.step_platform(dt, dx, jump, dx2, jump2);
                 encode(game.snapshot())
             }
+            Request::Cast { id } => {
+                let World::Classic(game) = self.game(id)?.play()?.legacy()? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                if !matches!(
+                    game.snapshot().arcade,
+                    Some(weft_engine::Arcade::Salvage(_))
+                ) {
+                    return Err(INVALID_INPUT.into());
+                }
+                // A cast uses the current sweep angle, independent of pointer position.
+                game.tap(0., 0.);
+                encode(game.snapshot())
+            }
             Request::Tap { id, x, y } => {
-                let game = self.game(id)?;
+                let session = self.game(id)?;
+                if let Session::Water(g) = session {
+                    g.dig(x, y, x, y);
+                    return encode(g.snapshot());
+                }
+                let game = session.play()?.legacy()?;
                 match game {
-                    Session::Classic(g) => g.tap(x, y),
-                    Session::Scene(g) => g.tap(x, y),
-                    Session::Water(g) => g.dig(x, y, x, y),
+                    World::Classic(g) => g.tap(x, y),
+                    World::Scene(g) => g.tap(x, y),
                     _ => return Err(INVALID_INPUT.into()),
                 }
-                game.snapshot()
+                world_frame(game)
             }
             Request::Dig { id, from, to } => {
                 let Session::Water(game) = self.game(id)? else {
@@ -933,7 +1231,9 @@ impl Bridge {
                 encode(game.snapshot())
             }
             Request::Free { id } => {
+                self.playtests.free(id);
                 self.games.remove(&id);
+                self.previews.remove(&id);
                 self.dives.remove(&id);
                 self.kitchens.remove(&id);
                 self.villages.remove(&id);
@@ -1138,7 +1438,69 @@ mod tests {
         for op in ["validateDuo", "newDuo"] {
             assert!(run(b, json!({"op":op,"cfg":cfg}))["error"].is_string());
         }
+    }
+
+    #[test]
+    fn mode_specific_state_and_inputs_stay_isolated() {
+        let b = &mut Bridge::default();
+        for (mode, expected) in [
+            ("collect", None),
+            ("avoid", None),
+            ("tap", None),
+            ("jump", Some("stage")),
+            ("traps", Some("stage")),
+            ("duo", Some("stage")),
+            ("snake", Some("arcade")),
+            ("bricks", Some("arcade")),
+            ("memory", Some("arcade")),
+            ("mole", Some("arcade")),
+            ("chop", Some("fish")),
+            ("bubble", Some("arena")),
+        ] {
+            let mut cfg = json!(GameSpec::default());
+            cfg["mode"] = json!(mode);
+            cfg["target"] = json!(2);
+            let session = run(b, json!({"op":"newGame","cfg":cfg,"seed":17}));
+            let id = session["id"].as_u64().expect(mode);
+            let snapshot = json!({"op":"snapshot","id":id});
+            let initial = run(b, snapshot.clone());
+            for key in ["stage", "arcade", "fish", "arena"] {
+                assert_eq!(initial.get(key).is_some(), expected == Some(key), "{mode}");
+            }
+            if expected != Some("stage") {
+                let request = json!({"op":"platformStep","id":id,"dt":0.04,
+                    "dx":1,"jump":true,"dx2":-1,"jump2":true});
+                assert_eq!(run(b, request)["error"], INVALID_INPUT, "{mode}");
+            }
+            if expected != Some("arena") {
+                let request = json!({"op":"bubbleStep","id":id,"dt":0.04,
+                    "first":{"dir":1,"drop":true},"second":{"dir":3,"drop":true}});
+                assert_eq!(run(b, request)["error"], INVALID_INPUT, "{mode}");
+            }
+            assert_eq!(run(b, snapshot), initial, "{mode}");
+            assert!(run(b, json!({"op":"free","id":id})).is_null());
+        }
         assert!(b.games.is_empty());
+    }
+
+    #[test]
+    fn cast_only_controls_the_live_harbour() {
+        let b = &mut Bridge::default();
+        let mut cfg = GameSpec::default();
+        let other = run(b, json!({"op":"newGame","cfg":cfg,"seed":0}));
+        assert_eq!(
+            run(b, json!({"op":"cast","id":other["id"]}))["error"],
+            INVALID_INPUT
+        );
+        cfg.mode = Mode::Salvage;
+        let id = run(b, json!({"op":"newGame","cfg":cfg,"seed":0}))["id"].clone();
+        let cast = json!({"op":"cast","id":id});
+        let frame = run(b, cast.clone());
+        assert_eq!(frame["arcade"]["phase"], "extend");
+        assert_eq!(frame["arcade"]["cast"]["id"], 1);
+        assert_eq!(frame, run(b, cast.clone()));
+        run(b, json!({"op":"free","id":id}));
+        assert_eq!(run(b, cast)["error"], GAME_MISSING);
     }
 
     #[test]
@@ -1163,5 +1525,64 @@ mod tests {
         assert!(b.call(b"{").contains(INVALID_INPUT));
         assert!(b.call(&vec![0; MAX_INPUT + 1]).contains("过长"));
         assert!(b.games.is_empty());
+    }
+
+    #[test]
+    fn analyzes_guided_creation_with_sources_options_and_validation() {
+        let b = &mut Bridge::default();
+        let result = run(
+            b,
+            json!({"op":"analyzeCreation","text":"森林，限时 30 秒，点击 12 只萤火虫"}),
+        );
+        assert_eq!(result["error"], "");
+        assert_eq!(result["cfg"]["mode"], "tap");
+        assert_eq!(result["cfg"]["target"], 12);
+        assert_eq!(result["sources"]["theme"], "explicit");
+        assert_eq!(result["sources"]["mode"], "explicit");
+        assert_eq!(result["sources"]["target"], "explicit");
+        assert_eq!(result["validation"]["error"], "");
+        assert_eq!(result["options"]["modes"].as_array().unwrap().len(), 3);
+        assert!(
+            result["options"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field == "target")
+        );
+
+        let avoid = run(b, json!({"op":"analyzeCreation","text":"森林，坚持 30 秒"}));
+        assert_eq!(avoid["cfg"]["mode"], "avoid");
+        assert!(
+            !avoid["options"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field == "target")
+        );
+    }
+
+    #[test]
+    fn analyzes_creation_rejects_invalid_input_and_keeps_decode_legacy() {
+        let b = &mut Bridge::default();
+        for request in [
+            json!({"op":"analyzeCreation","text":"森林，10 秒，点击 12 只萤火虫"}),
+            json!({"op":"analyzeCreation","text":"森林，联网点击萤火虫"}),
+            json!({"op":"analyzeCreation","text":"森林，目标 12","selected":"avoid"}),
+        ] {
+            assert!(!run(b, request)["error"].as_str().unwrap().is_empty());
+        }
+        let old = run(b, json!({"op":"defaults"}));
+        let decoded = run(
+            b,
+            json!({
+                "op":"decode",
+                "text":"森林里点击 8 只萤火虫，限时 30 秒",
+                "old":old,
+                "forced":null
+            }),
+        );
+        assert_eq!(decoded["error"], "");
+        assert_eq!(decoded["cfg"]["mode"], "tap");
+        assert_eq!(decoded["cfg"]["target"], 8);
     }
 }

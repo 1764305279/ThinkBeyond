@@ -2,7 +2,9 @@
 
 const {Problem, check, integer, string} = require('./common.cjs')
 const {digest, requestId, today} = require('./store.cjs')
-const {currentPrice, estimate} = require('./pricing.cjs')
+const {currentPrice} = require('./pricing.cjs')
+const {reserveBudget,settle} = require('./budget.cjs')
+const risk = require('./risk.cjs')
 
 const cloudModes = ['collect','avoid','tap']
 const changed = (cfg, base) => Object.keys(base).some(key =>
@@ -10,9 +12,47 @@ const changed = (cfg, base) => Object.keys(base).some(key =>
 function validate(engine, cfg) {
   // Rust tolerates an unused target in survival mode. Require a sane value
   // here as well, since the rule can be restored in a later edit.
-  return cfg && cloudModes.includes(cfg.mode) &&
+  return cfg && cloudModes.includes(cfg.mode) && Object.keys(cfg).length === ruleKeys.length && ruleKeys.every(key=>Object.hasOwn(cfg,key)) &&
     Number.isInteger(cfg.target) && cfg.target >= 1 && cfg.target <= 50 &&
     !engine.validate(cfg)
+}
+
+const kinds = ['create','edit','remix']
+const requestKeys = ['kind','prompt','base','forced','owner','model','revision','request','guided']
+const ruleKeys = ['theme','mode','time','target','lives','speed','item']
+
+function classify(engine, input) {
+  const {kind,prompt,base,forced} = input
+  const fallback = {kind,status:'clarify',reason:'classification_unavailable',fields:[],cfg:null,
+    message:'暂时无法判断用途，请重新描述游戏规则或切换到本地规则。'}
+  let decision
+  // Classify a guided supplement relative to the selected preset. The task
+  // remains a creation for pricing, permissions, quotas and replay.
+  const scope = input.guided ? 'edit' : kind
+  try { decision = engine.classify(prompt,scope,base,input.guided?'':forced) }
+  catch { return fallback }
+  if (decision?.kind !== scope || !Array.isArray(decision.fields) ||
+      !decision.fields.every(key => ruleKeys.includes(key))) return fallback
+  if (input.guided) {
+    if (decision.fields.some(key=>['mode','theme','item'].includes(key)))
+      return {...fallback,reason:'preset_conflict',message:'补充想法与所选分类或风格冲突，请调整选项。'}
+    decision = {...decision,kind}
+  }
+  switch (decision.status) {
+    case 'cloud':
+      return decision.reason === 'balance' && decision.fields.length && decision.cfg === null &&
+        (!decision.fields.includes('mode') || ['tap','collect','avoid'].includes(decision.required_mode)) &&
+        (kind === 'create' || base) ? decision : fallback
+    case 'local':
+    case 'confirm':
+      return validate(engine, decision.cfg) ? decision : fallback
+    case 'reject':
+    case 'clarify':
+    case 'unsupported':
+      return decision.cfg === null ? decision : fallback
+    default:
+      return fallback
+  }
 }
 
 function jobService(store, channels, engine, generate) {
@@ -27,65 +67,102 @@ function jobService(store, channels, engine, generate) {
 
   function reserve(owner, body, probe, input) {
     const request = requestId(body.request)
-    const fingerprint = digest(JSON.stringify([body.model, body.revision, input]))
+    // Key order is not part of a GameSpec. Older receipts used the submitted order.
+    const hash = data => digest(JSON.stringify([body.model, body.revision, data]))
+    const canonical = input.base ? {...input,base:Object.fromEntries(ruleKeys.map(k=>[k,input.base[k]]))} : input
+    const fingerprint = hash(canonical)
     const prior = one('SELECT id,fingerprint FROM jobs WHERE owner=? AND request=?', owner, request)
     if (prior) {
-      check(prior.fingerprint === fingerprint, '同一编号的提交内容不一致。', 409)
+      check(prior.fingerprint === fingerprint || prior.fingerprint === hash(input), '同一编号的提交内容不一致。', 409)
       return {id: prior.id, replay: true}
     }
-    check(!engine.decodeWater(input.prompt), '挖土引水请使用本地规则。')
-    const row = model(integer(body.model, 1))
-    const settings = config()
+    // Resolve old request IDs first, including pre-policy paid jobs. Free
+    // decisions end here, before quotas, price lookup, holds or call records.
+    check(!engine.decodeWater?.(input.prompt), '挖土引水请使用本地规则。')
     const user = account(owner)
     check(user?.enabled, '账号已停用。', 403)
     check(!probe || user.role === 'admin', '无管理权限。', 403)
+    const now = Date.now()
+    const policy = risk.current(store)
+    const member = risk.member(store,owner)
+    const rule = policy.groups[member.risk_group]
+    const decision = probe ? null : classify(engine, input)
+    if (decision && decision.status !== 'cloud') {
+      return {decision:risk.observe(store,owner,request,decision,policy,member,now)}
+    }
+    const row = model(integer(body.model, 1))
+    const settings = config()
     check(probe || settings.online, '云端生成已暂停，可切换本地规则。', 503, 'paused')
-    check(row && (row.enabled || probe) && channels[row.channel]?.ready && (probe || store.channelState(row.channel).ready), '此模型暂不可用，请重新选择。', 409, 'unavailable')
+    check(row && (row.enabled || probe) && channels[row.channel]?.ready && store.channelState(row.channel).ready, '此模型暂不可用，请重新选择。', 409, 'unavailable')
     check(row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
+    if (!probe) risk.authorize(member,rule,input,row,now)
     const price = probe ? 0 : row.price
     check(user.balance - user.held >= price, '可用积分不足，请联系管理员或切换本地规则。', 409, 'balance')
-    const now = Date.now()
     const count = (where, ...args) => one('SELECT count(*) n FROM jobs WHERE ' + where, ...args).n
     check(!count("owner=? AND status='pending'", owner), '上一次生成尚未完成。', 409, 'busy')
     check(count("status='pending'") < 12, '生成任务繁忙，请稍后重试。', 429, 'busy')
-    check(count('owner=? AND created>=?', owner, now - 60000) < 10, '请求频繁，请稍候再试。', 429, 'limited')
-    check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today()) < settings.daily,
+    check(count('owner=? AND created>?', owner, now - 60000) < 10, '请求频繁，请稍候再试。', 429, 'limited')
+    check(probe || count("owner=? AND kind<>'probe' AND created>?", owner, now-60000) < rule.minute,
+      '已达账号每分钟生成上限，请稍后再试。', 429, 'limited')
+    check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today(now)) < Math.min(settings.daily,rule.daily),
       '已达今日调用上限，明天可继续使用。', 429, 'daily')
-    const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision)
-      VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)`, owner, request, fingerprint, input.kind, row.id, row.name,
-      row.channel, row.upstream, price, now, row.revision).lastInsertRowid
+    if (input.kind === 'create' && !input.guided) input.base = engine.defaults()
     const purchase = currentPrice(store,row)
-    run("INSERT INTO calls(job,attempt,started,status,purchase,currency) VALUES(?,1,?,'pending',?,?)",
-      id,now,purchase?.id ?? null,purchase?.terms.currency ?? null)
+    const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,now)
+    const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,
+      quote_revision,policy_revision,policy_group) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)`,
+      owner, request, fingerprint, input.kind, row.id, row.name,row.channel,row.upstream,price,now,row.revision,
+      probe?null:policy.revision,probe?null:member.risk_group).lastInsertRowid
+    run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision)
+      VALUES(?,1,?,'pending',?,?,?,?)`,id,now,purchase?.id ?? null,purchase?.terms.currency ?? null,cap,revision)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
-    return {id, row, price, now, purchase}
+    return {id, row, price, now, purchase, cap, fields:decision?.fields, requiredMode:decision?.required_mode}
   }
 
   async function execute(owner, body, probe = false) {
     const input = probe ? {kind: 'probe', prompt: '森林中点击 8 只萤火虫', base: engine.defaults(), forced: ''} :
-      {kind: body.kind, prompt: string(body.prompt, 240), base: body.base, forced: body.forced || ''}
-    check(probe || ['create','edit','remix'].includes(input.kind), '生成类型有误。')
-    check(!input.forced || cloudModes.includes(input.forced), '玩法有误。')
-    check(validate(engine, input.base), '请先修正当前草稿。')
-    const {id, replay, row, price, now, purchase} = transaction(() => reserve(owner, body, probe, input))
+      {kind: body.kind, prompt: string(body.prompt, 240), base: body.base, forced: body.forced ?? ''}
+    check(probe || kinds.includes(input.kind), '生成类型有误。')
+    check(probe || Object.keys(body).every(key=>requestKeys.includes(key)), '含有未开放的请求参数。')
+    check(input.forced === '' || cloudModes.includes(input.forced), '玩法有误。')
+    check(input.base == null || validate(engine, input.base),
+      '请先修正当前草稿。')
+    // Keep the original fingerprint for requests made before guided creation.
+    if (body.guided !== undefined) {
+      check(body.guided === true && input.kind === 'create' && input.forced === input.base?.mode,
+        '请在 AI 创作中选择与模板一致的玩法。')
+      input.guided = true
+    }
+    const {id, replay, row, price, now, purchase, cap, decision, fields, requiredMode} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
+    if (decision) return decision
     const usage = {input: null, output: null}
     function finishCall(status, reason = null) {
+      const {cost,posted,anomaly}=settle(purchase?.terms,usage,status,cap)
       run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
-        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?
         WHERE job=? AND attempt=1 AND status='pending'`,
         status, reason, Date.now() - now, usage.input, usage.output,
         usage.connected ?? null, usage.structured ?? null, usage.validated ?? null,
         usage.read ?? null,usage.write ?? null,usage.responseModel ?? null,usage.responseId ?? null,
-        Number(!!usage.invalid),estimate(purchase?.terms,usage,status),id)
+        Number(!!usage.invalid),cost,posted,anomaly,id)
     }
     try {
       const cfg = await generate(row, input, usage)
       usage.validated = 0
       check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
         '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
+      if (input.guided) {
+        check(cfg.theme === input.base.theme && cfg.item === input.base.item,
+          '生成结果与所选风格或目标物不符，请仅补充数值要求。', 422, 'rules')
+        check(cfg.mode !== 'avoid' || cfg.target === input.base.target,
+          '生存玩法没有收集目标，请调整时长、生命数或速度。', 422, 'rules')
+      }
+      check(probe || ruleKeys.every(key=>fields.includes(key) || cfg[key] === input.base[key]),
+        '生成结果包含未要求的改动。', 422, 'rules')
       check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),
         '没有产生有效改动，请换一种描述。', 422, 'unchanged')
+      check(!requiredMode || cfg.mode === requiredMode, '生成结果未保留指定玩法。', 422, 'rules')
       usage.validated = 1
       transaction(() => {
         check(account(owner).enabled, '该账号已停用。', 403, 'disabled')

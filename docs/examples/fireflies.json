@@ -1,0 +1,10 @@
+{
+  "project": "forest-lights",
+  "revision": 1,
+  "engine": "5b1a124",
+  "assets": "wood-v1",
+  "goal": "森林里，30 秒内点击 12 只萤火虫，避开尖刺。",
+  "format": "template",
+  "features": ["touch"],
+  "remix": true
+}

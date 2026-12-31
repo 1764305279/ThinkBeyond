@@ -90,6 +90,44 @@ fn first_maps_support_continuous_movement_and_simultaneous_controls() {
 }
 
 #[test]
+fn cloud_steps_keep_pickups_on_fall_and_require_all_three_before_each_exit() {
+    for speed in 1..=3 {
+        let mut g = game(Mode::Jump, speed, 2);
+        solo(&mut g, &ARCH[..2]);
+        let first = g.snapshot().stage.unwrap();
+        assert!(first.tokens[0].taken);
+        assert!(!first.exit.open);
+        // Walk off the first ledge without jumping to the higher one.
+        for _ in 0..120 {
+            g.step_platform(1. / 60., 1, false, 0, false);
+            if g.snapshot().hp < 3 {
+                break;
+            }
+        }
+        let state = g.snapshot();
+        assert_eq!(state.hp, 2);
+        let stage = state.stage.unwrap();
+        assert_eq!(stage.actors[0].x, 72.);
+        assert!(stage.tokens[0].taken);
+        assert!(!stage.exit.open);
+
+        let mut run = game(Mode::Jump, speed, 2);
+        solo(&mut run, &ARCH[..3]);
+        let stage = run.snapshot().stage.unwrap();
+        assert_eq!(stage.tokens.iter().filter(|t| t.taken).count(), 2);
+        assert!(!stage.exit.open);
+        solo(&mut run, &ARCH[3..4]);
+        assert!(run.snapshot().stage.unwrap().exit.open);
+        solo(&mut run, &ARCH[4..]);
+        let next = run.snapshot().stage.unwrap();
+        assert_eq!(next.number, 2);
+        assert!(!next.exit.open);
+        assert_eq!(next.tokens.len(), 3);
+        assert!(next.tokens.iter().all(|t| !t.taken));
+    }
+}
+
+#[test]
 fn collect_on_all_nine_ledges_and_reach_each_gate() {
     for speed in 1..=3 {
         let mut g = game(Mode::Jump, speed, 3);
@@ -178,6 +216,32 @@ fn meet(game: &mut Game, x: i32) {
 }
 
 #[test]
+fn twin_lights_wait_for_both_players_in_either_order() {
+    for first in 0..2 {
+        let mut g = game(Mode::Duo, 2, 1);
+        let pads = [232, 728];
+        let second = 1 - first;
+        move_to(&mut g, first, pads[first], true);
+        let stage = g.snapshot().stage.unwrap();
+        assert!(stage.pads[first].active);
+        assert!(!stage.pads[second].active);
+        assert!(!stage.exit.open);
+        assert!(!stage.platforms.iter().find(|p| p.bridge).unwrap().active);
+        move_to(&mut g, second, pads[second], true);
+        assert!(g.snapshot().stage.unwrap().exit.open);
+        move_to(&mut g, first, 480, false);
+        move_to(&mut g, first, 480, true);
+        for _ in 0..60 {
+            g.step_platform(1. / 60., 0, false, 0, false);
+        }
+        assert_eq!(g.snapshot().count, 0);
+        move_to(&mut g, second, 480, false);
+        move_to(&mut g, second, 480, true);
+        assert_eq!(g.snapshot().outcome, Outcome::Won);
+    }
+}
+
+#[test]
 fn both_players_must_light_their_own_pads_and_meet() {
     for speed in 1..=3 {
         let mut g = game(Mode::Duo, speed, 3);
@@ -242,6 +306,43 @@ fn per_player_inputs_match_the_legacy_first_controller_and_replay_deterministica
             assert_eq!(a.snapshot(), b.snapshot());
         }
     }
+}
+
+#[test]
+fn neon_tracks_respawn_once_and_keep_the_original_deadline_across_stages() {
+    let mut g = game(Mode::Traps, 2, 2);
+    for _ in 0..100 {
+        g.step_platform(1. / 60., 1, false, 0, false);
+        if g.snapshot().hp < 3 {
+            break;
+        }
+    }
+    let hit = g.snapshot();
+    assert_eq!(hit.hp, 2);
+    assert_eq!(hit.player.x, 72.);
+    assert!(hit.inv > 0.);
+    for _ in 0..12 {
+        g.step_platform(1. / 60., 1, false, 0, false);
+        assert_eq!(g.snapshot().hp, 2);
+        assert!(g.snapshot().events.is_empty());
+    }
+
+    let mut run = game(Mode::Traps, 2, 2);
+    for frame in 0..240 {
+        let before = run.snapshot().time;
+        run.step_platform(1. / 60., 1, matches!(frame, 17 | 72 | 124), 0, false);
+        if run.snapshot().count == 1 {
+            assert!(run.snapshot().time > before);
+            break;
+        }
+    }
+    assert_eq!(run.snapshot().stage.unwrap().number, 2);
+    assert_eq!(run.snapshot().hp, 3);
+    for _ in 0..600 {
+        run.step_platform(0.06, 0, false, 0, false);
+    }
+    let end = run.snapshot();
+    assert_eq!((end.count, end.time, end.outcome), (1, 30., Outcome::Lost));
 }
 
 #[test]

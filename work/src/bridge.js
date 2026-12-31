@@ -1,6 +1,6 @@
 // Rust owns the buffers. Reacquire memory.buffer after every call that may grow it.
-function createWeft(base64) {
-  const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0))
+function createWeft(source) {
+  const bytes = typeof source === 'string' ? Uint8Array.from(atob(source), char => char.charCodeAt(0)) : source
   const wasm = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   function call(request) {
@@ -15,6 +15,17 @@ function createWeft(base64) {
     const reply = call(request)
     if (reply?.error) throw new Error(reply.error)
     return reply
+  }
+  function timed(id) {
+    return {
+      snapshot: () => checked({op:'snapshot',id}),
+      input: event => checked({op:'input',id,event}),
+      frame: ms => checked({op:'frame',id,ms}),
+      pause: () => checked({op:'pause',id}),
+      resume: () => checked({op:'resume',id}),
+      replay: () => checked({op:'timedReplay',id}),
+      verifyReplay: () => checked({op:'verifyReplay',id})
+    }
   }
   function graphics(id) {
     return {
@@ -44,27 +55,82 @@ function createWeft(base64) {
     if (op === 'new') return {op: 'newGame', cfg, seed: seed >>> 0}
     return {op, cfg}
   }
+  function controls(id) {
+    return {
+      ...timed(id),
+      settle: dt => checked({op: 'settle', id, dt}),
+      step: (dt, dx, dy, touch, pad) => checked({op: 'step', id, dt, dx, dy, touch, pad}),
+      bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
+      duel: inputs => checked({op: 'duel', id, inputs}),
+      platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
+        checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
+      badminton: inputs => checked({op: 'badminton', id, inputs}),
+      stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
+      tap: (x, y) => checked({op: 'tap', id, x, y}),
+      cast: () => checked({op: 'cast', id}),
+      dig: (from, to) => checked({op:'dig', id, from, to}),
+      nextLevel: () => checked({op:'nextLevel', id}),
+      free: () => checked({op: 'free', id})
+    }
+  }
+  function spatialSession(id,cfg,assets) {
+    const renderer=graphics(id)
+    try {
+      for(const [name,key] of modelRefs(cfg)){
+        const data=assets[name]
+        if(!data)throw new Error('资源 '+name+' 缺失。')
+        renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
+      }
+      return {...renderer,...timed(id),
+        advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
+    } catch(err) {
+      renderer.free()
+      throw err
+    }
+  }
   return Object.freeze({
-    view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
-    decode3d: (text,old) => call({op:'decode3d',text,old}),
-    spatial(cfg,assets) {
-      const {id}=checked({op:'new3d',cfg})
-      const renderer=graphics(id)
-      try {
-        for(const [name,key] of modelRefs(cfg)){
-          const data=assets[name]
-          if(!data)throw new Error('资源 '+name+' 缺失。')
-          renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
+    playtest(cfg,seed,assets,{effects,reducedMotion=false}={}) {
+      const spatial=cfg.mode==='scene3d'
+      const start=spatial?{op:'new3d',cfg}:specRequest('new',cfg,seed)
+      if(start.op==='newGame')Object.assign(start,{effects,reducedMotion})
+      const {id}=checked({op:'playtest',start})
+      const open=handle=>spatial?spatialSession(handle,cfg,assets):controls(handle)
+      const live=open(id)
+      let sealed=false
+      return {...live,
+        free(){if(!sealed)live.free()},
+        seal(){
+          const info=checked({op:'seal',id})
+          sealed=true
+          if(!info)return null
+          return Object.freeze({...info,free:live.free,
+            play(){
+              const copy=checked({op:'replay',id}).id
+              const viewer=open(copy)
+              return {pixels:viewer.pixels,free:viewer.free,
+                next:()=>checked({op:'replayStep',id:copy})}
+            }
+          })
         }
-        return {...renderer,snapshot:()=>checked({op:'snapshot',id}),
-          pause:()=>checked({op:'pause3d',id}),
-          advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
-      } catch(err) {
-        renderer.free()
-        throw err
       }
     },
+    view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
+    decode3d: (text,old) => call({op:'decode3d',text,old}),
+    upgrade3d: cfg => checked({op:'upgrade3d',cfg}),
+    spatial(cfg,assets) {
+      const {id}=checked({op:'new3d',cfg})
+      return spatialSession(id,cfg,assets)
+    },
     defaults: () => checked({op: 'defaults'}),
+    analyzeCreation: (text, selected) => call({
+      op: 'analyzeCreation', text, selected: selected || null
+    }),
+    analyzeEdit: (text, old, forced) => call({op:'analyzeEdit', text, old, forced:forced || null}),
+    previewEdit: (context, candidate) => call({op:'previewEdit', context, candidate}),
+    previewSelection: (context, text) => call({op:'previewEdit', context, text}),
+    applyEdit: (id, context) => call({op:'applyEdit', id, context}),
+    cancelEdit: id => call({op:'cancelEdit', id}),
+    classify: (text, kind, old, forced) => checked({op:'classify', text, kind, old, forced:forced || null}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeWater: (text, old, forced) => call({op:'decodeWater', text,
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),
@@ -189,27 +255,26 @@ function createWeft(base64) {
         free: () => checked({op: 'free', id})
       }
     },
-    newGame(cfg, seed) {
-      const {id} = checked(specRequest('new',cfg,seed))
+    normalizeEffects: (effects, resolve = false) => checked({op:'normalizeEffects', effects, resolve}),
+    previewEffects(effects, event, reducedMotion = false) {
+      const {id} = checked({op:'previewEffects', effects, event, reducedMotion})
       return {
-        snapshot: () => checked({op: 'snapshot', id}),
-        step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
-        bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
-        duel: inputs => checked({op: 'duel', id, inputs}),
-        platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
-          checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
-        badminton: inputs => checked({op: 'badminton', id, inputs}),
-        stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
-        tap: (x, y) => checked({op: 'tap', id, x, y}),
-        dig: (from, to) => checked({op:'dig', id, from, to}),
-        nextLevel: () => checked({op:'nextLevel', id}),
-        free: () => checked({op: 'free', id})
+        frame: dt => checked({op:'previewFrame', id, dt}),
+        free: () => checked({op:'free', id})
       }
+    },
+    newGame(cfg, seed, options = {}) {
+      const {effects,reducedMotion=false,portrait=false}=typeof options==='boolean'?{portrait:options}:options
+      if(portrait&&!['collect','avoid','tap'].includes(cfg?.mode))throw new Error('这种玩法暂不支持竖屏。')
+      const request=specRequest('new',cfg,seed)
+      if(request.op==='newGame')Object.assign(request,{effects,reducedMotion,portrait})
+      const {id}=checked(request)
+      return controls(id)
     }
   })
 }
 const weft = createWeft('/*__WASM__*/')
 function modelRefs(cfg){
   if(cfg?.mode!=='scene3d')return new Map()
-  return new Map([cfg.stage,cfg.actor,cfg.marker,...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
+  return new Map([cfg.stage,cfg.actor,cfg.marker,...(cfg.wall?[cfg.wall.model]:[]),...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
 }

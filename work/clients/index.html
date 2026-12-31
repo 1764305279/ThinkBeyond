@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e17">
+<title>ThinkBeyond · 游戏创作台</title>
+<link id="appIcon" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,__LOGO__">
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<div id="app"><p role="status" style="padding:2rem">请在思无界客户端中打开。</p></div>
+<dialog id="playWindow" aria-label="全屏游玩"></dialog>
+<dialog id="dialog"></dialog>
+<div id="notice" aria-live="polite"></div>
+
+<script type="text/plain" id="bundle">
+'use strict';
+const art = /*__ART__*/{};
+/*__SOURCE__*/
+</script>
+<script>
+if (/*__NATIVE__*/false) {
+ const bundle=document.getElementById('bundle')
+ const script=document.createElement('script')
+ script.textContent=bundle.textContent
+ bundle.remove()
+ document.body.append(script)
+}
+</script>
+</body></html>

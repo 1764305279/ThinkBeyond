@@ -52,8 +52,10 @@ function routes(env, demo = false) {
 const system = `你是 ThinkBeyond 游戏规则编辑器。只返回一个 JSON 对象，不输出代码或说明。
 输入包含本轮需求 prompt、基线 base、用途 kind（create 新建、edit 修改、remix 二创）和指定玩法 forced。
 只修改需求涉及的属性，未提及的沿用基线。forced 非空时优先遵守。对无法实现的核心诉求或无关输入返回 {"unsupported":true}。
-支持 theme: sky 云海、wood 森林、neon 霓虹、sea 深海。mode: collect 飞行收集、tap 点选寻宝、avoid 躲避尖刺。
-item: star 星星、gem 宝石、mail 信封、light 萤火虫。speed 为 1 慢、2 标准、3 快。lives 为 1 至 9，time 为 10 至 120 秒，target 为 1 至 50。
+guided 为 true 时，创作者已选定玩法、风格和目标物。必须保留 base 的 mode、theme 和 item，仅可按需求调整 time、target、lives 和 speed。若需求与选择冲突，或要求调整躲避玩法的目标数量，返回 {"unsupported":true}。
+支持 theme: sky 云海、wood 森林、neon 霓虹或赛博朋克、sea 深海、hellas 古希腊、modern 后现代、palace 古代宫廷、ink 水墨江湖、orbit 深空科幻、egypt 古埃及、aurora 极光雪境、gothic 哥特古堡。
+mode: collect 飞行收集、tap 点选寻宝或点击标靶、avoid 躲避尖刺。item: star 星星、gem 宝石、mail 信封、light 萤火虫、bullseye 标靶。
+speed 为 1 慢、2 标准、3 快。lives 为 1 至 9，time 为 10 至 120 秒，target 为 1 至 50。
 收集目标不高于 (time-3)*0.75，点选不高于 (time-3)*1.3。躲避保留原目标。所有数值均为整数。
 只允许以下七字段，示例 {"theme":"wood","mode":"tap","item":"light","time":30,"target":12,"lives":3,"speed":1}。`
 
@@ -110,8 +112,20 @@ function recordUsage(usage, data) {
     inconsistent(details?.cache_write_tokens,usage.write) ||
     inconsistent(u.prompt_cache_miss_tokens,usage.input-usage.read) ||
     (usage.read ?? 0)+(usage.write ?? 0)>usage.input
+  usage.inconsistent = usage.invalid && (usage.input != null && usage.output != null ||
+    (u.prompt_tokens != null && usage.input == null) || (u.completion_tokens != null && usage.output == null))
   const reasoning = u.completion_tokens_details?.reasoning_tokens
-  if (reasoning !== undefined && (tokens(reasoning) == null || reasoning>usage.output)) usage.invalid = true
+  if (reasoning !== undefined && (tokens(reasoning) == null || reasoning>usage.output)) usage.inconsistent = usage.invalid = true
+}
+
+const maxOutput = 1024
+function requestBody(model, input, channel) {
+  return JSON.stringify({
+    model: model.upstream,
+    messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
+    response_format: {type: 'json_object'}, stream: false,
+    ...((channel.protocol || model.channel) === 'openai' ? {max_completion_tokens: maxOutput, store: false} : {max_tokens: maxOutput})
+  })
 }
 
 function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
@@ -120,7 +134,8 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
     check(channel?.ready, '模型渠道尚未配置。', 503, 'unavailable')
     if (model.channel === 'sandbox' && !channel.url) {
       await new Promise(resolve => setTimeout(resolve, 450))
-      const result = engine.decode(input.prompt, input.base, input.forced)
+      // Let the job validator see any conflict with the selected genre.
+      const result = engine.decode(input.prompt, input.base, input.guided ? '' : input.forced)
       check(!result.error, result.error, 422, 'unsupported')
       usage.structured = 1
       return result.cfg
@@ -132,12 +147,7 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       const response = await send(channel.url, {
         method: 'POST', redirect: 'error', signal,
         headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + channel.key},
-        body: JSON.stringify({
-          model: model.upstream,
-          messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
-          response_format: {type: 'json_object'}, stream: false,
-          ...((channel.protocol || model.channel) === 'openai' ? {max_completion_tokens: 1024, store: false} : {max_tokens: 1024})
-        })
+        body: requestBody(model,input,channel)
       })
       usage.connected = 1
       usage.structured = 0
@@ -151,8 +161,9 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
       }
       data = await boundedJSON(response)
       recordUsage(usage,data)
-      const choice = Array.isArray(data?.choices) ? data.choices[0] : null
-      check(!choice?.message?.refusal && choice?.finish_reason === 'stop' &&
+      const choice = Array.isArray(data?.choices) && data.choices.length === 1 ? data.choices[0] : null
+      check(!choice?.message?.refusal && !choice?.message?.tool_calls && !choice?.message?.function_call &&
+        choice?.finish_reason === 'stop' &&
         typeof choice.message?.content === 'string', '模型未返回完整规则。', 502, 'format')
       const cfg = JSON.parse(choice.message.content)
       usage.structured = Number(!!cfg && typeof cfg === 'object' && !Array.isArray(cfg))
@@ -167,4 +178,4 @@ function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
   }
 }
 
-module.exports = {routes, makeAdapter, modelId, directory}
+module.exports = {routes, makeAdapter, modelId, directory, requestBody, maxOutput}

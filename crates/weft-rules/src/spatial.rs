@@ -21,8 +21,11 @@ pub fn preset(island: bool) -> Scene3dSpec {
         stage: model("stage"),
         actor: model("actor"),
         marker: model("marker"),
+        wall: None,
+        secondary: None,
         entities: vec![],
         rules: vec![],
+        behaviors: None,
     };
     let (item, kind, action, exit, goal) = if island {
         (
