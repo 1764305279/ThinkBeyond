@@ -337,6 +337,48 @@ test('UTF-8 edits honor existing versions, explicit modes and error recovery', (
   assert.equal(weft.validate(base), '')
 })
 
+test('guided creation preserves explicit choices even when they equal the recommendations', () => {
+  const suggested = weft.analyzeCreation('森林')
+  const chosen = weft.analyzeCreation('森林，45 秒', 'collect')
+  assert.equal(suggested.error, '')
+  assert.equal(chosen.error, '')
+  assert.deepEqual(chosen.cfg, suggested.cfg)
+  assert.equal(suggested.sources.mode, 'recommended')
+  assert.equal(suggested.sources.time, 'recommended')
+  assert.deepEqual(chosen.sources, {...suggested.sources, mode: 'explicit', time: 'explicit'})
+})
+
+test('guided creation uses Rust analysis for text and selection, while decode stays compatible', () => {
+  const tap = weft.analyzeCreation('森林，限时 30 秒，点击 12 只萤火虫')
+  assert.equal(tap.error, '')
+  assert.deepEqual(tap.cfg, {
+    ...weft.defaults(), theme: 'wood', mode: 'tap', time: 30, target: 12, item: 'light'
+  })
+  assert.deepEqual(tap.sources, {
+    theme: 'explicit', mode: 'explicit', time: 'explicit', target: 'explicit',
+    lives: 'recommended', speed: 'recommended', item: 'explicit'
+  })
+  assert.equal(tap.validation.error, '')
+  assert.deepEqual(tap.options.modes, ['collect', 'tap', 'avoid'])
+  assert(tap.options.fields.includes('target'))
+
+  const avoid = weft.analyzeCreation('森林，坚持 30 秒')
+  assert.equal(avoid.cfg.mode, 'avoid')
+  assert(!avoid.options.fields.includes('target'))
+  assert(!avoid.options.fields.includes('item'))
+
+  assert.match(weft.analyzeCreation('森林，10 秒，点击 12 只萤火虫').error, /时间太短/)
+  assert.match(weft.analyzeCreation('森林，目标 12', 'avoid').error, /不一致|躲避/)
+
+  const old = weft.defaults()
+  const legacy = weft.decode('森林里点击 8 只萤火虫，限时 30 秒', old)
+  assert.equal(legacy.error, '')
+  assert.deepEqual(legacy.cfg, {
+    ...old, theme: 'wood', mode: 'tap', time: 30, target: 8, item: 'light'
+  })
+  assert.deepEqual(old, weft.defaults())
+})
+
 test('same seed and recorded inputs give equal frames, independent of other sessions', () => {
   const cfg = {...weft.defaults(), mode: 'avoid', lives: 9, time: 10}
   const a = weft.newGame(cfg, 42), b = weft.newGame(cfg, 42)

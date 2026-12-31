@@ -65,6 +65,9 @@ function createWeft(base64) {
       }
     },
     defaults: () => checked({op: 'defaults'}),
+    analyzeCreation: (text, selected) => call({
+      op: 'analyzeCreation', text, selected: selected || null
+    }),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeWater: (text, old, forced) => call({op:'decodeWater', text,
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),
