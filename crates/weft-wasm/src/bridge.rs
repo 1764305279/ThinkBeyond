@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
+use weft_engine::dorm::{Action, Dorm};
 use weft_spec::{GameSpec, Mode};
 
 pub const MAX_INPUT: usize = 16 * 1024;
@@ -25,6 +26,18 @@ enum Request {
         text: String,
         old: GameSpec,
         forced: Option<Mode>,
+    },
+    NewDorm {
+        stage: usize,
+        seed: u32,
+    },
+    DormAction {
+        id: u32,
+        action: Action,
+    },
+    DormStep {
+        id: u32,
+        ticks: u8,
     },
     NewGame {
         cfg: GameSpec,
@@ -52,6 +65,7 @@ enum Request {
 
 #[derive(Default)]
 pub struct Bridge {
+    dorms: BTreeMap<u32, Dorm>,
     games: BTreeMap<u32, Game>,
     serial: u32,
 }
@@ -91,6 +105,22 @@ impl Bridge {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
+            Request::NewDorm { stage, seed } => {
+                let dorm = Dorm::new(stage, seed)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.dorms.insert(self.serial, dorm);
+                encode(json!({"id":self.serial}))
+            }
+            Request::DormStep { id, ticks } => {
+                let dorm = self.dorms.get_mut(&id).ok_or(GAME_MISSING)?;
+                dorm.advance(ticks);
+                encode(dorm)
+            }
+            Request::DormAction { id, action } => {
+                let dorm = self.dorms.get_mut(&id).ok_or(GAME_MISSING)?;
+                dorm.act(action)?;
+                encode(dorm)
+            }
             Request::NewGame { cfg, seed } => {
                 weft_rules::validate(&cfg)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -115,6 +145,7 @@ impl Bridge {
                 encode(game.snapshot())
             }
             Request::Free { id } => {
+                self.dorms.remove(&id);
                 self.games.remove(&id);
                 encode(())
             }
@@ -179,5 +210,23 @@ mod tests {
         assert!(b.call(b"{").contains(INVALID_INPUT));
         assert!(b.call(&vec![0; MAX_INPUT + 1]).contains("过长"));
         assert!(b.games.is_empty());
+    }
+
+    #[test]
+    fn dorm_handles_are_independent_and_released() {
+        let mut b = Bridge::default();
+        let new = json!({"op":"newDorm","stage":0,"seed":3});
+        let a = run(&mut b, new.clone())["id"].clone();
+        let c = run(&mut b, new)["id"].clone();
+        let cost = run(
+            &mut b,
+            json!({"op":"dormAction","id":a,"action":{"kind":"bed"}}),
+        );
+        assert_eq!(cost["gold"], 50);
+        let step = |id| json!({"op":"dormStep","id":id,"ticks":5});
+        assert_eq!(run(&mut b, step(c))["gold"], 105);
+        assert_eq!(run(&mut b, step(a.clone()))["income"], 9);
+        assert!(run(&mut b, json!({"op":"free","id":a})).is_null());
+        assert_eq!(run(&mut b, step(a))["error"], GAME_MISSING);
     }
 }
