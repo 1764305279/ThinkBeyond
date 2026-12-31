@@ -5,9 +5,13 @@ const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const base = join(__dirname, '..')
 const file = (...parts)=>readFileSync(join(base,...parts))
-const engine = new Function('return (' + file('work','src','bridge.js').toString().split('const weft =')[0]+')')()(
-  file('target','wasm32-unknown-unknown','release','weft_wasm.wasm').toString('base64'))
-const glb = pack=>file('outputs','quests',pack+'.glb')
+const html=file('outputs','ThinkBeyond.html').toString()
+const engine=new Function(file('work','src','bridge.js').toString().replace('/*__WASM__*/',
+  html.match(/const weft = createWeft\('([A-Za-z0-9+/=]+)'\)/)[1])+'\nreturn weft')()
+const packs=new Map([...html.matchAll(/data-spatial="(\w+)" data-cover="data:image\/webp;base64,[^"]+">([^<]+)</g)]
+  .map(([,id,data])=>[id,Buffer.from(data,'base64')]))
+assert.equal(packs.size,2)
+const glb=pack=>packs.get(pack)
 const cfg = input=>engine.decodeSpatial(input).cfg
 
 test('each game loads just its own GLB and frees its frame',()=>{

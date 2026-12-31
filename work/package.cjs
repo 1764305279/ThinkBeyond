@@ -51,6 +51,7 @@ async function buildArchive() {
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/art', /^(hero|neon|sea|sky|wood)\.webp$/)
   add('work/art/ThinkBeyond.svg')
+  add('work/spatial-wasm.test.cjs')
   add('work/player.test.cjs')
   add('work/scene-editor.test.cjs')
   add('work/duel.test.cjs')

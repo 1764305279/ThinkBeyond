@@ -92,6 +92,9 @@ function submitRelease(f){
 }
 function exportGame(r){
  const documentCopy=shell.cloneNode(true)
+ documentCopy.querySelectorAll('[data-spatial]').forEach(node=>{
+  if(r.cfg.mode!=='scene3d'||node.dataset.spatial!==r.cfg.pack)node.remove()
+ })
  documentCopy.querySelector('#gift').textContent=JSON.stringify(r).replace(/</g,'\\u003c')
  documentCopy.querySelector('title').textContent=r.title+' · ThinkBeyond'
  const blob=new Blob(['<!DOCTYPE html>\n'+documentCopy.outerHTML],{type:'text/html;charset=utf-8'})
