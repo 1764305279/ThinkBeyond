@@ -18,13 +18,13 @@ function validate(engine, cfg) {
 }
 
 const kinds = ['create','edit','remix']
-const requestKeys = ['kind','prompt','base','forced','owner','model','revision','request','guided']
+const requestKeys = ['kind','prompt','base','forced','owner','team','model','revision','request','guided']
 const ruleKeys = ['theme','mode','time','target','lives','speed','item']
 
 function classify(engine, input) {
   const {kind,prompt,base,forced} = input
   const fallback = {kind,status:'clarify',reason:'classification_unavailable',fields:[],cfg:null,
-    message:'暂时无法判断用途，请重新描述游戏规则或切换到本地规则。'}
+    message:'暂时无法判断用途，请重新描述游戏规则。'}
   let decision
   // Classify a guided supplement relative to the selected preset. The task
   // remains a creation for pricing, permissions, quotas and replay.
@@ -68,7 +68,9 @@ function jobService(store, channels, engine, generate) {
   function reserve(owner, body, probe, input) {
     const request = requestId(body.request)
     // Key order is not part of a GameSpec. Older receipts used the submitted order.
-    const hash = data => digest(JSON.stringify([body.model, body.revision, data]))
+    check(body.team===undefined || (!probe && body.model===undefined && Number.isSafeInteger(body.team) &&
+      body.team>0 && typeof body.revision==='string'),'请仅提交所选团队及其版本。')
+    const hash = data => digest(JSON.stringify([body.team===undefined ? body.model : ['team',body.team], body.revision, data]))
     const canonical = input.base ? {...input,base:Object.fromEntries(ruleKeys.map(k=>[k,input.base[k]]))} : input
     const fingerprint = hash(canonical)
     const prior = one('SELECT id,fingerprint FROM jobs WHERE owner=? AND request=?', owner, request)
@@ -78,7 +80,7 @@ function jobService(store, channels, engine, generate) {
     }
     // Resolve old request IDs first, including pre-policy paid jobs. Free
     // decisions end here, before quotas, price lookup, holds or call records.
-    check(!engine.decodeWater?.(input.prompt), '挖土引水请使用本地规则。')
+    check(!engine.decodeWater?.(input.prompt), '挖土引水可从示例打开。')
     const user = account(owner)
     check(user?.enabled, '账号已停用。', 403)
     check(!probe || user.role === 'admin', '无管理权限。', 403)
@@ -90,14 +92,15 @@ function jobService(store, channels, engine, generate) {
     if (decision && decision.status !== 'cloud') {
       return {decision:risk.observe(store,owner,request,decision,policy,member,now)}
     }
-    const row = model(integer(body.model, 1))
+    const team = body.team===undefined ? null : store.resolveTeam(body.team,body.revision)
+    const row = team?.model ?? model(integer(body.model, 1))
     const settings = config()
-    check(probe || settings.online, '云端生成已暂停，可切换本地规则。', 503, 'paused')
+    check(probe || settings.online, '云端生成已暂停，请稍后重试。', 503, 'paused')
     check(row && (row.enabled || probe) && channels[row.channel]?.ready && store.channelState(row.channel).ready, '此模型暂不可用，请重新选择。', 409, 'unavailable')
-    check(row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
+    check(team || row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
     if (!probe) risk.authorize(member,rule,input,row,now)
     const price = probe ? 0 : row.price
-    check(user.balance - user.held >= price, '可用积分不足，请联系管理员或切换本地规则。', 409, 'balance')
+    check(user.balance - user.held >= price, '可用积分不足，请联系管理员。', 409, 'balance')
     const count = (where, ...args) => one('SELECT count(*) n FROM jobs WHERE ' + where, ...args).n
     check(!count("owner=? AND status='pending'", owner), '上一次生成尚未完成。', 409, 'busy')
     check(count("status='pending'") < 12, '生成任务繁忙，请稍后重试。', 429, 'busy')
@@ -107,16 +110,25 @@ function jobService(store, channels, engine, generate) {
     check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today(now)) < Math.min(settings.daily,rule.daily),
       '已达今日调用上限，明天可继续使用。', 429, 'daily')
     if (input.kind === 'create' && !input.guided) input.base = engine.defaults()
-    const purchase = currentPrice(store,row)
-    const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,now)
+    const name = team?.public.name ?? row.name
     const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,
-      quote_revision,policy_revision,policy_group) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)`,
-      owner, request, fingerprint, input.kind, row.id, row.name,row.channel,row.upstream,price,now,row.revision,
-      probe?null:policy.revision,probe?null:member.risk_group).lastInsertRowid
-    run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision)
-      VALUES(?,1,?,'pending',?,?,?,?)`,id,now,purchase?.id ?? null,purchase?.terms.currency ?? null,cap,revision)
+      quote_revision,policy_revision,policy_group,team,team_revision) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?)`,
+      owner, request, fingerprint, input.kind, row.id, name,row.channel,row.upstream,price,now,row.revision,
+      probe?null:policy.revision,probe?null:member.risk_group,team?.public.id??null,team?.public.revision??null).lastInsertRowid
+    const stages = team?.stages ?? [null]
+    const initial = team ? {...input,agent:stages[0],fields:decision.fields} : input
+    const call = startCall(id,1,owner,row,initial,now)
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
-    return {id, row, price, now, purchase, cap, fields:decision?.fields, requiredMode:decision?.required_mode}
+    return {id,row,price,now,name,call,stages,fields:decision?.fields,requiredMode:decision?.required_mode}
+  }
+
+  function startCall(id,attempt,owner,row,input,started) {
+    const purchase = currentPrice(store,row)
+    const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,started)
+    run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision,agent_role)
+      VALUES(?,?,?,'pending',?,?,?,?,?)`,id,attempt,started,purchase?.id ?? null,purchase?.terms.currency ?? null,
+      cap,revision,input.agent?.id??null)
+    return {purchase,cap,input,started}
   }
 
   async function execute(owner, body, probe = false) {
@@ -133,44 +145,74 @@ function jobService(store, channels, engine, generate) {
         '请在 AI 创作中选择与模板一致的玩法。')
       input.guided = true
     }
-    const {id, replay, row, price, now, purchase, cap, decision, fields, requiredMode} = transaction(() => reserve(owner, body, probe, input))
+    const job = transaction(() => reserve(owner, body, probe, input))
+    const {id, replay, row, price, now, decision, fields, requiredMode, stages, name} = job
     if (replay) return receipt(owner, id)
     if (decision) return decision
-    const usage = {input: null, output: null}
+    let call = job.call, attempt = 1, usage
     function finishCall(status, reason = null) {
+      if (!call) return
+      const {purchase,cap,started} = call
       const {cost,posted,anomaly}=settle(purchase?.terms,usage,status,cap)
       run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
         cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?
-        WHERE job=? AND attempt=1 AND status='pending'`,
-        status, reason, Date.now() - now, usage.input, usage.output,
+        WHERE job=? AND attempt=? AND status='pending'`,
+        status, reason, Date.now() - started, usage.input, usage.output,
         usage.connected ?? null, usage.structured ?? null, usage.validated ?? null,
         usage.read ?? null,usage.write ?? null,usage.responseModel ?? null,usage.responseId ?? null,
-        Number(!!usage.invalid),cost,posted,anomaly,id)
+        Number(!!usage.invalid),cost,posted,anomaly,id,attempt)
+    }
+    function checkTeam() {
+      if (body.team===undefined) return
+      check(config().online,'云端生成已暂停。',503,'paused')
+      check(account(owner).enabled,'该账号已停用。',403,'disabled')
+      const team = store.resolveTeam(body.team,body.revision)
+      const member = risk.member(store,owner)
+      risk.authorize(member,risk.current(store).groups[member.risk_group],input,team.model,Date.now())
     }
     try {
-      const cfg = await generate(row, input, usage)
-      usage.validated = 0
-      check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
-        '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
-      if (input.guided) {
-        check(cfg.theme === input.base.theme && cfg.item === input.base.item,
-          '生成结果与所选风格或目标物不符，请仅补充数值要求。', 422, 'rules')
-        check(cfg.mode !== 'avoid' || cfg.target === input.base.target,
-          '生存玩法没有收集目标，请调整时长、生命数或速度。', 422, 'rules')
+      let cfg
+      for (;;) {
+        usage = {input:null,output:null}
+        cfg = await generate(row, call.input, usage)
+        usage.validated = 0
+        check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
+          '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
+        if (input.guided) {
+          check(cfg.theme === input.base.theme && cfg.item === input.base.item,
+            '生成结果与所选风格或目标物不符，请仅补充数值要求。', 422, 'rules')
+          check(cfg.mode !== 'avoid' || cfg.target === input.base.target,
+            '生存玩法没有收集目标，请调整时长、生命数或速度。', 422, 'rules')
+        }
+        check(probe || ruleKeys.every(key=>fields.includes(key) || cfg[key] === input.base[key]),
+          '生成结果包含未要求的改动。', 422, 'rules')
+        check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),
+          '没有产生有效改动，请换一种描述。', 422, 'unchanged')
+        check(!requiredMode || cfg.mode === requiredMode, '生成结果未保留指定玩法。', 422, 'rules')
+        usage.validated = 1
+        if (attempt < stages.length) {
+          transaction(()=>finishCall('success'))
+          call = null
+          const next = {...input,agent:stages[attempt],proposal:cfg,fields}
+          call = transaction(()=>{
+            check(one("SELECT id FROM jobs WHERE id=? AND status='pending'",id),
+              '任务已经失效。',409,'interrupted')
+            checkTeam()
+            return startCall(id,attempt+1,owner,row,next,Date.now())
+          })
+          attempt++
+          continue
+        }
+        break
       }
-      check(probe || ruleKeys.every(key=>fields.includes(key) || cfg[key] === input.base[key]),
-        '生成结果包含未要求的改动。', 422, 'rules')
-      check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),
-        '没有产生有效改动，请换一种描述。', 422, 'unchanged')
-      check(!requiredMode || cfg.mode === requiredMode, '生成结果未保留指定玩法。', 422, 'rules')
-      usage.validated = 1
       transaction(() => {
         check(account(owner).enabled, '该账号已停用。', 403, 'disabled')
+        checkTeam()
         const written = run(`UPDATE jobs SET status='success',result=?,duration=?,input=?,output=?
           WHERE id=? AND status='pending'`, JSON.stringify(cfg), Date.now() - now, usage.input, usage.output, id)
         check(written.changes, '任务已经失效。', 409, 'interrupted')
         finishCall('success')
-        if (!probe) post(owner, -price, 'generate', row.name, owner, {job: id})
+        if (!probe) post(owner, -price, 'generate', name, owner, {job: id})
       })
       return receipt(owner, id)
     } catch (err) {

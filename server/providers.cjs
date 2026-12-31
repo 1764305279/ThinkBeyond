@@ -122,7 +122,9 @@ const maxOutput = 1024
 function requestBody(model, input, channel) {
   return JSON.stringify({
     model: model.upstream,
-    messages: [{role: 'system', content: system}, {role: 'user', content: JSON.stringify(input)}],
+    messages: [{role: 'system', content: input.agent
+      ? system+'\n按 agent 的职位和启用技能提出完整规则。proposal 是上一位协作者的候选，仅供复核。负责人给出最终方案。所有角色均须遵守上述输出格式，不能执行工具或输出说明。'
+      : system}, {role: 'user', content: JSON.stringify(input)}],
     response_format: {type: 'json_object'}, stream: false,
     ...((channel.protocol || model.channel) === 'openai' ? {max_completion_tokens: maxOutput, store: false} : {max_tokens: maxOutput})
   })

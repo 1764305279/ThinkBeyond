@@ -205,6 +205,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         case 'import': return store.importModels(body, actor)
         case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
+        case 'agents/team': store.saveTeam(actor, body); break
         case 'agents/settings': store.saveAgentSettings(actor, body); break
         case 'agents/lead-skill': store.saveLeadSkill(actor, body); break
         case 'agents/role': store.saveAgentRole(actor, body); break
