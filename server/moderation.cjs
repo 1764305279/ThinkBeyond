@@ -31,7 +31,32 @@ function moderation(store, engine, demo) {
   function snapshotFor(id, preview = false) {
     const row = preview ? one('SELECT snapshot FROM reviews WHERE id=?', id) : published(id)
     check(row, '该版本暂不可用。', 404)
-    return JSON.parse(row.snapshot)
+    const game = JSON.parse(row.snapshot)
+    delete game.listed
+    return game
+  }
+  function gameCatalog(params) {
+    const size = params.get('limit') ?? '12'
+    check(/^\d+$/.test(size), '分页大小无效。')
+    const limit = integer(Number(size), 1, 50)
+    let after = ''
+    const args = []
+    if (params.has('cursor')) {
+      const cursor = /^(\d{1,15})\.(shared-[a-f0-9-]{36})$/.exec(params.get('cursor'))
+      check(cursor, '分页位置无效。')
+      after = ' AND (r.decided < ? OR (r.decided = ? AND r.public_id < ?))'
+      args.push(Number(cursor[1]), Number(cursor[1]), cursor[2])
+    }
+    const rows = all("SELECT r.public_id,r.decided,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner " +
+      "WHERE r.status='approved' AND u.enabled=1 AND r.decided IS NOT NULL " +
+      "AND json_type(r.snapshot,'$.listed')='true'" + after +
+      ' ORDER BY r.decided DESC, r.public_id DESC LIMIT ?', ...args, limit+1)
+    const items = rows.slice(0,limit).map(row => {
+      const {title,author,intro,v,cfg,allow} = JSON.parse(row.snapshot)
+      return {releaseId:row.public_id,title,author,intro,v,mode:cfg.mode,allow:!!allow}
+    })
+    const last = rows[limit-1]
+    return {items,nextCursor:rows.length > limit ? last.decided+'.'+last.public_id : null}
   }
   // Only an approved share, a creator's own approved local release or a built-in
   // example can supply attribution. Never accept a byline chain from the browser.
@@ -53,7 +78,7 @@ function moderation(store, engine, demo) {
     check(demo || user.role === 'user', '请用独立的创作者账号送审。', 403)
     fields(body, ['owner','release'])
     const r = body.release
-    fields(r, ['id','v','title','intro','author','allow','cfg','ui','source'])
+    fields(r, ['id','v','title','intro','author','allow','cfg','ui','source','listed'])
     const key = string(r.id, 80)
     check(/^[a-zA-Z0-9_-]{6,80}$/.test(key) && !key.startsWith('shared-'), '发布编号无效。')
     const owner = user.id
@@ -66,7 +91,8 @@ function moderation(store, engine, demo) {
     const snapshot = JSON.stringify({
       id, pid:id, v:integer(r.v, 1), title:string(r.title, 24), intro:string(r.intro, 160),
       author:string(r.author, 24), avatar:0, allow:!!flag(r.allow), cfg:r.cfg, ui:design(r.ui),
-      line:lineage(r.source, owner), plays:0, forks:0
+      line:lineage(r.source, owner), plays:0, forks:0,
+      listed:Object.hasOwn(r, 'listed') && flag(r.listed) ? true : undefined
     })
     if (existing) {
       check(snapshot === existing.snapshot, '该版本已送审，修改后请发布新版本。', 409)
@@ -134,7 +160,7 @@ function moderation(store, engine, demo) {
     return body.action === 'reject' ? transition(actor, id, 'pending', 'rejected', reason, '审核退回') :
       transition(actor, id, 'approved', 'removed', reason, '作品下架')
   }
-  return {creator, decide, reports, snapshotFor}
+  return {creator, decide, reports, snapshotFor, gameCatalog}
 }
 
 module.exports = {moderation}

@@ -72,6 +72,7 @@ function records(string $type, ?int $owner = null): array
     foreach ($rows as &$row) {
         if ($type === 'reviews') {
             $snap = json_decode($row['snapshot'], true, 64, JSON_THROW_ON_ERROR);
+            $row['listed'] = ($snap['listed'] ?? false) === true;
             if ($owner) {
                 unset($row['reports'], $row['username'], $row['enabled'], $row['snapshot']);
                 $row += ['title'=>$snap['title'], 'v'=>$snap['v']];

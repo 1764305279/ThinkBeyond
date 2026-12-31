@@ -94,6 +94,58 @@ test('only the submitted public fields pass validation, retries are unique, deci
   await guest(link)
 })
 
+test('anonymous catalog requires explicit opt-in, paginates tied decisions and respects live moderation',async t=>{
+  const {admin,a,guest,owner,store}=await accounts(t)
+  const send=(value,code)=>a('/api/reviews',{owner,release:value},code)
+  const feed=(query='',code)=>guest('/api/v1/catalog'+query,null,code)
+  const empty={items:[],nextCursor:null}
+  for (const query of ['?cursor=','?cursor=no','?limit=0','?limit=51','?limit=1.5']) await feed(query,400)
+  for (const listed of [1,'true',null]) await send({...release,listed},400)
+  const link=await send(release)
+  assert.deepEqual(await send({...release,listed:false}),link)
+  await send({...release,listed:true},409)
+  await admin('/api/admin/reviews',{id:link.id,action:'approve'})
+  const listed={...release,listed:true,id:'public-first'}
+  const first=await send(listed)
+  assert.deepEqual(await send(listed),first)
+  await send({...listed,listed:false},409)
+  const second=await send({...listed,id:'public-second',v:2,allow:false})
+  const rejected=await send({...listed,id:'public-rejected'})
+  await admin('/api/admin/reviews',{id:rejected.id,action:'reject',reason:'内部退回说明'})
+  assert.deepEqual(await feed(),empty)
+  assert.equal((await a('/api/reviews')).rows.find(r=>r.id===first.id).listed,true)
+  assert.equal((await admin('/api/admin/reviews')).rows.find(r=>r.id===link.id).listed,false)
+  for (const {id} of [first,second]) await admin('/api/admin/reviews',{id,action:'approve'})
+  store.run("UPDATE reviews SET decided=1234567890000 WHERE status='approved'")
+  const page=await feed('?limit=1')
+  assert.equal(page.items.length,1)
+  assert.ok(page.nextCursor)
+  const tail=await feed('?limit=1&cursor='+page.nextCursor)
+  assert.equal(tail.nextCursor,null)
+  const all=(await feed()).items
+  assert.deepEqual(all,[...page.items,...tail.items])
+  assert.ok(all[0].releaseId>all[1].releaseId)
+  assert.deepEqual(all.map(i=>i.v).sort(),[1,2])
+  for (const card of all) {
+    const {releaseId,v}=card
+    assert.deepEqual(card,{releaseId,v,author:release.author,title:release.title,intro:release.intro,
+      mode:cfg.mode,allow:v===1})
+    const game=await guest('/play/'+releaseId)
+    assert.equal(game.v,v)
+    assert.ok(!Object.hasOwn(game,'listed'))
+  }
+  await a('/api/reviews/withdraw',{owner,id:first.id,status:'approved'})
+  assert.deepEqual((await feed()).items,all.filter(i=>i.v===2))
+  await admin('/api/admin/status',{owner,enabled:false})
+  assert.deepEqual(await feed(),empty)
+  await admin('/api/admin/status',{owner,enabled:true})
+  await a('/api/reviews',null,401)
+  assert.deepEqual((await feed()).items,all.filter(i=>i.v===2))
+  await admin('/api/admin/reviews',{id:second.id,action:'remove',reason:'作者署名需核对'})
+  assert.deepEqual(await feed(),empty)
+  for (const card of all) await guest('/play/'+card.releaseId,null,404)
+})
+
 test('independent remixes, private reports, takedown and author withdrawal survive restart',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'thinkbeyond-review-'))
   // Windows keeps the SQLite files locked until the final server has closed.

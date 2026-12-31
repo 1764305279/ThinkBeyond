@@ -13,7 +13,41 @@ function snapshot(int|string $key, bool $admin = false): array
         : scalar("SELECT r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner
             WHERE u.enabled=1 AND r.status='approved' AND r.public_id=?", [$key]);
     check($raw, '未找到公开版本', 404);
-    return json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+    $game = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+    unset($game['listed']);
+    return $game;
+}
+
+function gameCatalog(): array
+{
+    $limit = param('limit', 12, 50);
+    $after = '';
+    $args = [];
+    if (isset($_GET['cursor'])) {
+        $cursor = $_GET['cursor'];
+        check(is_string($cursor) && preg_match('/^([0-9]{1,15})\.(shared-[a-f0-9-]{36})$/D', $cursor, $parts),
+            '分页位置无效');
+        $after = ' AND (r.decided < ? OR (r.decided = ? AND r.public_id < ?))';
+        $args = [(int)$parts[1], (int)$parts[1], $parts[2]];
+    }
+    // Old link-only shares have no listed field. Require a JSON boolean, never a truthy string.
+    $rows = sql("SELECT r.public_id,r.decided,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner
+        WHERE r.status='approved' AND u.enabled=1 AND r.decided IS NOT NULL
+        AND JSON_EXTRACT(r.snapshot, '$.listed') = CAST('true' AS JSON)
+        $after ORDER BY r.decided DESC, r.public_id DESC LIMIT ?", [...$args,$limit+1])->fetchAll();
+    $items = [];
+    $next = null;
+    foreach ($rows as $row) {
+        if (count($items) === $limit) {
+            $next = $last;
+            break;
+        }
+        $s = json_decode($row['snapshot'], true, 64, JSON_THROW_ON_ERROR);
+        $items[] = ['releaseId'=>$row['public_id'], 'title'=>$s['title'], 'author'=>$s['author'],
+            'intro'=>$s['intro'], 'v'=>$s['v'], 'mode'=>$s['cfg']['mode'], 'allow'=>(bool)$s['allow']];
+        $last = $row['decided'].'.'.$row['public_id'];
+    }
+    return ['items'=>$items,'nextCursor'=>$next];
 }
 
 function publicOptions(): array
@@ -54,7 +88,7 @@ function submitReview(array $user, array $body): array
     check(demo() || $user['role'] === 'user', '请使用创作者账号', 403);
     onlyFields($body, ['owner','release']);
     $r = $body['release'] ?? null;
-    onlyFields($r, ['id','v','title','intro','author','allow','cfg','ui','source']);
+    onlyFields($r, ['id','v','title','intro','author','allow','cfg','ui','source','listed']);
     $key = text($r['id'] ?? null, 80, 6);
     check(preg_match('/^[a-zA-Z0-9_-]+$/D', $key) && !str_starts_with($key, 'shared-'));
     $owner = $user['id'];
@@ -69,6 +103,9 @@ function submitReview(array $user, array $body): array
     $snap = ['id'=>$id,'pid'=>$id,'v'=>number($r['v'] ?? null,1),'title'=>text($r['title'] ?? null,24),
         'intro'=>text($r['intro'] ?? null,160),'author'=>text($r['author'] ?? null,24),'avatar'=>0,
         'allow'=>flag($r['allow'] ?? null),'cfg'=>$cfg,'line'=>lineage($r['source'] ?? null,$owner),'plays'=>0,'forks'=>0];
+    if (array_key_exists('listed', $r) && flag($r['listed'])) {
+        $snap['listed'] = true;
+    }
     if (array_key_exists('ui', $r)) {
         $design = publicOptions()['designOptions'];
         onlyFields($r['ui'], array_keys($design));
