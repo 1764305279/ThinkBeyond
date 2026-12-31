@@ -325,9 +325,14 @@ async function sharing(browser,mode,unit,source){
 
 // Each file is opened in a fresh offline context. Read only the public board
 // sent to the canvas and play via real pointer or keyboard events.
-async function hit(p,tile){
+async function pressAt(p,tile){
   const input=touchPages.has(p)?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse)
   await input(...await point(p,tile.x,tile.y))
+}
+async function hit(p,tile){
+  await pressAt(p,tile)
+  // Published games consume queued pointer events on the Rust clock's next frame.
+  await p.clock.runFor(34)
 }
 async function advance(p,ms){
   for(;ms>0;ms-=400)await p.clock.fastForward(Math.min(ms,400))
@@ -381,7 +386,7 @@ async function playSnake(p,cfg,trial){
   const slow=cfg.speed===1
   await p.clock.runFor(slow?1050:830)
   assert.equal(await score(p),'1 / '+cfg.target)
-  if(touchPages.has(p))await hit(p,{x:502,y:148})
+  if(touchPages.has(p))await pressAt(p,{x:502,y:148})
   else await p.keyboard.press('ArrowUp')
   await p.clock.runFor(slow?250:190)
   assert.deepEqual((await board(p)).direction,[0,-1])
@@ -414,7 +419,7 @@ async function playSalvage(p,cfg,trial){
   assert.equal(first.phase,'swing')
   assert.equal(first.parcels.length,5)
   assert.equal(first.cast,null)
-  const press=()=>hit(p,{x:380,y:320})
+  const press=()=>pressAt(p,{x:380,y:320})
   if(touchPages.has(p))await press()
   else await p.keyboard.press('Space')
   assert.equal((await board(p)).phase,'extend')
