@@ -17,19 +17,38 @@ function createWeft(base64) {
     return reply
   }
   function specRequest(op, cfg, seed) {
+    if (cfg?.mode === 'scene3d') return {op: op + 'Spatial', cfg}
     if (cfg?.mode === 'scene') return {op: op + 'Scene', cfg}
     if (cfg?.mode === 'duel') return {op: op + 'Duel', cfg}
     if (op === 'new') return {op: 'newGame', cfg, seed: seed >>> 0}
     return {op, cfg}
   }
   return Object.freeze({
+    decodeSpatial: (text, old) => call({op: 'decodeSpatial', text, old}),
     defaults: () => checked({op: 'defaults'}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
     validate: cfg => call(specRequest('validate', cfg)).error,
     newGame(cfg, seed) {
       const {id} = checked(specRequest('new', cfg, seed))
+      function assetError() {
+        const data = new Uint8Array(wasm.memory.buffer, wasm.spatial_error(), wasm.response_len())
+        return new Error(decoder.decode(data))
+      }
       return {
+        loadAsset(bytes) {
+          const ptr = wasm.asset_prepare(bytes.byteLength)
+          if (!ptr) throw new Error(cfg.pack + ' · 模型为空或超过 16 MiB')
+          new Uint8Array(wasm.memory.buffer, ptr, bytes.byteLength).set(bytes)
+          if (!wasm.asset_load(id)) throw assetError()
+        },
+        spatial: (dt, input) => checked({op: 'spatial', id, dt, input}),
+        pixels(width, height, overview = false) {
+          const ptr = wasm.spatial_render(id, width, height, overview)
+          if (!ptr) throw assetError()
+          // Borrow until the next engine call. The host immediately blits this frame.
+          return new Uint8ClampedArray(wasm.memory.buffer, ptr, width * height * 4)
+        },
         snapshot: () => checked({op: 'snapshot', id}),
         step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
         duel: inputs => checked({op: 'duel', id, inputs}),

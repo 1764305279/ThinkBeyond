@@ -1,10 +1,12 @@
+use crate::spatial::Level;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::Game;
 use weft_engine::duel::{Duel, Input};
 use weft_engine::scene::{self, SceneGame};
-use weft_spec::{DuelSpec, GameSpec, Mode, SceneSpec};
+use weft_engine::spatial::{self, Controls};
+use weft_spec::{DuelSpec, GameSpec, Mode, Scene3dSpec, SceneSpec};
 
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
@@ -19,6 +21,21 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    ValidateSpatial {
+        cfg: Scene3dSpec,
+    },
+    DecodeSpatial {
+        text: String,
+        old: Option<Scene3dSpec>,
+    },
+    NewSpatial {
+        cfg: Scene3dSpec,
+    },
+    Spatial {
+        id: u32,
+        dt: f64,
+        input: Controls,
+    },
     Defaults,
     Validate {
         cfg: GameSpec,
@@ -74,6 +91,7 @@ enum Request {
 }
 
 enum Session {
+    Spatial(Box<Level>),
     Classic(Game),
     Scene(SceneGame),
     Duel(Duel),
@@ -83,6 +101,7 @@ impl Session {
     fn snapshot(&self) -> Reply {
         match self {
             Self::Classic(game) => encode(game.snapshot()),
+            Self::Spatial(level) => encode(level.world.snapshot()),
             Self::Scene(game) => encode(game.snapshot()),
             Self::Duel(game) => encode(game.snapshot()),
         }
@@ -102,6 +121,21 @@ fn encode(value: impl Serialize) -> Reply {
 }
 
 impl Bridge {
+    fn level(&mut self, id: u32) -> Result<&mut Level, String> {
+        match self.game(id)? {
+            Session::Spatial(level) => Ok(level),
+            _ => Err(INVALID_INPUT.into()),
+        }
+    }
+
+    pub fn load_asset(&mut self, id: u32, bytes: &[u8]) -> Result<(), String> {
+        self.level(id)?.load(bytes)
+    }
+
+    pub fn draw(&mut self, id: u32, size: [usize; 2], overview: bool) -> Result<&[u8], String> {
+        self.level(id)?.draw(size, overview)
+    }
+
     pub fn call(&mut self, bytes: &[u8]) -> String {
         let result = if bytes.len() > MAX_INPUT {
             Err("输入过长，请缩短描述。".into())
@@ -128,6 +162,23 @@ impl Bridge {
     fn handle(&mut self, req: Request) -> Reply {
         match req {
             Request::Defaults => encode(GameSpec::default()),
+            Request::ValidateSpatial { cfg } => {
+                spatial::validate(&cfg)?;
+                encode(json!({"error":""}))
+            }
+            Request::DecodeSpatial { text, old } => {
+                let cfg = weft_rules::decode_spatial(&text, old.as_ref())?;
+                spatial::validate(&cfg)?;
+                encode(json!({"cfg":cfg,"error":""}))
+            }
+            Request::NewSpatial { cfg } => {
+                self.insert(Session::Spatial(Box::new(Level::new(cfg)?)))
+            }
+            Request::Spatial { id, dt, input } => {
+                let level = self.level(id)?;
+                level.world.advance(dt, input)?;
+                encode(level.world.snapshot())
+            }
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))
@@ -176,7 +227,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
                     Session::Scene(g) => g.step(dt),
-                    Session::Duel(_) => return Err(INVALID_INPUT.into()),
+                    Session::Duel(_) | Session::Spatial(_) => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }
@@ -185,7 +236,7 @@ impl Bridge {
                 match game {
                     Session::Classic(g) => g.tap(x, y),
                     Session::Scene(g) => g.tap(x, y),
-                    Session::Duel(_) => return Err(INVALID_INPUT.into()),
+                    Session::Duel(_) | Session::Spatial(_) => return Err(INVALID_INPUT.into()),
                 }
                 game.snapshot()
             }

@@ -13,3 +13,4 @@ serde_json.workspace = true
 weft-spec.workspace = true
 weft-rules.workspace = true
 weft-engine.workspace = true
+weft-model = { path = "../weft-model" }
