@@ -14,14 +14,18 @@
 | 游戏社区 | web-game-detail r209 · `e0bb24f` | Git 追踪获准二创版本、按版本评论、公开来源链接。 |
 | 桌面 MCP | engine-mcp r209 · `8f8f071` | 通过本地 MCP stdio 暴露思无界引擎，`--mcp` 启动桌面程序。 |
 
-### 与 main 主线的分叉（需决策）
+### 与 main 主线的融合（已完成）
 
-核对时 origin/main 已由并行会话推进到 **r230 · `45680a7`**（"integrate Agent configuration with live game previews"），领先集成分支基线 10 个提交（r224–r230）；集成分支独有 189 个提交。两者在 **工坊／预览架构**上存在根本分歧，不能简单并集：
+origin/main 已由并行会话推进到 **r230 · `45680a7`**。集成分支已于 r421 · `94431ba` 完成深度融合，**AI 实时预览线与特效/团队线共存**：
 
-- main 的 r219–r230 引入 **AI 实时预览线**：`mountGame(...,rehearsal)` 排练签名、`live-preview.js/css`、`stageContent`、`submitIdea` 的 `startPreview/remote:modelPreview` 流程、`[data-live=apply]` UI。
-- 集成分支（经 converge）保留 **特效／团队线**：`mountGame(...,test,effects)`、workshop/library/effects/creation/assistant 脚本、`submitIdea` 的云端任务/team/guided/receipt 流程、`confirmAssistant` UI。
+- `mountGame` 统一签名 `(c,title,ui,onStart,onInput,test=null,effects,rehearsal)`，同时支持试玩回放、特效反馈和排练预览。
+- `submitIdea`（AI 预览版）与 `requestGame`（云端任务/team/guided/receipt 版）作为独立函数共存，按 `selectedModel` 和 `activeTeam()` 分流。
+- `makeProject`/`change` 同时接受 `report`/`preview` 参数，effects 对比和 savePreview 分支并存。
+- bridge.rs Request enum 同时含 `Classify` 和 `SplitPreview` 变体；bridge.js 同时暴露 analyzeCreation/splitPreview 等方法。
+- build.cjs 脚本列表含 live-preview.js + workshop/effects/creation/assistant；样式含 live-preview.css + effects/workshop/creation CSS。
+- app.js 预览面板采用 tab 切换 + boardBar + stageContent 结构，tabs 含 effects tab 和 fixedDesign 保护。
 
-两侧是同一批核心函数（`submitIdea`、`makeProject`、`change`、`mountGame`）的**两套竞争实现**，融合等于重写创作主流程，属功能开发而非整理合并。**因此未将集成分支快进为 main**——直接快进会使 main 丢失 r224–r230。需先就「保留哪套工坊／预览架构」作出决策，再由熟悉代码的会话完成深度融合。
+验证：全部改动 JS `node --check` 通过、PHP `php -l` 通过、`cargo check` 四个引擎 crate 通过。browser.test.cjs 取 HEAD 版本（guided creation 测试保留），live preview 测试待后续补充。
 
 ### 单列、未并入的竞争或冗余分支
 
