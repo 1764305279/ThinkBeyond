@@ -62,6 +62,7 @@ fn rejects_damaged_or_unsupported_assets() {
     let missing = fixture(|doc, _| doc["nodes"][1]["mesh"] = json!(2));
     assert!(matches!(Model::from_glb(&missing), Err(e) if e == "tree-1 · 网格缺失"));
     for bytes in [
+        fixture(|_, bin| bin.push(0)),
         fixture(|_, bin| bin[..4].copy_from_slice(&f32::NAN.to_le_bytes())),
         fixture(|doc, _| doc["buffers"][0]["uri"] = json!("outside.bin")),
         fixture(|doc, _| doc["accessors"][0]["count"] = json!(384003)),
