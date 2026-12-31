@@ -79,7 +79,8 @@ function modelsInfo() {
 function captureContext() {
  const fork=$('#fork')
  return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
-  draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
+  draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value,
+  discussion:!fork&&screen==='player'&&$('.signin [data-a=account]')?chosen:null}
 }
 function login(register=false) {
  const setup=cloud.setup
@@ -113,9 +114,11 @@ async function authenticate(f) {
    if(ctx.release)return review(ctx.release.id)
    if(ctx.say)$('#say').value=ctx.say
   }else if(ctx?.report){
-   go('player',ctx.report)
-   game.exit()
+   go('player',ctx.report,true)
    return report(ctx.report)
+  }else if(ctx?.discussion&&lookup(ctx.discussion)){
+   go('player',ctx.discussion,true)
+   $('.commentForm textarea')?.focus()
   }else if(ctx?.reviews){
    go('mine')
    return reviews()

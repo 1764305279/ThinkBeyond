@@ -29,7 +29,7 @@ let b
     if(!popup||popup.left<0||popup.right>innerWidth||popup.top<0||popup.bottom>innerHeight)findings.push(['menu out of view'])
     $('.modelTrigger')?.click()
     go('discover');check('discover')
-    go('player','sky');game.exit();check('play')
+    go('player','sky');check('play')
     remix(lookup('sky'));check('fork')
     makeProject(hints[0],defaults);check('studio')
     let stage=$('.board').getBoundingClientRect()

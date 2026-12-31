@@ -40,13 +40,17 @@ async function editor(t,mobile=false){
  await p.setContent(`<!DOCTYPE html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1">
   <link id="appIcon" rel="icon" href="data:,"><style>${css}</style><dialog id="dialog"></dialog>
   <script>
-   const weft={defaults:()=>({}),decode:()=>({cfg:{mode:'chop'}}),decodeWater:()=>null,validate:()=>window.problem||''}
+   const weft={
+    defaults:()=>({}),
+    decode:prompt=>({cfg:{mode:Object.keys(adventures).find(mode=>adventures[mode].prompt===prompt)||
+     (prompt==='泡泡对战'?'bubble':'chop')}}),
+    decodeWater:()=>({cfg:{mode:'water'}}),validate:()=>window.problem||''
+   }
    const art={wood:'data:,wood',sea:'data:,sea',sky:'data:,sky',neon:'data:,neon'}
    ${read('catalog.js')}
    ${read('arcade.js')}
    ${read('fish-ui.js')}
    ${read('scenes.js')}
-   const bubbleTitle='测试泡泡对战'
    ${read('core.js')}
    function modal(title,body,cls){
     const d=$('#dialog')

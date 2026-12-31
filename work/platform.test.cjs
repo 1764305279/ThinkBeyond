@@ -79,6 +79,7 @@ test('covers, template buttons, stage HUD and both sets of controls stay separat
       inspect('home', '.arcadeRow .poster, .useTemplate, .arcadeCard .titleRow strong, .arcadeCard small')
       for (const r of arcade) {
         go('player', r.id)
+        $('.playNow').click()
         const board = $('#board')
         while (board.dataset.state === 'loading') await new Promise(requestAnimationFrame)
         game.start()
@@ -146,7 +147,7 @@ async function playFirstStage(p, mode) {
   const moments = {jump: [224, 928], traps: [288, 1200, 2064], duo: [0, 880]}
   const directions = pair ? ['d', 'ArrowLeft'] : [mode === 'traps' ? 'd' : 'ArrowRight']
   const jumps = pair ? ['w', 'ArrowUp'] : [mode === 'traps' ? 'w' : 'ArrowUp']
-  await action(p, 'run').click()
+  if (!await p.locator('#board[data-state=run]').count()) await action(p, 'run').click()
   await p.locator('#board[data-state=run]').waitFor()
   for (const key of directions) await p.keyboard.down(key)
   let elapsed = 0
@@ -164,6 +165,8 @@ test('keyboard play unlocks all three second stages, restart and pause release h
   await freezeClock(p)
   for (const mode of ['jump', 'traps', 'duo']) {
     await action(p, 'play', mode).click()
+    await p.click('.playNow')
+    await p.waitForSelector('[data-state=run]')
     const hp = await p.innerText('#life')
     await playFirstStage(p, mode)
     assert.equal(await p.innerText('#score'), '第 2/3 关', mode)
@@ -191,7 +194,7 @@ test('four real touch points can move and jump independently, open the bridge an
   const cdp = await p.context().newCDPSession(p)
   await freezeClock(p)
   await action(p, 'play', 'duo').tap()
-  await action(p, 'run').tap()
+  await p.tap('.playNow')
   const points = await p.evaluate(() => ['1-right', '2-left', '1-up', '2-up'].map((k, i) => {
     const box = document.querySelector('[data-control="' + k + '"]').getBoundingClientRect()
     return {id: i + 1, x: box.x + box.width / 2, y: box.y + box.height / 2}
@@ -227,7 +230,7 @@ test('mobile fullscreen keeps all six controls and exit within reach in landscap
   // Resizing must test the running controls, even when a host frame stalls.
   await freezeClock(p)
   await action(p, 'play', 'duo').tap()
-  await action(p, 'run').tap()
+  await p.tap('.playNow')
   await p.locator('#board[data-state=run]').waitFor()
   for (const dock of ['tr','bl']) {
     await p.evaluate(dock => game.setDesign({...platformDesign,dock}), dock)
@@ -252,8 +255,12 @@ test('mobile fullscreen keeps all six controls and exit within reach in landscap
     }
     await p.tap('.exitGame')
     await p.locator('.exitGame').waitFor({state: 'hidden'})
+    assert.equal(await p.locator('.inlineGame #board').getAttribute('data-state'), 'pause')
     assert.match(await p.innerText('.result'), /已暂停/)
   }
+  await p.tap('.playNow')
+  assert.equal(await p.locator('#board').count(), 0)
+  assert.ok(await p.locator('.gallery').isVisible())
 })
 
 test('all three built-in games can be exported directly, reopened offline and remixed', async t => {

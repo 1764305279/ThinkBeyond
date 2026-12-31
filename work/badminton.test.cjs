@@ -44,6 +44,7 @@ test('badminton opens from the featured card and the computer returns an unatten
   t.after(() => browser.close())
   const page = await open(t, browser, editor)
   await page.click('[data-a=play][data-id=badminton]')
+  await page.click('[data-a=previewFull]')
   await start(page)
   await page.keyboard.press('k')
   await page.waitForSelector('#board[data-phase=rally]')

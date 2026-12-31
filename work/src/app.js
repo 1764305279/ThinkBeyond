@@ -142,11 +142,12 @@ function mine(){
 const identity=r=>`<span class="by">${avatar(r.avatar)}${esc(r.author)}</span>`
 function lineage(r){
  if(!r.line.length)return ''
- return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
+ return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):cloud&&/^shared-[a-f0-9-]{36}$/.test(a.id)?`<a class="textLink" href="/play/${a.id}">${esc(a.title)} · v${a.v}</a>`:`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
 }
 const configTable=c=>`<div class="summary">${(isBadminton(c)?[['game',modeName(c)],['monitor',badmintonPlayers[c.players]],['star','抢 '+c.target+' 分']]:[['game',modeName(c)],['clock',c.time+' 秒'],isWater(c)?['drop','每关 '+c.target+' 滴']:isDuel(c)?['heart','每人 '+c.hp+' 点生命']:c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]]).map(([i,s])=>tag(s,i)).join('')}</div>`
 function player(){
  const r=lookup(chosen),c=r.cfg
+ if(webDetails())return detail(r)
  const own=db.releases.includes(r)
  return `${nav()}<main class="wrap player">
  <div class="breadcrumbs">${btn('back',icon('back',16)+'返回')}${icon('right',13)}<span>游戏详情</span></div>
@@ -202,6 +203,7 @@ function studio(){
  <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){
+ closeDetail?.()
  game?.destroy();game=null
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()
@@ -214,8 +216,11 @@ function render(top=true){
   if(log)log.scrollTop=log.scrollHeight
  }else if(screen==='player'){
   const r=lookup(chosen)
-  mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))
-  game.enter()
+  if(webDetails())mountDetail(r)
+  else{
+   mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))
+   game.enter()
+  }
  }
  if(top)scrollTo(0,0)
 }
