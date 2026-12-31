@@ -67,29 +67,8 @@ test('agent v4 and v5 stores keep edits and gain budgets and risk policies exact
     try {
       // Reproduce both agent-only schemas. Their v4 and v5 markers predate
       // the budget and risk migrations with the same numbers.
-      store.db.exec(`ALTER TABLE jobs DROP COLUMN team_revision;
-        ALTER TABLE jobs DROP COLUMN team;
-        ALTER TABLE calls DROP COLUMN agent_role;
-        DROP TABLE agent_teams;
-        DROP TABLE risk_decisions;
-        ALTER TABLE jobs DROP COLUMN policy_group;
-        ALTER TABLE jobs DROP COLUMN policy_revision;
-        DROP TABLE risk_policies;
-        ALTER TABLE accounts DROP COLUMN risk_group;
-        ALTER TABLE accounts DROP COLUMN risk_version;
-        ALTER TABLE accounts DROP COLUMN cooldown_until;
-        ALTER TABLE accounts DROP COLUMN suspended;
-        ALTER TABLE accounts DROP COLUMN risk_reset;
-        DROP TABLE budgets;
-        DROP INDEX calls_period;
-        DROP INDEX calls_anomaly;
-        ALTER TABLE calls DROP COLUMN budget_revision;
-        ALTER TABLE calls DROP COLUMN reserved_pico;
-        ALTER TABLE calls DROP COLUMN posted_pico;
-        ALTER TABLE calls DROP COLUMN anomaly;
-        ALTER TABLE calls DROP COLUMN reviewed;
-        ALTER TABLE calls DROP COLUMN pause_revision;
-        UPDATE agent_settings SET soul='样例主理人设定',revision=9;
+      require('./fixtures.cjs').restoreAgentOnlySchema(store.db)
+      store.db.exec(`UPDATE agent_settings SET soul='样例主理人设定',revision=9;
         PRAGMA user_version=${version};`)
       if (version === 4) store.db.exec('DROP TABLE agent_lead_skills')
       else store.run("UPDATE agent_lead_skills SET instructions='样例自定义指引',revision=3 WHERE id='clarify'")

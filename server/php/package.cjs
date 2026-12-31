@@ -10,7 +10,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const sources = [
   'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',
   'outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html','outputs/service-catalog.json',
-  ...['core.php','accounts.php','models.php','reviews.php','reports.php','jobs.php','schema.sql',
+  ...['core.php','agents.php','teams.php','accounts.php','models.php','reviews.php','reports.php','jobs.php','schema.sql',
     'install.php','installer.php','setup.php','setup-page.php','public/index.php','updates.php','github.php',
     'scheduled.php','downloads.php','download.php'].map(name=>'server/php/'+name)
 ]

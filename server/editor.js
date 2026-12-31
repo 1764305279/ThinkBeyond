@@ -383,7 +383,8 @@ async function requestGame(input,apply) {
   return localGame(input,apply)
  }
  if(guided&&!prompt)return apply(base,'',prompt)
- if(cloud?.usagePolicy){
+ // PHP supports local rule classification without the budget and risk dashboards.
+ if(cloud.usagePolicy || cloud.classifyLocally){
   let decision
   try{decision=guided?weft.classify(prompt,'edit',base,''):weft.classify(prompt,kind,base,forced)}
   catch{return error('暂时无法判断用途，请重新描述游戏规则。')}

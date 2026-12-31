@@ -89,4 +89,4 @@ function seedAgents(run) {
   }
 }
 
-module.exports = {roles, skills, settings, seedAgents}
+module.exports = {roles, skills, settings, leadSkills, seedAgents}

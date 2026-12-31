@@ -16,4 +16,10 @@ const seeds = Object.fromEntries(seedData.map(row => {
   return [id, { id, title, author, allow: row.at(-1), v: 1, line: [] }]
 }))
 write('ThinkBeyond-Service.html', online)
-write('service-catalog.json', JSON.stringify({ seeds, designOptions }))
+// The existing server-only catalog is included in upgrade manifests. Never embed this in the player.
+const { roles, settings, leadSkills, skills } = require('../agent-catalog.cjs')
+const sources = skills.map(({id,role,name,kind,repo,path,commit,license,description}) => ({
+  id,role_id:role,name,kind,repo,source_path:path,license,pinned_commit:commit,description,
+  source_url:'https://github.com/'+repo+'/'+(path.endsWith('/')?'tree':'blob')+'/'+commit+'/'+path
+})).sort((a,b)=>a.role_id.localeCompare(b.role_id)||a.id.localeCompare(b.id))
+write('service-catalog.json', JSON.stringify({ seeds, designOptions, agents:{roles,settings,leadSkills,skills:sources} }))
