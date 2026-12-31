@@ -132,7 +132,16 @@ const changes = [
      created INTEGER NOT NULL,
      updated INTEGER NOT NULL
    ) STRICT;
-   CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role_id,enabled);`
+   CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role_id,enabled);`,
+  `CREATE TABLE IF NOT EXISTS agent_lead_skills (
+     id TEXT PRIMARY KEY,
+     position INTEGER NOT NULL,
+     name TEXT NOT NULL,
+     instructions TEXT NOT NULL,
+     enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;`
 ]
 
 function version(db) {
@@ -146,11 +155,11 @@ function initialize(db, schema, transaction) {
     version(db)
     db.exec(schema)
     transaction(() => {
-      // Version 4 in the agent branch installed the agent tables instead of budgets.
+      // Agent v4 and v5 installed roles and lead skills instead of budgets and risk.
       // Replay the budget and risk steps for those stores. Agent DDL is idempotent.
       const current = version(db)
       const hasTable = name => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)
-      const agentOnly = current === 4 && hasTable('agent_roles') && !hasTable('budgets')
+      const agentOnly = (current === 4 || current === 5) && hasTable('agent_roles') && !hasTable('budgets')
       for (let i = agentOnly ? 3 : current; i < changes.length; i++) {
         db.exec(changes[i])
         db.exec('PRAGMA user_version=' + (i + 1))

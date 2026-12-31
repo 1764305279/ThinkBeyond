@@ -204,7 +204,8 @@ function openStore(file, channels, demo) {
     const lead = roles.find(r => r.id === settings.main_role)
     lead.soul = settings.soul
     lead.default_prompt = settings.default_prompt
-    return {settings, roles, skills: all(`SELECT ${skillColumns},enabled,revision FROM agent_skills ORDER BY role_id,id`)}
+    const leadSkills = all('SELECT id,name,instructions,enabled,revision FROM agent_lead_skills ORDER BY position')
+    return {settings, roles, leadSkills, skills: all(`SELECT ${skillColumns},enabled,revision FROM agent_skills ORDER BY role_id,id`)}
   }
   function publicAgent() {
     return one(`SELECT r.name,r.description FROM agent_settings s
@@ -219,6 +220,7 @@ function openStore(file, channels, demo) {
       const s = agentSettings()
       return {id:role.id, name, description, soul:s.soul, defaultPrompt:s.default_prompt,
         questionPolicy:s.question_policy, maxParallel:s.max_parallel, maxAttempts:s.max_attempts,
+        skills:all('SELECT id,name,instructions FROM agent_lead_skills WHERE enabled=1 ORDER BY position'),
         roles:all('SELECT id,name,kind,description FROM agent_roles WHERE system=0 AND enabled=1 ORDER BY id')}
     }
     // Only pinned reference metadata, never external instructions or account data.
@@ -235,6 +237,16 @@ function openStore(file, channels, demo) {
       ...values, Date.now(), integer(body.revision, 1))
     check(result.changes, '主 Agent 配置已变更，请刷新后再编辑。', 409)
     audit(actor, '修改主Agent配置', role.name + ' · 并行 ' + values[4] + ' · 最多尝试 ' + values[5])
+  }
+  function saveLeadSkill(actor, body) {
+    const id = string(body.id, 48)
+    const skill = one('SELECT name FROM agent_lead_skills WHERE id=?', id)
+    check(skill, '找不到此负责人技能。', 404)
+    const enabled = flag(body.enabled)
+    const result = run(`UPDATE agent_lead_skills SET instructions=?,enabled=?,revision=revision+1,updated=?
+      WHERE id=? AND revision=?`, string(body.instructions, 4000, 20), enabled, Date.now(), id, integer(body.revision, 1))
+    check(result.changes, '负责人技能已更新，请刷新后再编辑。', 409)
+    audit(actor, '修改负责人技能', skill.name + (enabled ? ' · 启用' : ' · 停用'))
   }
   function saveAgentRole(actor, body) {
     const id = string(body.id, 48).toLowerCase()
@@ -333,7 +345,7 @@ function openStore(file, channels, demo) {
   return {db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
     needsAdmin, signIn, signOut, current, authenticate, saveModel, importModels, changeUser, adjust, updateSettings,
     agentConfig, publicAgent, agentContext, saveAgentSettings, saveAgentRole, changeAgentRoleStatus,
-    changeAgentSkillStatus, maintenance}
+    changeAgentSkillStatus, saveLeadSkill, maintenance}
 }
 
 module.exports = {openStore, ttl, digest, requestId, today, day}

@@ -515,10 +515,14 @@ const agentText = (name,label,value,max,rows) => `<label>${label}<textarea class
   required minlength="20" maxlength="${max}" rows="${rows}">${safe(value)}</textarea></label>`
 const agentStatus = enabled => enabled ? pill('已启用','ok') : pill('已停用')
 function agents() {
-  const {settings:s,roles,skills}=data
+  const {settings:s,roles,skills,leadSkills}=data
   const team=roles.filter(r=>!r.system)
   const count=list=>`${list.filter(r=>r.enabled).length} / ${list.length} 已启用`
   const toggle=(kind,r)=>btn('agent-'+kind+'-toggle',r.enabled?'停用':'启用',safe(r.id))
+  const leadSkillRow=k=>`<article class="agentRow">
+    <div><div class="flex"><h3>${safe(k.name)}</h3>${agentStatus(k.enabled)}</div>
+      <p>${safe(k.instructions)}</p></div>
+    ${btn('agent-lead-skill','编辑与启停',safe(k.id))}</article>`
   const roleRow=r=>`<article class="agentRow">
     <div><div class="flex"><h3>${safe(r.name)}</h3>${agentStatus(r.enabled)}</div>
       <p>${safe(r.description)}</p><small>${roleKinds[r.kind]} · ${safe(r.id)}</small></div>
@@ -546,6 +550,9 @@ function agents() {
       ${warn}<div class="head"><small>每段至少 20 个字符。请勿填写密钥或个人信息。</small>
         <div class="tools">${btn('agent-discard','放弃修改')}<button type="submit" class="btn primary">保存负责人配置</button></div></div>
     </form></section>
+    <section class="panel agentPanel"><div class="head"><div><h2>负责人技能</h2>
+      <p>${count(leadSkills)} · 这些内置指引只供负责人使用。每项单独保存，停用后保留原文。</p></div></div>
+      ${leadSkills.map(leadSkillRow).join('')}</section>
     <section class="panel agentPanel"><div class="head"><div><h2>协作职位</h2><p>${count(team)} · 停用后从负责人的可选职位中移除。</p></div>
       ${btn('agent-role-new',icon('add',16)+'新增职位','','btn')}</div>${team.map(roleRow).join('')}</section>
     <section class="panel agentPanel"><div class="head"><div><h2>技能来源</h2>
@@ -580,7 +587,8 @@ async function previewAgent(id) {
   if (current!==ticket || dialog.open) return
   const fields=[['职责',c.description],['灵魂',c.soul],['默认提示词',c.defaultPrompt]]
   if (c.roles) fields.push(['主动提问',c.questionPolicy],['任务上限',`并行 ${c.maxParallel} 项，每项最多 ${c.maxAttempts} 次`],
-    ['可选职位',c.roles.map(r=>r.name).join('、')||'暂无启用职位'])
+    ['可选职位',c.roles.map(r=>r.name).join('、')||'暂无启用职位'],
+    ['负责人技能',c.skills.map(k=>k.name+'\n'+k.instructions).join('\n\n')||'暂无启用技能'])
   else fields.push(['技能来源',c.skills.map(k=>`${k.name} · ${k.license}\n${k.source_url}`).join('\n\n')||'暂无启用来源'])
   modal(c.name+' · 上下文预览',`<div class="agentPreview">${details(fields)}</div>`)
 }
@@ -820,6 +828,14 @@ async function reports(id,n=1){
 }
 const commands = {
   checkUpdate(){return requestUpdate()},
+  'agent-lead-skill'(id){
+    const k=data.leadSkills.find(item=>item.id===id)
+    modal('负责人技能 · '+k.name,
+      agentText('instructions','技能指引 · 20 至 4000 个字符',k.instructions,4000,9)+
+      check('enabled','在负责人的上下文中启用',k.enabled),'保存技能',async b=>{
+        await api('admin/agents/lead-skill',{id,revision:k.revision,instructions:b.instructions,enabled:!!b.enabled})
+      })
+  },
   'agent-discard'(){
     modal('放弃修改','<p>放弃尚未保存的负责人配置并重新读取最新版本？</p>','放弃并刷新',()=>{
       delete $('#agentSettings').dataset.dirty

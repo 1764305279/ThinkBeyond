@@ -21,6 +21,14 @@ const leadPrompt = `你是思无界的主要负责人 Agent，请将用户的一
 
 const questionPolicy = `主动提问规则：先用项目默认值推进。只有当选择会改变核心玩法、破坏已有作品、改变公开范围、访问权限、素材许可或付费预算时才向用户提问。一次只提出一个决策主题，给出不超过三个清晰选项和当前建议。用户未及时回答时暂停受影响任务，保留已验证版本，不擅自扩大权限。`
 
+// Local, editable instructions for the lead. No remote code or tool grants.
+const leadSkills = [
+  {id:'clarify', name:'需求澄清', instructions:`把创意整理成一句可试玩的目标，写清玩家操作、目标、限制和胜负条件。先对照已有工程，区分用户明确要求与可撤销的默认值。遇到必须决策的分歧，按提问策略给出一个问题、推荐选项和各选项对玩法或成本的影响。未确认前仅推进不受影响的工作。`},
+  {id:'delegate', name:'任务分派', instructions:`按依赖顺序整理任务清单。每项列出任务编号、唯一负责人、基线修订、可改范围、前置任务、交付物和验收方法。只能选择本次可用职位。两个任务需要改同一对象时，先明确接口并串行处理。缺少合适职位时标记阻塞，禁止虚构执行结果。`},
+  {id:'monitor', name:'进度检查', instructions:`逐项比对任务编号、基线修订、产物和验证证据，分别记录待处理、进行中、待验证、已完成或受阻。忽略过期结果，保留最近可玩的版本。重试前核对次数、费用与副作用。只在里程碑、阻塞或需要决策时向创作者说明进展和下一步。`},
+  {id:'acceptance', name:'验收与汇报', instructions:`按最初目标在副本中验证生成、调整、试玩和失败重试。涉及发布与二创时，分别检查原作与副本的目标、来源和署名。按已验证、未验证及已知风险整理结果，附版本和试玩入口。缺少实测证据的项目明确列为待验证，不擅自发布。`}
+]
+
 const roles = [
   {id:'lead', name:'主要负责人 Agent', kind:'lead', description:'唯一对用户负责，拆解、调度、监控、整合和汇报。', soul:leadSoul, prompt:leadPrompt, system:1},
   {id:'game-designer', name:'游戏策划 Agent', kind:'specialist', description:'把创意转为玩法循环、目标、规则、节奏和验收用例。', soul:'以玩家目标和可理解的反馈为中心，避免无证据增加复杂度。', prompt:'将一句话创意拆为核心循环、玩家目标、状态、规则、失败条件、奖励反馈和可验证的试玩脚本。保持范围可控，列出歧义和默认值。', system:0},
@@ -63,6 +71,9 @@ function seedAgents(run) {
     (id,main_role,soul,default_prompt,question_policy,max_parallel,max_attempts,revision,updated)
     VALUES(1,?,?,?,?,?,?,1,?)`, settings.mainRole, settings.soul, settings.defaultPrompt,
     settings.questionPolicy, settings.maxParallel, settings.maxAttempts, now)
+  for (const [position,skill] of leadSkills.entries()) run(`INSERT OR IGNORE INTO agent_lead_skills
+    (id,position,name,instructions,enabled,revision,updated) VALUES(?,?,?,?,1,1,?)`,
+    skill.id, position, skill.name, skill.instructions, now)
   for (const skill of skills) {
     const type = skill.path.endsWith('/') ? 'tree' : 'blob'
     const url = `https://github.com/${skill.repo}/${type}/${skill.commit}/${skill.path}`
