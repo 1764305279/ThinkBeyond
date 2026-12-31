@@ -199,8 +199,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   setStatus('new')
   curtain.className='curtain intro'
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
-   <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
-   ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
+   <h2>${esc(studio?project().title:title)}</h2><p>${studio||rehearsal?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
+   ${btn('run',icon('play',20)+(studio||rehearsal?'开始试玩':'开始游戏'),'btn playPrimary')}
    ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
  }
@@ -465,8 +465,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   curtain.className='curtain dark'
   const adjust=studio&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
   curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
-   ${adjust}${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
-  if(!studio)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
+   ${adjust}${!studio&&!rehearsal&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
+  if(!studio&&!rehearsal)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
  }
  // Sample the same monotonic clock for events and frames. RAF's supplied
  // timestamp can predate input already delivered during this browser turn.
