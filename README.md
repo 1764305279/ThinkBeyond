@@ -75,6 +75,8 @@
 
 ### 导出人物和场景模型
 
+用 `pnpm run build` 构建后打开 `outputs/ThinkBeyond.html`，点击顶部的「3D 建模」。在「人物建模」里调整发型、衣着和身高，再切到「场景建模」摆放这个人物。拖动物件移动，拖动空白处旋转视角。点「保存工程」备份整份 JSON，点「导出 GLB」只导出当前页的静态模型。模型工程独立保存在本机，不会替换已有游戏中的角色，也不会随游玩文件分享。
+
 安装依赖后运行 `pnpm run models:export`。在 `outputs/models/` 里打开 `character.glb` 和 `scene.glb` 查看探险家与林间营地。`model.json` 保留可编辑参数，`manifest.json` 记录每份文件的版本、尺寸和校验值。修改参数后运行 `node work/models/export.mjs outputs/my-models outputs/models/model.json`，在新目录查看结果。[Three.js 造型源码](work/models/shapes.mjs)使用米为单位，Y 轴向上，人物面朝正 Z 轴。导出时自动用 Three.js 回读，再用 Rust 加载并绘制正面和背面。
 
 ### 试玩 3D 密室和灯塔救援
