@@ -27,6 +27,7 @@ use weft_engine::{
     legday::{Buttons, Run},
     overtime::{Input, Overtime},
 };
+use weft_rules::{FieldSource, FieldSources};
 use weft_spec::Scene3dSpec;
 use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Mode, SceneSpec, WaterSpec};
 use weft_spec::{ModelRef, ModelView};
@@ -90,6 +91,10 @@ enum Request {
         yaw: f32,
     },
     Defaults,
+    AnalyzeCreation {
+        text: String,
+        selected: Option<Mode>,
+    },
     Validate {
         cfg: GameSpec,
     },
@@ -436,6 +441,37 @@ fn encode(value: impl Serialize) -> Reply {
     serde_json::to_string(&value).map_err(|_| "游戏状态暂时无法读取。".into())
 }
 
+fn source_name(source: FieldSource) -> &'static str {
+    match source {
+        FieldSource::Explicit => "explicit",
+        FieldSource::Recommended => "recommended",
+    }
+}
+
+fn encode_sources(sources: FieldSources) -> serde_json::Value {
+    json!({
+        "theme": source_name(sources.theme),
+        "mode": source_name(sources.mode),
+        "time": source_name(sources.time),
+        "target": source_name(sources.target),
+        "lives": source_name(sources.lives),
+        "speed": source_name(sources.speed),
+        "item": source_name(sources.item),
+    })
+}
+
+fn creation_options(mode: Mode) -> serde_json::Value {
+    let fields: &[&str] = match mode {
+        Mode::Avoid => &["theme", "time", "lives", "speed"],
+        Mode::Collect | Mode::Tap => &["theme", "time", "target", "lives", "speed", "item"],
+        _ => &[],
+    };
+    json!({
+        "modes": ["collect", "tap", "avoid"],
+        "fields": fields,
+    })
+}
+
 impl Bridge {
     /// Independent staging area. Consume a supplied file exactly once.
     pub fn prepare_model(&mut self, len: usize) -> Option<&mut [u8]> {
@@ -552,6 +588,18 @@ impl Bridge {
                 encode(())
             }
             Request::Defaults => encode(GameSpec::default()),
+            Request::AnalyzeCreation { text, selected } => {
+                let analysis = weft_rules::analyze_creation(&text, selected)?;
+                let candidate = analysis.candidate;
+                weft_rules::validate(&candidate)?;
+                encode(json!({
+                    "cfg": candidate,
+                    "sources": encode_sources(analysis.sources),
+                    "options": creation_options(candidate.mode),
+                    "validation": { "error": "" },
+                    "error": "",
+                }))
+            }
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))
@@ -1183,5 +1231,64 @@ mod tests {
         assert!(b.call(b"{").contains(INVALID_INPUT));
         assert!(b.call(&vec![0; MAX_INPUT + 1]).contains("过长"));
         assert!(b.games.is_empty());
+    }
+
+    #[test]
+    fn analyzes_guided_creation_with_sources_options_and_validation() {
+        let b = &mut Bridge::default();
+        let result = run(
+            b,
+            json!({"op":"analyzeCreation","text":"森林，限时 30 秒，点击 12 只萤火虫"}),
+        );
+        assert_eq!(result["error"], "");
+        assert_eq!(result["cfg"]["mode"], "tap");
+        assert_eq!(result["cfg"]["target"], 12);
+        assert_eq!(result["sources"]["theme"], "explicit");
+        assert_eq!(result["sources"]["mode"], "explicit");
+        assert_eq!(result["sources"]["target"], "explicit");
+        assert_eq!(result["validation"]["error"], "");
+        assert_eq!(result["options"]["modes"].as_array().unwrap().len(), 3);
+        assert!(
+            result["options"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field == "target")
+        );
+
+        let avoid = run(b, json!({"op":"analyzeCreation","text":"森林，坚持 30 秒"}));
+        assert_eq!(avoid["cfg"]["mode"], "avoid");
+        assert!(
+            !avoid["options"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field == "target")
+        );
+    }
+
+    #[test]
+    fn analyzes_creation_rejects_invalid_input_and_keeps_decode_legacy() {
+        let b = &mut Bridge::default();
+        for request in [
+            json!({"op":"analyzeCreation","text":"森林，10 秒，点击 12 只萤火虫"}),
+            json!({"op":"analyzeCreation","text":"森林，联网点击萤火虫"}),
+            json!({"op":"analyzeCreation","text":"森林，目标 12","selected":"avoid"}),
+        ] {
+            assert!(!run(b, request)["error"].as_str().unwrap().is_empty());
+        }
+        let old = run(b, json!({"op":"defaults"}));
+        let decoded = run(
+            b,
+            json!({
+                "op":"decode",
+                "text":"森林里点击 8 只萤火虫，限时 30 秒",
+                "old":old,
+                "forced":null
+            }),
+        );
+        assert_eq!(decoded["error"], "");
+        assert_eq!(decoded["cfg"]["mode"], "tap");
+        assert_eq!(decoded["cfg"]["target"], 8);
     }
 }
