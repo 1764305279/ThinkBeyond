@@ -66,6 +66,9 @@ fn replacement(q: &str) -> Option<(&'static str, &str)> {
                 "目标",
                 "时间",
                 "时长",
+                "时限",
+                "对数",
+                "配对数",
                 "生命",
                 "数量",
                 "限时",
@@ -105,6 +108,7 @@ fn normalize_quantities(mut q: &str) -> String {
             || (q.is_empty() || q.starts_with(['，', '。', ',', '；']))
                 && (super::numbers::stage_label(&out)
                     || super::numbers::color_label(&out)
+                    || super::numbers::link_label(&out)
                     || super::numbers::score_label(&out))
         {
             out.push_str(&chinese_integer(digits).to_string());

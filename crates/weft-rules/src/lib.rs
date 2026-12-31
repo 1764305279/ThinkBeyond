@@ -49,6 +49,16 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
     coverage::check(&folded, next.mode)?;
+    if next.mode == Mode::Link {
+        if old.mode != Mode::Link && scene.is_none() {
+            next.theme = Theme::Neon;
+        }
+        if speed(&q, old.speed).is_some()
+            || contains(&q, &["命", "机会", "血量", "速度", "颜色数", "目标分"])
+        {
+            return Err(numbers::LINK_HINT.into());
+        }
+    }
     if matches!(next.mode, Mode::Garden | Mode::Salvage)
         && contains(&q, &["条命", "生命", "次机会", "血量", "命数"])
     {
@@ -135,6 +145,15 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     }
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
+    }
+    if c.mode == Mode::Link {
+        if !(1..=weft_spec::LINK_MAX_PAIRS).contains(&c.target) {
+            return Err(format!(
+                "星图连线请设为 1 至 {} 对。",
+                weft_spec::LINK_MAX_PAIRS
+            ));
+        }
+        return Ok(());
     }
     if c.mode == Mode::Garden {
         if !(1..=weft_spec::GARDEN_MAX).contains(&c.target) {
@@ -243,6 +262,11 @@ fn arcade_mode(q: &str) -> Option<Mode> {
         Some(Mode::Snake)
     } else if contains(q, &["打砖块", "打砖", "弹球", "霓光碎阵", "bricks"]) {
         Some(Mode::Bricks)
+    } else if contains(q, &["星图连线", "连连看", "连线"])
+        || q.split(|ch: char| !ch.is_ascii_alphabetic())
+            .any(|word| word == "link")
+    {
+        Some(Mode::Link)
     } else if contains(
         q,
         &["翻牌", "翻卡", "记忆配对", "配对游戏", "潮汐图鉴", "memory"],
@@ -314,7 +338,8 @@ fn speed(q: &str, previous: i32) -> Option<i32> {
 }
 
 fn unsupported(q: &str, mode: Mode) -> bool {
-    (q.contains("益智") && mode != Mode::Memory)
+    (q.contains("益智") && !matches!(mode, Mode::Memory | Mode::Link))
+        || (q.contains("消除") && mode != Mode::Link)
         || contains(
             q,
             &[
@@ -327,7 +352,6 @@ fn unsupported(q: &str, mode: Mode) -> bool {
                 "跑酷",
                 "回合制",
                 "角色扮演",
-                "消除",
                 "太空",
                 "赛车",
                 "对战",
