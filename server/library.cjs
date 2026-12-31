@@ -2,7 +2,10 @@
 const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const {builtInGames} = require('../work/src/catalog.js')
-const {arcadeSeeds} = require('../work/src/arcade.js')
+// Like the WASM bridge, the browser's arcade catalog declares script-local
+// bindings. Read the same bundled source without requiring DOM rendering.
+const arcadeSource = readFileSync(join(__dirname,'../work/src/arcade.js'),'utf8')
+const arcadeSeeds = new Function(arcadeSource + '\nreturn arcadeSeeds')()
 
 function loadEngine(html) {
   const wasm = html.match(/const weft = createWeft\('([A-Za-z0-9+/=]+)'\)/)?.[1]
