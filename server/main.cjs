@@ -80,8 +80,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   }
   function catalog(user) {
     const settings = store.config()
-    const {registration,online,gift} = settings
-    return {user, ...risk.catalog(store,user,settings), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, gift}
+    const {registration,online,daily,gift} = settings
+    return {user, ...risk.catalog(store,user,settings), models: store.catalog(), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, daily, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port
@@ -117,7 +117,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(path.startsWith('/api/'), '没有此页面。', 404)
     check(get || req.method === 'POST', '不支持的操作。', 405)
     if (!get) check(req.headers.origin === expected, '请从本站提交操作。', 403)
-    const agentForm = path === '/api/admin/agents/settings' || path === '/api/admin/agents/role'
+    const agentForm = path === '/api/admin/agents/settings' || path === '/api/admin/agents/role' || path === '/api/admin/agents/lead-skill'
     const body = get ? null : await bodyOf(req, agentForm ? 128 * 1024 : 16384)
     const user = store.current(raw)
     const session = id => {
@@ -158,6 +158,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     if (get && path === '/api/history') return list(store, 'jobs', url.searchParams, actor)
     if (get && path === '/api/ledger') return list(store, 'ledger', url.searchParams, actor)
+    if (get && path === '/api/progress') return jobs.progress(actor, url.searchParams.get('request'))
     if (get && path === '/api/result') return jobs.receipt(actor, integer(+url.searchParams.get('id'), 1))
     check(path.startsWith('/api/admin/'), '没有此操作。', 404)
     check(user.role === 'admin', '仅管理员可操作。', 403)

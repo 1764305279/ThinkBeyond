@@ -78,6 +78,7 @@ function adminGet(string $page): array
         return ['models'=>$models,'channels'=>array_values(channels())];
     }
     return match ($page) {
+        'agents'=>agentConfig(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'mail'=>mailSettings(),
         'agents'=>agentConfig(),
         'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
@@ -216,6 +217,7 @@ function dispatch(): array
     if ($get) {
         return match ($route) {
             'history'=>records('jobs',$actor), 'ledger','reviews'=>records($route,$actor),
+            'progress'=>jobProgress($actor, $_GET['request'] ?? null),
             'result'=>receipt($actor,param('id')), default=>throw new Problem(404, '找不到接口'),
         };
     }

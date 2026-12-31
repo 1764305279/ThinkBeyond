@@ -35,6 +35,10 @@ test('install a self-contained admin archive with no local data',async t=>{
     assert.equal((await fetch(origin+path)).status,200)
   }
   assert.equal((await fetch(origin+'/app/manifest.json')).status,404)
-  assert.equal((await api('demo',{})).user.role,'admin')
+  const login=await api('demo',{})
+  assert.equal(login.user.role,'admin')
+  assert.equal(login.agents,true)
+  assert.equal((await api('admin/agents')).settings.main_role,'lead')
+  assert.equal((await api('admin/agents/context?id=lead')).skills.length,4)
   await api('admin/models')
 })

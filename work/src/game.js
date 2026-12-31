@@ -139,7 +139,7 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput,test=null,effects){
+function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
   const match=mountBubble(c,onStart,onInput,test,screen==='studio'?updateControls:null)
@@ -187,6 +187,9 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
  function setStatus(value){
   status=board.dataset.state=value
   if(studio&&value!=='destroyed')updateControls(value)
+  if(rehearsal&&value!=='destroyed')queueMicrotask(()=>{
+   if(status===value&&board.isConnected)rehearsal.onState()
+  })
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   if(retryButton)retryButton.hidden=value!=='run'
@@ -311,8 +314,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
- if(water&&!validate(c)){
-  const preview=weft.newGame(c)
+ if(rehearsal||water&&!validate(c)){
+  const preview=weft.newGame(c,rehearsal?.seed)
   try{Object.assign(coverState,preview.snapshot())}finally{preview.free()}
  }
  let state=coverState
@@ -528,8 +531,9 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
    const retry=water&&status==='over'&&state.outcome!=='won'
    const cfg=retry?{...c,level:state.level}:c
    try{
-    const seed=Math.floor(Math.random()*0x100000000)
-    const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
+    const seed=rehearsal?.seed??Math.floor(Math.random()*0x100000000)
+     const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
+      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
     if(!hasEffects)session=open()
     else try{session=open({effects,reducedMotion:reduce})}
@@ -728,7 +732,9 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform||boardPreview(c.mode))refresh()
+ if(platform||boardPreview(c.mode)||rehearsal)refresh()
+ if(rehearsal)board.dataset.trial='yes'
+ if(rehearsal?.hud)board.dataset.rehearsal='yes'
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   replay:()=>timed?(session?.replay()??lastReplay):null,

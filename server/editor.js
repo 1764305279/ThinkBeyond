@@ -7,10 +7,10 @@ const teamsFor=kind=>cloud?.tasks&&!cloud.tasks.includes(kind)?[]:availableTeams
 const activeTeam=()=>availableTeams().find(t=>String(t.id)===selectedTeam)
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
-async function service(path,body) {
+async function service(path,body,signal) {
  let res
  try {
-  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal}:{signal})
   const data=await res.json()
   if(!res.ok)throw Object.assign(new Error(data.error),{code:data.code,status:res.status})
   return data
@@ -396,12 +396,52 @@ const serviceActions={
   }catch(e){toast(e.message)}
  }
 }
-function pending(value) {
- generating=value
- $('#app').inert=value
- const fork=$('#fork')
- if(fork)fork.inert=value
- for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
+// The original POST is the sole source of the result. Status reads are optional and
+// never retried as generation, including on older deployments without /progress.
+function modelPreview(payload){
+ return {forced:payload.forced,async run(signal,report){
+  const watch=new AbortController()
+  const abort=()=>watch.abort()
+  signal.addEventListener('abort',abort,{once:true})
+  let timer
+  async function checkStatus(){
+   try{
+    const {status}=await service('progress?request='+encodeURIComponent(payload.request),null,watch.signal)
+    if(watch.signal.aborted)return
+    if(status==='pending')report('服务已受理，正在生成游戏规则…')
+    if(status==='success')return report('生成完成，正在接收结果…')
+    if(status==='failed')return report('生成未完成，正在核对原因…')
+    timer=setTimeout(checkStatus,2200)
+   }catch{
+    if(!watch.signal.aborted)report('正在等待生成结果，暂时无法查询进度。')
+   }
+  }
+  timer=setTimeout(checkStatus,650)
+  try{
+   const result=await service('generate',payload,signal)
+   if(signal.aborted||cloud.user?.id!==payload.owner||result.user?.id!==payload.owner||
+    result.status!=='success'||!canPreview(result.cfg)||validate(result.cfg))
+    throw new Error('请从生成记录中核对本次结果。')
+   cloud.user=result.user
+   refreshBars()
+   report('已收到完整规则，正在验证可玩性…')
+   return {cfg:result.cfg,receipt:receiptText(result)}
+  }catch(e){
+   if(!signal.aborted&&['stale','balance','paused','unavailable'].includes(e.code)){
+    const fresh=await service('catalog',null,signal).catch(()=>null)
+    if(!signal.aborted&&fresh?.user?.id===cloud.user?.id){
+     cloud=fresh
+     if(!activeModel()?.ready||!cloud.online)selectedModel=''
+     refreshBars()
+    }
+   }
+   throw {userMessage:e.message}
+  }finally{
+   clearTimeout(timer)
+   watch.abort()
+   signal.removeEventListener('abort',abort)
+  }
+ }}
 }
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
 function usageFeedback(decision,base,apply) {
@@ -424,6 +464,32 @@ function usageFeedback(decision,base,apply) {
   choice('apply','确认应用',()=>apply(cfg,'','确认修改：'+summary))
   choice('cancel','取消',()=>{box.textContent='未修改草稿。'})
  }
+}
+$('#dialog').addEventListener('close',()=>{
+ if(live?.kind==='remix'&&!$('#dialog').open)clearPreview()
+})
+async function submitIdea(prompt,kind,source=null) {
+ if(generating||live?.remote&&live.busy)return
+ if(!selectedModel&&kind==='edit')return localStudioEdit(prompt)
+ const base=source?source.cfg:kind==='create'?defaults:previewBase()
+ const forced=kind==='create'?$('#mode').value:''
+ if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(selectedModel&&weft.decodeWater(prompt,base,forced))return error('挖土引水使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
+  return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(!selectedModel){
+  const result=decode(prompt,base,forced)
+  if(result.error)return error(result.error)
+  return makeProject(prompt,result.cfg,source)
+ }
+ // The server knows about credits granted and prices changed in other tabs.
+ const plan=kind==='edit'&&canPreview(base)?previewPlan(prompt,base):{rules:prompt}
+ if(plan.error)return error(plan.error)
+ if(!plan.rules)return localStudioEdit(prompt)
+ const payload={kind,prompt:plan.rules,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ return startPreview({kind,prompt,base,plan,source,remote:modelPreview(payload)})
 }
 async function requestGame(input,apply) {
  if(generating)return

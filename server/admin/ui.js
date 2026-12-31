@@ -27,6 +27,7 @@ const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" widt
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 paths.costs = paths.ledger
 paths.updates = paths.refresh
+paths.agents = 'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3'
 paths.mail = 'M3 5h18v14H3zM3 6l9 7 9-7'
 paths.agents = 'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3'
 const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
@@ -128,6 +129,8 @@ const go = () => {
 }
 function mount() {
   if (info.user?.role !== 'admin') return gate()
+  if (info.agents) titles.agents='Agent 编排'
+  else delete titles.agents
   if (info.emailRegistration) {
     titles.mail='邮箱设置'
     sub.mail='设置创作者注册时接收验证码的发件邮箱。'
@@ -713,6 +716,7 @@ async function previewAgent(id) {
   else fields.push(['技能来源',c.skills.map(k=>`${k.name} · ${k.license}\n${k.source_url}`).join('\n\n')||'暂无启用来源'])
   modal(c.name+' · 上下文预览',`<div class="agentPreview">${details(fields)}</div>`)
 }
+
 function mail() {
   const ready=data.configured
   return `<form id="mail" class="panel settings" autocomplete="off">
@@ -1135,6 +1139,12 @@ el.addEventListener('submit',e=>{
         proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
         githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
+      await load()
+    } else if (form.id==='agentSettings') {
+      await api('admin/agents/settings',{...b,mainRole:data.settings.main_role,revision:+form.dataset.revision,
+        maxParallel:+b.maxParallel,maxAttempts:+b.maxAttempts})
+      delete form.dataset.dirty
+      toast('主要负责人配置已更新')
       await load()
     } else if (form.id==='mail') {
       await api('admin/mail',{...b,port:Number(b.port),revision:data.revision})

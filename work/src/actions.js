@@ -34,7 +34,7 @@ function error(msg){
  if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
 }
 
-function makeProject(q,c,r=null,receipt='',report=''){
+function makeProject(q,c,r=null,receipt='',report='',preview=null){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
@@ -43,11 +43,15 @@ function makeProject(q,c,r=null,receipt='',report=''){
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
  if(report)p.versions[0].note+=' '+report
+ if(preview){
+  if(!savePreview(preview,{...db,projects:[p,...db.projects]}))return
+  return go('studio',p.id)
+ }
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false,settings=project().versions[0]){
+function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false,settings=project().versions[0],preview=null){
  if(editingLocked())return toast('请先停止试玩再编辑草稿。')
  if(!canChange(from))return
  const problem=verifySpatial(c)
@@ -60,6 +64,12 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  pendingInputs.delete(old)
  // Move the session stacks only after all checks pass, before the next render.
  recordRevision(p,from)
+ if(preview){
+  revision.assistant=true
+  const next={...p,versions:[revision,...p.versions]}
+  if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+  return render(false)
+ }
  p.versions.unshift(revision)
  if(assistant)revision.assistant=true
  if(tab==='params'&&isScene(c))tab='chat'
@@ -479,6 +489,7 @@ function versions(){
 const actions={
  undoAssistant,
  ...serviceActions,
+ undoPreview,
  ...projectFiles.actions,
  aiCreate(){
   const homeInput={dbkey,idea:$('#idea').value}
@@ -609,6 +620,9 @@ document.addEventListener('click',e=>{
   }
  }
  const b=e.target.closest('[data-a]')
+ if(live?.kind==='edit'&&b&&['publish','history','params','design','rename'].includes(b.dataset.a)){
+  return toast('请先应用或放弃这轮预览。')
+ }
  if(b&&editingLocked()&&((b.closest('.assistant')&&!['chat','params','design'].includes(b.dataset.a))||['history','rename','restore','sceneEdit','send'].includes(b.dataset.a))){
   if(b.dataset.a==='send')error('请先停止试玩，再应用修改。')
   return
@@ -663,6 +677,7 @@ document.addEventListener('submit',e=>{
    project().title=s;save();$('.projectName strong').textContent=s;$('#dialog').close()
  }
  if(f.id==='fork'){
+   if(live?.kind==='remix')return
    const r=lookup(f.dataset.id);if(!r?.allow)return
    const q=$('#forkidea').value.trim()
    if(!q)makeProject(`基于《${r.title}》创建副本`,r.cfg,r)

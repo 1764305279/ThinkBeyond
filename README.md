@@ -6,6 +6,8 @@
 
 用中文描述一局游戏，在电脑上改规则、试玩，再把一个 HTML 文件发给朋友。朋友可以在手机浏览器里玩，也可以在你允许时从这个版本继续创作。基础玩法离线可用，无需账号或模型服务。
 
+**[实时预览 AI 制作过程](work/README.md#看着-ai-制作和修改游戏)**　新建时先玩本地试样，修改时对照原稿，选好要保留的变化再应用。支持飞行收集、极限躲避和点选寻宝。
+
 **在线创作与试玩**　<https://tb.jihutuku.cn/>
 
 **[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟检查一次更新，需要已授权的 GitHub CLI 或 Git，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
@@ -268,6 +270,8 @@ node work/build.cjs outputs/ThinkBeyond.html
 旧草稿仍使用原来的存储键。部分浏览器按本地文件路径隔离数据。如果改名后看不到旧稿，请先保留旧文件，用原浏览器从原路径打开并导出作品。
 
 ### 部署管理后台
+
+以管理员身份打开 `/admin#agents`，或进入「模型服务 → Agent 编排」，可管理负责人、协作职位和技能来源，预览各职位的上下文。已有站点请先备份数据库并完成[后台升级和编排配置](server/php/README.md#agent-编排)。保存与预览不会调用模型或扣点，当前版本尚未自动派单。
 
 首次安装或升级后，在「系统管理 → 邮箱设置」保存 SMTP 发件配置并发送测试邮件，再到「运营设置」确认开放注册。新创作者用邮箱验证码注册，已有用户可继续用原账号名登录。详见[邮箱设置与创作者注册](server/php/README.md#邮箱设置与创作者注册)。
 

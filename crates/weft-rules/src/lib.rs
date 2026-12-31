@@ -7,6 +7,7 @@ mod intent;
 pub use intent::{IntentReport, analyze_intent};
 mod numbers;
 mod platform;
+pub mod preview;
 pub mod spatial;
 mod text;
 pub mod usage;

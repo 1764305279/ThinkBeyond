@@ -54,7 +54,7 @@ async function buildArchive() {
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs','download.php','downloads.php','downloads.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
-    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
+    'build.cjs','package.cjs','lab.cjs','agents.test.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   add('crates/weft-wasm/src/bridge/playtest.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))

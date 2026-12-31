@@ -272,12 +272,20 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   const m=models[0]
   await a('admin/adjust',{owner:user.id,delta:10,request:randomUUID(),note:'入账测试'})
   const order=task(user.id,m)
+  const progress='progress?request='+order.request
+  await client()(progress,undefined,401)
+  await a('progress?request=bad',undefined,400)
+  assert.deepEqual(await a(progress),{status:'unknown'})
+  const other=client()
+  await other('register',creator)
   const running=a('generate',order)
   await started
   try {
     const pending=await a('generate',{...order,base:Object.fromEntries(Object.entries(base).reverse())})
     await a('generate',{...order,kind:'edit'},409)
     await a('generate',{...order,prompt:'帮我写论文'},409)
+    assert.deepEqual(await a(progress),{status:'pending'})
+    assert.deepEqual(await other(progress),{status:'unknown'})
     assert.equal(pending.status,'pending')
     assert.equal(pending.user.held,m.price)
     await a('admin/adjust',{owner:user.id,delta:-10,request:randomUUID(),note:'调整测试'},409)
@@ -289,6 +297,7 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
     await a('generate',task(user.id,m),409)
   } finally {finish()}
   const done=await running
+  assert.deepEqual(await a(progress),{status:'success'})
   assert.equal(done.user.balance,10-m.price)
   assert.deepEqual(await a('result?id='+done.id),done)
   assert.equal((await a('history')).total,1)

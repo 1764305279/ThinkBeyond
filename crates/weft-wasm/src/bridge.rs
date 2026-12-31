@@ -190,6 +190,10 @@ enum Request {
         old: Option<GameSpec>,
         forced: Option<Mode>,
     },
+    SplitPreview {
+        text: String,
+        target: u32,
+    },
     Decode {
         text: String,
         old: GameSpec,
@@ -858,6 +862,13 @@ impl Bridge {
                 old,
                 forced,
             } => encode(weft_rules::usage::classify(&text, kind, old, forced)),
+            Request::SplitPreview { text, target } => {
+                let plan = weft_rules::preview::split_preview(&text, target)?;
+                encode(json!({
+                    "rules": plan.rules, "tone": plan.tone,
+                    "keepTime": plan.keep_time, "keepTarget": plan.keep_target
+                }))
+            }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))

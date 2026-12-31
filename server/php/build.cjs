@@ -14,5 +14,10 @@ const online = html.replace(offline, () => read('server/editor.js'))
 const {editions,loadEngine} = require('../library.cjs')
 const seeds = editions(loadEngine(html))
 write('ThinkBeyond-Service.html', online)
-const {roles,skills,settings,leadSkills} = require('../agent-catalog.cjs')
-write('service-catalog.json', JSON.stringify({ seeds, designOptions, agents:{roles,skills,settings,leadSkills} }))
+// The existing server-only catalog is included in upgrade manifests. Never embed this in the player.
+const { roles, settings, leadSkills, skills } = require('../agent-catalog.cjs')
+const sources = skills.map(({id,role,name,kind,repo,path,commit,license,description}) => ({
+  id,role_id:role,name,kind,repo,source_path:path,license,pinned_commit:commit,description,
+  source_url:'https://github.com/'+repo+'/'+(path.endsWith('/')?'tree':'blob')+'/'+commit+'/'+path
+})).sort((a,b)=>a.role_id.localeCompare(b.role_id)||a.id.localeCompare(b.id))
+write('service-catalog.json', JSON.stringify({ seeds, designOptions, agents:{roles,settings,leadSkills,skills:sources} }))

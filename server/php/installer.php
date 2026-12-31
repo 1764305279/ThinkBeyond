@@ -5,6 +5,45 @@ namespace ThinkBeyond;
 use PDO;
 use Pdo\Sqlite;
 
+require_once __DIR__.'/agents.php';
+
+// Fresh installs, old MySQL databases and SQLite imports share the same defaults.
+// All seeding and the version change commit together, after the additive DDL.
+function seedAgentCatalog(): void
+{
+    $catalog = agentDefaults();
+    $stamp = now();
+    foreach ($catalog['roles'] as $role) {
+        if (!one('SELECT id FROM agent_roles WHERE id=?',[$role['id']])) {
+            sql('INSERT INTO agent_roles(id,name,kind,description,soul,default_prompt,`system`,created,updated)
+                VALUES(?,?,?,?,?,?,?,?,?)', [$role['id'],$role['name'],$role['kind'],$role['description'],
+                $role['soul'],$role['prompt'],$role['system'],$stamp,$stamp]);
+        }
+    }
+    $s = $catalog['settings'];
+    if (!one('SELECT id FROM agent_settings WHERE id=1')) {
+        sql('INSERT INTO agent_settings(id,main_role,soul,default_prompt,question_policy,max_parallel,max_attempts,revision,updated)
+            VALUES(1,?,?,?,?,?,?,1,?)', [$s['mainRole'],$s['soul'],$s['defaultPrompt'],$s['questionPolicy'],
+            $s['maxParallel'],$s['maxAttempts'],$stamp]);
+    }
+    foreach ($catalog['leadSkills'] as $position=>$skill) {
+        if (!one('SELECT id FROM agent_lead_skills WHERE id=?',[$skill['id']])) {
+            sql('INSERT INTO agent_lead_skills(id,position,name,instructions,enabled,revision,updated) VALUES(?,?,?,?,1,1,?)',
+                [$skill['id'],$position,$skill['name'],$skill['instructions'],$stamp]);
+        }
+    }
+    foreach ($catalog['skills'] as $source) {
+        if (!one('SELECT id FROM agent_skills WHERE id=?',[$source['id']])) {
+            sql('INSERT INTO agent_skills(id,pinned_commit,enabled,revision,updated) VALUES(?,?,0,1,?)',
+                [$source['id'],$source['pinned_commit'],$stamp]);
+        }
+    }
+    check(scalar("SELECT COUNT(*) FROM agent_roles WHERE `system`<>0 OR kind='lead'") === 1
+        && one("SELECT id FROM agent_roles WHERE id='lead' AND `system`=1 AND kind='lead' AND enabled=1")
+        && one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead' AND max_parallel BETWEEN 1 AND 8
+            AND max_attempts BETWEEN 1 AND 3"), '负责人配置不完整，请核对备份');
+}
+
 function seed(): void
 {
     sql('INSERT INTO settings(id,gift) VALUES(1,?)', [demo() ? 100 : 0]);
@@ -31,11 +70,12 @@ function importLegacy(string $path): void
     $old->exec('PRAGMA trusted_schema=OFF');
     $old->beginTransaction();
     $version = $old->query('PRAGMA user_version')->fetchColumn();
-    check($version >= 0 && $version <= 3 && $old->query('PRAGMA quick_check')->fetchColumn() === 'ok'
+    check($version >= 0 && $version <= 5 && $old->query('PRAGMA quick_check')->fetchColumn() === 'ok'
         && !$old->query('PRAGMA foreign_key_check')->fetch(), '旧库版本或完整性异常');
     // Read only business tables in foreign-key order. Never import sessions.
     $tables = ['settings'=>0,'accounts'=>0,'models'=>0,'retail_quotes'=>3,'channel_state'=>2,
-        'purchase_prices'=>3,'jobs'=>0,'calls'=>1,'ledger'=>0,'audit'=>0,'reviews'=>0,'reports'=>0];
+        'purchase_prices'=>3,'jobs'=>0,'calls'=>1,'ledger'=>0,'audit'=>0,'reviews'=>0,'reports'=>0,
+        'agent_roles'=>4,'agent_settings'=>4,'agent_lead_skills'=>5];
     foreach ($tables as $table=>$since) {
         if ($version < $since) {
             continue;
@@ -59,6 +99,21 @@ function importLegacy(string $path): void
         while ($row = $source->fetch(PDO::FETCH_NUM)) {
             $insert->execute($row);
         }
+    }
+    if ($version >= 4) {
+        // Keep approvals only for the same pinned source. Never import external content or URLs.
+        $trusted = array_column(agentDefaults()['skills'],null,'id');
+        foreach ($old->query('SELECT id,role_id,pinned_commit,enabled,revision,updated FROM agent_skills') as $row) {
+            $source = $trusted[$row['id']] ?? null;
+            if ($source && $source['pinned_commit'] === $row['pinned_commit'] && $source['role_id'] === $row['role_id']) {
+                sql('INSERT INTO agent_skills(id,pinned_commit,enabled,revision,updated) VALUES(?,?,?,?,?)',
+                    [$row['id'],$row['pinned_commit'],$row['enabled'],$row['revision'],$row['updated']]);
+            }
+        }
+        check(one("SELECT id FROM agent_roles WHERE id='lead' AND `system`=1 AND enabled=1")
+            && !one("SELECT id FROM agent_roles WHERE id<>'lead' AND (`system`<>0 OR kind NOT IN ('specialist','reviewer'))")
+            && one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead' AND max_parallel BETWEEN 1 AND 8
+                AND max_attempts BETWEEN 1 AND 3"), '旧库负责人配置不完整，请核对备份');
     }
     if ($version < 3) {
         sql('INSERT INTO retail_quotes SELECT id,revision,price,channel,upstream FROM models');
@@ -233,7 +288,8 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         $version = 1;
     } else {
         check($legacy === null, '已安装，禁止再次导入');
-        check(!array_diff($known[1],$tables), '基础表不完整，请从备份恢复');
+        $required = $version < 4 ? array_filter($known[1],fn($table)=>!str_starts_with($table,'agent_')) : $known[1];
+        check(!array_diff($required,$tables), '基础表不完整，请从备份恢复');
     }
     // MySQL DDL commits implicitly. Each additive step can safely run again.
     if ($version === 1) {
@@ -276,10 +332,23 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
                 FROM reviews WHERE JSON_LENGTH(snapshot,'$.line')>0");
             sql('UPDATE service_meta SET schema_version=3 WHERE id=1');
         });
+        $version = 3;
+    }
+    if ($version === 3) {
+        foreach (explode(';', $ddl) as $statement) {
+            if (str_starts_with(trim($statement),'CREATE TABLE IF NOT EXISTS agent_')) {
+                mysqlStep('建表', fn()=>db()->exec($statement));
+            }
+        }
+        transaction(function () {
+            seedAgentCatalog();
+            sql('UPDATE service_meta SET schema_version=4 WHERE id=1');
+        });
     }
     require_once __DIR__.'/agents.php';
     installAgents($profile['data']);
     ready($mode);
+    check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');
     check(one('SELECT revision FROM update_policy WHERE id=1'), '升级设置表不完整');
     sql('SELECT email,owner FROM account_emails LIMIT 0');
     sql('SELECT id,recipient,ip_hash,created,digest,failures FROM mail_attempts LIMIT 0');
