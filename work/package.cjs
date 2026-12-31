@@ -26,11 +26,11 @@ function addFiles(dir, pattern) {
 
 async function buildArchive() {
   const files = [
-    'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
+    'README.md', 'CONTRIBUTING.md', 'AGENTS.md', '.gitignore', '.gitattributes',
+    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-ENGINE-PLAN.md',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
-    'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
-    'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
+    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
+    'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md','docs/PLATFORM-DISTRIBUTION.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
@@ -43,7 +43,7 @@ async function buildArchive() {
   ]
   for (const file of files) add(file)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
-    'jobs.php','agents.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
+    'jobs.php','agents.php','mail.php','mail.test.cjs','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'github.php','updates.php','scheduled.php','update.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','agents.test.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
@@ -63,8 +63,10 @@ async function buildArchive() {
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
   add('outputs/' + require('./rabbit/catalog.json').file)
+  add('work/wardrobe/tests/store.test.cjs')
   for (const game of require('./standalone.cjs')) {
-    addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
+    add('work/' + game.cover)
+    addFiles('work/' + game.dir, /^(?!START\.md$)[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()
       const vendor = 'work/' + game.dir + '/vendor/'

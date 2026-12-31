@@ -3,7 +3,9 @@
 
 pub mod badminton;
 pub mod bubble;
+pub mod cow_run;
 pub mod dive;
+pub mod dorm;
 pub mod duel;
 pub mod duo;
 pub mod heist;
@@ -12,6 +14,7 @@ pub mod model;
 pub mod render;
 pub mod sausage;
 pub mod scene;
+pub mod ski;
 pub mod snack;
 pub mod spatial;
 pub mod starfall;

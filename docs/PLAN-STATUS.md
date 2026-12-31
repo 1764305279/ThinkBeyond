@@ -1,29 +1,84 @@
-# 思无界 ThinkBeyond 计划核对表
+# 思无界计划核对表
 
-2026 年 12 月 30 日 16:54 UTC 复核远端分支及主线发布结果。当天 16:21 UTC 查到 0 个[开放议题](https://github.com/1764305279/ThinkBeyond/issues)、0 个[关联项目](https://github.com/1764305279/ThinkBeyond/projects)和 0 个[里程碑](https://github.com/1764305279/ThinkBeyond/milestones)。下表区分正式版和开发分支。短提交号标明核对时的版本，链接指向对应分支或发布记录。
+**主线基准**　2026-12-31 核对 [main · r208 · `4fc769d92435`](https://github.com/1764305279/ThinkBeyond/tree/4fc769d92435a59f48d7a8e13aa7b4123277f7df)。这里只判断仓库中的实现和验证记录。正式版以[发布页](https://github.com/1764305279/ThinkBeyond/releases/latest)为准。
 
-## 可以在哪里体验
+主线已有桌面工程、2D 和固定俯视 3D、送审与公开目录。**引导创作、独立试玩回放、扩展规则、手机收藏和 AI 预算控制仍在开发分支。** 真机体验、供应商对账与新手试用仍缺完整验收。
 
-| 范围 | 已有证据 | 还缺什么 |
+## 已进入主线
+
+| 范围 | 已有实现和复验入口 | 保留的边界 |
 | --- | --- | --- |
-| [主线](https://github.com/1764305279/ThinkBeyond/tree/main) `5b1a124` | 三种 2D 模板、中文改规则、试玩、本机发布、离线导出和获准二创。[构建与发布](https://github.com/1764305279/ThinkBeyond/actions/runs/52785059209)成功。[正式版](https://github.com/1764305279/ThinkBeyond/releases/tag/main-5b1a124166f6)标签指向主线，附 HTML、源码包和 SHA256SUMS.txt。 | 按 GitHub 展示的 HTML、ZIP 摘要重建清单，摘要与清单附件一致。未另行下载正式版重算文件摘要。主线不含桌面工程。 |
-| [场景与创作引擎](https://github.com/1764305279/ThinkBeyond/blob/integration/scene-v2/docs/AI-ENGINE-PLAN.md) `430253f` | 混合意图保护、二维密室和灯塔、对象及规则编辑、按修订试玩、混合桌面工程、模拟模型与积分流程已有实现。 | 仍需统一的 AI 改动预览和撤销、旧玩法低帧率与回放验证、新手试用以及完整集成测试。 |
-| [三维场景](https://github.com/1764305279/ThinkBeyond/blob/feat/3d-runtime/docs/3D-ENGINE-PLAN.md) `2f783f8` | Rust 共用规则、七个 Three.js 模型、固定俯视密室和救援船、离线导出及二创已有实现。 | 通用回放文件、自由相机、图形后端对比与实体设备性能仍缺验证。不能据此承诺任意 3D 游戏生成。 |
-| [手机平台](https://github.com/1764305279/ThinkBeyond/blob/docs/mobile-platform/docs/MOBILE-PLATFORM-PLAN.md) | [播放器](https://github.com/1764305279/ThinkBeyond/tree/feat/mobile-player) `4b920ea` 已处理触控与中断。[桌面游戏库](https://github.com/1764305279/ThinkBeyond/tree/feat/app-games) `5b3f862` 已支持本机导入和分享固定版本的 `.tbgame`。 | 手机收藏、最近游玩和列表返回仍需验收。检查损坏记录隔离和回访固定版本，再测 Android、iPhone 和受控版本链接。 |
-| 作品审核与分享 | [审核分支](https://github.com/1764305279/ThinkBeyond/tree/feat/moderation) `89e9351` 已接入创作者送审、管理员审核及玩家举报。[播放器二创入口](https://github.com/1764305279/ThinkBeyond/tree/feat/remix-button) `1280186` 已有提交。 | 仍需跨分支验证账号归属、举报下架、在线二创复核与离线副本的边界。 |
-| 二维玩法扩展 | [三组平台冒险](https://github.com/1764305279/ThinkBeyond/tree/feat/2d-adventures) `b982ba7` 和[四款街机玩法](https://github.com/1764305279/ThinkBeyond/tree/feat/classic-library) `ad1fc08` 已有离线入口。[鱼类成长](https://github.com/1764305279/ThinkBeyond/tree/feat/fish-2d) `84280bc` 已接入离线编辑器，[限时击打](https://github.com/1764305279/ThinkBeyond/tree/feat/fish-chop) `f5c189b` 已有瞄准和结算改动。 | [玩法集成](https://github.com/1764305279/ThinkBeyond/tree/integration/gameplay) `9e8bc94` 已纳入三维场景提交 `2f783f8`。平台冒险、街机、鱼类成长和手机播放器的上述提交均未直接进入该提交的祖先历史，需逐项核对等效实现和旧作兼容。 |
-| [管理后台](ADMIN-UPGRADE-PLAN.md) | 第 1.1 项旧库迁移 `3f6c3ab`、1.2 独立渠道 `f0e0c35`、1.3 目录导入 `9e10461`、1.4 采购价版本 `7fe843d`、1.5 成本统计 `8153414` 均已同步。24 项服务回归通过，覆盖模拟渠道、桌面及窄屏后台、筛选导出和积分关联。源码包 CRC 校验通过，解压重建的 HTML 逐字节一致。 | 仅做模拟验证。真实供应商接入、账单差异核对和预算控制待做，调度及商业化在后续阶段。 |
-| 其他创作入口 | [首页创作框](https://github.com/1764305279/ThinkBeyond/tree/feat/home-composer) `d93e8a5` 已加入模型选择。[离线模型展示](https://github.com/1764305279/ThinkBeyond/tree/feat/model-shrine) `3c99cc2` 有独立分支。 | 仍需与创作台、离线入口和服务端报价流程联合验收。 |
+| [独立游戏库](../README.md#在首页打开独立游戏) | 在 r208 的《兔子快跑》基础上加入牛马跑酷、宿舍防守、滑雪和换装，共 20 款。运行 `pnpm run test:browser` 检查离线入口与封面。 | 触屏使用浏览器模拟。单独复制创作台 HTML 时，还需把游戏 HTML 放在同一目录。 |
+| 离线创作与桌面版 | [使用说明](../README.md#项目进度)、[Windows 工程与游戏包](../desktop/README.md)。中文改规则、试玩当前修订、发布、导出 HTML、导入 `.tbgame`、授权二创与署名 | 离线副本不能远程收回。独立游戏页和创作台模板的二创能力不同。 |
+| 场景与模型 | `430253f`、`2f783f8` 均已进入主线。[场景编辑、密室与灯塔](3D-ENGINE-PLAN.md)采用共用 Rust 规则，支持离线试玩与二创 | 固定俯视，保留旧 2D 路径。相机、通用回放文件和真机帧时继续验收。 |
+| 手机浏览器 | [触控与中断](../work/mobile.test.cjs)、[原作 12 只与二创 8 只](../work/mobile-versions.test.cjs)有模拟回归 | Android、iPhone 实机和安装版分别记录。 |
+| 审核与分发 | r207 · `5c24726` 合入[公开目录 P0](PLATFORM-DISTRIBUTION.md)。默认仅链接分享，明确申请并通过审核后才公开上架。[回归用例](../server/tests/moderation.test.cjs)覆盖撤回、下架和作者状态 | 固定快照与公开范围逐版审核。作品聚合、搜索、推荐和资源分发仍按 P1–P4 推进。 |
+| 管理后台 | [第一阶段 1.1–1.5](ADMIN-UPGRADE-PLAN.md)的旧库迁移、独立渠道、目录导入、采购价版本和成本统计已合入，见[升级回归](../server/tests/upgrade.test.cjs) | 模拟调用可查成本，实际账单差额、调度、分组和商业化需另验。 |
 
-## 尚在规划的创作流程
+## 有实现但未合入主线
 
-| 计划 | 下一项可独立验收的工作 |
+核对时远端共 136 个分支，70 个分支的顶端提交不在主线历史中。其中 42 个（含集成分支自身）已经在 [integration/converge · r377 · `7ff23d8dfc83`](https://github.com/1764305279/ThinkBeyond/tree/7ff23d8dfc83994be17e52ba80eb6636b11f432c) 的历史里。该快照包含 r208，比它多 169 个提交。下表按功能合并重复记录，分支已有代码或用例不代表全量集成验收通过。
+
+### 已汇入 integration/converge
+
+| 功能 | 可追溯的分支或提交 | 合入前重点 |
+| --- | --- | --- |
+| [引导创作](GUIDED-CREATION-PLAN.md) | `feat/guided-creation-impl`、`feat/guided-creation-wasm`、`feat/guided-ui` · `83fa5a0` | 验证“森林”和“森林，45 秒”的推荐与明确选项、取消保稿、12 → 8 二创。 |
+| [创作台](STUDIO-UI-PLAN.md) | `fix/draft-storage`、`feat/studio-template-flow`、`feat/studio-round3`、`feat/playtest-p0`、`feat/assistant-p0` | 复验切面板、保存失败、试玩隔离与回放、确认和撤销。与下表第 3、4 轮分别核对。 |
+| [引擎](AI-ENGINE-PLAN.md)与资源 | `fix/engine-timing`、`feat/engine-scene-physics`、`feat/engine-phase3`、`feat/asset-manifest` | 对比 10 / 30 / 60 Hz、截止步、墙体遮挡、多组拾取、行为循环上限和旧工程迁移。 |
+| 生成与特效 | `feat/ai-creation`、`feat/effect-runtime`、`feat/game-production` | 类型与风格预览、离线手动组合和制作检查已有实现。中文特效编排、自动返工和逐步实时预览仍需验证。 |
+| [手机与客户端](MOBILE-PLATFORM-PLAN.md) | `feat/mobile-player`、`feat/android-p0`、`feat/client-roles`、`feat/mobile-controls`、`feat/portrait-feed`、`7761542` | 收藏与最近游玩按版本回访，横竖屏和触控恢复。Android 测试包构建配置已提交，安装、升级和系统返回待实机验收。 |
+| 服务与协作 | `feat/ai-usage`、`feat/agent-orchestration`、`feat/web-update-progress`、`fix/branch-governance` | 有用量限制、采购预算预留、角色管理、升级进度与分支检查。`7ff23d8` 又加入升级时同步安装包与公开下载。复验模拟失败不重复扣点、后台配置保留和升级中断。 |
+
+### 未被上述集成快照覆盖
+
+| 分支 | 已有实现 | 仍需核对 |
+| --- | --- | --- |
+| [feat/studio-ui-r34 · `8a1ef1a`](https://github.com/1764305279/ThinkBeyond/tree/8a1ef1ae2f72031d77a1ff24113025e83b34a7dd) | 对象联动、三维选取、设备预览与性能记录 | 桌面 P95 中位数 16.9 ms，目标 ≤ 16.7 ms。手机仅有模拟数据。与 `fix/studio-playtest` 的早期面板修复按行为比对。 |
+| `feat/app-games`、`fix/scene-prompts`、`feat/modeling` | 原生 Rust 游玩窗口、模型选择、三维二创数量校验、建模和 GLB 导出 | 区分主线已有的桌面工程与独立原生播放器。验证资源版本和旧工程兼容。 |
+| [feat/cloud-platform-design · `e665dba`](https://github.com/1764305279/ThinkBeyond/tree/e665dba7e44ae9e47561d7f06d6b73f4b3875c92) | 版本化内容包、A03 样例、规则执行、预览分发及恢复 | 对照现有审核和分享接口复验离线恢复、旧链接与失败回退。不能据此认定生产云平台已上线。 |
+
+`integration/resolve-main-r202` 在上述集成快照以外只有一笔合并提交 `81d211b`，需核对冲突解决结果。`integration/all-branches`、`integration/gameplay`、`integration/games-desktop`、`integration/offline-suite` 的已提交历史已包含在 `integration/converge` 中。未提交或合并中的文件不计入上述结果。
+
+### 玩法清单的分支差异
+
+各分支维护各自的勾选记录。合并查看各专项分支时，A–D 共 **27 项有验收记录**，E 组 **3 项仍暂缓**。单看[集成快照的玩法清单](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/4399-GAME-PLAN.md)只能看到其中 15 项勾选。
+
+| 编号 | 证据与处理 |
 | --- | --- |
-| [创作台改进](https://github.com/1764305279/ThinkBeyond/blob/docs/studio-ui-plan/docs/STUDIO-UI-PLAN.md) `b25eb40` | 先验证切面板保留输入、工具打开后可暂停续玩、停止后无残留实例。再做常驻试玩控制、属性编辑、视口选取和跨端验收。 |
-| [引导式创作](https://github.com/1764305279/ThinkBeyond/blob/docs/guided-creation/docs/GUIDED-CREATION-PLAN.md) `f4affa8` | 为「森林」和「森林，45 秒」加 Rust 对照测试。区分用户明确指定和系统推荐，随后接入 WASM、问题卡和确认后创建草稿。 |
+| A01–A03、B01–B09、C01–C03 | 这 15 项已有验收提交进入 `integration/converge`。主线已有 B01–B08 同名玩法及通用场景能力。核对新增配方、入口与二创差异，避免重复计入。 |
+| C05、C06、D01、D02、D06 | [feat/4399-integrate · `9055cdf`](https://github.com/1764305279/ThinkBeyond/blob/9055cdf7740084e60a5dfaa21b9312084344b6a6/docs/4399-GAME-PLAN.md)有这 5 项记录。它和上一行的集成快照各有独立改动。 |
+| C04、D03–D05、D07–D09 | 另 7 项在 `feat/4399-c04`、`feat/4399-d03` 至 `feat/4399-d05`、`feat/4399-d07` 至 `feat/4399-d09`。D08 验收对象已改为「星径弹射」，旧清单写的是「风向靶场」。 |
+| E01–E03 | `feat/4399-e01`、`feat/4399-e02`、`feat/4399-e03` 有风羽对决、星轨球台与林间守线原型及小规模测试。分支仍未勾选，待排期与设备验证。 |
 
-## 集成前的验收顺序
+## 仍需完成的验收
 
-1. 从待集成提交构建，确认原有七字段草稿和已发布文件可打开。检查编辑中断、解析失败和存储失败是否保留原稿。
-2. 用两个独立环境验证萤火虫 12 只改成 8 只、密室三把钥匙改成两把，核对两份原作目标、版本、来源署名和仅游玩限制。检查 2D 文件不含 3D 模型，所有公开文件排除账号和对话。
-3. 分别记录桌面与手机模拟、真机、服务模拟和真实接入的结果。开发分支通过后仍需独立集成验收，经授权才进入主线。
+1. **先保住旧作与作者数据。** 在候选版本重放七字段草稿、旧桌面工程、混合版本历史和损坏存储。验证取消、过期结果和保存失败均不覆盖原稿。
+2. **再验创作与跨设备二创。** 用独立环境打开 12 只与 8 只萤火虫、三把与两把钥匙。核对目标、来源、署名、仅游玩限制与下架后的新访问。2D 不加载 3D 资源，公开文件排除账号、对话、其他草稿。
+3. **补齐产品验证。** 新手独立完成创建、试玩和修改。记录实体 Android、iPhone、Windows 的帧时、包体和中断恢复。真实供应商对账、社区关系、通用联机和在线协作仍需单独验收。局域网房间示例不能证明通用多人服务可用。
+
+## 文档与复核方法
+
+[历史引擎评估](archive/ENGINE-BASELINE.md)与[接入及定价调研](archive/MODEL-PRICING.md)保留原始样例和计算口径。早期 3D 选型已结束，仍适用的回归与性能标准统一放在[三维计划](3D-ENGINE-PLAN.md)。
+
+### 只在其他分支找到的文档
+
+以下 12 份文档在核对时尚未进入主线。部分对应功能已有代码，查进度时结合上表阅读。
+
+| 范围 | 开发分支上的资料 | 仍需区分 |
+| --- | --- | --- |
+| 引擎与创作 | [引擎改进](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/ENGINE-IMPROVEMENT-PLAN.md)、[特效预设](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/EFFECT-PRESETS.md)、[AI 实时预览](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/AI-LIVE-PREVIEW-PLAN.md) | 已有计时和手动组合。逐步预览、取消与过期拒绝需要单独验证。 |
+| AI 与制作流程 | [AI 用量](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/AI-USAGE-PLAN.md)、[制作流程](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/GAME-PRODUCTION.md)、[多角色协作](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/MULTI-AGENT-ORCHESTRATION-PLAN.md) | 预算与角色配置已有实现。完整的自动分工、返工和验收还缺端到端证据。 |
+| 平台与客户端 | [客户端分工](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/CLIENTS.md)、[社区规划](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/PLATFORM-COMMUNITY-PLAN.md)、[云端分发设计](https://github.com/1764305279/ThinkBeyond/blob/e665dba7e44ae9e47561d7f06d6b73f4b3875c92/docs/CLOUD-PLATFORM-DESIGN.md) | 主线只覆盖部分平台需求。另有 `docs/mobile-first-publishing` 对既有计划的修订，按需启用 PC 控制仍须逐版本验收。 |
+| 玩法与历史记录 | [玩法清单](https://github.com/1764305279/ThinkBeyond/blob/7ff23d8dfc83994be17e52ba80eb6636b11f432c/docs/4399-GAME-PLAN.md)、[港湾寻异](https://github.com/1764305279/ThinkBeyond/blob/424592193273e2965930b1c7be8eea9a3b928df7/docs/4399-C04.md)、[12 月 30 日复核](https://github.com/1764305279/ThinkBeyond/blob/cf873e300bd0468e778b8b30e03e8a1af376781e/docs/PLAN-REVIEW-2026-12-30.md) | 按专项提交查验收，旧复核只作历史参考。 |
+
+### 如何复核
+
+刷新时先按协作约定核对远端地址并获取最新引用，排除已删除的远端分支。用以下命令复查祖先关系，再看实际文件、测试与等效改动。分支数会随新增提交变化，不能直接换算为未完成功能数。
+
+```sh
+git branch -r --no-merged origin/main
+git rev-list --left-right --count origin/main...origin/integration/converge
+git branch -r --no-merged origin/integration/converge
+git log --left-right --cherry-pick --oneline origin/main...origin/integration/converge
+```

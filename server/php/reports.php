@@ -34,10 +34,10 @@ function since(): ?int
 function records(string $type, ?int $owner = null): array
 {
     [$fields, $from, $search, $filter, $key] = match ($type) {
-        'users' => ["a.id,a.name,a.role,a.balance,a.enabled,a.created,
+        'users' => ["a.id,a.name,a.role,a.balance,a.enabled,a.created,e.email,
             (SELECT count(*) FROM jobs WHERE owner=a.id AND kind<>'probe') calls,
             CAST((SELECT COALESCE(SUM(price),0) FROM jobs WHERE owner=a.id AND status='pending') AS SIGNED) held",
-            'accounts a', 'a.name', 'a.enabled', null],
+            'accounts a LEFT JOIN account_emails e ON e.owner=a.id', "CONCAT_WS(' ',a.name,e.email)", 'a.enabled', null],
         'jobs' => ["a.id,a.owner,u.name username,a.kind,a.model,a.name,a.channel,a.upstream,a.price,
             a.status,a.reason,a.created,a.duration,a.input,a.output,a.quote_revision,
             IF(c.cost_pico IS NULL,'unknown','known') cost_status,c.cost_pico,c.currency",

@@ -288,7 +288,7 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         $version = 1;
     } else {
         check($legacy === null, '已安装，禁止再次导入');
-        $required = $version < 3 ? array_filter($known[1],fn($table)=>!str_starts_with($table,'agent_')) : $known[1];
+        $required = $version < 4 ? array_filter($known[1],fn($table)=>!str_starts_with($table,'agent_')) : $known[1];
         check(!array_diff($required,$tables), '基础表不完整，请从备份恢复');
     }
     // MySQL DDL commits implicitly. Each additive step can safely run again.
@@ -305,6 +305,20 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         $version = 2;
     }
     if ($version === 2) {
+        // Keep existing names and public bylines separate from verified login addresses.
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS account_emails (
+            email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+            owner INT NOT NULL UNIQUE, FOREIGN KEY(owner) REFERENCES accounts(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS mail_attempts (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY, recipient CHAR(64) NOT NULL, ip_hash CHAR(64) NOT NULL,
+            created BIGINT NOT NULL, digest CHAR(64) DEFAULT NULL, failures INT NOT NULL DEFAULT 0,
+            INDEX(recipient,created), INDEX(ip_hash,created), INDEX(created)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        sql('UPDATE service_meta SET schema_version=3 WHERE id=1');
+        $version = 3;
+    }
+    if ($version === 3) {
         foreach (explode(';', $ddl) as $statement) {
             if (str_starts_with(trim($statement),'CREATE TABLE IF NOT EXISTS agent_')) {
                 mysqlStep('建表', fn()=>db()->exec($statement));
@@ -312,10 +326,12 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         }
         transaction(function () {
             seedAgentCatalog();
-            sql('UPDATE service_meta SET schema_version=3 WHERE id=1');
+            sql('UPDATE service_meta SET schema_version=4 WHERE id=1');
         });
     }
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');
     check(one('SELECT revision FROM update_policy WHERE id=1'), '升级设置表不完整');
+    sql('SELECT email,owner FROM account_emails LIMIT 0');
+    sql('SELECT id,recipient,ip_hash,created,digest,failures FROM mail_attempts LIMIT 0');
 }
