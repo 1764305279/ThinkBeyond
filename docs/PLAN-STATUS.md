@@ -27,6 +27,27 @@ origin/main 已由并行会话推进到 **r230 · `45680a7`**。集成分支已�
 
 验证：全部改动 JS `node --check` 通过、PHP `php -l` 通过、`cargo check` 四个引擎 crate 通过。browser.test.cjs 取 HEAD 版本（guided creation 测试保留），live preview 测试待后续补充。
 
+### 收尾合并轮（r423–r430，2027-01-01）
+
+codex 会话停止后，对仓库做整体检查并把仍有独立内容的远端分支并入 main。逐一比对每个未合并分支与 main 的实际文件树（两点 diff + merge-base 三点 diff），区分「内容已等价合入、仅非祖先」与「真有新增」：
+
+- **r423 · feat/shrine**：新增 `weft-camera` crate（倾斜对焦、HDR 散景、天空、便携预设）与众智神殿岛屿 GLB。冲突文件取分支版（新特性）。
+- **r424 · feat/modeling**：离线建模工具与 GLB 导出（`modeling.test.cjs`、`models/controls.mjs`、`editor.mjs` 等新文件）。共享文件取 main 演进版，建模页接线延后。
+- **r425 · feat/device-play**：20 款离线游戏的触屏 CSS 适配（`work/devices/*.css` 新文件）。`game.js` 取 main 融合版。
+- **r426 · feat/engine-studio**：街机单位识别修复（`intent.rs`）＋工坊文档。干净合并。
+- **r427 · feat/creation-teams**：Agent 团队负责人评审、`agentContext`、按团队计费。PHP 后台取分支较新版（晚于融合时点）。
+- **r428 · feat/web-game-detail**：游戏画廊、可玩预览、版本对比、评论。`game.js` 取 main 融合版以保护 `mountGame` 统一签名。
+- **r429 · integration/converge r398**：可玩生成预览、`intent.rs` 更新。测试文件保留 main 较新版本。
+- **r430**：补回 shrine 合并遗漏的完整 `weft-model` crate（`Cargo.toml`＋glb/render/wasm/tests）。
+
+**内容已等价、无需再合**：feat/cow-run、feat/dorm-defense、feat/ski 的引擎 crate 与游戏文件与 main 逐字节相同（cow-run 仅 `game.js` 一行差异，main 的 `newCowRun` 为正确入口）；integration/resolve-main-r202 文件树与 main 完全一致。
+
+验证：全部改动 JS `node --check`、PHP `php -l` 通过；`cargo check` 六个引擎 crate（含新增 weft-camera、weft-model）通过；musl 目标 `cargo check` 通过。`thinkbeyond-desktop` 仍因本工作树缺 `icons/icon.ico` 无法编译（既有问题，与合并无关）。
+
+### 发布状态
+
+发布由 push main 自动触发（`.github/workflows/release.yml`：linux-rules → build → publish，产出 HTML/EXE/MSI/APK/源码/后台 zip 并经 `tools/release.cjs` 建 `main-<sha>` tag 与草稿 Release）。**自 r422 · `d2bedc4` 起连续 9 次 Release 运行（#39–#47）在首个 linux-rules 作业的「Build and check standalone Linux x64 rules」步骤失败**，此前 #33–#38 均成功（最后正常发布 `main-f21100a5`）。本地复现：Windows release 构建通过、musl `cargo check` 通过、decodeWater 行为正确、bin/main 与 Cargo.lock 依赖均未受融合影响——代码层面看不出 Linux 专属错误。当前 git 凭据为只读 PAT（可 push、不可重跑作业或下载日志，POST/日志均 401/403），无法直接取日志或重跑。下一步需以写权限令牌重跑或查看 Actions 日志定位。
+
 ### 单列、未并入的竞争或冗余分支
 
 经逐一评估，以下分支或与集成分支架构冲突、或功能已被主线吸收，暂不单方并入，留待决策：
