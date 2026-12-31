@@ -90,12 +90,299 @@ function localGame({prompt,base,forced,guided,kind,source},apply){
  }
  apply(cfg,'',prompt)
 }
+// Recommendations are example prompts, not additional GameSpec fields. Only
+// matches from the creator's words and selections count as explicit answers.
+const guideExamples={
+ tap:'森林，点击 8 只萤火虫，30 秒',
+ collect:'云海，收集 10 颗星星，45 秒',
+ avoid:'霓虹城市，躲避尖刺，坚持 30 秒'
+}
+function guideBase(mode,original){
+ const {cfg,options,sources}=weft.analyzeCreation(guideExamples[mode],mode)
+ for(const key in sources)sources[key]=original?'inherited':'recommended'
+ return {cfg:original?copy(original):cfg,sources,options}
+}
+function guideSet(candidate,key,value){
+ const cfg={...candidate.cfg,[key]:value}
+ const options=key==='mode'?weft.analyzeCreation('',value).options:candidate.options
+ return {cfg,options,sources:{...candidate.sources,[key]:'explicit'}}
+}
+function guideMerge(previous,heard){
+ const mode=heard.sources.mode==='explicit'?heard.cfg.mode:previous?.cfg.mode||'tap'
+ const result=guideBase(mode)
+ for(const key in result.sources){
+  const from=heard.sources[key]==='explicit'?heard:previous?.sources[key]==='explicit'?previous:null
+  if(from){
+   result.cfg[key]=from.cfg[key]
+   result.sources[key]='explicit'
+  }
+ }
+ if(result.sources.item==='recommended'&&result.cfg.theme==='wood'&&mode==='collect')result.cfg.item='light'
+ // An explicit short timer may need Rust's smaller recommended count.
+ if(result.sources.target==='recommended'&&validate(result.cfg)){
+  const fit=weft.analyzeCreation(result.cfg.time+' 秒',mode)
+  if(fit.cfg)result.cfg.target=fit.cfg.target
+ }
+ return result
+}
+function guideQuestion(candidate){
+ const {sources,options}=candidate
+ if(sources.mode==='recommended')return 'mode'
+ const goal=options.fields.includes('target')?'target':'time'
+ return sources[goal]==='recommended'?goal:'review'
+}
+function guideText(text){
+ // Expand the short button wording into the verb understood by the parser.
+ return text.normalize('NFKC').replace(/点(?=\s*(?:\d|[一二两三四五六七八九十]|萤火虫|星星|宝石|信封))/g,'点击')
+}
+function guideRead(text,selected){
+ const q=guideText(text)
+ const result=weft.analyzeCreation(q,selected)
+ if(!result.error)return result
+ // A rejected analysis intentionally returns no fields. Ask Rust twice with
+ // one relaxed value to recover the two requested values for a preview.
+ if(result.error.includes('时间太短')){
+  const timed=weft.analyzeCreation(q+'，目标改为 1 个',selected)
+  const counted=weft.analyzeCreation(q+'，限时 120 秒',selected)
+  if(timed.cfg&&counted.cfg&&timed.sources.time==='explicit'&&counted.sources.target==='explicit'){
+   return guideSet(timed,'target',counted.cfg.target)
+  }
+ }
+ return result
+}
+function guideStart(direct=false){
+ const q=$('#idea').value.trim(),selected=$('#mode').value
+ if(selected&&!guidedModes.includes(selected)){
+  if(direct)return false
+  error('引导支持点选寻宝、飞行收集和极限躲避。请切换到自动玩法，或用「开始创作」打开当前模板。')
+  return true
+ }
+ if(direct&&q){
+  const legacy=decode(q,defaults,selected)
+  if(legacy.cfg&&!guidedModes.includes(legacy.cfg.mode))return false
+  if(sceneIntent(q,defaults)||badmintonIntent(q,defaults,selected)||duelIntent(q,defaults,selected)||
+   /3d|三维/i.test(q.normalize('NFKC'))||weft.decodeWater(q,defaults,selected))return false
+ }
+ const heard=q||selected?guideRead(q,selected):null
+ if(direct&&heard?.error?.includes('引导创作目前支持'))return false
+ if(direct&&heard?.cfg){
+  const candidate=guideMerge(null,heard)
+  if(guideQuestion(candidate)==='review'&&!validate(candidate.cfg)){
+   const analysis=analyzeIdea(guideText(q),defaults,selected)
+   if(analysis.coverage?.ignored.length||analysis.coverage?.unsupported.length)return false
+   makeProject(q,candidate.cfg,null,'',coverageText(analysis.coverage))
+   return true
+  }
+ }
+ openGuide(null,{q,selected,heard})
+ return true
+}
+function openGuide(draft,{q='',selected='',heard,patch}={}){
+ if(editingLocked()||generating||draft&&!canChange('guide'))return
+ const revision=draft?.versions[0],base=revision&&copy(revision.cfg)
+ if(base&&!guidedModes.includes(base.mode))return
+ const dialog=$('#dialog'),stack=[]
+ const stored=()=>{
+  try{return volatile?null:localStorage.getItem(dbkey)}catch{return null}
+ }
+ modal(base?'改一项再玩':'带我做一局','<form id="guided" aria-labelledby="guideQuestion"></form>','guidedDialog')
+ const form=$('#guided')
+ let view,committed=false
+ function active(){return !committed&&dialog.open&&form.isConnected&&!editingLocked()&&!generating}
+ function show(next,remember=true){
+  if(remember&&view)stack.push(view)
+  view=next
+  form.dataset.step=view.step
+  form.innerHTML=guidePanel(view,base,stack.length>0)
+  dialog.scrollTop=0
+  $('#guideQuestion').focus({preventScroll:true})
+ }
+ function warn(message){
+  $('#guideError').textContent=message
+  $('#guideError').scrollIntoView({block:'nearest'})
+ }
+ function offer(id,label,go,detail=''){return {id:String(id),label,go,detail}}
+ function preview(candidate,step='review',notice=''){
+  const problem=validate(candidate.cfg)
+  if(problem)return repair(candidate,problem)
+  const choices=[],c=candidate.cfg
+  if(base&&step==='review'&&!diff(base,c).length){
+   step='adjust'
+   notice=notice||'原稿已在使用这组设置。'
+  }
+  if(step==='mode'){
+   for(const mode of ['tap','collect','avoid'].filter(m=>candidate.options.modes.includes(m))){
+    const next=guideMerge(candidate,weft.analyzeCreation('',mode))
+    const name=items[next.cfg.item]
+    const label={tap:'看到'+name+'就点亮它',collect:'飞过去收集'+name,avoid:'躲开红色尖刺'}[mode]
+    // The option names a scene and, for the two collection modes, an item.
+    // Accepting it is distinct from skipping to the recommendations.
+    next.sources.theme='explicit'
+    if(next.options.fields.includes('item'))next.sources.item='explicit'
+    choices.push(offer(mode,label,()=>preview(next,guideQuestion(next)),themes[next.cfg.theme]+' · '+modes[mode]))
+   }
+  }else if(step==='time'||step==='target'){
+   const values=step==='time'?[30,45,60]:[...new Set([c.target,8,12])]
+   for(const value of values){
+    const next=guideSet(candidate,step,value)
+    if(!validate(next.cfg))choices.push(offer(value,guideValue(next.cfg,step),()=>preview(next),step==='target'?items[c.item]:'坚持到时间结束'))
+   }
+  }else if(step==='adjust'||step==='difficulty'){
+   const suggest=(key,value)=>{
+    const next=guideSet(candidate,key,value)
+    if(value!==undefined&&value!==c[key]&&!validate(next.cfg))choices.push(offer(key,
+     guideValue(c,key)+' 改为 '+guideValue(next.cfg,key),()=>preview(next),labels[key]))
+   }
+   if(step==='difficulty'){
+    suggest('time',[30,45,60,90,120].find(t=>t>c.time))
+    suggest('target',[12,8,5,3,1].find(n=>n<c.target))
+   }else{
+    if(candidate.options.fields.includes('target')&&(c.time<120||c.target>1)){
+     choices.push(offer('late','来不及',()=>preview(candidate,'difficulty'),'多给一点时间，或少找一些'))
+    }
+    if(c.speed>1)suggest('speed',c.speed-1)
+    else suggest('lives',c.lives+1)
+   }
+  }
+  show({candidate,step,choices,notice})
+ }
+ function edit(field){
+  const {candidate}=view
+  const options={mode:candidate.options.modes,theme:Object.keys(themes),item:Object.keys(items),speed:[1,2,3]}
+  const choices=(options[field]||[]).map(value=>{
+   const next=guideSet(candidate,field,value)
+   return offer(value,guideValue(next.cfg,field),()=>preview(next),value===candidate.cfg[field]?'当前选择':'')
+  })
+  show({candidate,step:'edit',field,choices})
+  $('#guideAnswer')?.select()
+ }
+ function repair(candidate,problem,raw='',prior,forced){
+  const choices=[],limit=problem.match(/降至\s*(\d+)\s*个以内/)
+  if(limit){
+   const fewer=guideSet(candidate,'target',Number(limit[1]))
+   const longer=[30,45,60,90,120].map(t=>guideSet(candidate,'time',t)).find(n=>!validate(n.cfg))
+   for(const next of [fewer,longer]){
+    if(next&&!validate(next.cfg))choices.push(offer(next===fewer?'target':'time',desc(next.cfg),()=>preview(next,guideQuestion(next))))
+   }
+  }
+  if(!raw&&!choices.length&&view)return warn(problem)
+  show({candidate,step:'fix',problem,raw,choices,prior,forced})
+ }
+ function read(raw,prior,forced='',answer=guideRead(raw,forced)){
+  if(answer.cfg){
+   const next=guideMerge(prior,answer)
+   const problem=validate(next.cfg)
+   if(problem)return repair(next,problem,raw,prior,forced)
+   return preview(next,guideQuestion(next))
+  }
+  const choices=[]
+  let problem=answer.error
+  const cleaned=raw.replace(/两个人|双人|两人|二人|2人|多人|联网|联机|在线/g,'').trim()
+  if(cleaned!==raw){
+   const local=guideRead(cleaned,forced)
+   if(local.cfg){
+    const next=guideMerge(prior,local)
+    problem='暂不支持双人或联网。可以保留'+Object.keys(next.sources).filter(k=>next.sources[k]==='explicit').map(k=>guideValue(next.cfg,k)).join('、')+'。'
+    choices.push(offer('single','先做单人版',()=>read(cleaned,prior,forced,local)))
+   }
+  }else if(forced&&/不一致|极限躲避/.test(problem)){
+   const written=guideRead(raw)
+   if(written.cfg){
+    const other=guideMerge(prior,written)
+    other.sources.mode='explicit'
+    const manual=guideSet(other,'mode',forced)
+    for(const next of [manual,other]){
+     choices.push(offer(next.cfg.mode,modes[next.cfg.mode],()=>preview(next,guideQuestion(next)),
+      next.cfg.mode==='avoid'?'只躲尖刺，不计收集数量':desc(next.cfg)))
+    }
+   }
+  }
+  if(!choices.length){
+   for(const mode of ['tap','collect','avoid']){
+    const example=guideExamples[mode]
+    choices.push(offer(mode,example,()=>read(example,null),'改用这个示例'))
+   }
+  }
+  show({step:'fix',candidate:prior||guideBase('tap'),problem,raw,choices,prior,forced})
+ }
+ function confirm(){
+  const {candidate,step}=view
+  if(step!=='review'||!active())return
+  const {cfg}=candidate
+  const problem=validate(cfg)
+  if(problem)return repair(candidate,problem)
+  // Another tab may have advanced this draft while the card was open.
+  const current=stored()
+  if(!volatile&&current!==storedDrafts){
+   let latest
+   const previousIssue=storageIssue
+   try{
+    latest=readLibrary(current)
+    if(storageIssue||draft&&!latest.projects.some(p=>p.id===draft.id))return warn(changedElsewhere)
+   }catch{return warn(unreadable)}finally{storageIssue=previousIssue}
+   db=latest
+   storedDrafts=current
+  }
+  if(draft){
+   const p=project(),changes=diff(base,cfg)
+   if(!changes.length)return warn('还没有修改规则。')
+   if(p?.id!==draft.id)return warn('原稿已切换，请关闭后重试。')
+   if(p.versions[0]!==revision||diff(base,newest(p)).length){
+    render(false)
+    if(!guidedModes.includes(newest(p).mode))return toast('原稿玩法已变化，已刷新创作台。')
+    return openGuide(p,{patch:Object.fromEntries(changes.map(k=>[k,cfg[k]]))})
+   }
+  }
+  if(draft&&!canChange('guide'))return warn(pendingReason()||'请先停止试玩。')
+  committed=true
+  if(draft)change('调整'+diff(base,cfg).map(k=>labels[k]).join('、'),cfg,'','',undefined,'guide')
+  else makeProject(q||'带我做一局 · '+desc(cfg),cfg)
+  if(!dialog.open)game.start()
+ }
+ form.onclick=e=>{
+  const button=e.target.closest('[data-a]')
+  if(!button||!active())return
+  const {a,id}=button.dataset
+  if(a==='guidePick')view.choices.find(choice=>choice.id===id)?.go()
+  if(a==='guideField')edit(id)
+  if(a==='guideBack'&&stack.length)show(stack.pop(),false)
+  if(a==='guideSkip')preview(view.candidate)
+  if(a==='guideConfirm')confirm()
+ }
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(!active())return
+  const {step,candidate,field}=view
+  let raw=$('#guideAnswer')?.value.trim()
+  if(!raw)return warn('请输入一个答案，或选择上面的选项。')
+  if(step==='edit')return preview(guideSet(candidate,field,Number(raw)))
+  if(step==='fix')return read(raw,view.prior,/改成|换成|改为/.test(raw)?'':view.forced)
+  if(/^[0-9０-９一二三四五六七八九十两]+$/.test(raw)){
+   if(step==='time')raw+=' 秒'
+   if(step==='target')raw+=' 个'
+  }
+  const forced=step==='mode'||/改成|换成|改为/.test(raw)?'':candidate.cfg.mode
+  read(raw,candidate,forced)
+ }
+ if(base){
+  let candidate=guideBase(base.mode,base)
+  if(patch){
+   for(const [key,value] of Object.entries(patch))candidate=guideSet(candidate,key,value)
+   preview(candidate,'review','原稿已更新。已按最新版本刷新差异，请重新确认。')
+  }else preview(candidate,'adjust')
+ }else if(heard)read(q,null,selected,heard)
+ else preview(guideBase('tap'),'mode')
+}
+$('#dialog').addEventListener('close',e=>{
+ if(!e.target.open)$('#guided')?.remove()
+})
 function applyPrompt(create){
  if(create&&screen==='creation')return $('#creation').requestSubmit()
  if(!create&&editingLocked())return error('请先停止试玩，再应用修改。')
  const t=$(create?'#idea':'#say')
  const q=t.value.trim()||(create&&$('#mode').value==='duel'?duelExample:'')
  if(create&&!q&&(isPlatform($('#mode').value)||['chop','bubble'].includes($('#mode').value)))return actions.template($('#mode').value)
+ if(create&&(!cloud||!selectedModel)&&guideStart(true))return
  if(!q){t.focus();return error(create?'写下游戏想法，或点选一个灵感示例。':'请描述想修改的内容。')}
  submitIdea(q,create?'create':'edit')
 }
@@ -211,6 +498,7 @@ const actions={
   })
  },
  tryRevision(){$('#dialog').close();game.start()},
+ guided(){guideStart()},adjust(){openGuide(project())},
  random(){actions.inspire(dice++%hints.length)},create(){applyPrompt(true)},send(){applyPrompt(false)},
  play(id){go('player',id)},open(id){go('studio',id)},remix(id){remix(lookup(id))},
  forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#fork #err').textContent='';reviewFork()},

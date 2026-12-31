@@ -310,6 +310,7 @@ function home(){
  ${modelBar('home')}
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
+ ${btn('guided',icon('idea',18)+'带我做一局'+icon('right',15),'guideStart')}
  <div class="samples">${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${starterShelf()}
@@ -421,13 +422,59 @@ function params(c){
  <div class="ruleActions"><div class="error" id="paramError" role="alert"></div>
  <div class="row"><button class="btn primary" type="submit">应用修改</button>${btn('discardParams','放弃修改','discard')}</div></div></form>`
 }
+const guidedModes=weft.analyzeCreation('','tap').options.modes
+const guideUnit=c=>c.item==='light'?'只':c.item==='mail'?'封':'颗'
+const guideValue=(c,key)=>key==='target'?c.target+' '+guideUnit(c):pick(c,key)
+function guidePanel(view,base,canBack){
+ const {candidate,step,field,choices=[],problem,raw,notice}=view
+ const {cfg:c,sources,options}=candidate
+ const origin={explicit:'你选的',inherited:'沿用原稿',recommended:'推荐的'}
+ const action=c.mode==='tap'?'点亮':'飞过去收集'
+ const object=guideUnit(c)+items[c.item]
+ const questions={
+  mode:sources.theme==='recommended'?'想让玩家做什么？':`想让玩家在${themes[c.theme]}里做什么？`,
+  time:'想让玩家坚持多久？',target:`${action}几${object}就过关？`,
+  review:base?'确认这次修改':'看看这一局怎么玩',edit:'修改'+labels[field],
+  adjust:'这次只想改哪儿？',difficulty:'想多一点时间，还是少找一些？',
+  fix:'这句话需要确认一下'
+ }
+ const fields=['mode',...options.fields]
+ const changes=base?diff(base,c):[]
+ const changed=changes.map(k=>labels[k]+' '+guideValue(base,k)+' → '+guideValue(c,k)).join('，')
+ const rule=k=>btn('guideField',`<span>${labels[k]}</span><b>${guideValue(c,k)}</b><small data-source="${sources[k]}">${origin[sources[k]]}</small>${icon('pen',14)}`,'guideField',k)
+ const review=step==='review'
+ const showRules=review||step==='adjust'
+ const numeric=step==='edit'&&['target','time','lives'].includes(field)
+ const ask=['mode','target','time'].includes(step)
+ const answer=ask||(step==='fix'&&raw)||numeric
+ const hint=numeric?labels[field]+({time:'（秒）',target:'（'+guideUnit(c)+'）',lives:'（条）'})[field]:
+  step==='target'?`例如 12，或「30 秒内${c.mode==='tap'?'点亮':'收集'} 12 ${object}」`:step==='time'?'例如 30 秒':'例如「森林里点击 12 只萤火虫」'
+ const loss=c.mode==='avoid'?'碰到尖刺会扣命，时间到时还有生命就赢。':
+  (c.mode==='tap'?'点到尖刺会扣命，点空不扣。':'用方向键或拖动角色，碰到尖刺会扣命。')+'超时未达标或生命用完就失败。'
+ return `<h3 tabindex="-1" id="guideQuestion">${questions[step]}</h3>
+ ${notice?`<p class="guideNotice" role="status">${esc(notice)}</p>`:''}
+ ${problem?`<p class="error" role="alert">${esc(problem)}</p>`:''}
+ ${showRules?`<div class="guideGoal" style="background-image:linear-gradient(95deg,#080c23ed,#080c23a8),url(${art[c.theme]})">
+ <b>${themes[c.theme]} · ${modes[c.mode]}</b><strong>${desc(c)}</strong><p>${loss}</p></div>`:''}
+ ${changed?`<p class="guideDiff">${changed}</p>`:''}
+ <div class="guideChoices">${choices.map(({id,label,detail})=>btn('guidePick',`<span>${esc(label)}${detail?`<small>${esc(detail)}</small>`:''}</span>${icon('right',17)}`,'guideChoice',id)).join('')}</div>
+ ${showRules?`<div class="guideFields">${(review&&base?changes:fields).map(rule).join('')}</div>`:''}
+ ${answer?`<label for="guideAnswer">${numeric?hint:step==='fix'?'修改原话':'也可以自己说'}</label>
+ <div class="guideInput"><input id="guideAnswer" maxlength="240" required autocomplete="off" placeholder="${hint}"
+ ${numeric?'type="number" inputmode="numeric" step="1"':''} value="${esc(numeric?c[field]:raw)}"><button type="submit" class="btn">继续</button></div>`:''}
+ <div id="guideError" class="error" role="alert"></div>
+ <div class="guideFoot">${canBack?btn('guideBack',icon('back',15)+'上一步'):''}
+ ${btn('cancel',base?'先不改':'取消')}<span class="push"></span>
+ ${ask?btn('guideSkip','先用推荐的','btn'):''}
+ ${review&&(!base||changed)?btn('guideConfirm',icon('play',15)+(base?'确认并再玩':'创建并试玩'),'btn primary'):''}</div>`
+}
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
  const arr=isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  const undo=p.versions[0].assistant&&p.versions.length>1?btn('undoAssistant',icon('undo',15)+'撤销这次修改','assistantUndo',String(p.versions.length)):''
  return `<div class="chatlog">${msgs}${undo}</div>
- <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${chips(arr,'suggest')}</div>
+ <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${guidedModes.includes(c.mode)?btn('adjust',icon('sliders',14)+'改一项再玩','chip adjustGuide'):''}${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }

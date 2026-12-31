@@ -32,10 +32,29 @@ let b
     actions.aiCreate();check('AI creation')
     $('#creation input[value=adventure]').click();check('AI scene preview')
     actions.home()
+    const checkGuide=where=>{
+      check(where)
+      const d=$('#dialog'),rect=d.getBoundingClientRect()
+      if(!d.open||rect.top<0||rect.bottom>innerHeight+1||d.scrollWidth>d.clientWidth+1)findings.push([where,'guide clipped'])
+      for(const button of $$('#guided button')){
+        if(button.getBoundingClientRect().height<43)findings.push([where,'small target',button.dataset.a])
+      }
+    }
+    actions.guided();checkGuide('choose action')
+    $('#guided [data-id=tap]').click();checkGuide('choose count')
+    $('#guided [data-id="12"]').click();checkGuide('review')
+    $('#guided [data-id=time]').click();checkGuide('edit timer')
+    actions.cancel()
+    $('#idea').value='森林里 10 秒点击 12 只萤火虫'
+    actions.create();checkGuide('repair')
+    actions.cancel()
     go('discover');check('discover')
     go('player','sky');game.exit();check('play')
     remix(lookup('sky'));check('fork')
     makeProject(hints[0],defaults);check('studio')
+    actions.adjust();checkGuide('adjust')
+    $('#guided [data-id=late]').click();checkGuide('adjust difficulty')
+    actions.cancel()
     if(innerWidth===1024)foldTools(true)
     let stage=$('#board').getBoundingClientRect()
     const boardSize=[Math.round(stage.width),Math.round(stage.height)]

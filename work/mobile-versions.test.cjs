@@ -7,10 +7,11 @@ const {join,resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
 const launchBrowser = require('./browser.cjs')
 
-test('offline phones can publish, remix and replay separate 12 and 8 firefly releases',async t=>{
+for(const guided of [false,true])test((guided?'guided':'direct')+' offline phones can publish, remix and replay separate 12 and 8 firefly releases',async t=>{
   const browser=await launchBrowser()
   const dir=mkdtempSync(join(tmpdir(),'thinkbeyond-mobile-'))
   const originalIntro='林间试炼，寻找发光的小精灵。'
+  const privateMarker='GUIDE_PRIVATE_INPUT_XQ'
   const faults=[]
   t.after(async()=>{
     await browser.close()
@@ -28,8 +29,8 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
     assert.equal(await p.locator('script#gift').count(),1)
     return p
   }
-  async function play(p,target){
-    await p.tap('[data-a=run]')
+  async function play(p,target,started=false){
+    if(!started)await p.tap('[data-a=run]')
     await p.waitForSelector('#playWindow [data-state=run]')
     const box=await p.locator('#surface').boundingBox()
     await p.touchscreen.tap(box.x+290*box.width/960,box.y+280*box.height/540)
@@ -50,15 +51,44 @@ test('offline phones can publish, remix and replay separate 12 and 8 firefly rel
     const html=readFileSync(file,'utf8')
     const prompt=await p.evaluate(()=>project().versions[0].q)
     assert.ok(!html.includes(prompt),'private prompt leaked into exported page')
+    assert.ok(!html.includes(privateMarker),'a private conversation marker leaked into an export')
+    const snapshot=JSON.parse(html.match(/<script type="application\/json" id="gift">([^<]+)<\/script>/)[1])
+    assert.deepEqual(Object.keys(snapshot).sort(),['allow','author','avatar','cfg','forks','id','intro','line','pid','plays','rev','title','ui','v'])
+    assert.deepEqual(Object.keys(snapshot.cfg).sort(),['item','lives','mode','speed','target','theme','time'])
     assert.equal(html.includes(originalIntro),name==='original','only the selected release includes its introduction')
+    if(guided&&allow){
+      assert.ok(prompt.includes(privateMarker))
+      await p.tap('#dialog .modalHead [data-a=cancel]')
+      const saved=()=>p.evaluate(()=>localStorage.getItem(dbkey))
+      const before=await saved()
+      await p.tap('.assistant [data-a=adjust]')
+      await p.tap('#guided [data-id=late]')
+      await p.tap('#guided [data-id=time]')
+      await p.tap('#guided [data-a=cancel]')
+      await p.tap('.studio [data-a=mine]')
+      await p.tap('nav [data-a=home]')
+      for(const [mode,text] of [['avoid','森林，收集 12 颗星星'],['','两个人联网在森林里点萤火虫']]){
+        await p.selectOption('#mode',mode)
+        await p.fill('#idea',text)
+        await p.tap('[data-a=create]')
+        assert.equal(await p.getAttribute('#guided','data-step'),'fix')
+        await p.tap('#guided [data-a=cancel]')
+        assert.equal(await saved(),before,'withdrawn answers must preserve drafts and releases')
+      }
+    }
     await p.context().close()
     return file
   }
 
   const author=await open(resolve('outputs/ThinkBeyond.html'))
-  await author.fill('#idea','做一个森林寻宝游戏，限时 30 秒，点击十二只萤火虫。')
+  await author.fill('#idea',guided?'森林，'+privateMarker:'做一个森林寻宝游戏，限时 30 秒，点击十二只萤火虫。')
   await author.tap('[data-a=create]')
-  await play(author,12)
+  if(guided){
+    await author.tap('#guided [data-id=tap]')
+    await author.tap('#guided [data-id="12"]')
+    await author.tap('[data-a=guideConfirm]')
+  }
+  await play(author,12,guided)
   const original=await publish(author,'original',true)
 
   const guest=await open(original)

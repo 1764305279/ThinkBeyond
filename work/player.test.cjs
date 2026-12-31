@@ -973,7 +973,14 @@ const examples=[
 for(const {title,prompt,cfg,edited,patch} of examples)
 test(title+' fills an editable prompt and creates only the edited rules',async t=>{
   const p=await player(t,{hasTouch:true,isMobile:true,viewport:{width:375,height:667}})
-  await p.selectOption('#mode',cfg.mode==='avoid'?'tap':'avoid')
+  const selected=cfg.mode==='avoid'?'tap':'avoid'
+  await p.selectOption('#mode',selected)
+  await p.tap('[data-a=create]')
+  assert.equal(await p.getAttribute('#guided','data-step'),selected==='tap'?'target':'time')
+  await p.tap('#guided [data-a=cancel]')
+  assert.equal(await p.evaluate(()=>db.projects.length),0)
+  // A template outside guided creation still requires an idea.
+  await p.selectOption('#mode','fish')
   await p.tap('[data-a=create]')
   assert.match(await p.innerText('#err'),/想法/)
   await p.locator('.samples').getByRole('button',{name:title}).tap()
