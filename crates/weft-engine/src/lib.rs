@@ -18,6 +18,7 @@ mod arcade;
 mod bricks;
 pub mod garden;
 pub mod grid;
+pub mod grid_path;
 mod memory;
 mod mole;
 mod reef;
