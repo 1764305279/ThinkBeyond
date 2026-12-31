@@ -66,6 +66,27 @@ async function editor(t,mobile=false){
  return p
 }
 
+test('雾港信号室 keeps signal and exit references through placement, undo and redo',async t=>{
+ const p=await editor(t)
+ await p.click(cmd('cancel'))
+ const original=await p.evaluate(()=>{
+  original=decode('雾港信号室，把第二枚信标移到左上角').cfg
+  openDraft()
+  return original
+ })
+ assert.equal(original.entities[1].x,120)
+ assert.match(await p.innerText('#sceneSelection'),/信标/)
+ await p.fill(field('target'),'2')
+ await p.locator(field('target')).blur()
+ await p.click(cmd('undo'))
+ assert.equal(await p.inputValue(field('target')),'3')
+ await p.click(cmd('redo'))
+ assert.match(await p.innerText('.sceneRule'),/2 个对象后，出口解锁/)
+ await p.click(submit)
+ const [edited]=await p.evaluate(()=>applied)
+ assert.deepEqual(edited,{...original,rules:original.rules.map(r=>r.event==='count'?{...r,value:2}:r)})
+})
+
 test('editing is isolated until apply, preserves references and never changes the finish role',async t=>{
  const p=await editor(t)
  assert.ok(await p.isDisabled(submit))

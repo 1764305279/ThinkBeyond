@@ -308,6 +308,70 @@ test('all three built-in games can be exported directly, reopened offline and re
   assert.equal(await p.evaluate(() => db.projects.length + db.releases.length), 0)
 })
 
+// Publish a Chinese draft, then export both editions and play them in fresh offline contexts.
+async function verifyPlatformRemix(t, mode, title, edit, patch) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-' + mode + '-'))
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}))
+  async function save(p, name) {
+    const file = path.join(dir, name + '.html')
+    const download = p.waitForEvent('download')
+    await action(p, 'export').click()
+    await (await download).saveAs(file)
+    assert.ok(!fs.readFileSync(file, 'utf8').includes(edit))
+    return file
+  }
+  const author = await offline(t)
+  await author.locator('.samples').getByRole('button', {name: title}).click()
+  assert.equal(await author.evaluate(() => db.projects.length), 0)
+  const prompt = await author.inputValue('#idea')
+  assert.match(prompt, /3 关/)
+  await author.fill('#idea', prompt.replace('3 关', '2 关'))
+  await action(author, 'create').click()
+  const cfg = await draft(author)
+  assert.deepEqual([cfg.mode, cfg.target], [mode, 2])
+  await freezeClock(author)
+  await playFirstStage(author, mode)
+  assert.equal(await author.innerText('#score'), '第 2/2 关')
+  await action(author, 'pause').click()
+  const source = await publish(author, true)
+  assert.equal(source.title, title)
+  const original = await save(author, 'original')
+  const guest = await offline(t, original)
+  await action(guest, 'remix').click()
+  await guest.fill('#forkidea', edit)
+  await guest.click('#fork button[type=submit]')
+  assert.deepEqual(await draft(guest), {...cfg, ...patch})
+  await freezeClock(guest)
+  await playFirstStage(guest, mode)
+  assert.match(await guest.innerText('.result'), /挑战成功/)
+  const remix = await publish(guest, false)
+  assert.deepEqual(remix.line, [{id: source.id, title, v: source.v, author: source.author}])
+  const child = await save(guest, 'remix')
+  for (const [file, release] of [[original, source], [child, remix]]) {
+    const p = await offline(t, file, file === child)
+    assert.deepEqual(await p.evaluate(() => gift), release)
+    assert.equal(await p.evaluate(() => navigator.onLine), false)
+    assert.equal(await p.locator('[data-a=remix]').count() > 0, release.allow)
+    assert.equal(await p.innerText('#time'), release.cfg.time + 's')
+    assert.equal(await p.innerText('#life'), String(release.cfg.lives))
+    if (mode === 'jump') assert.equal(await p.innerText('#task'), file === child ? '宝石 0/3' : '星星 0/3')
+    await freezeClock(p)
+    await playFirstStage(p, mode)
+    if (file === child) assert.match(await p.innerText('.result'), /挑战成功/)
+    else assert.equal(await p.innerText('#score'), '第 2/2 关')
+  }
+  assert.deepEqual(await author.evaluate(() => db.releases[0]), source)
+}
+
+test('风铃云阶 keeps stage count and collectibles separate in offline releases', t =>
+  verifyPlatformRemix(t, 'jump', '风铃云阶', '只玩一关，收集宝石', {target: 1, item: 'gem'}))
+
+test('霓虹险轨 keeps lives and stage count separate in offline releases', t =>
+  verifyPlatformRemix(t, 'traps', '霓虹险轨', '只玩一关，改成两条命', {target: 1, lives: 2}))
+
+test('双灯渡桥 keeps the shared deadline and stage count separate in offline releases', t =>
+  verifyPlatformRemix(t, 'duo', '双灯渡桥', '只玩一关，限时35秒', {target: 1, time: 35}))
+
 async function publish(p, allow) {
   await action(p, 'publish').click()
   await p.locator('[name=allow]').setChecked(allow)

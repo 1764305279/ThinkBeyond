@@ -236,25 +236,31 @@ mod tests {
     }
 
     #[test]
-    fn growth_turns_existing_threats_into_prey() {
+    fn coral_bay_unlocks_prey_on_bites_three_and_eight_but_never_the_hunter() {
         let mut g = game();
-        assert!(reef(&mut g).school[7].danger);
-        for _ in 0..3 {
-            contact(&mut g, 20.);
+        g.spec.target = 12;
+        for eaten in 0..12 {
+            let r = reef(&mut g);
+            assert_eq!(r.school.len(), 11);
+            assert_eq!(r.school[7].danger, eaten < 3);
+            assert_eq!(r.school[8].danger, eaten < 3);
+            assert_eq!(r.school[9].danger, eaten < 8);
+            assert!(r.school[10].danger);
+            if eaten == 11 {
+                assert_eq!(r.size, MAX_SIZE);
+                contact(&mut g, HUNTER);
+                assert_eq!((g.count, g.hp), (11, 2));
+            }
+            let food = match eaten {
+                3 => 41.,
+                8 => 55.,
+                _ => 20.,
+            };
+            contact(&mut g, food);
+            assert_eq!(g.count, eaten + 1);
         }
-        assert_eq!(g.count, 3);
-        assert!(!reef(&mut g).school[7].danger);
-        assert!(reef(&mut g).school[9].danger);
-        contact(&mut g, 41.);
-        assert_eq!((g.count, g.hp), (4, 3));
-        for _ in 0..8 {
-            contact(&mut g, 22.);
-        }
-        let r = reef(&mut g);
-        assert_eq!(r.size, MAX_SIZE);
-        assert!(!r.school[9].danger);
-        assert!(r.school[10].danger);
-        assert_eq!(r.school.len(), 11);
+        assert_eq!(g.outcome, Outcome::Won);
+        assert!(reef(&mut g).school[10].danger);
     }
 
     #[test]

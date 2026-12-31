@@ -328,7 +328,7 @@ function mountGame(c,title,ui,onStart,onInput){
   const {time:t,count,hp}=state
   if(duel){time.textContent=Math.max(0,Math.ceil(c.time-t));return duel.refresh(state.fighters,c.hp)}
   if(platform)updateStage(state.stage)
-  else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneLabels(c)[sceneExit(c).kind]:`${count} / ${target}`
   if(levelLabel)levelLabel.textContent='第 '+state.level+' 关'
   if(life)life.textContent=hp
   const preview=state.arcade?.preview

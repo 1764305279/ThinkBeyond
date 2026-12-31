@@ -1,6 +1,6 @@
 // The editor owns a private draft. A completed drag or a numeric edit is one undo step.
 function openSceneEditor(cfg,onApply){
- const kinds={key:'钥匙',door:'大门',beacon:'灯塔',boat:'救援船',star:'星星',gem:'宝石'}
+ const kinds=sceneLabels(cfg)
  const menu=choices=>Object.entries(choices).map(([key,name])=>opt(key,name)).join('')
  const numeric=(name,label,min,max)=>`<label>${label}<input name="${name}" type="number" inputmode="numeric" min="${min}" max="${max}" required></label>`
  modal('编辑场景',`<form id="sceneEditor" novalidate>

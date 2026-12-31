@@ -171,24 +171,85 @@ test('water puzzle requires digging to publish and keeps the original rules and 
   assert.equal(await second.innerText('#score'),'20 / 20')
 })
 
+async function solve(p,cfg,touch=false){
+  const goal=cfg.rules.find(r=>r.event==='count')
+  const exit=cfg.entities.find(e=>e.id===goal.target)
+  const targets=cfg.entities.filter(e=>e!==exit).slice(0,goal.value)
+  const box=await p.locator('#surface').boundingBox()
+  const tap=({x,y})=>(touch?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse))(
+    box.x+x*box.width/960,box.y+y*box.height/540)
+  await tap(exit)
+  assert.equal(await p.innerText('#score'),'0 / '+targets.length)
+  for(const [i,obj] of targets.entries()){
+    await tap(obj)
+    await tap(obj)
+    if(i+1<targets.length){
+      await tap(exit)
+      assert.equal(await p.innerText('#score'),(i+1)+' / '+targets.length)
+      assert.equal(await p.getAttribute('#board','data-state'),'run')
+    }
+  }
+  assert.match(await p.innerText('#score'),/点击/)
+  assert.equal(await p.getAttribute('#board','data-state'),'run')
+  await tap(exit)
+  assert.match(await p.innerText('.result'),/挑战成功/)
+  await click(p,'exitGame')
+}
+
+test('雾港信号室 requires a separate exit tap after three distinct signals or two in the remix',async t=>{
+  const desktop={reducedMotion:'reduce'}
+  const author=await player(t,desktop)
+  const browser=author.context().browser()
+  await author.locator('.samples').getByRole('button',{name:'雾港信号室'}).click()
+  assert.match(await author.inputValue('#idea'),/集齐三枚信标后再点击出口/)
+  assert.equal(await author.evaluate(()=>db.projects.length),0)
+  await click(author,'create')
+  const cfg=await author.evaluate(()=>newest(project()))
+  assert.equal(await author.evaluate(()=>project().title),'雾港信号室')
+  assert.equal(await author.evaluate(()=>desc(newest(project()))),'45 秒内收集 3 枚信标，再点击出口')
+  assert.deepEqual(cfg.entities.map(e=>e.id),['signal-1','signal-2','signal-3','harbor-exit'])
+  assert.deepEqual(cfg.rules.find(r=>r.event==='count'),{event:'count',value:3,target:'harbor-exit',action:'activate'})
+  for(const edit of ['改成四枚信标','目标改成两枚信标，增加一个敌人']){
+    await author.fill('#say',edit)
+    await click(author,'send')
+    assert.ok(await author.innerText('#err'))
+    assert.deepEqual(await author.evaluate(()=>project().versions.map(v=>v.cfg)),[cfg])
+  }
+  await freezePlayClock(author)
+  await run(author)
+  await solve(author,cfg)
+  const original=await publish(author,true,'harbor-original')
+  const mobile={...desktop,hasTouch:true,isMobile:true,viewport:{width:844,height:390}}
+  const guest=await player(t,mobile,original,browser)
+  await freezePlayClock(guest)
+  await run(guest)
+  await solve(guest,cfg,true)
+  await click(guest,'remix')
+  await guest.fill('#forkidea','目标改成两枚信标')
+  await guest.click('#fork [type=submit]')
+  const edited=await guest.evaluate(()=>newest(project()))
+  assert.deepEqual(edited,{...cfg,rules:cfg.rules.map(r=>r.event==='count'?{...r,value:2}:r)})
+  await run(guest)
+  await solve(guest,edited,true)
+  const child=await publish(guest,false,'harbor-remix')
+  const {id,title,v,author:creator}=await author.evaluate(()=>db.releases[0])
+  for(const [file,rules,touch] of [[original,cfg,false],[child,edited,true]]){
+    const p=await player(t,touch?mobile:desktop,file,browser)
+    const snapshot=await p.evaluate(()=>gift)
+    assert.deepEqual(snapshot.cfg,rules)
+    assert.deepEqual(snapshot.line,touch?[{id,title,v,author:creator}]:[])
+    assert.equal(snapshot.allow,!touch)
+    assert.equal(await p.locator('[data-a=remix]').count(),touch?0:2)
+    assert.ok(!(await p.content()).includes('目标改成两枚信标'))
+    await freezePlayClock(p)
+    await run(p)
+    await solve(p,rules,touch)
+  }
+})
+
 test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
   const author=await player(t)
   const browser=author.context().browser()
-  async function solve(p,cfg,touch=false){
-    const goal=cfg.rules.find(r=>r.event==='count')
-    const exit=cfg.entities.find(e=>e.id===goal.target)
-    const targets=cfg.entities.filter(e=>e!==exit).slice(0,goal.value)
-    const box=await p.locator('#surface').boundingBox()
-    const tap=({x,y})=>(touch?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse))(
-      box.x+x*box.width/960,box.y+y*box.height/540)
-    await tap(exit)
-    assert.equal(await p.innerText('#score'),'0 / '+targets.length)
-    for(const obj of targets){await tap(obj);await tap(obj)}
-    assert.match(await p.innerText('#score'),/点击/)
-    await tap(exit)
-    assert.match(await p.innerText('.result'),/挑战成功/)
-    await click(p,'exitGame')
-  }
   await author.fill('#idea','集齐三把钥匙开门，限时45秒')
   await click(author,'create')
   await click(author,'publish')
@@ -631,6 +692,11 @@ const examples=[
     file:'fireflies',title:'林间微光',prompt:'森林里点击 12 只萤火虫，限时 30 秒',
     cfg:{theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:2,item:'light'},
     edited:'森林里点击 8 只萤火虫，限时 30 秒',edit:'目标改为8只萤火虫',patch:{target:8}
+  },
+  {
+    file:'reef',title:'珊瑚湾',prompt:'珊瑚湾，目标吃掉 12 条鱼，限时 45 秒',
+    cfg:{theme:'sea',mode:'fish',time:45,target:12,lives:3,speed:2,item:'star'},
+    edited:'珊瑚湾，吃掉 8 条鱼，限时 35 秒',edit:'目标改为8条鱼，限时35秒',patch:{target:8,time:35}
   }
 ]
 
@@ -640,7 +706,7 @@ test(title+' fills an editable prompt and creates only the edited rules',async t
   await p.selectOption('#mode',cfg.mode==='avoid'?'tap':'avoid')
   await p.tap('[data-a=create]')
   assert.match(await p.innerText('#err'),/想法/)
-  await p.getByRole('button',{name:title}).tap()
+  await p.locator('.samples').getByRole('button',{name:title}).tap()
   const idea=p.locator('#idea')
   assert.equal(await idea.inputValue(),prompt)
   assert.ok(await idea.isEditable())
@@ -749,6 +815,24 @@ async function playFlight(p,cfg,mobile){
   await release()
 }
 
+// Replay the same swim in both exports. Only the seed is fixed, all taps go to the canvas.
+async function playReef(p,target,mobile){
+  const {x,y,width,height}=await p.locator('#surface').boundingBox()
+  const tap=mobile?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse)
+  const route=[[135,133],[325,256],[185,379],[141,284],[457,213],[401,215],[440,330],[374,438],
+    [267,189],[334,173],[249,128],[525,126],[403,325],[336,329]]
+  for(const [i,[u,v]] of route.entries()){
+    await tap(x+u*width/960,y+v*height/540)
+    await p.clock.runFor(500)
+    if(i===2||i===7)assert.equal(await p.innerText('#score'),(i===2?3:8)+' / '+target)
+    if(i===7){
+      assert.equal(await p.getAttribute('#board','data-state'),target===8?'over':'run')
+      if(target===8)break
+    }
+  }
+  assert.equal(await p.innerText('#score'),target+' / '+target)
+}
+
 for(const {file:stem,title,prompt,cfg,edit,patch} of examples)
 test(title+' keeps independent rules and credit in separately reopened offline releases',async t=>{
   const author=await player(t,{reducedMotion:'reduce'})
@@ -784,7 +868,7 @@ test(title+' keeps independent rules and credit in separately reopened offline r
     return pathToFileURL(file).href
   }
   const remixed={...cfg,...patch}
-  await author.getByRole('button',{name:title}).click()
+  await author.locator('.samples').getByRole('button',{name:title}).click()
   assert.equal(await author.inputValue('#idea'),prompt)
   await click(author,'create')
   await tryGame(author,cfg)
@@ -823,9 +907,11 @@ test(title+' keeps independent rules and credit in separately reopened offline r
     assert.equal('q' in snap || 'versions' in snap,false)
     assert.deepEqual(await p.evaluate(()=>JSON.parse(document.querySelector('#models').textContent)),{})
     await freezePlayClock(p)
+    if(rules.mode==='fish')await p.evaluate(()=>{Math.random=()=>7/0x100000000})
     await click(p,'run')
     await p.waitForSelector('#board[data-state=run]')
     if(rules.mode==='tap')await playFireflies(p,rules.target,mobile)
+    else if(rules.mode==='fish')await playReef(p,rules.target,mobile)
     else await playFlight(p,rules,mobile)
     assert.match(await p.innerText('.result'),/挑战成功/)
     await click(p,'exitGame')
