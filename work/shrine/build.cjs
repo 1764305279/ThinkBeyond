@@ -8,9 +8,10 @@ function build(shared = false) {
   const data = JSON.stringify(JSON.parse(read('eci.json'))).replaceAll('<','\\u003c')
   const scripts = ['standings.js','landscape.js','monument.js','scene.js','game.js'].map(read).join('\n')
   new Function('data', scripts)
-  return read('index.html')
+  // The separate 3D viewer in build.mjs owns index.html and style.css.
+  return read('pantheon.html')
     .replace('const shared = false', () => 'const shared = '+shared)
-    .replace('/*STYLE*/', () => read('style.css'))
+    .replace('/*STYLE*/', () => read('pantheon.css'))
     .replace('/*DATA*/', () => data)
     .replace('/*SCRIPTS*/', () => scripts)
 }

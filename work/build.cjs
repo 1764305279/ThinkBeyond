@@ -32,7 +32,9 @@ function build(wasm, solo = '') {
       .replace('/*__SOURCE__*/', () => source)
   }
   const art = {}
-  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole', 'classic-fish']) {
+  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea',
+    'hellas', 'modern', 'palace', 'ink', 'orbit', 'egypt', 'aurora', 'gothic',
+    'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole', 'classic-fish']) {
     art[k] = webp('art/' + k + '.webp')
   }
   // The export scaffold removes this entire catalog, including its artwork.
