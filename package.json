@@ -6,6 +6,7 @@
     "team:status": "node work/version.cjs status",
     "test:team": "node --test work/team.test.cjs",
     "models": "node work/models/build.mjs",
+    "models:export": "node work/models/export.mjs",
     "test:models": "pnpm run models && node work/build.cjs && node --test work/model.test.cjs",
     "build": "node work/build.cjs",
     "shrine:build": "node work/shrine/build.cjs",

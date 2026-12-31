@@ -73,6 +73,10 @@
 
 **发布范围**　离线发布记录保存在本机，分享靠导出的文件。二创开关表达作者意愿，无法限制文件复制。可选服务支持提交审核、分享已通过的版本、举报与下架。使用本机模拟服务时，分享链接只在能访问该服务的环境中有效。跨设备自动同步和多人联机尚未上线。
 
+### 导出人物和场景模型
+
+安装依赖后运行 `pnpm run models:export`。在 `outputs/models/` 里打开 `character.glb` 和 `scene.glb` 查看探险家与林间营地。`model.json` 保留可编辑参数，`manifest.json` 记录每份文件的版本、尺寸和校验值。修改参数后运行 `node work/models/export.mjs outputs/my-models outputs/models/model.json`，在新目录查看结果。[Three.js 造型源码](work/models/shapes.mjs)使用米为单位，Y 轴向上，人物面朝正 Z 轴。导出时自动用 Three.js 回读，再用 Rust 加载并绘制正面和背面。
+
 ### 试玩 3D 密室和灯塔救援
 
 在首页选「3D 密室」或「3D 灯塔救援」，用本地规则和自动玩法开始创作。用方向键或 WASD 走到目标附近，按 E 交互。触屏可按住方向键移动，再点交互。密室需要集齐三把钥匙后开门，海岛需要点亮两座灯塔后走近救援船登船。
