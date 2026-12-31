@@ -465,6 +465,8 @@ test('separately reopened offline releases keep 12 and 8 fireflies and the origi
   const credit={id:source.id,title:source.title,v:source.v,author:source.author}
   for(const [file,target] of [[original,12],[child,8]]) {
     const p=await player(t,touch,file,browser)
+    assert.equal(await p.locator('script[data-spatial]').count(),0)
+    assert.equal(await p.locator('[data-modeling]').count(),0)
     const snap=await p.evaluate(()=>gift)
     assert.equal(await p.evaluate(()=>db.projects.length+db.releases.length),0)
     assert.deepEqual(snap.cfg,{...source.cfg,target})
