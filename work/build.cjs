@@ -91,3 +91,5 @@ if (require.main === module) {
   }
   console.log('Built', path.basename(out), Buffer.byteLength(html), 'bytes, WASM', wasm.length, 'bytes')
 }
+
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1 })

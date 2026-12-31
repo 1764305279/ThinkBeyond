@@ -81,6 +81,14 @@ const projectFiles=(()=>{
     checked.add(refs)
    }
    // The Rust reader checks the entire document before any draft is created.
+   // Also check each referenced pack in this installation before importing.
+   const packs=new Set()
+   for(const cfg of file.versions){
+    if(!isSpatial(cfg)||packs.has(cfg.pack))continue
+    const problem=spatialProblem(cfg)
+    if(problem)return toast(problem)
+    packs.add(cfg.pack)
+   }
    const versions=file.versions.map((cfg,i)=>({
     cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg),
     ...(file.effects?.[i]?{effects:copy(file.effects[i])}:{})

@@ -1,5 +1,6 @@
 //! Offline preview of the static, baked Three.js models produced by the editor.
 mod glb;
+pub mod perspective;
 pub mod render;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,19 @@ pub struct Model {
 }
 
 impl Model {
+    /// Validated, non-indexed triangle lists. Each vertex is position, normal
+    /// and linear RGB in that order, ready to stream to a GPU vertex buffer.
+    pub fn triangles(&self, node: usize) -> Option<impl Iterator<Item = [f32; 9]> + '_> {
+        self.objects.get(node).map(|vertices| {
+            vertices.iter().map(|v| {
+                let [x, y, z] = v.position;
+                let [a, b, c] = v.normal;
+                let [r, g, b2] = v.color;
+                [x, y, z, a, b, c, r, g, b2]
+            })
+        })
+    }
+
     pub fn node_names(&self) -> &[String] {
         &self.names
     }

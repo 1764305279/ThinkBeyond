@@ -230,6 +230,34 @@ mod tests {
     }
 
     #[test]
+    fn spatial_history_round_trips_with_2d_and_checks_older_levels() {
+        use weft_spec::Pack;
+        let mut doc = sample();
+        let mut room = Scene3dSpec::preset(Pack::Ruins1);
+        room.target = 2;
+        room.objects[1].at.x = 0.5;
+        let coast = Scene3dSpec::preset(Pack::Coast1);
+        doc["versions"] = json!([room, GameSpec::default(), coast]);
+        let project = decode(&doc).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(project.file_name());
+        project.write(&path).unwrap();
+        assert_eq!(json!(read(&path).unwrap()), doc);
+        for (key, value) in [
+            ("/versions/0/version", json!(2)),
+            ("/versions/2/pack", json!("unknown")),
+            ("/versions/2/target", json!(3)),
+            ("/versions/2/objects/1/id", json!("beacon-1")),
+            ("/versions/2/objects/0/at", json!({"x":0,"z":0})),
+            ("/versions/2/reach", json!(99)),
+        ] {
+            let mut invalid = doc.clone();
+            *invalid.pointer_mut(key).unwrap() = value;
+            assert!(decode(&invalid).is_err(), "{key}");
+        }
+    }
+
+    #[test]
     fn duel_round_trips_with_legacy_revisions_and_rejects_invalid_health() {
         let mut doc = sample();
         doc["versions"][1] = json!({"mode":"duel", "time":60, "hp":150});

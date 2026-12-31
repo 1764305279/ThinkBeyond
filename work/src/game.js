@@ -195,6 +195,12 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   if(retryButton)retryButton.hidden=value!=='run'
   fps.hidden=!prefs.showFps||value!=='run'
  }
+ function levelError(err){
+  release()
+  setStatus('new')
+  curtain.className='curtain dark'
+  curtain.innerHTML=`<div class="result" role="alert">${esc(err.message)}</div>`
+ }
  function ready(){
   setStatus('new')
   curtain.className='curtain intro'

@@ -76,6 +76,8 @@ async function buildArchive() {
   add('work/shrine/eci.json')
   addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
+  add('work/spatial.test.cjs')
+  add('work/spatial-wasm.test.cjs')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')
