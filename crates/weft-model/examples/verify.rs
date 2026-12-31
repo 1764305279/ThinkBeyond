@@ -1,4 +1,5 @@
 use std::{env, fs, path::Path};
+use weft_model::perspective::{Instance, Perspective};
 use weft_model::{MAX_BYTES, Model, render::Frame};
 
 fn main() -> Result<(), String> {
@@ -26,6 +27,26 @@ fn main() -> Result<(), String> {
             }
         }
         let [x, y, z] = model.dimensions();
+        let mut viewport = Perspective::default();
+        for eye in [[0., 2.4, 5.5], [0., 2.4, -5.5]] {
+            let image = viewport.render(
+                &model,
+                [512, 288],
+                eye,
+                [0., 1., 0.],
+                &[Instance::new(&model.node_names()[0], [0.; 3], 0.)],
+            )?;
+            if !image
+                .as_chunks::<4>()
+                .0
+                .as_chunks::<512>()
+                .0
+                .iter()
+                .any(|row| row.iter().any(|p| p != &row[0]))
+            {
+                return Err("透视预览为空".into());
+            }
+        }
         println!(
             "{name} · {} 个节点 · {} 个三角形 · {x:.3} × {y:.3} × {z:.3} m",
             model.node_names().len(),

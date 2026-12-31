@@ -1,5 +1,6 @@
 //! Offline preview of the static, baked Three.js models produced by the editor.
 mod glb;
+pub mod perspective;
 pub mod render;
 #[cfg(test)]
 mod tests;
