@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
-use weft_spec::{DuelSpec, GameSpec, SceneSpec};
+use weft_spec::{DuelSpec, GameSpec, Scene3dSpec, SceneSpec};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
@@ -12,6 +12,7 @@ enum Revision {
     Legacy(GameSpec),
     Scene(SceneSpec),
     Duel(DuelSpec),
+    Spatial(Scene3dSpec),
 }
 
 pub const EXT: &str = "thinkbeyond";
@@ -112,6 +113,7 @@ impl Project {
             Revision::Legacy(spec) => weft_rules::validate(spec).is_err(),
             Revision::Scene(spec) => weft_engine::scene::validate(spec).is_err(),
             Revision::Duel(spec) => weft_rules::validate_duel(spec).is_err(),
+            Revision::Spatial(spec) => weft_engine::spatial::validate(spec).is_err(),
         }) {
             return Err("工程中有无效的游戏参数，请检查各版本的规则。");
         }
@@ -173,6 +175,34 @@ mod tests {
 
     fn decode(doc: &Value) -> Result<Project> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn spatial_history_round_trips_with_2d_and_checks_older_levels() {
+        use weft_spec::Pack;
+        let mut doc = sample();
+        let mut room = Scene3dSpec::preset(Pack::Ruins1);
+        room.target = 2;
+        room.objects[1].at.x = 0.5;
+        let coast = Scene3dSpec::preset(Pack::Coast1);
+        doc["versions"] = json!([room, GameSpec::default(), coast]);
+        let project = decode(&doc).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(project.file_name());
+        project.write(&path).unwrap();
+        assert_eq!(json!(read(&path).unwrap()), doc);
+        for (key, value) in [
+            ("/versions/0/version", json!(2)),
+            ("/versions/2/pack", json!("unknown")),
+            ("/versions/2/target", json!(3)),
+            ("/versions/2/objects/1/id", json!("beacon-1")),
+            ("/versions/2/objects/0/at", json!({"x":0,"z":0})),
+            ("/versions/2/reach", json!(99)),
+        ] {
+            let mut invalid = doc.clone();
+            *invalid.pointer_mut(key).unwrap() = value;
+            assert!(decode(&invalid).is_err(), "{key}");
+        }
     }
 
     #[test]

@@ -111,6 +111,57 @@ test('mixed scene and classic revisions reopen as an editable independent deskto
   assert.deepEqual(await page.evaluate(()=>window.saved),saved)
 })
 
+test('3D project edits, both packs and older 2D revisions survive offline desktop import',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true})
+  page.setDefaultTimeout(5000)
+  await page.addInitScript(()=>{
+    window.__TAURI__={core:{async invoke(command,args){
+      if(command==='save_project'){window.saved=JSON.parse(args.data);return true}
+      if(command==='open_project')return structuredClone(window.saved)
+      throw new Error('unexpected file command')
+    }}}
+  })
+  const press=action=>page.locator(pick(action)).first().click()
+  await page.goto(url)
+  await page.click('[data-id=space]')
+  await page.click('[data-id=ruins1]')
+  await press('spatialEdit')
+  await page.fill('#spatialEdit [name=x]','-3.5')
+  await page.fill('#spatialEdit [name=target]','2')
+  await page.click('#spatialEdit [type=submit]')
+  await page.keyboard.press('Control+s')
+  const file=await page.evaluate(()=>window.saved)
+  assert.deepEqual(file.versions.map(c=>[c.pack,c.target,c.objects[0].at.x]),[['ruins1',2,-3.5],['ruins1',3,-4]])
+  assert.ok(!JSON.stringify(file).includes('找齐三把钥匙'))
+  const mixed=await page.evaluate(()=>{
+    window.saved.versions.push(defaults,weft.decodeSpatial('3D 灯塔救援').cfg)
+    window.saved.designs.push(designDefaults,designDefaults)
+    window.saved.line.push({id:'source',title:'测试原作',author:'虚构作者',v:1})
+    return window.saved
+  })
+  await page.keyboard.press('Control+o')
+  assert.deepEqual(await page.evaluate(()=>project().versions.map(v=>v.cfg)),mixed.versions)
+  await press('publish')
+  await page.waitForSelector('[data-a=tryRevision]')
+  await press('cancel')
+  await press('history')
+  await page.click('[data-a=restore][data-id="3"]')
+  await press('spatialEdit')
+  assert.equal(await page.inputValue('#spatialEdit [name=target]'),'2')
+  await page.click('#spatialEdit [data-a=cancel]')
+  await page.keyboard.press('Control+s')
+  assert.deepEqual(await page.evaluate(()=>window.saved),{
+    ...mixed,versions:[mixed.versions[3],...mixed.versions],designs:[mixed.designs[3],...mixed.designs]
+  })
+  assert.deepEqual(await page.evaluate(()=>db.projects[1].versions.map(v=>v.cfg)),file.versions)
+  await page.evaluate(()=>packNode('ruins1').remove())
+  await page.keyboard.press('Control+o')
+  assert.match(await page.innerText('#notice'),/ruins1/)
+  assert.equal(await page.evaluate(()=>db.projects.length),2)
+})
+
 test('offline project picker, independent histories, cancellation and browser isolation', async t => {
   const browser = await launch()
   t.after(() => browser.close())
