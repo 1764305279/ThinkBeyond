@@ -30,7 +30,7 @@ function build(wasm) {
   for (const r of catalog) if (engine.validate(r.cfg)) throw new Error('Invalid catalog record')
   const template = read('web.html')
     .replace('__STARTUP__', () => fs.readFileSync(path.join(__dirname,'src/startup.html'),'utf8')
-      .replace('页面启动失败，请重新加载或使用支持 WebAssembly 的浏览器。','作品馆加载失败，请刷新页面或使用新版浏览器。'))
+      .replace('__STARTUP_ERROR__', JSON.stringify('展示页加载失败，请重新加载。')))
     .replaceAll('__LOGO__', logo)
     .replace('/*__STYLE__*/', () => read('web.css'))
     .replace('/*__SOURCE__*/', () => read('web.js'))

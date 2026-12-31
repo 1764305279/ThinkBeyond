@@ -1,0 +1,136 @@
+'use strict'
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const launch=require('./browser.cjs')
+
+async function workshop(t,width=1280){
+ const b=await launch()
+ t.after(()=>b.close())
+ const context=await b.newContext({offline:true,viewport:{width,height:800},reducedMotion:'reduce'})
+ const p=await context.newPage()
+ p.setDefaultTimeout(4000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ t.after(()=>assert.deepEqual(errors,[]))
+ await p.goto(pathToFileURL('outputs/ThinkBeyond.html').href,{timeout:30000})
+ const field=k=>p.locator('[data-k="'+k+'"]')
+ const step=name=>p.click('[data-kit="'+name+'"]')
+ const action=name=>p.locator('[data-a="'+name+'"]').first().click()
+ const set=async(k,v)=>{await field(k).fill(String(v));await field(k).press('Tab')}
+ const draft=()=>p.evaluate(()=>newest(project()))
+ return {p,field,step,action,set,draft}
+}
+
+test('workshop keeps unsaved spatial edits and selection, and refuses an invalid handover',async t=>{
+ const {p,action,field,draft}=await workshop(t)
+ await p.fill('#idea','做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去')
+ await action('create')
+ const before=await draft()
+ await action('sceneEdit')
+ await p.selectOption('#spatialEditor [name=entity]','1')
+ const time=p.locator('#spatialEditor [name=time]')
+ await time.fill('3')
+ assert.ok(await p.isDisabled('#openKit'))
+ await time.fill('45')
+ await p.click('#openKit')
+ assert.equal(await field('index').inputValue(),'1')
+ await field('model').selectOption('beacon')
+ await p.click('#kitApply')
+ const after=structuredClone(before)
+ after.time=45
+ Object.assign(after.entities[1],{kind:'beacon',model:{id:'beacon',version:1}})
+ assert.deepEqual(await draft(),after)
+ assert.deepEqual(await p.evaluate(()=>project().versions[1].cfg),before)
+})
+
+test('workshop rejects damaged prefabs atomically and can place two independent copies',async t=>{
+ const {p,field,step,action,draft}=await workshop(t)
+ await action('kitStart')
+ const before=await draft()
+ await p.evaluate(()=>localStorage.setItem('thinkbeyond.prefabs.v1',JSON.stringify([
+  {version:1,name:'坏数据',object:{id:'bad'},events:[]},
+  {version:1,name:'缺状态',object:newest(project()).entities[0],events:[
+   {id:'bad',trigger:{trigger:'interact',entity:'key-1'},conditions:[],actions:[{action:'start_timer',timer:'missing'}]}
+  ]}
+ ])))
+ await action('sceneEdit')
+ await step('预制件')
+ for(const n of [0,1]){
+  await step('place-'+n)
+  assert.match(await p.innerText('#kitTip'),/预制件/)
+  assert.ok(await p.isDisabled('[data-kit=undo]'))
+  assert.ok(await p.isEnabled('#kitApply'))
+ }
+ await step('save')
+ await step('place-0')
+ await step('预制件')
+ await step('place-0')
+ assert.equal(await field('index').inputValue(),'9')
+ await p.click('#kitApply')
+ const cfg=await draft()
+ assert.equal(cfg.entities.length,10)
+ assert.notEqual(cfg.entities[8].id,cfg.entities[9].id)
+ for(const obj of cfg.entities.slice(8)){
+  const event=cfg.behaviors.events.find(e=>e.trigger.entity===obj.id)
+  assert.equal(event.actions[0].entity,obj.id)
+  assert.equal(event.actions[2].counter,'keys')
+ }
+ assert.deepEqual(await p.evaluate(()=>project().versions[1].cfg),before)
+})
+
+test('workshop refreshes a stale prefab list before placing or removing a copy',async t=>{
+ const {p,step,action}=await workshop(t)
+ await action('kitStart')
+ await action('sceneEdit')
+ await step('预制件')
+ await p.fill('#kitName','甲')
+ await step('save')
+ const other=await p.context().newPage()
+ await other.goto(p.url())
+ const prepend=name=>other.evaluate(name=>{
+  const key='thinkbeyond.prefabs.v1',list=JSON.parse(localStorage.getItem(key))
+  list.unshift({...list[0],name})
+  localStorage.setItem(key,JSON.stringify(list))
+ },name)
+ const names=()=>p.locator('#kitFields strong').allTextContents()
+ await prepend('乙')
+ await step('forget-0')
+ assert.deepEqual(await names(),['乙','甲'])
+ assert.match(await p.innerText('#kitTip'),/重新选择/)
+ await prepend('丙')
+ await step('place-0')
+ assert.deepEqual(await names(),['丙','乙','甲'])
+ assert.ok(await p.isDisabled('[data-kit=undo]'))
+ await step('forget-2')
+ assert.deepEqual(await names(),['丙','乙'])
+})
+
+test('workshop creates from Chinese, edits events and keeps independent conditions on target change',async t=>{
+ const {p,field,step,action,set,draft}=await workshop(t)
+ await p.fill('#idea','海岛逃生')
+ await action('create')
+ assert.equal(await p.locator('[data-a=sceneEdit]').count(),1)
+ await action('sceneEdit')
+ await step('事件')
+ await step('condition+')
+ await field('conditions.0.condition').selectOption('counter_at_least')
+ await set('conditions.0.value',0)
+ await step('状态')
+ await set('state.counters.0.target',2)
+ await step('事件')
+ await field('eventIndex').selectOption('4')
+ assert.equal(await field('conditions.0.value').inputValue(),'2')
+ await step('undo')
+ assert.equal(await field('conditions.0.value').inputValue(),'3')
+ await step('redo')
+ await step('状态')
+ await step('timers-0')
+ assert.ok(await p.isDisabled('#kitApply'))
+ assert.match(await p.innerText('#kitTip'),/rescue/)
+ await step('undo')
+ await p.click('#kitApply')
+ const cfg=await draft()
+ assert.equal(cfg.behaviors.events[0].conditions[0].value,0)
+ assert.equal(cfg.behaviors.events[4].conditions[0].value,2)
+})

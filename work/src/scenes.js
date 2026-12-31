@@ -5,15 +5,16 @@ const sceneExamples=['集齐三把钥匙开门，限时 45 秒','点亮两座灯
 const sceneEdits=['限时 60 秒','目标改为 1 个','换成霓虹城市']
 const isSpatial=c=>c?.mode==='scene3d'
 const isScene=c=>c?.mode==='scene'||isSpatial(c)
-const sceneGoal=c=>c.rules.find(r=>r.event==='count')
+const sceneGoal=c=>c.behaviors?workshopGoal(c):c.rules.find(r=>r.event==='count')
 const sceneExit=c=>c.entities.find(e=>e.id===sceneGoal(c).target)
 const sceneTask=c=>c.entities.filter(e=>e.id!==sceneGoal(c).target)
 // The port uses the existing v2 beacon and door artwork. IDs survive scene edits and export.
 const isHarbor=c=>c.mode==='scene'&&sceneGoal(c).target==='harbor-exit'
 const harborNames={...sceneNames,beacon:'信标',door:'出口'}
 const sceneLabels=c=>isHarbor(c)?harborNames:sceneNames
-const sceneTitle=c=>isHarbor(c)?'雾港信号室':(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室')
+const sceneTitle=c=>c.behaviors?'海岛逃生':isHarbor(c)?'雾港信号室':(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室')
 function sceneDescription(c){
+ if(c.behaviors)return workshopInfo(c)
  if(c.secondary)return c.time+' 秒内完成第一组 '+sceneGoal(c).value+' 个目标和第二组 '+c.secondary.value+' 个目标，再靠近并使用'+sceneNames[sceneExit(c).kind]
  const group=sceneTask(c)
  const uniform=group.every(e=>e.kind===group[0].kind)
@@ -42,7 +43,7 @@ function scenePreset(template,n,time,theme){
 }
 const sceneNumber=s=>/^\d+$/.test(s)?Number(s):s==='两'?2:s==='十一'?11:'零一二三四五六七八九十'.indexOf(s)
 function sceneIntent(text,base){
- return isScene(base)||/钥匙|灯塔|救援船|密室|海岛救援|雾港信号室|信标/.test(text)
+ return isScene(base)||/钥匙|灯塔|救援船|密室|海岛救援|海岛逃生|雾港信号室|信标/.test(text)
 }
 // Only consume fully understood instructions. No fallback to v1 for a scene revision.
 function parseScene(text,base,forced){

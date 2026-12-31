@@ -80,7 +80,7 @@ function openSpatialEditor(cfg,onApply){
  const options=entities.map((e,i)=>opt(String(i),sceneNames[e.kind]+' · '+esc(e.id))).join('')
  // Shared files only contain the models used by their published snapshot.
  const models=['key','beacon','door','boat'].filter(id=>assets[id+'-v1'])
- modal('编辑三维场景',`<form id="spatialEditor" novalidate>
+ modal('编辑三维场景',`<form id="spatialEditor" novalidate><button type="button" class="btn" id="openKit">组件与预制件</button>
   <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
   <label>移动对象<select name="entity">${options}<option value="wall">矮墙</option></select></label>
   <div class="spatialObjects" role="group" aria-label="选择对象">${entities.map((_,i)=>`<button type="button" data-spatial-select="${i}"></button>`).join('')}</div>
@@ -105,6 +105,7 @@ function openSpatialEditor(cfg,onApply){
   <div class="row"><button type="button" class="btn" name="undo">撤销</button>
   <button type="button" class="btn" name="redo">重做</button>
   <button type="submit" class="btn primary">应用到草稿</button></div></form>`)
+ const openKit=$('#openKit')
  const form=$('#spatialEditor'),fields=form.elements
  const canvas=form.querySelector('canvas'),ctx=canvas.getContext('2d')
  const objects=form.querySelector('.spatialObjects'),info=form.querySelector('.spatialAssetInfo')
@@ -113,6 +114,9 @@ function openSpatialEditor(cfg,onApply){
  const undo=[],redo=[]
  const editingWall=()=>fields.entity.value==='wall'
  const current=()=>editingWall()?(draft.wall??upgraded.wall):draft.entities[Number(fields.entity.value)]
+ openKit.onclick=()=>{
+  if(!openKit.disabled)openWorkshop(draft,onApply,editingWall()?0:Number(fields.entity.value))
+ }
  function upgradeDraft(){
   if(!draft.wall)draft={...copy(upgraded),entities:draft.entities,rules:draft.rules,time:draft.time}
  }
@@ -188,12 +192,13 @@ function openSpatialEditor(cfg,onApply){
   }
   form.querySelector('#spatialIssues').innerHTML=problems.filter(item=>item.field).map(item=>`<button type="button" class="propertyIssue" data-wall="${item.wall?1:0}" data-issue-field="${item.field}" data-issue-object="${esc(item.object||'')}">${esc(item.message)}</button>`).join('')
   let session
-  submit.disabled=true
+  submit.disabled=openKit.disabled=true
   if(problems.length){$('#sceneError').textContent=problems[0].message;return}
   try{
    session=weft.spatial(draft,assets)
    ctx.putImageData(new ImageData(session.pixels(480,270),480,270),0,0)
    $('#sceneError').textContent=''
+   openKit.disabled=false
    submit.disabled=!diff(cfg,draft).length
   }catch(err){$('#sceneError').textContent=err.message}
   finally{session?.free()}

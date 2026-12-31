@@ -461,6 +461,7 @@ function exportGame(source){
  if(problem)return toast(problem)
  if(projectFiles.enabled)return projectFiles.share(r)
  const documentCopy=shell.cloneNode(true)
+ documentCopy.querySelector('#kitData')?.remove()
  const assets=isSpatial(r.cfg)?spatialAssets():{}
  documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
    [...modelRefs(r.cfg).keys()].map(name=>[name,assets[name]])))
@@ -508,11 +509,15 @@ const actions={
   if(mode==='chop')return makeProject('剁鱼，30 秒命中 12 刀',fishEdition.cfg)
   makeProject(adventures[mode].prompt,arcade.find(r=>r.id===mode).cfg)
  },
- sceneHint(i){$('#idea').value=sceneExamples[i];$('#err').textContent='';$('#idea').focus()},
+ kitStart(){
+  const cfg=JSON.parse($('#kitData')?.textContent||'{}').example
+  if(cfg)makeProject('海岛逃生',cfg)
+ },
+ sceneHint(i){$('#idea').value=sceneExamples[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  sceneEdit(){
   const p=project(),revision=p.versions[0]
   if(!isScene(revision.cfg))return
-  const openEditor=isSpatial(revision.cfg)?openSpatialEditor:openSceneEditor
+  const openEditor=revision.cfg.behaviors&&isSpatial(revision.cfg)?openWorkshop:isSpatial(revision.cfg)?openSpatialEditor:openSceneEditor
   openEditor(revision.cfg,cfg=>{
    if(project()!==p||p.versions[0]!==revision)return error('草稿已更新，请重新打开编辑器。')
    if(!diff(revision.cfg,cfg).length){$('#dialog').close();return}

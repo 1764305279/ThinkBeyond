@@ -22,7 +22,7 @@
  function failed(){
   if(!panel.isConnected||panel.getAttribute('role')==='alert')return
   panel.setAttribute('role','alert')
-  panel.querySelector('span').textContent='页面启动失败，请重新加载或使用支持 WebAssembly 的浏览器。'
+  panel.querySelector('span').textContent=__STARTUP_ERROR__
   const retry=document.createElement('button')
   retry.type='button'
   retry.textContent='重新加载'

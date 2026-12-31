@@ -164,7 +164,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
  const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode),avoid=c.mode==='avoid'
  const court=isBadminton(c)?mountCourt(board,c):null
  const target=scene?sceneGoal(c).value:c.target
- const progress=s=>c.secondary?`① ${s.count}/${target} · ② ${s.secondaryCount}/${c.secondary.value}`:`${s.count} / ${target}`
+ const progress=s=>c.behaviors?workshopProgress(c,s):c.secondary?`① ${s.count}/${target} · ② ${s.secondaryCount}/${c.secondary.value}`:`${s.count} / ${target}`
  // Scene playtests and published scenes use the same Rust device clock.
  const timed=scene||(!test&&!(water||platform||court||duel||c.mode==='salvage'))
  let origin=0,seq=0,lastReplay=null
