@@ -37,7 +37,40 @@ git config --bool --get thinkbeyond.autoPush
 - 网络或登录失败时，本地提交仍会保留。恢复后在对应工作树执行 `git hook run post-commit` 补推，或等同一分支下次提交时重试。遇到分叉或敏感内容，先核对差异和待推送历史，不要强推或跳过检查。
 - 用 `git config --local thinkbeyond.autoPush false` 暂停本仓库所有工作树的自动推送，改为 `true` 可恢复。仅暂停一次可用 `git -c thinkbeyond.autoPush=false commit -m "说明"`。后续推送仍会包含此前未同步的祖先提交，请勿将私密内容提交到这些分支。
 
+## 分支预检与整合
+
+每批由一名集成负责人维护一个队列。开工时在任务中记录负责人、分支、基线完整哈希、可写路径、依赖、测试和状态。默认最多同时进行三个独立功能。公共入口、协议、锁文件、构建脚本及同一份说明文档由一人串行改动。功能完成及时验收、进入队列。尽量把新功能和测试放在独立文件中。
+
+请在完整的 Git 工作树里运行分支预检。发布的源码包不含 Git 历史和分支管理工具。使用 Node.js 24 和支持 `git merge-tree --write-tree --stdin` 的 Git（本机验证为 2.56）。核对 origin 的唯一收发地址及访问权限后更新引用。检查器只读取本地快照，不联网、不改变引用、索引或工作文件。
+
+```sh
+git fetch --no-tags origin
+node tools/branch-check.cjs status
+node tools/branch-check.cjs scan main
+node tools/branch-check.cjs check integration/gameplay feat/engine
+node --test tools/branch-check.test.cjs
+```
+
+- `status` 汇总本地分支、同名远端差异、工作树状态和多个工作树同时改动的已跟踪文件。末端按提交去重，先检查这些分支包含的历史，避免重复整合。未跟踪文件只提示状态。合并中即使没有冲突标记也要保留现场。重叠路径仅提示协调需求。
+- `scan [目标]` 将各条未合入的本地分支分别与目标的已提交版本预演，默认目标为 `main`。列出冲突分支和高频路径。统计不含未提交内容，也不能代替逐项集成后的验证。
+- `check 目标 来源` 使用确切本地分支名。检查同名跟踪、主线同步、工作树、提交包含关系及真实合并冲突。通过返回 0，阻塞返回 1，参数或检查错误返回 2。`status` 和 `scan` 是盘点命令，发现风险仍可正常退出。预检后核对两个提交号，任一变动时重新执行。仅在本机存在的新分支仍须按同步约定核对远端。
+
+可选安装一次，让旧工作树也能运行同一版本。安装把已核对的脚本复制到本克隆共享的 Git 目录并设置本地别名，保留不同的已有别名或脚本。工具更新时先核对已装副本与新版本的差异。下列 Git 设置防止从不同名的远端起点自动继承跟踪关系，不影响其他仓库。
+
+```sh
+node tools/branch-check.cjs install
+git config --local branch.autoSetupMerge simple
+git tb-branches status
+```
+
+1. 从已同步的主线或约定基线使用 `git worktree add --no-track -b` 建立新任务。先检查本地、远端及目录是否已有同名任务。已有上游错配时，核对同名远端确实存在及双方完整哈希，再用 `git branch --set-upstream-to=origin/feat/engine -- feat/engine` 修正对应分支。该操作仅改变跟踪配置。
+2. 对同名分叉用 `git rev-list --left-right --count HEAD...origin/feat/engine` 和双边历史核对真实差异。仅落后且干净时快进。双边都有提交时核对双方修改，经授权正常合并保留两端历史。不得强推、重置、丢弃未提交内容或用整树覆盖代替解决冲突。
+3. 先定共享接口和兼容测试，再按依赖逐项预检、合并、自测。当前合并未结束时停止其他写入。主线前进后重做预检和集成验证。预检不能发现所有行为冲突，必须实测创作、试玩、发布、导出、离线打开、二创和相关模块。
+4. 获得明确授权后才将验收过的集成结果快进到主线。正式发布验收后，复查分支祖先关系、同名远端、未提交文件、工作树锁及使用者。仅列为回收候选，删除另行确认。
+
 ## 分工
+
+下表为模块和历史工作树示例。以本次任务分配和实时分支状态为准。
 
 | 开发线 | 本机工作树 | 主要路径 | 最小自测 |
 | --- | --- | --- | --- |
@@ -68,9 +101,9 @@ git -C .worktrees/engine log -1 --oneline
 
 以上示例适用于跟随 `main` 的引擎分支。同步前先确认对应目录干净、分支和基线正确。若分支已有未合入的提交，先核对两边历史，再通过正常合并保留变更。工作树共用 Git 对象和分支，各自持有独立的文件和索引。根目录的未提交内容不会进入新工作树。
 
-本轮桌面、服务、后台、模型和 3D 五条分支共用已验证的 `a7a176d` 基线，其中包含思无界离线编辑器、可选服务和桌面工程。要查看五条分支合并后的代码，请进入 `.worktrees/integration-v0.2`。已有工作树时直接复用，先用 `git worktree list` 和 `git branch -vv` 核对。只有分支已经存在、尚未检出且目标目录空闲时，才需要执行类似 `git worktree add .worktrees/desktop feat/desktop` 的命令。
+旧版 `integration/v0.2` 和 `integration/scene-v2` 仅供历史对照。已有工作树先用 `git worktree list` 和 `git branch -vv` 核对。只有分支已经存在、尚未检出且目标目录空闲时，才需要执行类似 `git worktree add .worktrees/desktop feat/desktop` 的命令。
 
-每个新工作树先运行 `pnpm install --frozen-lockfile`。运行全工作区 Cargo 测试或 Clippy 前，先执行 `pnpm run desktop:prepare` 生成图标和页面。`pnpm test` 已包含这一步。各模块通过自测后在各自分支提交。集成人在集成工作树逐个执行 `git merge --no-ff feat/desktop` 等，检查合并结果后依次运行以下命令。
+每个新工作树先运行 `pnpm install --frozen-lockfile`。运行全工作区 Cargo 测试或 Clippy 前，先执行 `pnpm run desktop:prepare` 生成图标和页面。`pnpm test` 已包含这一步。各模块通过自测后在各自分支提交。集成人预检后按编号规则逐个合并，检查合并结果后依次运行以下命令。
 
 ```sh
 pnpm test
@@ -106,13 +139,13 @@ git worktree add -b feat/browser .worktrees/browser main
 
 先执行 `git fetch --no-tags origin` 和 `pnpm run team:status`，核对各分支相对 `origin/main` 的提交差异。该命令只比较历史，不执行合并。验收时记录主线提交号、测试平台和结果。
 
-GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。项目开发期间，验证通过的改动按授权直接推送至 `main`，团队从同一次主线发布下载并验收。工作流核对 EXE 和 MSI 文件名中的版本与 MSI 的产品版本，发布说明标注核对后的 Windows 版本号。提交信息中不要使用跳过 CI 的指令。
+GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。验证通过且明确获准的改动方可进入 `main`，团队从同一次主线发布下载并验收。工作流核对 EXE 和 MSI 文件名中的版本与 MSI 的产品版本，发布说明标注核对后的 Windows 版本号。提交信息中不要使用跳过 CI 的指令。
 
-1. Windows 构建任务按锁文件安装依赖，运行 `node --test tools/release.test.cjs`、`pnpm test`、`pnpm run test:browser` 和 `pnpm run package`。源码包必须通过 CRC 检查，并重建出逐字节相同的 HTML。主线包含 `desktop/src-tauri/tauri.conf.json` 时，还运行 `pnpm run test:desktop` 和 `pnpm run desktop:build`，分别收集一个 EXE 和一个 MSI。
-2. 仅发布任务使用仓库写权限和 GitHub 自动提供的短期凭据。它在草稿中上传 `ThinkBeyond.html`、`ThinkBeyond-Source.zip`、适用的安装包和 `SHA256SUMS.txt`，核对大小与 SHA-256 后发布。生成物不提交到 Git。发布规则保存在 [工作流](https://github.com/1764305279/ThinkBeyond/blob/main/.github/workflows/release.yml) 和 [发布脚本](https://github.com/1764305279/ThinkBeyond/blob/main/tools/release.cjs) 中。
+1. Windows 构建任务按锁文件安装依赖，运行 `node --test tools/release.test.cjs`、`pnpm test`、`pnpm run test:browser`、`pnpm run test:service`、`pnpm run test:team` 和 `pnpm run package`。源码包必须通过 CRC 检查，并重建出逐字节相同的 HTML。主线包含 `desktop/src-tauri/tauri.conf.json` 时，还运行 `pnpm run test:desktop` 和 `pnpm run desktop:build`，分别收集一个 EXE 和一个 MSI。
+2. 仅发布任务使用仓库写权限和 GitHub 自动提供的短期凭据。它在草稿中上传 `ThinkBeyond.html`、`ThinkBeyond-Source.zip`、包含 Windows 和 Linux x64 规则程序的 `ThinkBeyond-Admin.zip`、适用的安装包和 `SHA256SUMS.txt`，核对大小与 SHA-256 后发布。生成物不提交到 Git。发布规则保存在 [工作流](https://github.com/1764305279/ThinkBeyond/blob/main/.github/workflows/release.yml) 和 [发布脚本](https://github.com/1764305279/ThinkBeyond/blob/main/tools/release.cjs) 中。
 3. 在 [GitHub Releases](https://github.com/1764305279/ThinkBeyond/releases) 核对标签 `main-<提交号前12位>` 与完整提交号。下载后可在 PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\ThinkBeyond.html`，与清单的同名条目比对。较早提交的补发不会把最新正式版回退到旧提交。
 
-Windows 正式安装包使用 `0.2.<工作流运行编号>` 区分升级版本，编译时通过 `THINKBEYOND_RELEASE_SHA` 标记对应的主线提交。Git 备用检查依赖发布后生成的标签，禁止提前手工创建正式标签。
+Windows 正式安装包沿用桌面工程的主版本和次版本，构建号取工作流运行编号，当前为 `0.3.<工作流运行编号>`，编译时通过 `THINKBEYOND_RELEASE_SHA` 标记对应的主线提交。Git 备用检查依赖发布后生成的标签，禁止提前手工创建正式标签。
 
 构建或校验失败时，先在 Actions 查看失败步骤。临时故障恢复后，在对应运行中选择 **Re-run failed jobs**。构建产物保留 7 天，过期后用 **Re-run all jobs** 重新构建。重跑会续传该提交的未完成草稿，已发布版本只校验。标签冲突时先核对提交与已有发布，不移动标签、不覆盖正式版。若需改代码，按正常流程修复、验证并合入主线。
 
