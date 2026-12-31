@@ -130,6 +130,12 @@ function generate(array $model, array $input, array &$usage): array
     return $cfg;
 }
 
+function jobProgress(int $owner, mixed $request): array
+{
+    $job = one('SELECT status FROM jobs WHERE owner=? AND request=?', [$owner,requestId($request)]);
+    return ['status'=>$job['status'] ?? 'unknown'];
+}
+
 function receipt(int $owner, int $id): array
 {
     $job = one('SELECT id,name,status,price,reason,result FROM jobs WHERE id=? AND owner=?', [$id,$owner]);

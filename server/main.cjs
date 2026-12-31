@@ -139,6 +139,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     if (get && path === '/api/history') return list(store, 'jobs', url.searchParams, actor)
     if (get && path === '/api/ledger') return list(store, 'ledger', url.searchParams, actor)
+    if (get && path === '/api/progress') return jobs.progress(actor, url.searchParams.get('request'))
     if (get && path === '/api/result') return jobs.receipt(actor, integer(+url.searchParams.get('id'), 1))
     check(path.startsWith('/api/admin/'), '没有此操作。', 404)
     check(user.role === 'admin', '仅管理员可操作。', 403)
