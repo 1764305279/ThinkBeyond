@@ -60,6 +60,8 @@
 
 ### 开工检查
 
+核对唯一的 origin 收发地址、读取权限和同名分支，执行 `git fetch --no-tags origin` 后按[分支预检与整合](CONTRIBUTING.md#分支预检与整合)运行 `node tools/branch-check.cjs status`。已安装本机工具时可在任意关联工作树运行 `git tb-branches status`。不能依据过期引用或非同名上游的领先数推送。
+
 ```sh
 git status --short --branch
 git worktree list
@@ -72,6 +74,8 @@ git diff --cached --stat
 
 ### 选择开发分支
 
+每批只设一个集成负责人和一个活跃集成分支。默认同时开发不超过三个独立功能。先列出负责人、任务、基线哈希、分支、可写文件、验证命令和合入顺序。每个公共文件同一时间只有一名写入者，尤其是 `work/src/app.js`、`actions.js`、`game.js`、共享测试和说明文档。优先拆出独立模块和测试，入口改动交给负责人。复用分支前核对历史与未提交内容。
+
 `main` 保存通过集成验收的版本。需要隔离工作时复用匹配的开发分支，共享协议、WASM 桥接、工作区清单、锁文件与构建脚本由集成负责人协调。
 
 | 任务 | 分支 | 工作树 |
@@ -83,14 +87,14 @@ git diff --cached --stat
 在承载本次任务的分支上完成本地提交。以下命令以引擎任务为例。
 
 - **复用工作树。** 先执行 `git -C .worktrees/engine status --short --branch`。确认工作树干净、分支正确后，用 `git -C .worktrees/engine merge --ff-only main` 同步。若已分叉，先核对双方提交，再正常合并保留历史。
-- **新开独立任务。** 按 `feat/<主题>`、`fix/<主题>`、`docs/<主题>` 命名。确认新分支和目录均不存在后，可执行 `git worktree add -b fix/engine-timeout .worktrees/engine-timeout main`。进入选定目录后再修改和测试。
+- **新开独立任务。** 按 `feat/<主题>`、`fix/<主题>`、`docs/<主题>` 命名。确认本地、远端和目录均不存在后可执行 `git worktree add --no-track -b fix/engine-timeout .worktrees/engine-timeout main`。进入选定目录后修改和测试，首次同步核对同名上游。
 
 ### 提交与集成
 
 1. 通过相关测试后运行 `git diff --check`。用 `git add -p -- crates/weft-engine/src/lib.rs` 逐块选择本次修改，新增文件按确切路径添加。用 `git diff --cached --stat` 和 `git diff --cached --check` 核对范围与格式。
-2. 一次提交只做一件事。确认暂存区只含本次改动后，沿用仓库的提交格式，例如 `git commit -m "fix(engine): handle timeout at the final frame"`。若有他人的暂存内容，保持原状并隔离本次改动。提交后用 `git log -1 --oneline --stat` 和 `git status --short --branch` 核对提交内容与剩余差异。
-3. 集成时从最新 `main` 建立独立分支，例如 `git worktree add -b integration/gameplay .worktrees/integration-gameplay main`。进入该目录，先合入共享协议，再逐个合入已验证的模块分支，例如 `git merge --no-ff feat/engine`。
-4. 全量验证通过后，回到干净的 `main` 工作树执行 `git merge --ff-only integration/gameplay`。若主线已前进，先在集成分支合入新主线并重新验证。需要推送时用 `git remote` 确认远端名称，不假设存在 `origin`，不擅自添加远端、强推或改写共享历史。
+2. 一次提交只做一件事。有他人的暂存内容时保持原状，隔离本次改动。普通提交从完整历史取 `git rev-list --count HEAD` 加一，合并时取 `git rev-list --count HEAD <来源>` 加一。标题为 `类型(范围): [rN] 摘要`。提交后复算编号，核对 `git log -1 --oneline --stat`、`git status --short --branch` 和同名远端完整哈希。
+3. 复用本批集成分支。首次从最新 `main` 建立，例如 `git worktree add --no-track -b integration/gameplay .worktrees/integration-gameplay main`。合入前运行 `git tb-branches check integration/gameplay feat/engine` 或等效的 Node 命令。先集成协议与兼容测试，再逐个合入已验证模块，冲突由集成负责人和文件负责人核对，禁止整批覆盖任一方。基线变化时重新预检。
+4. 仅在用户明确授权、全量验证通过、主线仍一致且工作树干净时，回到 `main` 工作树执行 `git merge --ff-only integration/gameplay`。若主线已前进，先在集成分支合入新主线并重新验证。核对发布结果后审查可回收分支，未经授权不删除工作树或远端分支。
 
 ## 5. 如何验证完成
 
@@ -107,4 +111,4 @@ git diff --cached --stat
 
 ## 开发与发布
 
-项目开发期间以 `main` 为基线。按用户授权，改动验证通过后直接推送到 `main`，由主线工作流统一构建和发布。需要隔离并行工作时可使用功能分支，完成后核对待合入的提交和主线状态。无需经过中间发布分支，也不单独打包开发版本。
+项目开发期间以 `main` 为基线。开发提交自动同步到同名分支。合入主线须单独授权，由主线工作流统一构建和发布。无需额外的发布分支。
