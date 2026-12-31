@@ -118,3 +118,15 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
 .teamBuild .waiting{color:#b1bacb}
 .teamButton{white-space:nowrap;flex-shrink:0}
 @media(max-width:1150px){.teamButton span,.studio .teamButton{display:none}.teamButton{padding:0 5px}}
+.studio .boardBar [hidden]{display:none}
+.studio .boardBar button:not(.iconBtn){font-size:13px;min-height:34px;padding:0 9px;border-radius:8px;color:#b4f4eb;background:#173b42}
+.studio .boardBar button[data-a=stop]{background:#462637;color:#ffd4df}
+.studio .boardBar button:hover{filter:brightness(1.2)}
+.studio .assistant[inert]{opacity:.62}
+.studio #playtestInfo{color:#91e4d7;font-variant-numeric:tabular-nums;margin:0 0 8px}
+.studio[data-playtest=live] .boardBar b,.studio[data-playtest=replay] .boardBar b{color:#91e4d7}
+@media(max-width:540px){
+ .studio .boardBar{gap:4px}
+ .studio .boardBar b svg{display:none}
+ .studio .boardBar button:not(.iconBtn){padding:0 7px}
+}
