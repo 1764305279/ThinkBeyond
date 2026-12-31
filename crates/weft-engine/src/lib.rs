@@ -16,10 +16,11 @@ use weft_spec::{GameSpec, MAX_STAGES, Mode};
 
 mod arcade;
 mod bricks;
+pub mod garden;
+pub mod grid;
 mod memory;
 mod mole;
 mod reef;
-pub mod grid;
 pub mod salvage;
 mod snake;
 pub use arcade::Arcade;
@@ -143,11 +144,20 @@ impl Game {
                 MAX_STAGES
             } else if spec.mode == Mode::Salvage {
                 weft_spec::salvage_total()
+            } else if spec.mode == Mode::Garden {
+                weft_spec::GARDEN_MAX
             } else {
                 50
             },
         );
-        spec.lives = spec.lives.clamp(1, 9);
+        spec.lives = if spec.mode == Mode::Garden {
+            spec.lives.clamp(
+                *weft_spec::GARDEN_COLORS.start(),
+                *weft_spec::GARDEN_COLORS.end(),
+            )
+        } else {
+            spec.lives.clamp(1, 9)
+        };
         let mut game = Self {
             spec,
             arcade: None,
@@ -271,8 +281,12 @@ impl Game {
             return;
         }
         if let Some(board) = &mut self.arcade {
-            if let Some(event) = board.tap(x, y, self.time) {
-                self.resolve(event);
+            if let Some((event, points)) = board.tap(x, y, self.time, &mut self.rng) {
+                let stuck = matches!(board,Arcade::Garden(b) if !b.playable);
+                self.resolve_points(event, points);
+                if stuck && self.outcome == Outcome::Running {
+                    self.outcome = Outcome::Lost;
+                }
             }
             return;
         }
@@ -342,6 +356,7 @@ impl Game {
                     | Mode::Snake
                     | Mode::Bricks
                     | Mode::Memory
+                    | Mode::Garden
                     | Mode::Salvage
                     | Mode::Mole
                     | Mode::Fish

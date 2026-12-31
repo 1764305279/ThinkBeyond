@@ -28,6 +28,7 @@ wire_enum!(Mode {
     Mole,
     Fish,
     Salvage,
+    Garden,
     Chop
 });
 impl Mode {
@@ -49,6 +50,14 @@ pub const SALVAGE_V1: [(i32, i32, i32); 5] = [
 pub fn salvage_total() -> i32 {
     SALVAGE_V1.iter().map(|p| p.2).sum()
 }
+
+/// Garden v1 keeps the seven-field wire format: target is points, lives is
+/// the number of flower colours (there is no health), speed is reserved.
+pub const GARDEN_SIDE: usize = 6;
+pub const GARDEN_COLORS: std::ops::RangeInclusive<i32> = 2..=6;
+pub const GARDEN_DEFAULT_COLORS: i32 = 4;
+pub const GARDEN_POINTS: i32 = 10;
+pub const GARDEN_MAX: i32 = (GARDEN_SIDE * GARDEN_SIDE) as i32 * GARDEN_POINTS;
 
 pub const MAX_STAGES: i32 = 3;
 wire_enum!(Item {

@@ -10,6 +10,7 @@ pub enum Arcade {
     Mole(Mole),
     Fish(Reef),
     Salvage(salvage::Salvage),
+    Garden(garden::Garden),
 }
 
 impl Arcade {
@@ -19,6 +20,7 @@ impl Arcade {
             Mode::Snake => Self::Snake(Snake::new(speed, rng)),
             Mode::Bricks => Self::Bricks(Bricks::new(speed, rng)),
             Mode::Memory => Self::Memory(Memory::new(speed, spec.target, rng)),
+            Mode::Garden => Self::Garden(garden::Garden::new(spec.lives as u8, rng)),
             Mode::Salvage => Self::Salvage(salvage::Salvage::new(speed)),
             Mode::Fish => Self::Fish(Reef::new(speed, rng)),
             Mode::Mole => Self::Mole(Mole::new(speed, rng)),
@@ -34,8 +36,9 @@ impl Arcade {
         })
     }
 
-    pub(super) fn tap(&mut self, x: f64, y: f64, now: f64) -> Option<Hit> {
+    pub(super) fn tap(&mut self, x: f64, y: f64, now: f64, rng: &mut Random) -> Option<(Hit, i32)> {
         match self {
+            Self::Garden(b) => return b.tap(x, y, rng),
             Self::Salvage(station) => {
                 station.cast(now);
                 None
@@ -55,6 +58,7 @@ impl Arcade {
             Self::Memory(memory) => memory.tap(x, y),
             Self::Mole(mole) => mole.tap(x, y),
         }
+        .map(|hit| (hit, 1))
     }
 }
 
@@ -76,6 +80,7 @@ impl Game {
                 mole.step(dt, &mut self.rng);
                 None
             }
+            Some(Arcade::Garden(_)) => None,
             Some(Arcade::Salvage(station)) => {
                 if let Some((hit, points)) = station.step(dt, self.time) {
                     self.resolve_points(hit, points);

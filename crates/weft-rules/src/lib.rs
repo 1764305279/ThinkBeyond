@@ -49,6 +49,19 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     recognized |= requested.is_some();
     next.mode = forced.or(requested).unwrap_or(old.mode);
     coverage::check(&folded, next.mode)?;
+    if matches!(next.mode, Mode::Garden | Mode::Salvage)
+        && contains(&q, &["条命", "生命", "次机会", "血量", "命数"])
+    {
+        return Err("计分玩法没有生命值，请调整时限和目标分。整条要求未应用。".into());
+    }
+    if next.mode == Mode::Garden {
+        if old.mode != Mode::Garden && scene.is_none() {
+            next.theme = Theme::Wood;
+        }
+        if speed(&q, old.speed).is_some() {
+            return Err("花圃按点选操作，没有速度设置。整条要求未应用。".into());
+        }
+    }
     if next.mode == Mode::Chop {
         if items(&q).next().is_some()
             || contains(
@@ -114,11 +127,23 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     if !(10..=120).contains(&c.time) {
         return Err("游戏时长需要在 10 到 120 秒之间。".into());
     }
+    if c.mode == Mode::Garden && !weft_spec::GARDEN_COLORS.contains(&c.lives) {
+        return Err("花圃颜色数请设为 2 至 6 种。".into());
+    }
     if !(1..=9).contains(&c.lives) {
         return Err("生命数请设为 1 到 9 条。".into());
     }
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
+    }
+    if c.mode == Mode::Garden {
+        if !(1..=weft_spec::GARDEN_MAX).contains(&c.target) {
+            return Err(format!(
+                "花圃目标请设为 1 至 {} 分。",
+                weft_spec::GARDEN_MAX
+            ));
+        }
+        return Ok(());
     }
     if c.mode == Mode::Salvage {
         let max = weft_spec::salvage_total();
@@ -227,6 +252,8 @@ fn arcade_mode(q: &str) -> Option<Mode> {
         Some(Mode::Mole)
     } else if contains(q, &["云港打捞", "打捞", "黄金矿工", "salvage"]) {
         Some(Mode::Salvage)
+    } else if contains(q, &["花圃连片", "花圃", "连片摘花", "garden"]) {
+        Some(Mode::Garden)
     } else {
         None
     }

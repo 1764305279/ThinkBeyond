@@ -84,7 +84,18 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
     let mut lives = Amount::default();
     let mut time = Amount::default();
     let mut target = Amount::default();
-    let scoring = next.mode == Mode::Salvage;
+    let garden = next.mode == Mode::Garden;
+    let scoring = matches!(next.mode, Mode::Salvage | Mode::Garden);
+    if garden {
+        if old_mode != Mode::Garden {
+            next.lives = weft_spec::GARDEN_DEFAULT_COLORS;
+        }
+        check_colors(q)?;
+    } else if old_mode == Mode::Garden {
+        next.lives = GameSpec::default().lives;
+    } else if scoring && contains_colors(q) {
+        return Err(COLOR_HINT.into());
+    }
     if scoring {
         check_score_request(q)?;
     }
@@ -132,7 +143,15 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
         } else if seconds(rest) {
             time.explicit = Some(n);
         } else if scoring {
-            if rest.starts_with('分') || (score_label(before) && !quantity(rest)) {
+            if garden
+                && (starts(rest, &["种颜色", "种花色", "种色", "色", "个颜色", "种花"])
+                    || color_label(before))
+            {
+                if starts(rest, &["分", "个目标"]) {
+                    return Err(COLOR_HINT.into());
+                }
+                lives.explicit = Some(n);
+            } else if rest.starts_with('分') || (score_label(before) && !quantity(rest)) {
                 target.explicit = Some(n);
             } else if labelled(
                 before,
@@ -201,8 +220,9 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
     } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.target = 12.min(super::collection_cap(next.mode, next.time));
     } else if scoring && old_mode != next.mode {
-        next.target = 60;
-    } else if (old_mode.is_platform() || matches!(old_mode, Mode::Chop | Mode::Salvage))
+        next.target = if garden { 120 } else { 60 };
+    } else if (old_mode.is_platform()
+        || matches!(old_mode, Mode::Chop | Mode::Salvage | Mode::Garden))
         && old_mode != next.mode
         && !next.mode.is_platform()
     {
@@ -215,7 +235,43 @@ pub(super) fn apply(q: &str, old_mode: Mode, next: &mut GameSpec) -> Result<bool
 
 const SCORE_HINT: &str = "请写完整的时间或目标分，例如“限时 45 秒，目标 60 分”。整条要求未应用。";
 
-fn score_label(before: &str) -> bool {
+const COLOR_HINT: &str = "请在花圃连片中写明颜色数，例如“4 种颜色，目标 120 分”。整条要求未应用。";
+
+fn contains_colors(q: &str) -> bool {
+    ["颜色", "花色", "色数"].iter().any(|word| q.contains(word))
+}
+pub(super) fn color_label(before: &str) -> bool {
+    labelled(
+        before,
+        &["颜色数", "颜色", "花色数", "花色", "色数"],
+        &[
+            "改为", "改成", "设为", "调为", "改到", "为", "是", "：", ":",
+        ],
+    )
+}
+fn check_colors(q: &str) -> Result<(), String> {
+    for clause in q.split(['，', ',', '。', '；', ';', '、']) {
+        for label in ["颜色", "花色", "色数"] {
+            for (pos, _) in clause.match_indices(label) {
+                if clause[..pos]
+                    .trim_end_matches(['种', '个'])
+                    .ends_with(|c: char| c.is_ascii_digit())
+                {
+                    continue;
+                }
+                let tail = clause[pos + label.len()..].trim_start_matches([
+                    '数', '改', '为', '成', '到', '调', '设', '是', '：', ':',
+                ]);
+                if !tail.starts_with(|c: char| c.is_ascii_digit() || c == '-') {
+                    return Err(COLOR_HINT.into());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn score_label(before: &str) -> bool {
     labelled(
         before,
         &[
