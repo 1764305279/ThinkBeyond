@@ -72,6 +72,7 @@ const arcadeSeeds=Object.entries(arcadeInfo).map(([mode,entry],index)=>{
   return {id,pid:id,title:entry.title,author:'思无界',avatar:[1,4,2,3,1,2,3,4][index],
     plays:0,forks:0,intro:entry.intro,allow:true,cfg:{mode,...entry.cfg},v:1,line:[]}
 })
+if(typeof module!=='undefined'&&module.exports)module.exports={arcadeSeeds}
 const pointGame=mode=>Boolean(arcadeInfo[mode]?.maxPoints)
 const boardPreview=mode=>pointGame(mode)||mode==='link'
 const targetMax=mode=>isPlatform(mode)?3:arcadeInfo[mode]?.maxPoints||arcadeInfo[mode]?.maxPairs||50

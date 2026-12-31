@@ -27,9 +27,12 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
+    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/CLIENTS.md', 'docs/3D-ENGINE-PLAN.md',
+    'android/AndroidManifest.xml', 'android/MainActivity.java', 'work/android.cjs',
+    'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
+    'work/startup.test.cjs', 'work/android-library.test.cjs',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
-    'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
+    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
@@ -42,6 +45,9 @@ async function buildArchive() {
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
+  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
+  for (const file of ['agents.php','download.php','downloads.php','mail.php','teams.php']) add('server/php/'+file)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
@@ -53,17 +59,25 @@ async function buildArchive() {
   for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {
+  for (const file of ['agent-catalog','budget','downloads','risk','teams']) add('server/'+file+'.cjs')
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-camera', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
+  }
+  add('crates/weft-engine/tests/fixtures/rescue.json')
+  add('crates/weft-model/examples/verify.rs')
+  addFiles('work/models', /^(assets|controls|editor|preview).mjs$/)
+  for (const dir of ['weft-engine/src/run','weft-engine/src/scene','weft-wasm/src/bridge']) {
+    addFiles('crates/' + dir, /^[\w-]+\.rs$/)
   }
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
   add('outputs/' + require('./rabbit/catalog.json').file)
   for (const game of require('./standalone.cjs')) {
+    add('work/' + game.cover)
     addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()
@@ -74,7 +88,7 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
-  addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood|aurora|egypt|gothic|hellas|ink|modern|orbit|palace|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
@@ -115,6 +129,9 @@ async function verify(data) {
       {cwd: temp, stdio: 'inherit'})
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const name of ['android/dist/index.html','desktop/src-tauri/dist/mobile.html','outputs/ThinkBeyond-Gallery.html']) {
+      if (!read(name).equals(fs.readFileSync(path.join(temp, name)))) throw new Error(name + ' rebuild mismatch')
+    }
     if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Fish.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Fish.html')))) throw new Error('Fish rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Bubble.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Bubble.html')))) throw new Error('Bubble rebuild mismatch')
