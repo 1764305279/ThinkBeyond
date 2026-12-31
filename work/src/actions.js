@@ -24,7 +24,7 @@ function help(){
 <h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
-function makeProject(q,c,r=null,receipt=''){
+function makeProject(q,c,r=null,receipt='',preview=null){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
@@ -32,17 +32,28 @@ function makeProject(q,c,r=null,receipt=''){
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
+ if(preview){
+  if(!savePreview(preview,{...db,projects:[p,...db.projects]}))return
+  return go('studio',p.id)
+ }
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,receipt='',design=project().versions[0].ui){
+function change(q,c,note,receipt='',design=project().versions[0].ui,preview=null){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const p=project(),old=newest(p)
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
- p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old),receipt})
+ const revision={q,cfg:copy(c),ui,note:note||explain(c,old),receipt}
+ if(preview){
+  revision.assistant=true
+  const next={...p,versions:[revision,...p.versions]}
+  if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+  return render(false)
+ }
+ p.versions.unshift(revision)
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
@@ -113,6 +124,7 @@ function versions(){
 }
 const actions={
  ...serviceActions,
+ undoPreview,
  ...projectFiles.actions,
  ...desktopUpdates.actions,
  home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
@@ -211,6 +223,9 @@ document.addEventListener('click',e=>{
   }
  }
  const b=e.target.closest('[data-a]')
+ if(live?.kind==='edit'&&b&&['publish','history','params','design','rename'].includes(b.dataset.a)){
+  return toast('请先应用或放弃这轮预览。')
+ }
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
@@ -269,6 +284,7 @@ document.addEventListener('submit',e=>{
    project().title=s;save();render(false)
  }
  if(f.id==='fork'){
+   if(live?.kind==='remix')return
    const r=lookup(f.dataset.id);if(!r?.allow)return
    const q=$('#forkidea').value.trim()
    if(!q)makeProject(`基于《${r.title}》创建副本`,r.cfg,r)

@@ -570,6 +570,7 @@ test('design-only versions survive publish, offline export and remix independent
   assert.deepEqual(await p.evaluate(()=>project().versions[0].ui),ui)
   await p.fill('#say','目标改为8只萤火虫')
   await click('send')
+  await p.click('[data-live=apply]')
   assert.deepEqual(await p.evaluate(()=>project().versions[0].ui),ui)
   await click('settings')
   await p.selectOption('[name=fps]','120')

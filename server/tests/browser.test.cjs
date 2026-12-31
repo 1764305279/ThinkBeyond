@@ -234,6 +234,48 @@ test('home model menu stays centered, filters long names, and preserves input wh
   assert.match(await p.innerText('.modelHeading'),/服务暂停/)
 })
 
+test('generation progress keeps the local sample playable and ignores a stopped request',async t=>{
+  const {ctx,url,store}=await setup(t,{demo:true})
+  const p=await ctx.newPage()
+  await p.goto(url)
+  await press(p,'account')
+  await p.click('#accountForm button')
+  await p.waitForSelector('.accountBtn span')
+  await p.click('.modelTrigger')
+  await p.click('#homeModels [data-model="1"]')
+  await p.fill('#idea','森林寻宝，点击 12 只萤火虫，限时 30 秒')
+  const pending=Promise.withResolvers(), sent=Promise.withResolvers()
+  let requests=0,reads=0
+  await p.route('**/api/progress?*',route=>{
+    reads++
+    return route.fulfill({json:{status:'pending'}})
+  })
+  await p.route('**/api/generate',async route=>{
+    requests++
+    sent.resolve()
+    await pending.promise
+    await route.abort().catch(()=>{})
+  })
+  const before=store.account(1).balance
+  try{
+    await press(p,'create')
+    await sent.promise
+    await p.waitForSelector('.liveStatus:has-text("服务已受理")')
+    await p.waitForSelector('.liveBadge:has-text("本地试样")')
+    assert.equal(await p.textContent('#score'),'0 / 12')
+    await p.click('[data-live=pause]')
+    await p.click('[data-live=try]')
+    await p.waitForSelector('#board[data-state=run]')
+    await p.click('[data-live=stop]')
+    assert.equal(await p.locator('.liveHome').count(),0)
+    assert.equal(await p.evaluate(()=>db.projects.length),0)
+    assert.match(await p.inputValue('#idea'),/12/)
+    assert.ok(reads>0)
+    assert.equal(requests,1)
+    assert.equal(store.account(1).balance,before)
+  }finally{pending.resolve()}
+})
+
 test('creator chooses model through login, updates and remixes with server prices, gets a clean export',async t=>{
   const {ctx,url,store}=await setup(t,{demo:true})
   const p=await ctx.newPage()
@@ -257,6 +299,7 @@ test('creator chooses model through login, updates and remixes with server price
   assert.equal(store.account(1).balance,120)
   assert.match(await p.innerText('.modelNote'),/3 积分/)
   await press(p,'create')
+  await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("3 积分")')
   assert.equal(store.account(1).balance,117)
   await p.selectOption('.modelSelector','2')
@@ -286,6 +329,7 @@ test('creator chooses model through login, updates and remixes with server price
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   await p.fill('#say','改成深海收集 6 个宝石，速度慢一点')
   await press(p,'send')
+  await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("8 积分")')
   assert.equal(store.account(1).balance,109)
   await shot(p,'Studio')
@@ -456,6 +500,7 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await p.click('#homeModels [data-model="3"]')
   await p.fill('#idea','水底探宝一分钟')
   await press(p,'create')
+  await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("8 积分")')
   assert.equal(served,'deepseek-v4-pro')
   await p.goto(url+'/admin')

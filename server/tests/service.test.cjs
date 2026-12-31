@@ -121,9 +121,17 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   const m=models[0]
   await a('admin/adjust',{owner:user.id,delta:10,request:randomUUID(),note:'入账测试'})
   const order=task(user.id,m)
+  const progress='progress?request='+order.request
+  await client()(progress,undefined,401)
+  await a('progress?request=bad',undefined,400)
+  assert.deepEqual(await a(progress),{status:'unknown'})
+  const other=client()
+  await other('register',creator)
   const running=a('generate',order)
   await started
   try {
+    assert.deepEqual(await a(progress),{status:'pending'})
+    assert.deepEqual(await other(progress),{status:'unknown'})
     const pending=await a('generate',order)
     assert.equal(pending.status,'pending')
     assert.equal(pending.user.held,m.price)
@@ -136,6 +144,7 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
     await a('generate',task(user.id,m),409)
   } finally {finish()}
   const done=await running
+  assert.deepEqual(await a(progress),{status:'success'})
   assert.equal(done.user.balance,10-m.price)
   assert.equal((await a('generate',order)).id,done.id)
   assert.equal((await a('ledger')).total,2)
