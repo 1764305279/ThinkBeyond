@@ -108,11 +108,6 @@ pub fn analyze_intent(
     // Split additions for diagnostics, not for numeric parsing. In particular
     // "每收集一颗星，延长十秒" must never become a standalone timer edit.
     let folded = text::fold(prompt);
-    // A rejected arcade request can still name the game that gives its units meaning.
-    let context = resolved
-        .map(|c| c.mode)
-        .or(forced)
-        .or_else(|| old.and_then(|_| super::arcade_mode(&folded)));
     let diagnostic = [
         "并且",
         "以及",
@@ -140,13 +135,27 @@ pub fn analyze_intent(
                 part,
                 &["每局", "每场", "每轮", "每次游戏", "每位玩家", "每关"],
             );
+        let context = resolved.map(|c| c.mode).or(forced);
         if context == Some(Mode::Chop) && chop_description(part) {
             continue;
         }
         let clause = parse(part, old, None).or_else(|e| {
-            // Keep explicit conflicts visible. Only retry an unparsed clause
-            // (e.g. “4 种颜色” or “12 对星标”) with the whole prompt's mode.
-            if context.is_some() {
+            // Counts can depend on the game named in a different clause.
+            if context.is_some_and(|m| {
+                m.is_platform()
+                    || matches!(
+                        m,
+                        Mode::Chop
+                            | Mode::Link
+                            | Mode::Garden
+                            | Mode::Mole
+                            | Mode::Memory
+                            | Mode::Bricks
+                            | Mode::Salvage
+                            | Mode::Snake
+                            | Mode::Fish
+                    )
+            }) {
                 parse(part, old, context)
             } else {
                 Err(e)
@@ -165,6 +174,14 @@ pub fn analyze_intent(
             Ok(a) => {
                 if let Some(candidate) = resolved {
                     if a.sources.explicit().any(|key| {
+                        // 星 in the game's name and board markers isn't a request
+                        // to change the collectible. Keep reporting any other item.
+                        if key == "item" && candidate.mode == Mode::Link {
+                            let rest = part.replace("星图连线", "").replace("星标", "");
+                            if super::items(&rest).next().is_none() {
+                                return false;
+                            }
+                        }
                         !active(key, candidate.mode) || !same(key, a.candidate, candidate)
                     }) {
                         report.ignored.push(part.into());

@@ -4,10 +4,10 @@ let cloud=null, selectedModel='', generating=false, loginContext=null
 const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
-async function service(path,body) {
+async function service(path,body,signal) {
  let res
  try {
-  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal}:{signal})
   const data=await res.json()
   if(!res.ok)throw Object.assign(new Error(data.error),{code:data.code,status:res.status})
   return data
@@ -19,6 +19,7 @@ async function service(path,body) {
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
  cloud=next
+ if(!activeModel()?.ready||!cloud.online)selectedModel=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
  // Public release bylines must never expose an account's login name.
@@ -33,10 +34,11 @@ async function startEditor() {
  render()
 }
 function accountTools() {
- if(!cloud)return btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
+ const download=!gift&&document.documentElement.dataset.service==='yes'?'<a class="downloadLink" href="/download" target="_blank" rel="noopener" aria-label="下载客户端"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>下载</span></a>':''
+ if(!cloud)return download+btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
  const admin=cloud.user?.role==='admin'?'<a class="adminLink" href="/admin">管理后台</a>':''
  const account=cloud.user ? `${avatar()}<span>${available()} 积分</span>` : cloud.demo?'登录体验':'登录'
- return admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
+ return download+admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
 }
 function modelBar(place) {
  const m=activeModel()
@@ -64,47 +66,115 @@ document.addEventListener('change',e=>{
  refreshBars()
  $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
 })
+function cloudLimits(){
+ const limits=cloud.user?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
+ const blocked=cloud.restriction||(!cloud.online?'云端生成已暂停。':cloud.user&&!cloud.models.length?'暂无已授权的上架模型。':'')
+ return `<p>每日上限 ${cloud.daily} 次，包含失败请求。北京时间零点重置。${limits}</p>${blocked?'<p>'+esc(blocked)+'</p>':''}`
+}
 function modelsInfo() {
  if(!cloud)return modal('使用云端模型',`<div class="details"><p>当前是离线版，本地规则免费使用。云端模型、账号和积分由思无界服务端管理。</p>
  <h3>在本机体验</h3><p>在项目目录运行 <code>pnpm demo</code>，然后打开演示创作台。模拟使用本地规则，无真实费用。</p>
  <a class="btn wide" href="http://127.0.0.1:4174/">打开演示创作台</a><p>已运行 <code>pnpm start</code> 时，可进入服务版选择已配置的模型。两个版本的草稿分开保存。</p>
  <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
- modal('模型与计费',`<div class="details"><p>本地规则免费。选择模型后，仅发送本轮描述和当前游戏规则。新建、修改、二创按成功次数结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
+ modal('模型与计费',`<div class="details"><p>本地能完成的规则始终免费。选择模型后，只有明确要求综合调节难度时才提交本轮游戏描述和必要规则，例如“森林寻宝，帮新手平衡难度”。云端生成成功后按次结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
  ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
- ${cloud.online?'':'<p>生成服务已暂停。</p>'}
  ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
- <p>每日上限 ${cloud.daily} 次，包含失败请求。以北京时间零点为界。</p>
+ ${cloudLimits()}
  ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
 }
 function captureContext() {
  const fork=$('#fork')
  return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
-  draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value,
-  discussion:!fork&&screen==='player'&&$('.signin [data-a=account]')?chosen:null}
+  draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
+}
+let nextCodeAt=0, codeTimer
+function updateCodeButton() {
+ clearTimeout(codeTimer)
+ const button=$('dialog[open] #sendCode')
+ if(!button)return
+ const wait=Math.max(0,Math.ceil((nextCodeAt-Date.now())/1000))
+ button.disabled=wait>0
+ button.textContent=wait?`${wait} 秒后重发`:nextCodeAt?'重新发送':'获取验证码'
+ if(wait)codeTimer=setTimeout(updateCodeButton,1000)
+}
+async function sendCode(_,button) {
+ const form=button.form, email=form.elements.email
+ if(!email.reportValidity()||button.disabled)return
+ const address=email.value.trim()
+ const state=form.querySelector('[role=status]')
+ state.textContent=''
+ form.querySelector('#err').textContent=''
+ button.disabled=true
+ button.textContent='发送中…'
+ email.readOnly=true
+ try{
+  const result=await service('register-code',{email:address})
+  nextCodeAt=Date.now()+result.retryAfter*1000
+  if(!form.isConnected)return
+  state.textContent='邮件已发送，验证码 10 分钟内有效。若邮箱已注册，请直接登录。'
+  form.elements.code.focus()
+ }catch(e){
+  if(form.isConnected)error(e.message)
+ }finally{
+  email.readOnly=false
+  updateCodeButton()
+ }
 }
 function login(register=false) {
- const setup=cloud.setup
- modal(register?'注册创作者':'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
+ const {setup,emailRegistration,mailReady}=cloud
+ const signup=cloud.registration&&!cloud.demo&&!setup&&(!emailRegistration||mailReady)
+ const previous=$('dialog[open] #accountForm')?.elements
+ const value=previous?.email?.value||previous?.namedItem('name')?.value||''
+ const emailSignup=register&&emailRegistration
+ const password=`<label for="accountPassword">${register?'设置密码':'密码'}</label>
+   <div class="credential"><input id="accountPassword" name="password" type="password" required minlength="10" maxlength="128"
+     autocomplete="${register?'new':'current'}-password" placeholder="${register?'10 至 128 个字符':'输入密码'}">
+     <button type="button" data-a="showPassword" aria-controls="accountPassword" aria-pressed="false">显示</button></div>`
+ modal(register?(emailSignup?'使用邮箱注册':'注册创作者'):'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
  ${cloud.demo?'<p class="disclaimer">本机演示使用模拟模型和独立积分。重启后重置，不会调用付费服务。</p>':
  setup?'<p class="disclaimer">请先在本机后台初始化管理员账号。</p><a class="btn wide primary" href="/admin">进入管理后台</a>':
- `<label>账号<input name="name" required minlength="2" maxlength="24" autocomplete="username"></label>
- <label>密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="至少 10 个字符"></label>`}
- ${register&&cloud.gift?`<p>注册后赠送 ${cloud.gift} 积分。</p>`:''}
+ emailSignup?`<label>邮箱<input name="email" type="email" maxlength="254" required autocomplete="email" placeholder="you@example.com" autocapitalize="none" spellcheck="false"></label>
+ <label for="accountCode">邮箱验证码</label>
+ <div class="codeRow"><input id="accountCode" name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字">
+ <button type="button" class="btn" id="sendCode" data-a="sendCode">获取验证码</button></div>
+ <p role="status"></p>${password}
+ <label>确认密码<input name="confirm" type="password" required maxlength="128" autocomplete="new-password" placeholder="再次输入密码"></label>`:
+ `<label>${emailRegistration?'邮箱或原账号':'账号'}<input name="name" required minlength="2" maxlength="${emailRegistration?254:24}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${emailRegistration?'注册邮箱或已有账号名':'输入账号'}"></label>${password}`}
+ ${register&&cloud.gift?`<p class="accountGift">注册后赠送 ${cloud.gift} 积分。</p>`:''}
  ${loginContext?.draft?'<p class="disclaimer">登录后将当前访客草稿复制到此账号的本机作品，原草稿保留。</p>':''}
  <div class="error" id="err" role="alert"></div>
- ${setup?'':`<button class="btn wide primary">${cloud.demo?'使用演示账号进入':register?'创建账号':'登录'}</button>`}
- ${cloud.registration&&!cloud.demo&&!setup?btn(register?'login':'register',register?'已有账号，去登录':'注册创作者账号','btn wide'):''}</form>`)
+ ${setup?'':`<button class="btn wide primary" type="submit">${cloud.demo?'使用演示账号进入':register?'注册并登录':'登录'}</button>`}
+ ${signup?`<div class="authSwitch">${register?'已有账号？':'还没有账号？'}${btn(register?'login':'register',register?'去登录':emailRegistration?'邮箱注册':'注册创作者账号','textLink')}</div>`:
+ emailRegistration&&!setup?`<p class="authSwitch">${cloud.registration?'暂未配置发件邮箱，请联系管理员开通注册。':'暂未开放新用户注册。'}</p>`:''}</form>`,'accountSheet')
+ const form=$('#accountForm')
+ if(!cloud.demo&&!setup){
+  const identifier=form.elements.namedItem(emailSignup?'email':'name')
+  if(!emailSignup||value.includes('@'))identifier.value=value
+  identifier.focus()
+  if(emailSignup)updateCodeButton()
+ }
 }
 async function authenticate(f) {
  if(f.inert)return
  const body=Object.fromEntries(new FormData(f))
+ if('confirm' in body){
+  if(body.confirm!==body.password){error('两次输入的密码不一致，请重新确认。');f.elements.confirm.focus();return}
+  delete body.confirm
+ }
+ const submit=f.querySelector('button[type=submit]')
+ const label=submit.textContent
+ submit.textContent=f.dataset.action==='register'?'正在注册…':'正在登录…'
  f.inert=true
  try{
   const next=await service(f.dataset.action,body)
   const ctx=loginContext
   loginContext=null
   useAccount(next)
-  if(ctx?.draft){
+  if(screen==='creation'){
+   // Keep both radio groups and the creator's text in place for price confirmation.
+   $('#dialog').close()
+   refreshBars()
+  }else if(ctx?.draft){
    const p=copy(ctx.draft)
    p.id=uid()
    db.projects.unshift(p)
@@ -114,11 +184,9 @@ async function authenticate(f) {
    if(ctx.release)return review(ctx.release.id)
    if(ctx.say)$('#say').value=ctx.say
   }else if(ctx?.report){
-   go('player',ctx.report,true)
+   go('player',ctx.report)
+   game.exit()
    return report(ctx.report)
-  }else if(ctx?.discussion&&lookup(ctx.discussion)){
-   go('player',ctx.discussion,true)
-   $('.commentForm textarea')?.focus()
   }else if(ctx?.reviews){
    go('mine')
    return reviews()
@@ -133,7 +201,7 @@ async function authenticate(f) {
   }
   toast('已登录，提交前请核对模型和价格。')
  }catch(e){error(e.message)}
- finally{f.inert=false}
+ finally{f.inert=false;submit.textContent=label}
 }
 
 const recordDate=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
@@ -142,8 +210,7 @@ async function accountPage(type='history',page=1) {
  try {
   const fresh=await service('catalog')
   if(fresh.user?.id!==cloud.user.id)throw new Error('登录状态已变化，请刷新页面。')
-  cloud=fresh
-  if(!activeModel()?.ready||!cloud.online)selectedModel=''
+  useAccount(fresh)
   refreshBars()
   const {rows,total,size}=await service(type+'?size=6&page='+page)
   const history=type==='history'
@@ -154,8 +221,8 @@ async function accountPage(type='history',page=1) {
    return `<div class="ver"><div><b>${label}</b><p>${recordDate(r.created)} · ${detail}</p></div>
     ${history&&r.status==='success'&&r.kind!=='probe'?btn('recover','另存草稿','btn',r.id):''}</div>`
   }
-  modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
-   <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p></div>
+  modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.email||cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
+   <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p>${cloudLimits()}</div>
    <div class="filters">${btn('historyList','生成记录',history?'on':'','1')}${btn('ledgerList','积分流水',history?'':'on','1')}</div>
    <div class="listing">${rows.map(renderRow).join('')||'<p>暂无记录</p>'}</div>
    <div class="accountLinks">${page>1?btn(type+'List','上一页','textLink',page-1):''}${total>page*size?btn(type+'List','下一页','textLink',page+1):''}
@@ -306,6 +373,12 @@ const serviceActions={
  },
  review,reviews,report,withdraw,copyLink,
  modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
+ sendCode,showPassword(_,button){
+  const input=button.form.elements.password, show=input.type==='password'
+  input.type=show?'text':'password'
+  button.textContent=show?'隐藏':'显示'
+  button.setAttribute('aria-pressed',String(show))
+ },
  historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
  async logout(){
   try{useAccount(await service('logout',{}));selectedModel='';go('home')}
@@ -315,9 +388,66 @@ const serviceActions={
   try{
    const result=await service('result?id='+id)
    if(result.user.id!==cloud.user.id||!result.cfg||validate(result.cfg))return toast('无法恢复，请刷新后再试。')
+   // A different tab may have saved a newer workspace while this tab was waiting.
+   if(!volatile)loadDrafts()
+   if(volatile)return toast('无法读取本机草稿，请检查存储后重试。')
    makeProject('从生成记录 #'+id+' 另存',result.cfg,null,receiptText(result)+' · 免费另存')
   }catch(e){toast(e.message)}
  }
+}
+// The original POST is the sole source of the result. Status reads are optional and
+// never retried as generation, including on older deployments without /progress.
+function modelPreview(payload,unchanged){
+ return {forced:payload.forced,async run(signal,report){
+  generating=true
+  const watch=new AbortController()
+  const abort=()=>watch.abort()
+  signal.addEventListener('abort',abort,{once:true})
+  let timer
+  async function checkStatus(){
+   try{
+    const {status}=await service('progress?request='+encodeURIComponent(payload.request),null,watch.signal)
+    if(watch.signal.aborted)return
+    if(status==='pending')report('服务已受理，正在生成游戏规则…')
+    if(status==='success')return report('生成完成，正在接收结果…')
+    if(status==='failed')return report('生成未完成，正在核对原因…')
+    timer=setTimeout(checkStatus,2200)
+   }catch{
+    if(!watch.signal.aborted)report('正在等待生成结果，暂时无法查询进度。')
+   }
+  }
+  timer=setTimeout(checkStatus,650)
+  try{
+   const result=await service('generate',payload,signal)
+   if(signal.aborted||cloud.user?.id!==payload.owner||result.user?.id!==payload.owner||
+    result.status!=='success'||!canPreview(result.cfg)||validate(result.cfg))
+    throw new Error('请从生成记录中核对本次结果。')
+   cloud.user=result.user
+   refreshBars()
+   if(!unchanged())throw new Error('草稿已变化，未应用本次结果。请在生成记录中免费另存成功的规则。')
+   report('已收到完整规则，正在验证可玩性…')
+   return {cfg:result.cfg,receipt:receiptText(result)}
+  }catch(e){
+   if(!signal.aborted&&['stale','balance','paused','unavailable'].includes(e.code)){
+    const fresh=await service('catalog',null,signal).catch(()=>null)
+    if(!signal.aborted&&fresh?.user?.id===cloud.user?.id){
+     cloud=fresh
+     if(!activeModel()?.ready||!cloud.online)selectedModel=''
+     refreshBars()
+    }
+   }
+   if(!signal.aborted){
+     if(payload.kind==='edit'&&!$('#say').value)$('#say').value=live?.prompt||payload.prompt
+     error(e.message)
+   }
+   throw {userMessage:e.message}
+  }finally{
+   generating=false
+   clearTimeout(timer)
+   watch.abort()
+   signal.removeEventListener('abort',abort)
+  }
+ }}
 }
 function pending(value) {
  generating=value
@@ -326,41 +456,109 @@ function pending(value) {
  if(fork)fork.inert=value
  for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
 }
+$('#dialog').addEventListener('close',()=>{
+ if(live?.kind==='remix'&&!$('#dialog').open)clearPreview()
+})
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
-async function submitIdea(prompt,kind,source=null) {
- if(generating)return
- const base=source?source.cfg:kind==='create'?defaults:newest(project())
- const forced=kind==='create'?$('#mode').value:''
- const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
+function usageFeedback(decision,base,apply) {
+ const {status,reason,message,cfg,fields}=decision
+ if(status==='local')return apply(cfg,'本地规则 · 免费')
+ const box=$('dialog[open] #err')||$('#err')
+ error(message)
+ function choice(value,label,action) {
+  const button=document.createElement('button')
+  button.type='button'
+  button.className='btn'
+  button.value=value
+  button.textContent=label
+  button.addEventListener('click',action)
+  box.append(' ',button)
+ }
+ if(reason==='choose_mode'){
+  for(const [value,label] of Object.entries(modes)){
+   choice(value,label,()=>{
+    $('#mode').value=value
+    box.textContent='已选择'+label+'，点击「开始创作」继续。'
+    $('#idea').focus()
+   })
+  }
+ }
+ if(status==='confirm'){
+  const summary=fields.map(key=>labels[key]+' '+pick(base,key)+' → '+pick(cfg,key)).join('，')
+  box.append(' 只应用以下改动吗？'+summary+'。')
+  choice('apply','确认应用',()=>apply(cfg,'本地规则 · 免费','确认修改：'+summary))
+  choice('cancel','取消',()=>{box.textContent='未修改草稿。'})
+ }
+}
+async function requestGame(input,apply) {
+ if(generating||live?.remote&&live.busy)return
+ const {kind,prompt,base,forced,guided}=input
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&weft.decodeWater(prompt,base,forced))return error('挖土引水使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
   return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(!selectedModel){
-  const result=decode(prompt,base,forced)
-  if(result.error)return error(result.error)
-  return apply(result.cfg,'')
+ if(guided&&!prompt)return localGame(input,apply)
+ if(!selectedModel&&(!cloud?.usagePolicy||!['collect','avoid','tap'].includes(base.mode)||
+    (forced&&!['collect','avoid','tap'].includes(forced))||
+    badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
+    weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode)))return localGame(input,apply)
+ if(cloud?.usagePolicy){
+  let decision
+  try{decision=guided?weft.classify(prompt,'edit',base,''):weft.classify(prompt,kind,base,forced)}
+  catch{return error('暂时无法判断用途，请重新描述游戏规则。')}
+  if(guided&&decision.fields.some(key=>['mode','theme','item'].includes(key)))
+   return error('补充想法与所选分类或风格冲突。请调整选项，或只补充时长、数量等规则。')
+  if(decision.status!=='cloud')return usageFeedback(decision,base,apply)
  }
+ if(!selectedModel)return cloud?.usagePolicy?error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。'):localGame(input,apply)
  const model=activeModel()
  if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const draft=kind==='edit'?project().versions[0]:null
+ const key=dbkey
+ const unchanged=()=>{
+  if(key!==dbkey||cloud.user?.id!==payload.owner)return false
+  if(draft&&(screen!=='studio'||draft!==project()?.versions[0]))return false
+  try{
+   const stored=localStorage.getItem(key)
+   return !volatile&&(stored===null?db.projects.length===0&&db.releases.length===0:
+    JSON.stringify(JSON.parse(stored))===JSON.stringify(db))
+  }catch{return false}
+ }
+ if(!unchanged())return error('本机草稿已变化或无法读取，请刷新后再提交。')
+ if(!guided&&kind!=='remix'&&canPreview(base)){
+   if(kind==='edit'&&!canChange('chat'))return
+   const plan=kind==='edit'?previewPlan(prompt,base):{rules:prompt}
+   if(plan.error)return error(plan.error)
+   if(!plan.rules)return localStudioEdit(prompt)
+   payload.prompt=plan.rules
+   return startPreview({kind,prompt,base,plan,remote:modelPreview(payload,unchanged)})
+ }
+ const origin=kind==='edit'?editOrigin(prompt):null
+ const analysis=weft.analyzeEdit(prompt,base,forced)
  pending(true)
  try{
   const result=await service('generate',payload)
-  if(result.user.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
+  if(!unchanged()){
+   if(result.user?.id===cloud.user?.id){cloud.user=result.user;refreshBars()}
+   return error('草稿已变化，未应用本次结果。请在生成记录中免费另存成功的规则。')
+  }
+  if(result.status!=='success' && result.kind===kind)return usageFeedback(result,base,apply)
+  if(result.user?.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
    throw new Error('请从生成记录中核对本次结果。')
   cloud.user=result.user
-  apply(result.cfg,receiptText(result))
+  const report='本地规则分析 · '+coverageText(analysis.coverage)
+  if(origin)previewAssistant(origin,result.cfg,report,receiptText(result))
+  else apply(result.cfg,receiptText(result),prompt,report)
  }catch(e){
-  if(['stale','balance','paused','unavailable'].includes(e.code)){
+  if(['stale','balance','paused','unavailable','scope','model','length','suspended','cooldown','daily','limited'].includes(e.code)){
    const fresh=await service('catalog').catch(()=>null)
    if(fresh?.user?.id===cloud.user.id){
-    cloud=fresh
-    if(!activeModel()?.ready||!cloud.online)selectedModel=''
+    useAccount(fresh)
     refreshBars()
    }
   }

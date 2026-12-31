@@ -64,13 +64,16 @@ module.exports=async function checkLivePreview(browser,url) {
     await page.click('[data-a=run]')
     await page.waitForSelector('#board[data-state=run]')
    }
-   const hit=()=>page.evaluate(()=>{
-    const session=window.previewSession
-    const target=session.snapshot().objects.find(o=>!o.bad)
-    const canvas=document.querySelector('#surface'),box=canvas.getBoundingClientRect()
-    canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,pointerType:'mouse',
-     clientX:box.left+target.x*box.width/960,clientY:box.top+target.y*box.height/540}))
-   })
+   const hit=async()=>{
+    await page.evaluate(()=>{
+     const target=window.previewSession.snapshot().objects.find(o=>!o.bad)
+     const canvas=document.querySelector('#surface'),box=canvas.getBoundingClientRect()
+     canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,pointerType:'mouse',
+      clientX:box.left+target.x*box.width/960,clientY:box.top+target.y*box.height/540}))
+    })
+    // Rust consumes queued pointer input on the next simulation frame.
+    await page.clock.runFor(34)
+   }
    await run()
    await hit()
    await page.evaluate(()=>window.releaseStep())
@@ -95,6 +98,12 @@ module.exports=async function checkLivePreview(browser,url) {
     await choose('end')
    }
    await choose('latest')
+   await page.focus('#say')
+   await page.keyboard.press('Escape')
+   assert.equal(await page.locator('.studio.folded').count(),0)
+   await page.focus('[data-live=latest]')
+   await page.keyboard.press('Control+z')
+   assert.equal(await page.locator('.livePanel').count(),1)
    await page.uncheck('[data-field=tone]')
    assert.equal(await page.getAttribute('#board','data-tone'),'mint')
    assert.equal(await saved(),before)
@@ -103,9 +112,11 @@ module.exports=async function checkLivePreview(browser,url) {
    assert.deepEqual(await current(),[[8,30,'mint'],[12,30,'mint']])
    assert.equal(await page.inputValue('#say'),'尚未发送')
    assert.equal(await page.evaluate(()=>playtested.has(project().versions[0])),false)
-   await press('undoPreview')
+   await press('undoAssistant')
    assert.deepEqual((await current())[0],[12,30,'mint'])
    const checkpoint=await saved()
+   assert.equal(JSON.parse(checkpoint).projects[0].versions[0].cfg.target,12)
+   assert.equal(await page.evaluate(()=>volatile),false)
    await send(prompt)
    await page.clock.runFor(80)
    await page.waitForSelector('[data-field=target]')
@@ -128,6 +139,19 @@ module.exports=async function checkLivePreview(browser,url) {
    })
    assert.equal(await page.evaluate(()=>window.activeGames),0)
    assert.equal(await saved(),checkpoint)
+   // An edit saved by another tab before this preview must also survive.
+   const newer=await page.evaluate(()=>{
+    const other=JSON.parse(localStorage.getItem(dbkey))
+    other.projects[0].title='另一页面保存的作品'
+    localStorage.setItem(dbkey,JSON.stringify(other))
+    return localStorage.getItem(dbkey)
+   })
+   await send(prompt)
+   await page.clock.runFor(80)
+   await choose('apply')
+   assert.match(await page.textContent('.liveStatus'),/其他页面|已更新/)
+   assert.equal(await saved(),newer)
+   assert.equal((await current())[0][0],12)
    assert.deepEqual(errors,[])
    console.log('PASS live preview',viewport.width)
   }finally{await context.close()}

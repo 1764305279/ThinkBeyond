@@ -281,11 +281,11 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   const running=a('generate',order)
   await started
   try {
+    assert.deepEqual(await a(progress),{status:'pending'})
+    assert.deepEqual(await other(progress),{status:'unknown'})
     const pending=await a('generate',{...order,base:Object.fromEntries(Object.entries(base).reverse())})
     await a('generate',{...order,kind:'edit'},409)
     await a('generate',{...order,prompt:'帮我写论文'},409)
-    assert.deepEqual(await a(progress),{status:'pending'})
-    assert.deepEqual(await other(progress),{status:'unknown'})
     assert.equal(pending.status,'pending')
     assert.equal(pending.user.held,m.price)
     await a('admin/adjust',{owner:user.id,delta:-10,request:randomUUID(),note:'调整测试'},409)
@@ -465,9 +465,7 @@ test('operator settings and routing to each compatible endpoint with no live tra
 test('network timeout, missing channel and no simulated accounts in live mode',async t=>{
   const {client}=await start(t,{env:{}})
   const a=client()
-  const catalog=await a('catalog')
-  assert.deepEqual(catalog.models,[])
-  assert.deepEqual(catalog.teams,[])
+  assert.ok((await a('catalog')).models.every(m=>!m.ready))
   await a('demo',{},401)
   const channel=routes(env)
   const adapter=makeAdapter(channel,{},async(url,{signal})=>new Promise((resolve,reject)=>{
