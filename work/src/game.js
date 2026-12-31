@@ -540,8 +540,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    const cfg=retry?{...c,level:state.level}:c
    try{
     const seed=rehearsal?.seed??Math.floor(Math.random()*0x100000000)
-     const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
-      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
+    const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
     if(!hasEffects)session=open()
     else try{session=open({effects,reducedMotion:reduce})}

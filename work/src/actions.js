@@ -62,15 +62,17 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  if(!diff(old,c).length&&JSON.stringify(settings.effects)===JSON.stringify(p.versions[0].effects)&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
  const revision={q,...copy({cfg:c,effects:settings.effects}),ui,note:note||explain(c,old),receipt}
- pendingInputs.delete(old)
- // Move the session stacks only after all checks pass, before the next render.
- recordRevision(p,from)
  if(preview){
   revision.assistant=true
   const next={...p,versions:[revision,...p.versions]}
   if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+  pendingInputs.delete(old)
+  recordRevision(p,from)
+  revisionHistory.set(next.versions,historyFor(p))
   return render(false)
  }
+ pendingInputs.delete(old)
+ recordRevision(p,from)
  p.versions.unshift(revision)
  if(assistant)revision.assistant=true
  if(tab==='params'&&isScene(c))tab='chat'
@@ -88,6 +90,9 @@ function submitIdea(prompt,kind,source=null){
  })
 }
 function localGame({prompt,base,forced,guided,kind,source},apply){
+ if(kind==='edit'&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone)){
+  return canChange('chat')&&localStudioEdit(prompt)
+ }
  if(!guided&&!badmintonIntent(prompt,base,forced)&&!duelIntent(prompt,base,forced)&&!weft.decodeWater(prompt,base,forced))return localIdea(prompt,kind,source,base,forced)
  if(guided&&!prompt)return apply(base,'',prompt)
  // Parse the supplement on its own so a valid preset cannot mask an unknown request.

@@ -129,9 +129,12 @@ function displayStep(s,step){
  const area=s.surface
  game?.destroy()
  game=null
- area.querySelector('.stageIn').innerHTML=stageContent(step.cfg)
- const status=area.querySelector('.status')
- if(status)status.innerHTML=studioStatus(step.cfg)
+ const stage=area.querySelector('.stageIn')
+ if(s.kind==='edit'){
+  stage.innerHTML=board(step.cfg,true)
+  area.querySelector('.goal').outerHTML=studioGoal(step.cfg)
+  $('#testCheck').textContent='预览未应用'
+ }else stage.innerHTML=stageContent(step.cfg)
  mountGame(step.cfg,s.title,{...step.ui,display:'inline'},null,null,null,null,{seed:s.seed,hud:step.hud,onState:()=>{
   if(previewCurrent(s))updatePreviewPanel(s)
  }})
@@ -180,7 +183,7 @@ function storageSnapshot(){
 }
 function applyPreview(s){
  if(!previewCurrent(s)||s.busy||s.paused||s.original||s.queued||s.invalid||s.stale||playingPreview())return
- if(s.saved!==storageSnapshot()){
+ if(s.saved===undefined||s.saved!==storageSnapshot()){
   s.stale='本机草稿已更新，请刷新后重新对比。'
   return updatePreviewPanel(s)
  }
@@ -190,26 +193,20 @@ function applyPreview(s){
  if(s.kind==='create'){
   if(!receipt)return
   if($('#idea').value.trim()!==s.prompt)return failPreview(s,'想法已变化，请重新提交或恢复原来的描述。')
-  return makeProject(s.prompt,cfg,null,receipt,s)
+  return makeProject(s.prompt,cfg,null,receipt,'',s)
  }
  if(!previewChanged(s,s.visible))return
  const nextText=$('#say').value
  const note=(!sameRules(s.old.cfg,cfg)?explain(cfg,s.old.cfg):'')+
   (s.old.ui.tone!==ui.tone?'开场配色改为'+designOptions.tone[ui.tone]+'。':'')
- change(s.prompt,cfg,note,receipt,ui,s)
+ change(s.prompt,cfg,note,receipt,ui,'chat',true,s.revision,s)
  if(!live&&nextText)$('#say').value=nextText
 }
 // Save a single revision atomically, so quota errors leave the draft and preview intact.
 function savePreview(s,next){
- try{
-  localStorage.setItem(dbkey,JSON.stringify(next))
- }catch{
-  failPreview(s,'本机保存失败，请释放空间后重试。预览仍在。')
-  return false
- }
- db=next
- volatile=false
- return true
+ if(save(next))return true
+ failPreview(s,'本机保存失败。'+storageIssue+' 预览仍在。')
+ return false
 }
 function undoPreview(){
  const p=project(),prior=p.versions[1]
@@ -239,11 +236,11 @@ async function startPreview({kind,prompt,base,plan,local,remote,source}){
  panel.setAttribute('aria-label','制作进度')
  const initial=edit&&prior?prior.visible:old
  const s=live={kind,prompt,plan,base,old,remote,project:p,revision,version:p?.versions.length,
-  key:dbkey,saved:prior?.saved??storageSnapshot(),controller:new AbortController(),seed:prior?.seed??Math.floor(Math.random()*0x100000000),
+  key:dbkey,saved:prior?prior.saved:storedDrafts,controller:new AbortController(),seed:prior?.seed??Math.floor(Math.random()*0x100000000),
   title:p?.title||'新游戏',panel,visible:initial,candidate:initial,omit:new Set(),
   busy:true,original:false,paused:false,status:remote?'正在提交生成请求…':'正在核对规则…',receipt:''}
  if(edit){
-  $('.assistant').insertBefore(panel,$('.chatBox'))
+  $('#chatPanel .chatBox').before(panel)
   s.surface=$('.preview')
   s.bar=s.surface.querySelector('.boardBar')
   $('#say').value=''

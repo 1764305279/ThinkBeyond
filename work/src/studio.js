@@ -80,8 +80,11 @@ function studioBar(p){
  <button type="button" data-a="togglePanel" aria-expanded="true" aria-controls="editorTools">${icon('sliders',16)}<span>收起</span></button>
  </div>`
 }
+function studioGoal(c){
+ return `<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div>`
+}
 function studioStatus(c){
- return `<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div>
+ return `${studioGoal(c)}
  <div class="status"><i></i><span id="testCheck"></span><span class="push"></span>
  <span id="pendingStatus" role="status"></span><span class="ratio">16 ∶ 9</span></div>`
 }

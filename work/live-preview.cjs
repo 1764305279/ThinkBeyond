@@ -52,6 +52,8 @@ module.exports=async function checkLivePreview(browser,url) {
     })}
     startPreview({kind:'edit',prompt,plan,base,remote})
    },prompt)
+   assert.deepEqual(errors,[])
+   assert.equal(await page.locator('#chatPanel .livePanel').count(),1)
    assert.equal(await page.getAttribute('#board','data-tone'),'blue')
    assert.equal(await page.textContent('#score'),'0 / 12')
    assert.equal(await page.evaluate(()=>{
@@ -83,6 +85,8 @@ module.exports=async function checkLivePreview(browser,url) {
    await choose('end')
    assert.equal(await page.textContent('#score'),'0 / 8')
    assert.equal(await page.textContent('#time'),'30s')
+   assert.equal(await page.locator('.preview .goal').count(),1)
+   assert.equal(await page.locator('.preview .status').count(),1)
    assert.match(await page.textContent('.goal strong'),/8/)
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
    await page.screenshot({path:'work/shots/live-'+viewport.width+'.png',fullPage:true,timeout:20000})
@@ -110,6 +114,8 @@ module.exports=async function checkLivePreview(browser,url) {
    await page.fill('#say','尚未发送')
    await choose('apply')
    assert.deepEqual(await current(),[[8,30,'mint'],[12,30,'mint']])
+   assert.equal(await page.evaluate(()=>storedDrafts===localStorage.getItem(dbkey)),true)
+   assert.equal(await page.isEnabled('[data-a=undo]'),true)
    assert.equal(await page.inputValue('#say'),'尚未发送')
    assert.equal(await page.evaluate(()=>playtested.has(project().versions[0])),false)
    await press('undoAssistant')
@@ -127,8 +133,11 @@ module.exports=async function checkLivePreview(browser,url) {
     const old=Storage.prototype.setItem
     Storage.prototype.setItem=function(...args){Storage.prototype.setItem=old;throw new DOMException('quota','QuotaExceededError')}
    })
+   const history=()=>page.evaluate(()=>historyFor(project()))
+   const beforeQuota=await history()
    await choose('apply')
    assert.match(await page.textContent('.liveStatus'),/保存失败/)
+   assert.deepEqual(await history(),beforeQuota)
    assert.equal(await saved(),checkpoint)
    await choose('discard')
    await page.evaluate(()=>{
