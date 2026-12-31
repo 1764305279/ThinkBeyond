@@ -27,9 +27,9 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
+    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-ENGINE-PLAN.md',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
-    'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
+    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
@@ -44,26 +44,42 @@ async function buildArchive() {
   for (const file of files) add(file)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
+    'agents.php','teams.php','mail.php','download.php','downloads.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
+  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
+  add('crates/weft-engine/tests/fixtures/rescue.json')
+  add('crates/weft-engine/src/run/replay.rs')
+  add('crates/weft-engine/src/scene/behavior.rs')
+  add('crates/weft-wasm/src/bridge/playtest.rs')
+  addFiles('crates/weft-camera/src', /^[\w-]+\.(glsl|vert|frag)$/)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['agent-catalog.cjs','budget.cjs','downloads.cjs','risk.cjs','teams.cjs',
+    'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-model', 'weft-camera']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
+  addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
+  add('work/models/shapes.mjs')
+  add('work/models/assets.mjs')
+  add('work/startup.test.cjs')
+  add('work/build-clients.cjs')
+  addFiles('work/clients', /^[\w-]+\.(js|html|css)$/)
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
   add('outputs/' + require('./rabbit/catalog.json').file)
   for (const game of require('./standalone.cjs')) {
+    add('work/' + game.cover)
     addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()
@@ -76,8 +92,6 @@ async function buildArchive() {
   add('work/shrine/eci.json')
   addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
-  add('work/spatial.test.cjs')
-  add('work/spatial-wasm.test.cjs')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')

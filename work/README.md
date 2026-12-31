@@ -105,7 +105,6 @@ node --test --test-concurrency=1 work/cowrun/browser.test.cjs work/ski/browser.t
 
 ```sh
 rustup target add wasm32-unknown-unknown
-pnpm install --frozen-lockfile
 node work/build.cjs
 ```
 
@@ -296,9 +295,9 @@ node work/build.cjs
 
 在创作台选择「界面设计」，调整后可直接看预览。试试「像素」「日光黄」「左下」「靠右」「跳动方块」，点「预览开场」。点返回箭头回到编辑器，选择「应用到草稿」会新增一个可以恢复的版本。切换页签前先应用想保留的修改。希望在作品详情内游玩时，可把「进入游戏时」改成「嵌入页面」。作品详情的全屏按钮仍然可用。
 
-玩家在开场或游玩时都能点齿轮。默认音量 60%，开始、拾取、受伤和结算时有音效。默认自动匹配渲染分辨率，也可选择 360p、540p、720p、1080p。3D 自动分辨率最高 960 × 540，手动设置最高 1280 × 720。帧率上限默认 60 FPS，可改成 30、120 或跟随屏幕。开启实时帧率可以查看实际绘制速度。浏览器禁止本机存储时，设置只在当前页面生效。
+玩家在开场或游玩时都能点齿轮。默认音量 60%，开始、拾取、受伤和结算时有音效。默认自动匹配渲染分辨率，也可选择 360p、540p、720p、1080p。帧率上限默认 60 FPS，可改成 30、120 或跟随屏幕。开启实时帧率可以查看实际绘制速度。浏览器禁止本机存储时，设置只在当前页面生效。
 
-开发者可在 `src/experience.js` 的 `designDefaults` 和 `designOptions` 调整预设，在 `src/play.css` 的 `data-skin`、`data-tone`、`data-dock`、`data-align` 规则修改样式和布局，在 `src/game.js` 的 `loadScene` 修改加载动画。若新增设计选项，同步更新桌面工程的 `Design::is_valid`。旧草稿缺少 `ui` 时使用默认设计，2D 规则继续使用 960 × 540 逻辑坐标。更换品牌图标只需编辑 `art/ThinkBeyond.svg`，然后重新构建网页和桌面资源。
+开发者可在 `src/experience.js` 的 `designDefaults` 和 `designOptions` 调整预设，在 `src/play.css` 的 `data-skin`、`data-tone`、`data-dock`、`data-align` 规则修改样式和布局，在 `src/game.js` 的 `loadScene` 修改加载动画。若新增设计选项，同步更新桌面工程的 `Design::is_valid`。旧草稿缺少 `ui` 时使用默认设计，规则继续使用 960 × 540 逻辑坐标。更换品牌图标只需编辑 `art/ThinkBeyond.svg`，然后重新构建网页和桌面资源。
 
 ### 制作「萤火绽放」
 
@@ -340,7 +339,7 @@ node work/build.cjs
 
 ## 开发验证
 
-交付时以 Windows 无头 Edge 和浏览器模拟触屏完成验证。23 条中文请求与边界用例、14 个窗口宽度、草稿恢复、发布快照、独立导出、换身份二创、手机点击成功与失败结算均已测试。3D 关卡另有[离线密室性能记录](../docs/3D-ENGINE-PLAN.md#离线密室性能记录)。尚未做实体手机、并发服务器与真实模型评测。
+交付时以 Windows 无头 Edge 和浏览器模拟触屏完成验证。23 条中文请求与边界用例、14 个窗口宽度、草稿恢复、发布快照、独立导出、换身份二创、手机点击成功与失败结算均已测试。尚未做实体手机、并发服务器与真实模型评测。
 
 复测和生成评审稿前运行 `pnpm install --frozen-lockfile`。脚本可通过 EDGE_PATH 选择本机浏览器程序。测试入口按项目目录查找 outputs/ThinkBeyond.html。生成 PDF 还需 Python 和 pypdf。
 

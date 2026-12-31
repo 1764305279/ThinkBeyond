@@ -95,19 +95,6 @@
 
 按下方构建说明准备依赖后，运行 `pnpm run build:racing` 重建独立网页。可编辑车辆和赛道源码位于 [cars.mjs](work/racing/cars.mjs) 和 [circuits.mjs](work/racing/circuits.mjs)。Three.js 导出并回读四份 GLB，Rust 再加载校验，生成物与资源清单 `manifest.json`、路线 `routes.json` 一起保存在 `outputs/racing/`。运行 `pnpm run test:racing` 检查模拟、内嵌 WASM 回放和离线浏览器操作。
 
-### 开发和试玩 3D 游戏
-
-在首页选「3D 游戏开发」，点「钥匙密室」或「灯塔救援」直接创建 60 秒的第三人称关卡。也可以输入「做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去」，点「开始创作」。使用服务版输入描述时请选择「本地规则」。
-
-| 操作 | 键盘和鼠标 | 触屏 |
-| --- | --- | --- |
-| 移动、冲刺 | WASD 移动，↑ ↓ 前后移动，按住 Shift 冲刺 | 左侧摇杆移动，按住「冲刺」 |
-| 调整视角 | 拖动画面，或按 ← → 转向 | 在画面空白处拖动 |
-| 跳跃、交互 | 空格跳跃，靠近并面向物件按 E 或 F | 点「跳跃」或右侧亮起的动作按钮 |
-| 暂停、继续 | 按 P | 点暂停按钮，再点「继续游戏」 |
-
-在密室绕过围墙，拿齐三把钥匙后靠近大门开门。在海岸点亮两座不同的灯塔，再走到出现的救援船旁登船。达标后还要与终点交互才能通关。点「编辑关卡」可移动物件、修改限时和目标、撤销修改。发布前要在当前版本中实际移动角色。详见[关卡编辑与离线二创](work/README.md#编辑和分享-3d-关卡)。
-
 ### 同屏双人对战《霓虹对决》
 
 在首页「社区精选」点《霓虹对决》，再点「开始游戏」。两人共用一副键盘，也可以在触屏上同时按左右两组按键。空格暂停或继续。
@@ -259,8 +246,6 @@ node work/build.cjs outputs/ThinkBeyond.html
 | `crates/weft-rules` | 中文模板解析、增量修改和合法性检查 |
 | `crates/weft-engine` | 输入、移动、生成、碰撞、计时、经典玩法、九张闯关地图、挖土引水与互动场景的规则执行 |
 | `crates/weft-wasm` | 同步请求、游戏实例管理和 WASM 缓冲区 |
-| `crates/weft-model`、`work/models/quests.mjs` | Rust 加载和绘制关卡，Three.js 建模、导出和回读 |
-| `work/src/spatial.js`、`spatial-editor.js`、`spatial.css` | 3D 模板入口、键鼠和触屏输入、关卡编辑器 |
 | `work/src/bridge.js` | 编解码、调用 WASM、释放实例 |
 | `work/src/badminton.js`、`badminton-art.js` | 羽毛球的双人输入、比分提示、海滨球场与角色绘制 |
 | `work/src/core.js`、`game.js`、`app.js`、`actions.js` | 编辑器、Canvas、版本记录和游玩文件导出 |
@@ -283,7 +268,7 @@ cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo clippy -p weft-wasm --locked --target wasm32-unknown-unknown -- -D warnings
 cargo test --workspace --locked
 node work/build.cjs
-node --test work/wasm.test.cjs work/spatial-wasm.test.cjs
+node --test work/wasm.test.cjs
 ```
 
 端到端测试和打包需要 pnpm（已验证 11.25）。可使用已安装的 Windows Edge、Chrome，或通过 `EDGE_PATH` 指定浏览器。其他平台没有可用浏览器时，先执行 `pnpm exec playwright install chromium`。
