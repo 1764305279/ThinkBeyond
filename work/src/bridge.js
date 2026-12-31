@@ -131,6 +131,7 @@ function createWeft(source) {
     applyEdit: (id, context) => call({op:'applyEdit', id, context}),
     cancelEdit: id => call({op:'cancelEdit', id}),
     classify: (text, kind, old, forced) => checked({op:'classify', text, kind, old, forced:forced || null}),
+    splitPreview: (text, target) => call({op:'splitPreview',text,target}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeWater: (text, old, forced) => call({op:'decodeWater', text,
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),

@@ -40,3 +40,30 @@ fn mixed_requests_have_diagnostics_but_never_a_partial_candidate() {
         assert_eq!(report.unsupported, ["增加一个追击玩家的怪物"]);
     }
 }
+
+#[test]
+fn arcade_clauses_keep_their_game_context() {
+    let old = GameSpec::default();
+    for prompt in [
+        "星图连线，45 秒内连成 12 对星标",
+        "森林花圃连片，4 种颜色，45 秒内达到 120 分",
+        "云海打地鼠，25 秒内命中 16 只鼹鼠",
+        "深海翻牌配对，配成 6 对，6 条命，速度慢一点",
+        "霓虹打砖块，击碎 12 块砖，限时 50 秒，4 条命",
+    ] {
+        let (result, report) = analyze_intent(prompt, Some(&old), None);
+        result.expect(prompt);
+        assert!(report.ignored.is_empty(), "{prompt}: {:?}", report.ignored);
+        assert!(
+            report.unsupported.is_empty(),
+            "{prompt}: {:?}",
+            report.unsupported
+        );
+    }
+    let (_, report) = analyze_intent(
+        "星图连线，梦幻氛围，45 秒内连成 12 对星标",
+        Some(&old),
+        None,
+    );
+    assert_eq!(report.ignored, ["梦幻氛围"]);
+}

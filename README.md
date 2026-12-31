@@ -6,9 +6,11 @@
 
 用中文描述一局游戏，在电脑上改规则、试玩，再把一个 HTML 文件发给朋友。朋友可以在手机浏览器里玩，也可以在你允许时从这个版本继续创作。基础玩法离线可用，无需账号或模型服务。
 
+**[实时预览 AI 制作过程](work/README.md#看着-ai-制作和修改游戏)**　新建时先玩本地试样，修改时对照原稿，选好要保留的变化再应用。支持飞行收集、极限躲避和点选寻宝。
+
 **在线创作与试玩**　<https://tb.jihutuku.cn/>
 
-**[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟检查一次更新，需要已授权的 GitHub CLI 或 Git，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
+**[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟读取一次[思无界更新清单](https://tb.jihutuku.cn/download/index.json)，无需登录，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
 Windows 和安卓玩家均可点「检查更新」，从[思无界下载页](https://tb.jihutuku.cn/download)获取经校验的安装包。安卓测试版不能覆盖安装，卸载前请先在应用外备份作品。
 

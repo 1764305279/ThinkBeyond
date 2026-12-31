@@ -139,7 +139,7 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput,test=null,effects){
+function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal=null){
  const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
   const match=mountBubble(c,onStart,onInput,test,screen==='studio'?updateControls:null)
@@ -186,7 +186,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
  let stroke=null
  function setStatus(value){
   status=board.dataset.state=value
-  if(studio&&value!=='destroyed')updateControls(value)
+  if(studio&&!rehearsal&&value!=='destroyed')updateControls(value)
+  if(rehearsal&&value!=='destroyed')queueMicrotask(()=>{
+   if(status===value&&board.isConnected)rehearsal.onState()
+  })
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   if(retryButton)retryButton.hidden=value!=='run'
@@ -196,7 +199,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
   setStatus('new')
   curtain.className='curtain intro'
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
-   <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
+   <h2>${esc(studio?project().title:title)}</h2><p>${studio||rehearsal?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
    ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
@@ -311,8 +314,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
- if(water&&!validate(c)){
-  const preview=weft.newGame(c)
+ if(rehearsal||water&&!validate(c)){
+  const preview=weft.newGame(c,rehearsal?.seed)
   try{Object.assign(coverState,preview.snapshot())}finally{preview.free()}
  }
  let state=coverState
@@ -460,10 +463,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
   else release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  const adjust=studio&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
+  const adjust=studio&&!rehearsal&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
   curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
-   ${adjust}${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
-  if(!studio)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
+   ${adjust}${!studio&&!rehearsal&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
+  if(!studio&&!rehearsal)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
  }
  // Sample the same monotonic clock for events and frames. RAF's supplied
  // timestamp can predate input already delivered during this browser turn.
@@ -528,7 +531,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
    const retry=water&&status==='over'&&state.outcome!=='won'
    const cfg=retry?{...c,level:state.level}:c
    try{
-    const seed=Math.floor(Math.random()*0x100000000)
+    const seed=rehearsal?.seed??Math.floor(Math.random()*0x100000000)
     const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
      spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
     if(!hasEffects)session=open()
@@ -728,7 +731,9 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform||boardPreview(c.mode))refresh()
+ if(platform||boardPreview(c.mode)||rehearsal)refresh()
+ if(rehearsal)board.dataset.trial='yes'
+ if(rehearsal?.hud)board.dataset.rehearsal='yes'
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   replay:()=>timed?(session?.replay()??lastReplay):null,

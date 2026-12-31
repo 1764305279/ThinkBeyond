@@ -4,10 +4,10 @@ let cloud=null, selectedModel='', generating=false, loginContext=null
 const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
-async function service(path,body) {
+async function service(path,body,signal) {
  let res
  try {
-  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal}:{signal})
   const data=await res.json()
   if(!res.ok)throw Object.assign(new Error(data.error),{code:data.code,status:res.status})
   return data
@@ -395,6 +395,60 @@ const serviceActions={
   }catch(e){toast(e.message)}
  }
 }
+// The original POST is the sole source of the result. Status reads are optional and
+// never retried as generation, including on older deployments without /progress.
+function modelPreview(payload,unchanged){
+ return {forced:payload.forced,async run(signal,report){
+  generating=true
+  const watch=new AbortController()
+  const abort=()=>watch.abort()
+  signal.addEventListener('abort',abort,{once:true})
+  let timer
+  async function checkStatus(){
+   try{
+    const {status}=await service('progress?request='+encodeURIComponent(payload.request),null,watch.signal)
+    if(watch.signal.aborted)return
+    if(status==='pending')report('服务已受理，正在生成游戏规则…')
+    if(status==='success')return report('生成完成，正在接收结果…')
+    if(status==='failed')return report('生成未完成，正在核对原因…')
+    timer=setTimeout(checkStatus,2200)
+   }catch{
+    if(!watch.signal.aborted)report('正在等待生成结果，暂时无法查询进度。')
+   }
+  }
+  timer=setTimeout(checkStatus,650)
+  try{
+   const result=await service('generate',payload,signal)
+   if(signal.aborted||cloud.user?.id!==payload.owner||result.user?.id!==payload.owner||
+    result.status!=='success'||!canPreview(result.cfg)||validate(result.cfg))
+    throw new Error('请从生成记录中核对本次结果。')
+   cloud.user=result.user
+   refreshBars()
+   if(!unchanged())throw new Error('草稿已变化，未应用本次结果。请在生成记录中免费另存成功的规则。')
+   report('已收到完整规则，正在验证可玩性…')
+   return {cfg:result.cfg,receipt:receiptText(result)}
+  }catch(e){
+   if(!signal.aborted&&['stale','balance','paused','unavailable'].includes(e.code)){
+    const fresh=await service('catalog',null,signal).catch(()=>null)
+    if(!signal.aborted&&fresh?.user?.id===cloud.user?.id){
+     cloud=fresh
+     if(!activeModel()?.ready||!cloud.online)selectedModel=''
+     refreshBars()
+    }
+   }
+   if(!signal.aborted){
+     if(payload.kind==='edit'&&!$('#say').value)$('#say').value=live?.prompt||payload.prompt
+     error(e.message)
+   }
+   throw {userMessage:e.message}
+  }finally{
+   generating=false
+   clearTimeout(timer)
+   watch.abort()
+   signal.removeEventListener('abort',abort)
+  }
+ }}
+}
 function pending(value) {
  generating=value
  $('#app').inert=value
@@ -402,6 +456,9 @@ function pending(value) {
  if(fork)fork.inert=value
  for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
 }
+$('#dialog').addEventListener('close',()=>{
+ if(live?.kind==='remix'&&!$('#dialog').open)clearPreview()
+})
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
 function usageFeedback(decision,base,apply) {
  const {status,reason,message,cfg,fields}=decision
@@ -434,7 +491,7 @@ function usageFeedback(decision,base,apply) {
  }
 }
 async function requestGame(input,apply) {
- if(generating)return
+ if(generating||live?.remote&&live.busy)return
  const {kind,prompt,base,forced,guided}=input
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
@@ -473,6 +530,14 @@ async function requestGame(input,apply) {
   }catch{return false}
  }
  if(!unchanged())return error('本机草稿已变化或无法读取，请刷新后再提交。')
+ if(!guided&&kind!=='remix'&&canPreview(base)){
+   if(kind==='edit'&&!canChange('chat'))return
+   const plan=kind==='edit'?previewPlan(prompt,base):{rules:prompt}
+   if(plan.error)return error(plan.error)
+   if(!plan.rules)return localStudioEdit(prompt)
+   payload.prompt=plan.rules
+   return startPreview({kind,prompt,base,plan,remote:modelPreview(payload,unchanged)})
+ }
  const origin=kind==='edit'?editOrigin(prompt):null
  const analysis=weft.analyzeEdit(prompt,base,forced)
  pending(true)

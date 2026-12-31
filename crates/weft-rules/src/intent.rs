@@ -140,8 +140,22 @@ pub fn analyze_intent(
             continue;
         }
         let clause = parse(part, old, None).or_else(|e| {
-            // A stage count or a strike count can depend on another clause.
-            if context.is_some_and(|m| m.is_platform() || m == Mode::Chop) {
+            // Counts can depend on the game named in a different clause.
+            if context.is_some_and(|m| {
+                m.is_platform()
+                    || matches!(
+                        m,
+                        Mode::Chop
+                            | Mode::Link
+                            | Mode::Garden
+                            | Mode::Mole
+                            | Mode::Memory
+                            | Mode::Bricks
+                            | Mode::Salvage
+                            | Mode::Snake
+                            | Mode::Fish
+                    )
+            }) {
                 parse(part, old, context)
             } else {
                 Err(e)
@@ -160,6 +174,14 @@ pub fn analyze_intent(
             Ok(a) => {
                 if let Some(candidate) = resolved {
                     if a.sources.explicit().any(|key| {
+                        // 星 in the game's name and board markers isn't a request
+                        // to change the collectible. Keep reporting any other item.
+                        if key == "item" && candidate.mode == Mode::Link {
+                            let rest = part.replace("星图连线", "").replace("星标", "");
+                            if super::items(&rest).next().is_none() {
+                                return false;
+                            }
+                        }
                         !active(key, candidate.mode) || !same(key, a.candidate, candidate)
                     }) {
                         report.ignored.push(part.into());

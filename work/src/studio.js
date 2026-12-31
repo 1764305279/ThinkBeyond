@@ -87,7 +87,7 @@ function studioStatus(c){
 }
 function updateControls(state=$('#board')?.dataset.state||$('.studio')?.dataset.play){
  const studio=$('.studio')
- if(!studio)return
+ if(!studio||live?.kind==='edit')return
  const active=['run','pause','loading','cleared','replay'].includes(state)
  studio.dataset.play=state||'new'
  const primary=$('[data-a=testPlay]')
@@ -107,6 +107,7 @@ function updateControls(state=$('#board')?.dataset.state||$('.studio')?.dataset.
 }
 function foldTools(fold,restore=false){
  const studio=$('.studio'),button=$('[data-a=togglePanel]')
+ if(!button)return // The live preview replaces the studio toolbar.
  studio.classList.toggle('folded',fold)
  button.setAttribute('aria-expanded',String(!fold))
  button.querySelector('span').textContent=fold?'展开':'收起'
@@ -165,6 +166,7 @@ document.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase()
  if(key==='z'||key==='y'){
   e.preventDefault()
+  if(live)return toast('请先应用或放弃这轮预览。')
   travelRevision(key==='z'&&!e.shiftKey?'undo':'redo')
  }
 })

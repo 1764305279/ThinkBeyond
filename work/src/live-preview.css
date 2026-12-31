@@ -1,0 +1,64 @@
+/* The stage stays mounted while the message, selection and task state change. */
+.assistant:has(.livePanel) :is(.chatlog,.suggest),.liveHome .preview[hidden]{display:none}
+.assistant:has(.livePanel) .chatBox{padding-top:9px}
+.livePanel{flex:1;overflow:auto;min-height:0;text-align:left;padding:19px 20px;font-size:14px;line-height:1.6;overflow-wrap:anywhere;scrollbar-width:thin}
+.liveHead,.liveActions,.liveStatus,.liveSwitch,.liveHead b,.liveTry{display:flex;align-items:center;gap:8px}
+.liveHead{justify-content:space-between;margin-bottom:12px}
+.liveHead b{color:#d5dbff}
+.liveHead button,.liveActions button:not(.btn){color:#bac6de;font-size:13px;min-height:34px}
+.liveHead button:hover,.liveActions button:not(.btn):hover{color:white}
+.liveStatus{color:#8cf2d0;align-items:flex-start;font-size:13px}
+.liveStatus i{background:currentColor;border-radius:50%;margin:7px 3px 0;flex:0 0 7px;height:7px;box-shadow:0 0 0 4px #8cf2d014}
+.liveStatus.warn{color:#ffbd8d}
+.liveStatus.busy{color:#bbc8ff}
+.livePrompt{border-left:2px solid #5666aa;padding-left:12px;color:#c8cee1;margin:15px 0}
+.liveDiff{background:#171e30;border:1px solid #2a334a;border-radius:12px;padding:0 13px;margin:12px 0}
+.liveDiff label{margin:0;display:grid;grid-template-columns:18px auto minmax(0,1fr);align-items:center;padding:12px 0;gap:9px;font-size:13px;color:#cbd4ea;cursor:pointer}
+.liveDiff label+label{border-top:1px solid #2b3349}
+.liveDiff input{accent-color:#99b0ff;width:16px;height:16px;margin:0}
+.liveDiff span:last-child{text-align:right;color:#a6b1cd}
+.liveDiff strong{font-weight:600;color:#97f3d9}
+.liveDiff label:has(:not(:checked)[type=checkbox]) span{opacity:.6;text-decoration:line-through}
+.livePanel small{display:block;color:#a9b5d0;font-size:12px;margin-top:6px}
+.liveActions{flex-wrap:wrap;gap:4px 14px;margin-top:14px}
+.liveActions .btn{margin-left:auto;min-height:38px;font-size:14px;padding:0 14px}
+.liveActions .btn:disabled{opacity:.48;cursor:not-allowed}
+.liveSwitch{background:#0c101c;border:1px solid #303849;border-radius:9px;padding:3px;gap:2px}
+.liveSwitch button,.liveTry{color:#bac6e1;min-height:31px;padding:0 12px;font-size:13px;border-radius:6px;font-weight:550}
+.liveSwitch button[aria-pressed=true]{background:#303c62;color:#e2e9ff}
+.liveTry{color:#a0f5de;background:#183232;min-height:34px}
+.liveTry:hover{background:#214646}
+.liveBadge{color:#adb9d2;font-size:12px}
+.preview .liveBar{gap:11px;flex-wrap:wrap;padding:7px 18px;height:auto}
+.liveHome{margin:18px auto;text-align:left;background:#10141f;border:1px solid #313c57;border-radius:15px;overflow:hidden}
+.liveHome .stageIn{width:100%;padding:12px;min-width:0}
+.liveHome .goal{margin:10px 0 0}
+.liveHome .livePanel{padding:14px 18px}
+#fork .livePanel{padding:12px 0}
+#fork:has(.livePanel) button[type=submit]{display:none}
+.studio .applied .textLink{margin-left:12px}
+.preview .board[data-rehearsal=yes][data-state=new] .hud{display:flex}
+.preview .board[data-rehearsal=yes][data-state=new] .introText .gameMode{visibility:hidden}
+@media(max-width:940px){
+ .preview .liveBar{gap:6px;padding:5px 10px}
+ .liveSwitch button,.liveTry{padding:0 8px;font-size:12px}
+}
+@media(max-width:760px){
+ .livePanel{padding:12px 15px;overflow:visible;flex:none}
+ .liveHead{margin-bottom:4px}
+ .liveDiff,.livePrompt,.liveActions{margin:8px 0}
+ .liveDiff label{padding:9px 0}
+ .liveDiff input{width:18px;height:18px}
+ .assistant:has(.livePanel) .tabs{display:none}
+ .preview .liveBar{height:auto;min-height:48px}
+ .liveBar .liveBadge{font-size:11px}
+ .liveBar .push{flex:1}
+ .liveBar .iconBtn{width:28px}
+ .liveHome .livePanel{padding:10px 14px}
+}
+@media(max-width:385px){
+ .liveBar .iconBtn,.liveBar .push{display:none}
+ .preview .liveBar{justify-content:space-between;gap:4px}
+ .liveSwitch button,.liveTry{padding:0 6px;gap:3px}
+ .liveTry svg{display:none}
+}

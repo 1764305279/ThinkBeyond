@@ -35,7 +35,7 @@ function error(msg){
  if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
 }
 
-function makeProject(q,c,r=null,receipt='',report=''){
+function makeProject(q,c,r=null,receipt='',report='',preview=null){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
@@ -44,11 +44,15 @@ function makeProject(q,c,r=null,receipt='',report=''){
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
  if(report)p.versions[0].note+=' '+report
+ if(preview){
+  if(!savePreview(preview,{...db,projects:[p,...db.projects]}))return
+  return go('studio',p.id)
+ }
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false,settings=project().versions[0]){
+function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false,settings=project().versions[0],preview=null){
  if(editingLocked())return toast('请先停止试玩再编辑草稿。')
  if(!canChange(from))return
  const problem=verifySpatial(c)
@@ -58,6 +62,16 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  if(!diff(old,c).length&&JSON.stringify(settings.effects)===JSON.stringify(p.versions[0].effects)&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
  const revision={q,...copy({cfg:c,effects:settings.effects}),ui,note:note||explain(c,old),receipt}
+ if(preview){
+   revision.assistant=true
+   const next={...p,versions:[revision,...p.versions]}
+   if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+   recordRevision(p,from)
+   revisionHistory.set(next.versions,historyFor(p))
+   pendingInputs.delete(old)
+   render(false)
+   return true
+ }
  pendingInputs.delete(old)
  // Move the session stacks only after all checks pass, before the next render.
  recordRevision(p,from)
@@ -70,7 +84,12 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  return true
 }
 function submitIdea(prompt,kind,source=null){
- const base=source?source.cfg:kind==='create'?defaults:newest(project())
+ if(kind==='edit'&&live&&(live.remote||cloud&&selectedModel))return error('请先应用或放弃这轮预览。')
+ const base=source?source.cfg:kind==='create'?defaults:previewBase()
+ if(kind==='edit'&&canPreview(base)&&(!cloud||!selectedModel)){
+  const plan=previewPlan(prompt,base)
+  if(live||plan.tone||plan.keepTarget||plan.keepTime)return canChange('chat')&&localStudioEdit(prompt)
+ }
  const forced=kind==='create'?$('#mode').value:''
  requestGame({kind,prompt,base,forced,source},(cfg,receipt,text=prompt,report='')=>{
   if(kind==='edit')change(text,cfg,'',receipt)
@@ -598,7 +617,7 @@ document.addEventListener('keydown',e=>{
  items.at(next[e.key]).focus()
 })
 document.addEventListener('click',e=>{
- if(generating)return
+ if(generating&&!live)return
  if(e.target.closest('.modelTrigger'))return toggleModels($('.modelPopup').hidden)
  const item=e.target.closest('#homeModels button')
  if(item){
@@ -613,6 +632,9 @@ document.addEventListener('click',e=>{
  if(b&&editingLocked()&&((b.closest('.assistant')&&!['chat','params','design'].includes(b.dataset.a))||['history','rename','restore','sceneEdit','send'].includes(b.dataset.a))){
   if(b.dataset.a==='send')error('请先停止试玩，再应用修改。')
   return
+  }
+ if(live?.kind==='edit'&&b&&['publish','history','params','design','effects','rename','undoAssistant','undo','redo','adjust','sceneEdit'].includes(b.dataset.a)){
+  return toast('请先应用或放弃这轮预览。')
  }
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
@@ -664,6 +686,7 @@ document.addEventListener('submit',e=>{
    project().title=s;save();$('.projectName strong').textContent=s;$('#dialog').close()
  }
  if(f.id==='fork'){
+   if(live?.kind==='remix')return
    const r=lookup(f.dataset.id);if(!r?.allow)return
    const q=$('#forkidea').value.trim()
    if(!q)makeProject(`基于《${r.title}》创建副本`,r.cfg,r)

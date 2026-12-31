@@ -183,6 +183,11 @@ function jobService(store, channels, engine, generate) {
       throw new Problem(issue.status, issue.message + ' 未扣积分。', issue.code)
     }
   }
-  return {execute, receipt}
+  // A read never reserves credits or replays generation. Missing and foreign IDs look alike.
+  function progress(owner, request) {
+    const job = one('SELECT status FROM jobs WHERE owner=? AND request=?', owner, requestId(request))
+    return {status: job?.status ?? 'unknown'}
+  }
+  return {execute, receipt, progress}
 }
 module.exports = {jobService}

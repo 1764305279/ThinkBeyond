@@ -511,6 +511,7 @@ function studio(){
  ${studioStatus(c)}</main></div></div>`
 }
 function render(top=true){
+ clearPreview()
  game?.destroy();game=null
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()

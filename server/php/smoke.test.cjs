@@ -24,7 +24,11 @@ test('demo dashboard, generation, moderation and sharing against MySQL', async t
   await api('generate',{...body,base:{...base,mode:'water'},request:randomUUID()},422)
   assert.equal(query('SELECT COUNT(*) FROM calls',demo),'[[0]]')
   assert.equal((await api('catalog')).user.balance,user.balance)
+  const progress='progress?request='+body.request
+  await api('progress?request=bad',undefined,400)
+  assert.deepEqual(await api(progress),{status:'unknown'})
   await api('generate',body)
+  assert.deepEqual(await api(progress),{status:'success'})
   await api('generate',body)
   assert.equal((await api('catalog')).user.balance,user.balance-price)
   assert.equal(query('SELECT COUNT(*) FROM calls',demo),'[[1]]')

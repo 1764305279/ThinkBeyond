@@ -328,6 +328,9 @@ async function sharing(browser,mode,unit,source){
 async function hit(p,tile){
   const input=touchPages.has(p)?p.touchscreen.tap.bind(p.touchscreen):p.mouse.click.bind(p.mouse)
   await input(...await point(p,tile.x,tile.y))
+  // Timed players consume pointer input on a Rust step, then draw on RAF.
+  // Salvage casts immediately and the snake test advances its own movement clock.
+  if(!['salvage','snake'].includes((await board(p)).kind))await p.clock.runFor(34)
 }
 async function advance(p,ms){
   for(;ms>0;ms-=400)await p.clock.fastForward(Math.min(ms,400))
