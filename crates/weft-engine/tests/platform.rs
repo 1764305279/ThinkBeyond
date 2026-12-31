@@ -90,6 +90,44 @@ fn first_maps_support_continuous_movement_and_simultaneous_controls() {
 }
 
 #[test]
+fn cloud_steps_keep_pickups_on_fall_and_require_all_three_before_each_exit() {
+    for speed in 1..=3 {
+        let mut g = game(Mode::Jump, speed, 2);
+        solo(&mut g, &ARCH[..2]);
+        let first = g.snapshot().stage.unwrap();
+        assert!(first.tokens[0].taken);
+        assert!(!first.exit.open);
+        // Walk off the first ledge without jumping to the higher one.
+        for _ in 0..120 {
+            g.step_platform(1. / 60., 1, false, 0, false);
+            if g.snapshot().hp < 3 {
+                break;
+            }
+        }
+        let state = g.snapshot();
+        assert_eq!(state.hp, 2);
+        let stage = state.stage.unwrap();
+        assert_eq!(stage.actors[0].x, 72.);
+        assert!(stage.tokens[0].taken);
+        assert!(!stage.exit.open);
+
+        let mut run = game(Mode::Jump, speed, 2);
+        solo(&mut run, &ARCH[..3]);
+        let stage = run.snapshot().stage.unwrap();
+        assert_eq!(stage.tokens.iter().filter(|t| t.taken).count(), 2);
+        assert!(!stage.exit.open);
+        solo(&mut run, &ARCH[3..4]);
+        assert!(run.snapshot().stage.unwrap().exit.open);
+        solo(&mut run, &ARCH[4..]);
+        let next = run.snapshot().stage.unwrap();
+        assert_eq!(next.number, 2);
+        assert!(!next.exit.open);
+        assert_eq!(next.tokens.len(), 3);
+        assert!(next.tokens.iter().all(|t| !t.taken));
+    }
+}
+
+#[test]
 fn collect_on_all_nine_ledges_and_reach_each_gate() {
     for speed in 1..=3 {
         let mut g = game(Mode::Jump, speed, 3);
