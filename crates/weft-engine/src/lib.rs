@@ -19,6 +19,7 @@ mod bricks;
 mod memory;
 mod mole;
 mod reef;
+pub mod grid;
 pub mod salvage;
 mod snake;
 pub use arcade::Arcade;
