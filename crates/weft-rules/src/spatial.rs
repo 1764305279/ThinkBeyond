@@ -56,6 +56,7 @@ pub fn preset(island: bool) -> Scene3dSpec {
             action,
         });
         cfg.entities.push(SpatialEntity {
+            components: None,
             id,
             kind,
             model: model(item),
@@ -66,6 +67,7 @@ pub fn preset(island: bool) -> Scene3dSpec {
         });
     }
     cfg.entities.push(SpatialEntity {
+        components: None,
         id: exit.into(),
         kind: goal,
         model: model(exit),

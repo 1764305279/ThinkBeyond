@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use weft_spec::{ModelRef, Scene3dSpec, SpatialEntity, SpatialWall};
 
+#[path = "collisions.rs"]
+mod collisions;
 const SPAWN: [f32; 2] = [-4., 2.5];
 const CHECKPOINT: [f32; 2] = [-3., 0.];
 const WALL_HALF: [f32; 2] = [1.8, 0.2];
@@ -114,10 +116,14 @@ pub fn upgrade(cfg: &Scene3dSpec) -> Result<Scene3dSpec, String> {
 }
 
 fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
+    let world = collisions::world(&cfg.entities)?;
     let wall = Wall::compile(cfg)?;
     for key in cfg.resources() {
         crate::model::validate_ref(key)?;
     }
+    crate::model::manifest()
+        .validate_scene("draft", "scene3d", cfg)
+        .map_err(|e| e.to_string())?;
     if cfg.actor.id != "actor" || cfg.marker.id != "marker" {
         return Err("场地、角色或检查点资源类型不正确。".into());
     }
@@ -137,7 +143,7 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
         cfg.secondary.as_ref(),
         cfg.behaviors.as_ref(),
     )?;
-    for (i, e) in cfg.entities.iter().enumerate() {
+    for (i, e) in world.iter().enumerate() {
         if !matches!(e.model.id.as_str(), "door" | "boat" | "key" | "beacon") {
             return Err(format!("资源 {} 不能用于互动对象。", e.model.id));
         }
@@ -153,10 +159,7 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
                 e.id
             ));
         }
-        if cfg.entities[..i]
-            .iter()
-            .any(|o| distance(point(o), p) < 1.6)
-        {
+        if world[..i].iter().any(|o| distance(point(o), p) < 1.6) {
             return Err(format!("对象 {} 与其他对象太近，请间隔至少 1.6 米。", e.id));
         }
     }
@@ -190,6 +193,7 @@ pub struct SpatialGame {
     cfg: Scene3dSpec,
     state: RuleState,
     wall: Wall,
+    contacts: Vec<bool>,
     models: BTreeMap<String, Model>,
     player: [f32; 2],
     facing: [f32; 2],
@@ -202,11 +206,14 @@ pub struct SpatialGame {
 }
 
 impl SpatialGame {
-    pub fn new(cfg: Scene3dSpec) -> Result<Self, String> {
+    pub fn new(mut cfg: Scene3dSpec) -> Result<Self, String> {
         let (state, wall) = compile(&cfg)?;
+        cfg.entities = collisions::world(&cfg.entities)?;
+        let contacts = vec![false; cfg.entities.len()];
         Ok(Self {
             state,
             wall,
+            contacts,
             cfg,
             models: BTreeMap::new(),
             player: SPAWN,
@@ -260,7 +267,12 @@ impl SpatialGame {
                 let d = distance(p, self.player);
                 let dot = (p[0] - self.player[0]) * self.facing[0]
                     + (p[1] - self.player[1]) * self.facing[1];
-                if d > REACH || (d > 0.67 && dot < 0.15 * d) || self.wall.occludes(self.player, p) {
+                if e.components.as_ref().is_some_and(|c| c.sensor)
+                    || d > collisions::reach(e)
+                    || self.hidden_by_object(i, p)
+                    || (d > 0.67 && dot < 0.15 * d)
+                    || self.wall.occludes(self.player, p)
+                {
                     return None;
                 }
                 Some((i, d))
@@ -272,10 +284,50 @@ impl SpatialGame {
             .map(|(i, _)| i)
     }
 
+    fn hidden_by_object(&self, target: usize, p: [f32; 2]) -> bool {
+        self.cfg.entities.iter().enumerate().any(|(i, e)| {
+            if i == target
+                || !e
+                    .components
+                    .as_ref()
+                    .and_then(|c| c.collider.as_ref())
+                    .is_some_and(|c| c.opaque())
+            {
+                return false;
+            }
+            let s = self.state.entity(&e.id);
+            s.visible && !s.active && collisions::intersects(e, self.player, p, 0.)
+        })
+    }
+
+    fn enter_regions(&mut self, ids: &mut Vec<String>) {
+        for (i, e) in self.cfg.entities.iter().enumerate() {
+            if !e.components.as_ref().is_some_and(|c| c.sensor) {
+                continue;
+            }
+            let s = self.state.entity(&e.id);
+            let inside = s.visible
+                && s.enabled
+                && collisions::intersects(e, self.player, self.player, 0.)
+                && !self.wall.occludes(self.player, point(e))
+                && !self.hidden_by_object(i, point(e));
+            if inside && !self.contacts[i] && self.state.interact(&e.id) {
+                ids.push(e.id.clone());
+            }
+            self.contacts[i] = inside;
+        }
+    }
+
     fn blocked(&self, p: [f32; 2]) -> bool {
         self.wall.contains(p, RADIUS)
             || self.cfg.entities.iter().any(|e| {
                 let s = self.state.entity(&e.id);
+                if let Some(shape) = e.components.as_ref().and_then(|c| c.collider.as_ref()) {
+                    return s.visible
+                        && !s.active
+                        && shape.solid()
+                        && collisions::intersects(e, self.player, p, RADIUS);
+                }
                 let [x, z] = point(e);
                 s.visible
                     && !s.enabled
@@ -337,6 +389,11 @@ impl SpatialGame {
             if self.player[0].abs() > 6. || self.player[1].abs() > 4. {
                 self.falling = 24;
             }
+            if self.falling == 0 {
+                self.enter_regions(ids);
+            } else {
+                self.contacts.fill(false);
+            }
             for _ in 0..uses {
                 let Some(i) = self.nearest() else { break };
                 let id = &self.cfg.entities[i].id;
@@ -378,7 +435,7 @@ impl SpatialGame {
         } else {
             frame.copy_from(&stage);
         }
-        let mut draw = |key: &ModelRef, position, yaw, lit| {
+        let mut draw = |key: &ModelRef, position, yaw, scale, lit| {
             let model = self
                 .models
                 .get(&key.id)
@@ -389,7 +446,7 @@ impl SpatialGame {
                 Placement {
                     position,
                     yaw,
-                    scale: 1.,
+                    scale,
                     lit,
                 },
             );
@@ -397,12 +454,13 @@ impl SpatialGame {
         };
         if let Some(wall) = &self.cfg.wall {
             let [x, z] = self.wall.center;
-            draw(&wall.model, [x, 0., z], 0., false)?;
+            draw(&wall.model, [x, 0., z], 0., 1., false)?;
         }
         draw(
             &self.cfg.marker,
             [CHECKPOINT[0], 0., CHECKPOINT[1]],
             0.,
+            1.,
             self.checkpoint,
         )?;
         let time = self.tick as f32 / 60.;
@@ -423,7 +481,8 @@ impl SpatialGame {
             } else {
                 0.
             };
-            draw(&e.model, [x, y, z], yaw, s.active)?;
+            let (offset, scale) = e.components.as_ref().map_or((0., 1.), collisions::pose);
+            draw(&e.model, [x, y, z], yaw + offset, scale, s.active)?;
         }
         let fall = if self.falling > 0 {
             (24 - self.falling) as f32 / 60.
@@ -434,6 +493,7 @@ impl SpatialGame {
             &self.cfg.actor,
             [self.player[0], -4.9 * fall * fall, self.player[1]],
             self.facing[0].atan2(self.facing[1]),
+            1.,
             false,
         )
     }

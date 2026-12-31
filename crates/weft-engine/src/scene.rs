@@ -14,8 +14,8 @@ use weft_spec::{
 const RADIUS: i32 = 44;
 
 fn check_entities(entities: &[SceneEntity]) -> Result<(), String> {
-    if !(2..=12).contains(&entities.len()) {
-        return Err("场景需要 2 到 12 个对象，包含一个通关对象。".into());
+    if entities.is_empty() || entities.len() > 32 {
+        return Err("场景需要 2 到 32 个对象。".into());
     }
     for (i, entity) in entities.iter().enumerate() {
         if !(60..=900).contains(&entity.x) || !(100..=470).contains(&entity.y) {
@@ -106,7 +106,10 @@ impl RuleState {
         if !(10..=120).contains(&time) {
             return Err("游戏时长需要在 10 到 120 秒之间。".into());
         }
-        if !(2..=12).contains(&entities.len()) {
+        if behaviors.is_some() && !(2..=32).contains(&entities.len()) {
+            return Err("行为场景需要 2 到 32 个对象。".into());
+        }
+        if behaviors.is_none() && !(2..=12).contains(&entities.len()) {
             return Err("场景需要 2 到 12 个对象，包含一个通关对象。".into());
         }
         let mut ids = EntityIds::default();
