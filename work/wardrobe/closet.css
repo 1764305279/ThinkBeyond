@@ -27,7 +27,7 @@
   #closet .wear:hover .sample { transform:translateY(-3px) scale(1.025) }
   #closet :is(.heart,.pin,nav button):hover { color:var(--wine) }
 }
-@media(max-width:760px),(max-aspect-ratio:4/5) {
+@media(max-width:760px),(max-aspect-ratio:4/5),(max-height:520px) {
   #closet .rack-head { gap:7px }
   #closet h2 { font-size:18px; gap:6px }
   #closet h2 svg { width:22px; height:22px }
@@ -35,7 +35,8 @@
   #favorites { gap:5px }
   #closet nav { margin:-4px 0 10px }
   #closet nav button { font-size:14px; padding:0; min-height:44px }
-  #closet .rack { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; grid-auto-rows:clamp(130px,18dvh,180px) }
+  #closet .rack { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; grid-auto-rows:clamp(115px,min(100%,18dvh),180px) }
+  #closet .garment-name { white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis }
   #closet .garment { border-radius:9px }
   #closet .wear { padding:19px 3px 9px; font-size:11px; gap:5px; letter-spacing:0 }
   #closet .tick { width:16px; height:16px; top:6px; left:5px }
@@ -46,4 +47,8 @@
   #closet .pin svg { background:#fff9f3f0; padding:3px; width:22px; height:22px; border-radius:50% }
   #closet .pin[aria-pressed=true] svg { width:22px; height:22px; padding:3px }
 }
-@media(max-width:340px) { #closet nav button { min-width:38px; font-size:13px } }
+@media(max-width:340px) { #closet nav button { font-size:13px } }
+@media(max-height:710px) and (orientation:portrait), (max-width:549px) and (max-height:710px),
+       (min-width:550px) and (max-height:690px) and (orientation:landscape) {
+  #closet nav { margin:0 0 6px }
+}

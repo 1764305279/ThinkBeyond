@@ -5,7 +5,7 @@
   color:var(--ink); background:var(--paper);
 }
 * { box-sizing:border-box }
-body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column }
+body { margin:0; height:100vh; height:100dvh; min-height:360px; display:flex; flex-direction:column }
 button,input { font:inherit; color:inherit }
 button { border:0; padding:0; background:none; cursor:pointer; touch-action:manipulation }
 button:disabled { cursor:default; opacity:.48 }
@@ -36,7 +36,8 @@ main { display:grid; flex:1; min-height:0; grid-template-columns:1fr minmax(420p
   h1 small { display:none }
   .tools { gap:14px }
   .tools button { font-size:13px; gap:4px }
-  main { grid-template-columns:100%; grid-template-rows:56% minmax(0,1fr) }
+  /* Leave room for a complete row even with the phone's bottom inset. */
+  main { grid-template-columns:100%; grid-template-rows:min(56%,calc(100% - 287px - env(safe-area-inset-bottom,0px))) minmax(0,1fr) }
   .panel { border:0; border-top:1px solid var(--line); padding:0 14px max(10px,env(safe-area-inset-bottom)) }
   .caption em { font-size:31px }
   .caption span { font-size:10px }
@@ -83,23 +84,36 @@ footer button { flex:1; height:54px; border:1px solid var(--wine); border-radius
   .panel { box-shadow:0 -4px 13px #80523609; z-index:1 }
   #zoom { right:4%; bottom:4% }
 }
-@media(max-height:520px) and (orientation:landscape) {
+@media(max-height:710px) and (orientation:portrait), (max-width:549px) and (max-height:710px) {
+  .mast { height:48px }
+  main { grid-template-rows:min(57%,calc(100% - 240px - env(safe-area-inset-bottom,0px))) minmax(0,1fr) }
+  .panel { padding:0 10px max(6px,env(safe-area-inset-bottom)) }
+  .panel { position:relative }
+  #closet .rack-head { position:absolute; left:4%; top:-55px }
+  #closet .rack-head :is(h2,.quantity) { display:none }
+  #closet #favorites { width:44px; border-radius:50%; font-size:0; gap:0; justify-content:center; background:#fffaf3e6; border:1px solid #d7b99e }
+  footer:not([hidden]) { padding-top:7px }
+  footer button { height:44px }
+}
+@media(min-width:550px) and (max-height:690px) and (orientation:landscape) {
   .mast { height:44px }
   .mast h1 { font-size:21px }
   .mast h1 small, .mast .cherries, #closet .rack-head h2, #closet .quantity { display:none }
   main { grid-template-columns:42% 58%; grid-template-rows:100% }
-  #closet .rack-head { position:absolute; top:0; right:230px }
-  #closet nav { margin:0 0 6px }
+  #closet .rack-head { position:absolute; top:0; right:200px }
   .panel { padding:0 10px 6px }
   footer:not([hidden]) { padding-top:6px }
   footer button { height:44px }
-  #closet .rack { gap:7px; grid-auto-rows:145px }
+  .panel #closet .rack { gap:7px; grid-auto-rows:clamp(120px,calc(100% - 3px),178px); grid-template-columns:repeat(3,minmax(0,1fr)) }
   .caption em { font-size:26px }
   #lock-menu { padding:0 8px; gap:3px; font-size:12px }
 }
-@media(max-width:590px) and (orientation:landscape) {
+@media(min-width:550px) and (max-width:590px) and (orientation:landscape) {
   .mast h1 { font-size:15px; letter-spacing:1px }
   #closet .rack-head { right:170px }
-  #closet nav button { font-size:12px; min-width:35px }
-  #closet .rack { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #closet nav button { font-size:12px }
+  .panel #closet .rack { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:549px) and (max-height:499px) {
+  body { min-height:500px }
 }

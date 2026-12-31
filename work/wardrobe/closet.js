@@ -25,7 +25,10 @@
       const focusKey = rack.contains(focus) && ['wear','fav','lock'].find(key => focus.dataset[key]);
       el.querySelector('.quantity').textContent = (favoritesOnly ? favorites : items).length + ' 件';
       fav.setAttribute('aria-pressed',favoritesOnly);
-      fav.lastChild.nodeValue = favoritesOnly ? '全部单品' : '我的收藏';
+      const label = favoritesOnly ? '返回' + tab : '我的收藏';
+      fav.lastChild.nodeValue = label;
+      fav.setAttribute('aria-label',label);
+      fav.title = label;
       for (const btn of el.querySelectorAll('[data-tab]')) {
         btn.setAttribute('aria-pressed',!favoritesOnly && btn.dataset.tab === tab);
       }
