@@ -77,6 +77,17 @@ pub(super) fn pose(p: &Components) -> (f32, f32) {
     )
 }
 
+pub(super) fn blocks(e: &SpatialEntity, from: [f32; 2], to: [f32; 2]) -> bool {
+    if !intersects(e, from, to, RADIUS) {
+        return false;
+    }
+    // A rule can reveal or close an obstacle around the player. While already
+    // overlapping, allow steps away from its centre so the player can escape.
+    let [x, z] = point(e);
+    let inward = (from[0] - x) * (to[0] - from[0]) + (from[1] - z) * (to[1] - from[1]) < 0.;
+    inward || !intersects(e, from, from, RADIUS)
+}
+
 /// Segment vs expanded primitive. Both stationary and moving queries include the boundary.
 pub(super) fn intersects(e: &SpatialEntity, a: [f32; 2], b: [f32; 2], pad: f32) -> bool {
     let Some(parts) = &e.components else {

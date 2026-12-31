@@ -300,21 +300,23 @@ impl SpatialGame {
         })
     }
 
-    fn enter_regions(&mut self, ids: &mut Vec<String>) {
+    fn enter_regions(&mut self, previous: [f32; 2], ids: &mut Vec<String>) {
         for (i, e) in self.cfg.entities.iter().enumerate() {
             if !e.components.as_ref().is_some_and(|c| c.sensor) {
                 continue;
             }
             let s = self.state.entity(&e.id);
-            let inside = s.visible
+            // A single step can cross a narrow region with both endpoints outside.
+            // Sweep for entries, but only persist contact at the final position.
+            let crossed = s.visible
                 && s.enabled
-                && collisions::intersects(e, self.player, self.player, 0.)
+                && collisions::intersects(e, previous, self.player, 0.)
                 && !self.wall.occludes(self.player, point(e))
                 && !self.hidden_by_object(i, point(e));
-            if inside && !self.contacts[i] && self.state.interact(&e.id) {
+            if crossed && !self.contacts[i] && self.state.interact(&e.id) {
                 ids.push(e.id.clone());
             }
-            self.contacts[i] = inside;
+            self.contacts[i] = crossed && collisions::intersects(e, self.player, self.player, 0.);
         }
     }
 
@@ -326,7 +328,7 @@ impl SpatialGame {
                     return s.visible
                         && !s.active
                         && shape.solid()
-                        && collisions::intersects(e, self.player, p, RADIUS);
+                        && collisions::blocks(e, self.player, p);
                 }
                 let [x, z] = point(e);
                 s.visible
@@ -372,6 +374,7 @@ impl SpatialGame {
                 self.facing = [0., -1.];
             }
         } else {
+            let previous = self.player;
             let len = dx.hypot(dz);
             if len > 0.001 {
                 self.facing = [dx / len, dz / len];
@@ -390,7 +393,7 @@ impl SpatialGame {
                 self.falling = 24;
             }
             if self.falling == 0 {
-                self.enter_regions(ids);
+                self.enter_regions(previous, ids);
             } else {
                 self.contacts.fill(false);
             }
