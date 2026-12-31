@@ -337,6 +337,11 @@ test('only desktop subscribes, shows update details and preserves edits across b
   ])
   await press('cancel')
   await press('create')
+  // This idea states a count but leaves the mode open. Complete the offline guide.
+  await page.click('[data-a=guidePick][data-id=tap]')
+  await press('guideConfirm')
+  await page.waitForSelector('#playWindow #board[data-state=run]')
+  await press('exitGame')
   await page.locator(pick('history')).waitFor()
   await page.fill('#say','保留未提交的编辑')
   await page.evaluate(change=>window.notify(change),available)

@@ -59,7 +59,16 @@ let b
     actions.cancel();actions.params();check('params');actions.design();check('design');go('mine');check('mine')
     makeProject(sceneExamples[1],decode(sceneExamples[1]).cfg);check('scene studio')
     actions.sceneEdit();check('scene editor')
-    actions.cancel();go('mine');check('scene cards')
+    $('#sceneEditor [data-select=boat]').click()
+    $('.sceneAsset').open=true
+    check('hidden exit properties')
+    $('#sceneEditor [data-scene=cancel]').click()
+    makeProject(sceneExamples[2],decode(sceneExamples[2]).cfg)
+    actions.sceneEdit()
+    $('.sceneAsset').open=true
+    check('spatial properties')
+    $('#spatialEditor [data-scene=cancel]').click()
+    go('mine');check('scene cards')
     return findings
   })
   if(res.length)flags.push([w,res])

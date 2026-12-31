@@ -386,6 +386,9 @@ function exportGame(r){
  if(problem)return toast(problem)
  const documentCopy=shell.cloneNode(true)
  const assets=isSpatial(r.cfg)?spatialAssets():{}
+ const info=JSON.parse(documentCopy.querySelector('#modelInfo').textContent)
+ documentCopy.querySelector('#modelInfo').textContent=JSON.stringify(Object.fromEntries(
+   [...modelRefs(r.cfg).keys()].map(name=>[name,info[name]])))
  documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
    [...modelRefs(r.cfg).keys()].map(name=>[name,assets[name]])))
  documentCopy.querySelector('#gift').textContent=JSON.stringify(r).replace(/</g,'\\u003c')
@@ -399,6 +402,42 @@ function versions(){
  const p=project()
  modal('版本记录',`<p>恢复会新增一个草稿版本，已发布的游戏保持不变。</p><div class="listing">${p.versions.map((v,i)=>`<div class="ver"><div><b>v${p.versions.length-i} · ${themeName(v.cfg)} · ${modeName(v.cfg)}</b><p>${esc(v.q)}</p></div>${!i?tag('当前版本'):btn('restore','恢复','btn',String(i))}</div>`).join('')}</div>`)
 }
+// Selection belongs to this loaded revision only. Never serialize it with a project or release.
+const sceneSelections=new WeakMap()
+function editScene(){
+ const p=project(),revision=p.versions[0],dock=$('.sceneDock')
+ if(!dock||!dock.hidden||editingLocked()||!isScene(revision.cfg))return
+ const stored=()=>{try{return volatile?null:localStorage.getItem(dbkey)}catch{return null}}
+ const saved=stored(),say=$('#say')?.value
+ game.blur()
+ dock.hidden=false
+ openSceneEditor(revision.cfg,(cfg,id)=>{
+  if(project()!==p||p.versions[0]!==revision||saved!==stored()){
+   return '草稿已更新，请核对本机最新记录后再编辑。当前修改已保留。'
+  }
+  if(!diff(revision.cfg,cfg).length)return '当前草稿已在使用这组设置。'
+  const problem=verifySpatial(cfg)
+  if(problem)return problem
+  change('编辑场景与通关规则',cfg)
+  if(p.versions[0]!==revision){
+   sceneSelections.set(p.versions[0],id)
+   if(say&&$('#say'))$('#say').value=say
+   $('[data-a=sceneEdit]').focus({preventScroll:true})
+   toast('场景已应用，请重新试玩后发布。')
+  }
+ },dock,sceneSelections.get(revision),id=>{
+  if(revision.cfg.entities.some(e=>e.id===id))sceneSelections.set(revision,id)
+  dock.replaceChildren()
+  dock.hidden=true
+  $('[data-a=sceneEdit]').focus()
+ })
+}
+function pendingScene(){
+ return !!$('.sceneDock [data-dirty=true]')
+}
+window.addEventListener('beforeunload',event=>{
+ if(pendingScene()){event.preventDefault();event.returnValue=''}
+})
 const actions={
  ...serviceActions,
  ...projectFiles.actions,
@@ -416,16 +455,7 @@ const actions={
   makeProject(adventures[mode].prompt,arcade.find(r=>r.id===mode).cfg)
  },
  sceneHint(i){$('#idea').value=sceneExamples[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
- sceneEdit(){
-  const p=project(),revision=p.versions[0]
-  if(!isScene(revision.cfg))return
-  const openEditor=isSpatial(revision.cfg)?openSpatialEditor:openSceneEditor
-  openEditor(revision.cfg,cfg=>{
-   if(project()!==p||p.versions[0]!==revision)return error('草稿已更新，请重新打开编辑器。')
-   if(!diff(revision.cfg,cfg).length){$('#dialog').close();return}
-   change('编辑场景与通关规则',cfg)
-  })
- },
+ sceneEdit:editScene,
  tryRevision(){$('#dialog').close();game.start()},
  guided(){guideStart()},adjust(){openGuide(project())},
  random(){actions.inspire(dice++%4)},create(){applyPrompt(true)},send(){applyPrompt(false)},
@@ -502,6 +532,7 @@ document.addEventListener('click',e=>{
   }
  }
  const b=e.target.closest('[data-a]')
+ if(b&&pendingScene()&&b.closest('.studio'))return toast('请先应用或放弃场景修改。')
  if(b&&editingLocked()&&(b.closest('.assistant')||['history','rename','restore','sceneEdit','send'].includes(b.dataset.a)))return
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}

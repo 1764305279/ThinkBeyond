@@ -1,22 +1,22 @@
 dialog.sceneEditorModal{width:min(1080px,96vw);padding:22px 24px 0;overscroll-behavior:contain}
 .sceneEditorModal .modalHead{margin-bottom:12px}
-#sceneEditor{--scene-line:#303649;--scene-select:#c4ceff;--scene-error:#ffabb1}
-#sceneEditor [hidden]{display:none}
-#sceneEditor button:disabled{opacity:.45;cursor:default;box-shadow:none}
-#sceneEditor label{margin:0;min-width:0;font-size:13px}
-#sceneEditor :is(input,select){padding:7px 9px;font-size:14px;height:38px;margin-top:6px;border-radius:8px;font-variant-numeric:tabular-nums}
-#sceneEditor input:invalid{border-color:#bb6571}
-#sceneEditor h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0}
-#sceneEditor h3 small{font-weight:400;font-variant-numeric:tabular-nums}
+.sceneForm{--scene-line:#303649;--scene-select:#c4ceff;--scene-error:#ffabb1}
+.sceneForm [hidden]{display:none}
+.sceneForm button:disabled{opacity:.45;cursor:default;box-shadow:none}
+.sceneForm label{margin:0;min-width:0;font-size:13px}
+.sceneForm :is(input,select){padding:7px 9px;font-size:14px;height:38px;margin-top:6px;border-radius:8px;font-variant-numeric:tabular-nums}
+.sceneForm input:invalid{border-color:#bb6571}
+.sceneForm h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0}
+.sceneForm h3 small{font-weight:400;font-variant-numeric:tabular-nums}
 .sceneWorkspace{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:24px}
 .sceneCanvas{min-width:0}
-.sceneTools{display:flex;align-items:center;gap:14px;min-height:38px}
-.sceneTools button{font-size:13px;color:var(--scene-select);gap:5px;min-height:36px}
+.sceneTools{display:flex;align-items:center;gap:14px;min-height:44px}
+.sceneTools button{font-size:13px;color:var(--scene-select);gap:5px;min-height:44px}
 .sceneTools button:enabled:hover{color:white}
-#sceneEditor .sceneTools label{display:flex;align-items:center;gap:10px;white-space:nowrap}
-#sceneEditor .sceneTools select{margin:0;height:34px;width:102px}
-#sceneEditor [data-scene=redo] svg{transform:scaleX(-1)}
-#sceneEditor [data-scene=remove]{color:var(--scene-error)}
+.sceneForm .sceneTools label{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.sceneForm .sceneTools select{margin:0;height:34px;width:102px}
+.sceneForm [data-scene=redo] svg{transform:scaleX(-1)}
+.sceneForm [data-scene=remove]{color:var(--scene-error)}
 .sceneStage{position:relative;aspect-ratio:16/9;margin-top:12px;overflow:hidden;border-radius:13px;background:#0e1121 center/cover no-repeat;isolation:isolate;user-select:none;-webkit-user-select:none}
 .sceneStage:before{content:"";position:absolute;inset:0;background:linear-gradient(#e3eaff17 1px,transparent 1px),linear-gradient(90deg,#e3eaff17 1px,transparent 1px),#11152b25;background-size:6.25% 11.1111%;box-shadow:inset 0 0 0 1px #dae8ff20;border-radius:inherit}
 .sceneStage [data-entity]{position:absolute;transform:translate(-50%,-50%);width:9.16%;aspect-ratio:1;border:1px solid transparent;border-radius:50%;touch-action:none;cursor:grab;transition:background-color .15s,border-color .15s}
@@ -31,13 +31,11 @@ dialog.sceneEditorModal{width:min(1080px,96vw);padding:22px 24px 0;overscroll-be
 .sceneStage [data-entity].sceneHidden[aria-pressed=true]{box-shadow:0 0 0 3px #4c64cc}
 #sceneTip{display:block;font-size:12px;color:#9faac0;margin:9px 0 12px}
 .sceneObjects{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
-.sceneObjects button{font-size:13px;color:#bbc5da;background:#1c2130;min-height:34px;padding:4px 11px;border:1px solid var(--scene-line);border-radius:9px}
+.sceneObjects button{font-size:13px;color:#bbc5da;background:#1c2130;min-height:44px;padding:4px 11px;border:1px solid var(--scene-line);border-radius:9px}
 .sceneObjects button:hover{background:#2a3044}
 .sceneObjects button[aria-pressed=true]{background:#283154;border-color:#8699ea;color:#e1e7ff}
 .sceneInspector{border-left:1px solid var(--scene-line);padding-left:24px}
 .sceneFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 14px}
-#sceneEditor .sceneInspector>h3{border-top:1px solid var(--scene-line);padding-top:18px;margin-top:20px}
-.sceneInspector>h3 svg{color:var(--accent)}
 .sceneRule{font-size:13px;line-height:1.7;color:#b9c6f1;background:#202741;padding:11px 13px;border-radius:10px}
 .sceneFooter{display:flex;align-items:center;gap:10px;background:#141823;padding:16px 0;margin-top:20px;border-top:1px solid var(--scene-line);position:sticky;bottom:0;z-index:2}
 #sceneError{margin-right:auto;font-size:13px;line-height:1.55;color:var(--scene-error)}
@@ -46,25 +44,72 @@ dialog.sceneEditorModal{width:min(1080px,96vw);padding:22px 24px 0;overscroll-be
  .sceneWorkspace{grid-template-columns:100%;gap:16px}
  .sceneInspector{border-left:0;border-top:1px solid var(--scene-line);padding:10px 0 0}
  .sceneInspector .sceneFields{margin-top:6px}
- #sceneEditor .sceneInspector>h3{margin:16px 0 12px;padding-top:14px}
  .sceneFooter{flex-wrap:wrap;justify-content:flex-end;margin-top:16px;padding:12px 0}
  #sceneError:not(:empty){flex-basis:100%}
- .sceneObjects button{min-height:38px}
+ .sceneObjects button{min-height:44px}
 }
 @media(max-width:500px){
  dialog.sceneEditorModal{border-radius:15px;padding:12px 12px 0;max-height:96dvh}
  .sceneEditorModal .modalHead{margin-bottom:8px}
  .sceneEditorModal .modalHead h2{font-size:18px}
- #sceneEditor .sceneTools select{width:80px}
- #sceneEditor .sceneTools label,.sceneTools{gap:7px}
- #sceneEditor :is(input,select){font-size:16px;height:41px;padding:6px}
+ .sceneForm .sceneTools select{width:80px}
+ .sceneForm .sceneTools label,.sceneTools{gap:7px}
+ .sceneForm :is(input,select){font-size:16px;height:44px;padding:6px}
  .sceneStage [data-entity] span{min-width:14px;line-height:14px;font-size:10px;border-radius:4px;padding:0 2px;transform:translate(-25%,-25%)}
  .sceneObjects{gap:5px}
  .sceneObjects button{padding:3px 9px}
  .sceneFields{gap:10px}
- .sceneFooter .btn{min-height:42px}
+ .sceneFooter .btn{min-height:44px}
  .sceneFooter .primary{flex:1}
 }
 @media(max-height:450px){
  .sceneFooter{position:static}
+}
+
+.sceneDock:not([hidden])~:is(.preview,.assistant){display:none}
+.sceneDock{grid-column:1/-1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;background:#10131d;scroll-padding-bottom:110px}
+.sceneDock .sceneForm{width:min(100%,1420px);margin:auto;padding:14px clamp(16px,3vw,48px) 0}
+.sceneDock .sceneWorkspace{grid-template-columns:minmax(0,1fr) clamp(288px,25vw,336px)}
+.sceneDock .sceneFooter{background:#10131d}
+.sceneForm fieldset{margin:8px 0 0;padding:8px 12px 12px;border:1px solid var(--scene-line);border-radius:12px;min-width:0}
+.sceneForm legend{font-weight:600;color:var(--scene-select);font-size:14px;padding:0 5px}
+.sceneForm .sceneFields{margin:0}
+.sceneForm .sceneRule{margin:10px 0}
+.sceneForm [aria-invalid=true]{border-color:var(--scene-error)}
+.sceneForm :is(input,select):focus-visible{outline:2px solid #bdcaff;outline-offset:2px}
+.sceneForm :is(button,input,select){scroll-margin-block:12px 120px}
+.sceneForm [data-scene=exit],.sceneForm [data-scene=locate]{font-size:13px;min-height:44px;color:var(--scene-select);text-decoration:underline;text-underline-offset:4px}
+.sceneForm .sceneAction,.sceneForm .sceneAsset{font-size:13px;color:#c8d4e9;margin-top:6px}
+.sceneForm .sceneAsset summary{cursor:pointer;display:list-item;line-height:38px;color:var(--scene-select)}
+.sceneForm .sceneAsset p{white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sceneForm .sceneImpact{display:block;color:#c6cede}
+.sceneForm [type=search]{margin:4px 0 10px}
+.sceneForm canvas{display:block;width:100%;height:auto;border-radius:14px;margin-top:12px;background:#070f18}
+.sceneForm canvas.stale{opacity:.5}
+.sceneGhost{position:absolute;width:9.16%;transform:translate(-50%,-50%);pointer-events:none;opacity:.5;border:2px dashed white;border-radius:50%}
+.sceneGhost svg{width:100%}
+#sceneStatus{color:var(--green);margin-right:auto}
+#sceneError:empty,#sceneStatus:empty{display:none}
+.sceneForm .sceneFooter{flex-wrap:wrap;justify-content:flex-end;margin-top:10px;padding:10px 0}
+.sceneForm .sceneFooter .btn{min-height:44px}
+@media(min-width:861px){
+ .sceneDock .sceneCanvas{position:sticky;top:0;align-self:start}
+ .sceneDock :is(canvas,.sceneStage){max-width:max(400px,125dvh - 280px);margin-inline:auto}
+}
+@media(max-width:860px){
+ .sceneDock .sceneWorkspace{grid-template-columns:minmax(0,1fr);gap:12px}
+ .sceneDock .sceneForm{padding:10px 12px 0}
+ .sceneDock .sceneCanvas{min-width:0}
+ .sceneForm .sceneTools{flex-wrap:wrap;gap:7px}
+ .sceneForm .sceneFooter{gap:6px}
+ .sceneForm .sceneFooter .btn{padding-inline:12px}
+ #sceneStatus{flex-basis:100%}
+}
+@media(max-width:760px){
+ .sceneDock{overflow:visible}
+}
+@media(max-width:500px){
+ .sceneForm .sceneFooter .btn{font-size:13px;padding-inline:9px}
+ .sceneForm .sceneFooter svg{display:none}
+ .sceneForm .sceneAsset summary{line-height:44px}
 }

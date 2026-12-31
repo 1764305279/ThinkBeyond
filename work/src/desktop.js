@@ -10,6 +10,7 @@ const projectFiles=(()=>{
   return open+btn('saveProject',icon('download',17)+'<span>保存工程</span>','history saveFile','','保存工程 (Ctrl+S)')
  }
  async function choose(action,fromPublish=false){
+  if(pendingScene())return toast('请先应用或放弃场景修改。')
   if(busy||generating||(!fromPublish&&$('dialog[open]')))return
   busy=true
   game?.blur()

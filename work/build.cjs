@@ -47,6 +47,9 @@ function build(wasm, solo = '') {
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(require('./standalone.cjs').map(({title, genre, name}) => ({title, genre, name}))))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__MODELS__', () => JSON.stringify(models))
+    .replace('__MODEL_INFO__', () => JSON.stringify(Object.fromEntries(
+      require('./models/catalog.json').map(({id,version,sha256,license})=>[id+'-v'+version,{sha256,license}])
+    )).replace(/</g,'\\u003c'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
