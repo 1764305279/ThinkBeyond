@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','models','reports','jobs','reviews','updates'] as $module) {
+foreach (['core','accounts','models','reports','jobs','reviews','updates','agents'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -52,11 +52,12 @@ function serveAsset(string $path): never
     exit;
 }
 
-function requestBody(): array
+function requestBody(string $path): array
 {
     check(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]) === 'application/json', '请使用 JSON', 415);
-    $raw = file_get_contents('php://input', false, null, 0, 16385);
-    check(strlen($raw) <= 16384, '请求过大', 413);
+    $limit = in_array($path, ['/api/admin/agents/settings','/api/admin/agents/role'], true) ? 131072 : 16384;
+    $raw = file_get_contents('php://input', false, null, 0, $limit+1);
+    check(strlen($raw) <= $limit, '请求过大', 413);
     $payload = json_decode($raw, true, 64);
     check(is_array($payload) && str_starts_with(ltrim($raw), '{'), 'JSON 格式有误');
     return $payload;
@@ -77,6 +78,8 @@ function adminGet(string $page): array
         return ['models'=>$models,'channels'=>array_values(channels())];
     }
     return match ($page) {
+        'agents'=>agentConfig(),
+        'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'updates'=>updateSettings(),
         'settings'=>settings(), 'overview'=>overview(), 'costs'=>costs(), 'costs.csv'=>costs(true),
         default=>records($page),
@@ -118,6 +121,7 @@ function adminWrite(string $page, array $user, array $body): array
         return savePolicy($body,$id);
     }
     return transaction(fn()=>match ($page) {
+        'agents/settings','agents/role','agents/role-status','agents/lead-skill','agents/skill-status'=>editAgent($page,$body,$id),
         'adjust','settings','status'=>changeAccount($page,$body,$id),
         'models'=>saveModel($body,$id), 'channels'=>changeChannel($body,$id),
         'preview-price'=>pricing($body,null), 'purchase'=>pricing($body,$id),
@@ -160,7 +164,7 @@ function dispatch(): array
     check(str_starts_with($path, '/api/'), '找不到接口', 404);
     check($get || $_SERVER['REQUEST_METHOD'] === 'POST', '不支持该请求方式', 405);
     check($get || ($_SERVER['HTTP_ORIGIN'] ?? '') === $origin, '站点不匹配', 403);
-    $body = $get ? [] : requestBody();
+    $body = $get ? [] : requestBody($path);
     if ($installer) {
         check(!$get, '请提交安装表单', 405);
         require dirname(__DIR__).'/setup.php';
@@ -172,6 +176,9 @@ function dispatch(): array
     }
     $user = current();
     $route = substr($path, 5);
+    if ($get && $route === 'agent') {
+        return publicAgent();
+    }
     if ($get && $route === 'catalog') {
         return catalog($user);
     }

@@ -155,7 +155,7 @@ function stageVersion(string $dir, string $path, array $release, ?\Closure $prog
         $engine = 'target/release/thinkbeyond-rules'.(PHP_OS_FAMILY === 'Windows'?'.exe':'');
         $required = ['server/php/core.php','server/php/install.php','server/php/public/index.php','server/php/schema.sql',
             'server/php/installer.php','server/php/setup.php','server/php/setup-page.php',
-            'server/php/accounts.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
+            'server/php/agents.php','server/php/accounts.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
             'server/php/reports.php','server/php/updates.php','server/php/github.php','server/php/scheduled.php',
             'server/php/downloads.php','server/php/download.php',
             'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',

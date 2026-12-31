@@ -247,6 +247,8 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
             sql('UPDATE service_meta SET schema_version=2 WHERE id=1');
         });
     }
+    require_once __DIR__.'/agents.php';
+    installAgents($profile['data']);
     ready($mode);
     check(one('SELECT revision FROM update_policy WHERE id=1'), '升级设置表不完整');
 }
