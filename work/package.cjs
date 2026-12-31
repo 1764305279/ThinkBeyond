@@ -62,6 +62,7 @@ async function buildArchive() {
   add('work/standalone.cjs')
   add('work/wardrobe/tests/store.test.cjs')
   for (const game of require('./standalone.cjs')) {
+    add('work/' + game.cover)
     addFiles('work/' + game.dir, /^(?!START\.md$)[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()

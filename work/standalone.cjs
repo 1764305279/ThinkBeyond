@@ -1,7 +1,8 @@
 // Use the same pages for local builds, the Windows shell and source checks.
 function game(dir, title, genre, method, filename) {
   const mod = require('./' + dir + '/build.cjs')
-  return {dir, title, genre, name: filename || mod.name, build: method ? mod[method] : mod, threeFiles: mod.threeFiles}
+  return {dir, title, genre, cover: 'art/standalone/' + dir + '.webp',
+    name: filename || mod.name, build: method ? mod[method] : mod, threeFiles: mod.threeFiles}
 }
 
 module.exports = [
