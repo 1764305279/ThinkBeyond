@@ -108,6 +108,11 @@ pub fn analyze_intent(
     // Split additions for diagnostics, not for numeric parsing. In particular
     // "每收集一颗星，延长十秒" must never become a standalone timer edit.
     let folded = text::fold(prompt);
+    // A rejected arcade request can still name the game that gives its units
+    // meaning, so fall back to detecting the mode from the whole prompt when no
+    // candidate resolved. This lets standalone clauses such as “连成8对星标”
+    // retry-parse with the right game context instead of landing in unsupported.
+    let inferred = old.and_then(|_| super::arcade_mode(&folded));
     let diagnostic = [
         "并且",
         "以及",
@@ -135,7 +140,7 @@ pub fn analyze_intent(
                 part,
                 &["每局", "每场", "每轮", "每次游戏", "每位玩家", "每关"],
             );
-        let context = resolved.map(|c| c.mode).or(forced);
+        let context = resolved.map(|c| c.mode).or(forced).or(inferred);
         if context == Some(Mode::Chop) && chop_description(part) {
             continue;
         }
