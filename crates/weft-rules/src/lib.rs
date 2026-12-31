@@ -2,6 +2,8 @@
 mod badminton;
 mod coverage;
 mod duel;
+mod intent;
+pub use intent::{IntentReport, analyze_intent};
 mod numbers;
 mod platform;
 pub mod spatial;

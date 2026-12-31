@@ -1,3 +1,4 @@
+use crate::assistant::{Assistant, Context, Draft};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -45,6 +46,18 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    PreviewEdit {
+        context: Box<Context>,
+        candidate: Option<Box<Draft>>,
+        text: Option<String>,
+    },
+    ApplyEdit {
+        id: u32,
+        context: Box<Context>,
+    },
+    CancelEdit {
+        id: u32,
+    },
     Decode3d {
         text: String,
         old: Option<Scene3dSpec>,
@@ -80,6 +93,11 @@ enum Request {
     AnalyzeCreation {
         text: String,
         selected: Option<Mode>,
+    },
+    AnalyzeEdit {
+        text: String,
+        old: GameSpec,
+        forced: Option<Mode>,
     },
     Validate {
         cfg: GameSpec,
@@ -401,6 +419,7 @@ impl Session {
 
 #[derive(Default)]
 pub struct Bridge {
+    assistant: Assistant,
     binary: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
@@ -457,6 +476,26 @@ fn creation_options(mode: Mode) -> serde_json::Value {
     })
 }
 
+fn analyze(text: &str, old: Option<&GameSpec>, selected: Option<Mode>) -> Reply {
+    let (result, report) = weft_rules::analyze_intent(text, old, selected);
+    let coverage = json!({
+        "covered": report.covered,
+        "ignored": report.ignored,
+        "unsupported": report.unsupported,
+    });
+    match result {
+        Ok(a) => encode(json!({
+            "cfg": a.candidate, "coverage": coverage,
+            "sources": encode_sources(a.sources),
+            "options": creation_options(a.candidate.mode),
+            "validation": { "error": "" }, "error": "",
+        })),
+        Err(error) => {
+            encode(json!({"error":error,"coverage":coverage,"validation":{"error":error}}))
+        }
+    }
+}
+
 impl Bridge {
     /// Independent staging area. Consume a supplied file exactly once.
     pub fn prepare_model(&mut self, len: usize) -> Option<&mut [u8]> {
@@ -503,6 +542,22 @@ impl Bridge {
 
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::PreviewEdit {
+                context,
+                candidate,
+                text,
+            } => encode(
+                self.assistant
+                    .preview(*context, candidate.map(|c| *c), text)?,
+            ),
+            Request::ApplyEdit { id, context } => {
+                let cfg = self.assistant.apply(id, *context)?;
+                encode(json!({"cfg":cfg, "error":""}))
+            }
+            Request::CancelEdit { id } => {
+                self.assistant.cancel(id);
+                encode(json!({"error":""}))
+            }
             Request::Decode3d { text, old } => {
                 let cfg = weft_rules::spatial::decode(&text, old.as_ref())?;
                 spatial::validate(&cfg)?;
@@ -569,18 +624,8 @@ impl Bridge {
                 encode(())
             }
             Request::Defaults => encode(GameSpec::default()),
-            Request::AnalyzeCreation { text, selected } => {
-                let analysis = weft_rules::analyze_creation(&text, selected)?;
-                let candidate = analysis.candidate;
-                weft_rules::validate(&candidate)?;
-                encode(json!({
-                    "cfg": candidate,
-                    "sources": encode_sources(analysis.sources),
-                    "options": creation_options(candidate.mode),
-                    "validation": { "error": "" },
-                    "error": "",
-                }))
-            }
+            Request::AnalyzeCreation { text, selected } => analyze(&text, None, selected),
+            Request::AnalyzeEdit { text, old, forced } => analyze(&text, Some(&old), forced),
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))

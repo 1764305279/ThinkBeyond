@@ -68,6 +68,11 @@ function createWeft(base64) {
     analyzeCreation: (text, selected) => call({
       op: 'analyzeCreation', text, selected: selected || null
     }),
+    analyzeEdit: (text, old, forced) => call({op:'analyzeEdit', text, old, forced:forced || null}),
+    previewEdit: (context, candidate) => call({op:'previewEdit', context, candidate}),
+    previewSelection: (context, text) => call({op:'previewEdit', context, text}),
+    applyEdit: (id, context) => call({op:'applyEdit', id, context}),
+    cancelEdit: id => call({op:'cancelEdit', id}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeWater: (text, old, forced) => call({op:'decodeWater', text,
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),
