@@ -34,6 +34,7 @@ impl Request {
             Self::Duel { id, .. } | Self::Badminton { id, .. } => Some((id, Some(STEP))),
             Self::Pause3d { id }
             | Self::Tap { id, .. }
+            | Self::Cast { id }
             | Self::Dig { id, .. }
             | Self::NextLevel { id } => Some((id, None)),
             _ => None,
@@ -136,6 +137,23 @@ mod tests {
 
     fn run(b: &mut Bridge, req: Value) -> Value {
         serde_json::from_str(&b.call(req.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn salvage_cast_is_recorded_and_replayed_without_live_input() {
+        let b = &mut Bridge::default();
+        let mut cfg = run(b, json!({"op":"defaults"}));
+        cfg["mode"] = json!("salvage");
+        let start = json!({"op":"newGame","cfg":cfg,"seed":42});
+        let id = run(b, json!({"op":"playtest","start":start}))["id"].clone();
+        let cast = run(b, json!({"op":"cast","id":id}));
+        assert_eq!(cast["arcade"]["phase"], "extend");
+        assert_eq!(run(b, json!({"op":"seal","id":id}))["inputs"], 1);
+        let copy = run(b, json!({"op":"replay","id":id}))["id"].clone();
+        assert!(run(b, json!({"op":"cast","id":copy}))["error"].is_string());
+        assert_eq!(run(b, json!({"op":"replayStep","id":copy}))["state"], cast);
+        run(b, json!({"op":"free","id":copy}));
+        run(b, json!({"op":"free","id":id}));
     }
 
     #[test]

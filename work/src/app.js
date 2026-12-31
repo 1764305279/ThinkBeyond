@@ -230,7 +230,7 @@ function lineage(r){
  if(!r.line.length)return ''
  return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
 }
-const configTable=c=>`<div class="summary">${(isBadminton(c)?[['game',modeName(c)],['monitor',badmintonPlayers[c.players]],['star','抢 '+c.target+' 分']]:[['game',modeName(c)],['clock',c.time+' 秒'],isWater(c)?['drop','每关 '+c.target+' 滴']:isDuel(c)?['heart','每人 '+c.hp+' 点生命']:c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]]).map(([i,s])=>tag(s,i)).join('')}</div>`
+const configTable=c=>`<div class="summary">${(isBadminton(c)?[['game',modeName(c)],['monitor',badmintonPlayers[c.players]],['star','抢 '+c.target+' 分']]:[['game',modeName(c)],['clock',c.time+' 秒'],isWater(c)?['drop','每关 '+c.target+' 滴']:isDuel(c)?['heart','每人 '+c.hp+' 点生命']:pointGame(c.mode)?['star',c.target+' 分']:c.mode==='chop'?['star',c.target+' 刀']:isScene(c)?['star',c.entities.length+' 个对象']:['heart',c.lives+(c.mode==='duo'?' 条共享生命':' 条生命')]]).map(([i,s])=>tag(s,i)).join('')}</div>`
 function player(){
  const r=lookup(chosen),c=r.cfg
  const own=db.releases.includes(r)
@@ -252,15 +252,16 @@ function player(){
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }
 function params(c){
- const stages=isPlatform(c.mode)
- const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${key==='item'&&!usesItem(c.mode)?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${isWater(c)?'每关水量（滴）':isBadminton(c)?'目标分':stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&c.mode==='chop')?'disabled':''}></label>`
+ const stages=isPlatform(c.mode),garden=c.mode==='garden'
+ const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${(key==='item'&&!usesItem(c.mode))||(key==='speed'&&garden)?'disabled':''}>${options(opts,c[key])}</select></label>`
+ const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${isWater(c)?'每关水量（滴）':isBadminton(c)?'目标分':stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:key==='lives'?`<span data-label="lives">${lifeLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&!usesLives(c.mode)&&!garden)?'disabled':''}></label>`
  if(isWater(c))return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('level',{1:'第一关',2:'第二关',3:'第三关'})}${num('time',20,180)}${num('target',10,40)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
  if(isBadminton(c))return `<form id="params"><div class="formGrid">${select('players',badmintonPlayers)}${num('target',1,21)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
  if(isDuel(c))return `<form id="params"><div class="formGrid">${num('time',10,120)}${num('hp',10,300)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
- return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',classicModes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',1,9)}${num('target',1,stages?3:50)}${select('item',items)}</div>
+ return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',classicModes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',garden?2:1,garden?6:9)}${num('target',1,targetMax(c.mode))}${select('item',items)}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
  <p id="bubbleNote" class="footnote" ${c.mode==='bubble'?'':'hidden'}>场景决定地图。生命按每人计算，可在游戏首页选择电脑对手或双人同屏。</p>
+ <p id="gardenNote" class="footnote" ${garden?'':'hidden'}>6 × 6 花圃可选 2 至 6 种颜色，每朵 10 分，目标为 1 至 360 分。相邻两朵同色即可摘取。</p>
  <p id="chopNote" class="footnote" ${c.mode==='chop'?'':'hidden'}>场景决定厨房配色。剁鱼不扣生命，目标最多 50 刀且不能超过限时秒数。</p>
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
 }
@@ -275,7 +276,7 @@ function chat(p){
 }
 function studio(){
  const p=project(),c=newest(p),n=p.versions.length
- const detail=isWater(c)?'第 '+c.level+' 关起':isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
+ const detail=isWater(c)?'第 '+c.level+' 关起':isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':c.mode==='garden'?c.lives+' 种颜色':speeds[c.speed]+'速度'
  const fixedDesign=c.mode==='chop'||c.mode==='bubble'
  if(fixedDesign&&tab==='design')tab='chat'
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
@@ -286,7 +287,7 @@ function studio(){
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
  <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
+ <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div></div></div>
  <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){

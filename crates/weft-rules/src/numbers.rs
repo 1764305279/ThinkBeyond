@@ -93,6 +93,21 @@ pub(super) fn apply(
     let mut time = Amount::default();
     let mut target = Amount::default();
     let noun_mode = super::arcade_mode(q).unwrap_or(next.mode);
+    let garden = next.mode == Mode::Garden;
+    let scoring = matches!(next.mode, Mode::Salvage | Mode::Garden);
+    if garden {
+        if old_mode != Mode::Garden {
+            next.lives = weft_spec::GARDEN_DEFAULT_COLORS;
+        }
+        check_colors(q)?;
+    } else if old_mode == Mode::Garden {
+        next.lives = GameSpec::default().lives;
+    } else if scoring && contains_colors(q) {
+        return Err(COLOR_HINT.into());
+    }
+    if scoring {
+        check_score_request(q)?;
+    }
     let mut rest = q;
     while let Some(start) = rest.find(|ch: char| ch.is_ascii_digit()) {
         let number = &rest[start..];
@@ -141,6 +156,26 @@ pub(super) fn apply(
             time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
         } else if seconds(rest) {
             time.explicit = Some(n);
+        } else if scoring {
+            if garden
+                && (starts(rest, &["种颜色", "种花色", "种色", "色", "个颜色", "种花"])
+                    || color_label(before))
+            {
+                if starts(rest, &["分", "个目标"]) {
+                    return Err(COLOR_HINT.into());
+                }
+                lives.explicit = Some(n);
+            } else if rest.starts_with('分') || (score_label(before) && !quantity(rest)) {
+                target.explicit = Some(n);
+            } else if labelled(
+                before,
+                &["限时", "时间", "时长", "时限"],
+                &["调为", "设为", "改为", "改成", "为"],
+            ) {
+                time.label = Some(n);
+            } else if !starts(rest, &["局", "款", "人", "次出钩"]) {
+                return Err(SCORE_HINT.into());
+            }
         } else if !matches!(next.mode, Mode::Bubble | Mode::Chop)
             && !next.mode.is_platform()
             && (quantity(rest)
@@ -220,7 +255,13 @@ pub(super) fn apply(
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
     } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.target = 12.min(super::collection_cap(next.mode, next.time));
-    } else if (old_mode.is_platform() || matches!(old_mode, Mode::Chop | Mode::Bubble))
+    } else if scoring && old_mode != next.mode {
+        next.target = if garden { 120 } else { 60 };
+    } else if (old_mode.is_platform()
+        || matches!(
+            old_mode,
+            Mode::Chop | Mode::Bubble | Mode::Salvage | Mode::Garden
+        ))
         && old_mode != next.mode
         && !next.mode.is_platform()
     {
@@ -229,5 +270,91 @@ pub(super) fn apply(
             .min(super::collection_cap(next.mode, next.time));
     }
     target.assign(&mut next.target, &mut sources.target);
+    Ok(())
+}
+
+const SCORE_HINT: &str = "请写完整的时间或目标分，例如“限时 45 秒，目标 60 分”。整条要求未应用。";
+
+const COLOR_HINT: &str = "请在花圃连片中写明颜色数，例如“4 种颜色，目标 120 分”。整条要求未应用。";
+
+fn contains_colors(q: &str) -> bool {
+    ["颜色", "花色", "色数"].iter().any(|word| q.contains(word))
+}
+pub(super) fn color_label(before: &str) -> bool {
+    labelled(
+        before,
+        &["颜色数", "颜色", "花色数", "花色", "色数"],
+        &[
+            "改为", "改成", "设为", "调为", "改到", "为", "是", "：", ":",
+        ],
+    )
+}
+fn check_colors(q: &str) -> Result<(), String> {
+    for clause in q.split(['，', ',', '。', '；', ';', '、']) {
+        for label in ["颜色", "花色", "色数"] {
+            for (pos, _) in clause.match_indices(label) {
+                if clause[..pos]
+                    .trim_end_matches(['种', '个'])
+                    .ends_with(|c: char| c.is_ascii_digit())
+                {
+                    continue;
+                }
+                let tail = clause[pos + label.len()..].trim_start_matches([
+                    '数', '改', '为', '成', '到', '调', '设', '是', '：', ':',
+                ]);
+                if !tail.starts_with(|c: char| c.is_ascii_digit() || c == '-') {
+                    return Err(COLOR_HINT.into());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn score_label(before: &str) -> bool {
+    labelled(
+        before,
+        &[
+            "目标",
+            "目标分",
+            "目标分数",
+            "分数",
+            "收够",
+            "得到",
+            "达到",
+            "得分",
+        ],
+        &["改为", "改成", "设为", "调为", "改到", "为"],
+    )
+}
+
+// A valid timer must not hide a missing goal (and vice versa).
+fn check_score_request(q: &str) -> Result<(), String> {
+    for clause in q.split(['，', ',', '。', '；', ';', '、']) {
+        for label in [
+            "目标", "收够", "达到", "限时", "时限", "时间", "时长", "分数",
+        ] {
+            for tail in clause.split(label).skip(1) {
+                let value = tail.trim_start_matches([
+                    '分', '数', '改', '为', '成', '到', '设', '调', '是', '：', ':', '得', '收',
+                    '够', '达',
+                ]);
+                if !value.starts_with(|ch: char| ch.is_ascii_digit() || ch == '-') {
+                    return Err(SCORE_HINT.into());
+                }
+            }
+        }
+        for (index, unit) in clause.char_indices() {
+            if (unit == '秒'
+                || (unit == '分'
+                    && !clause[..index].ends_with("目标")
+                    && !clause[..index].ends_with('得')
+                    && !clause[index..].starts_with("分数")))
+                && !clause[..index].ends_with(|ch: char| ch.is_ascii_digit())
+            {
+                return Err(SCORE_HINT.into());
+            }
+        }
+    }
     Ok(())
 }

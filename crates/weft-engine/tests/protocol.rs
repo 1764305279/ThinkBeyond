@@ -55,3 +55,26 @@ fn legacy_and_scene_documents_are_distinct_and_round_trip() {
     invalid["rules"][0]["script"] = json!("unsupported");
     assert!(from_value::<SceneSpec>(invalid).is_err());
 }
+
+#[test]
+fn garden_v1_and_legacy_lives_round_trip_independently() {
+    let saved = json!({"theme":"wood","mode":"garden","time":45,"target":120,
+        "lives":4,"speed":2,"item":"star"});
+    let cfg = from_value::<GameSpec>(saved.clone()).unwrap();
+    assert_eq!(to_value(cfg).unwrap(), saved);
+    assert_eq!(weft_engine::Game::new(cfg, 7).snapshot().count, 0);
+    let legacy = json!({"theme":"wood","mode":"tap","time":45,"target":10,
+        "lives":9,"speed":2,"item":"star"});
+    let cfg = from_value::<GameSpec>(legacy.clone()).unwrap();
+    assert_eq!(to_value(cfg).unwrap(), legacy);
+    assert_eq!(weft_engine::Game::new(cfg, 7).snapshot().hp, 9);
+}
+
+#[test]
+fn salvage_v1_reopens_with_seven_fields() {
+    let saved = json!({"theme":"sky","mode":"salvage","time":45,"target":60,
+        "lives":3,"speed":2,"item":"mail"});
+    let cfg = from_value::<GameSpec>(saved.clone()).unwrap();
+    assert_eq!(to_value(cfg).unwrap(), saved);
+    assert_eq!(weft_engine::Game::new(cfg, 123).snapshot().count, 0);
+}

@@ -24,6 +24,8 @@ let b
       潮汐图鉴:{theme:'sea',mode:'memory',target:6,lives:6,speed:1},
       青芽巡游:{theme:'wood',mode:'snake',target:3,time:60,speed:2},
       霓光碎阵:{theme:'neon',mode:'bricks',target:12,time:50,lives:4},
+      云港打捞:{theme:'sky',mode:'salvage',target:60,time:45},
+      花圃连片:{theme:'wood',mode:'garden',target:120,lives:4,time:45},
       深海探险:{theme:'sea',mode:'collect',target:8}
     }
     const labels=inspirations.map(e=>e.title||e.label)
@@ -39,7 +41,7 @@ let b
      ['收集８颗宝石，限时１分钟',{time:60,target:8,item:'gem'}],
      ['改成生存模式，坚持 10 秒，9 条命',{mode:'avoid',time:10,lives:9}],
      ...hints.map((s,i)=>[s,expected[labels[i]]]),
-     ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机'].map(s=>[s,null])
+     ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机','云港打捞，限时45秒，收够','打捞91分','花圃7色','花圃连片，颜色数改为，目标分60'].map(s=>[s,null])
     ]
     for(const [q,r] of cases){
       const {cfg,error}=decode(q)

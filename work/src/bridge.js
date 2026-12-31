@@ -55,6 +55,7 @@ function createWeft(base64) {
       badminton: inputs => checked({op: 'badminton', id, inputs}),
       stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
       tap: (x, y) => checked({op: 'tap', id, x, y}),
+      cast: () => checked({op: 'cast', id}),
       dig: (from, to) => checked({op:'dig', id, from, to}),
       nextLevel: () => checked({op:'nextLevel', id}),
       free: () => checked({op: 'free', id})

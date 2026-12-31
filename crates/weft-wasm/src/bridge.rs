@@ -404,6 +404,9 @@ enum Request {
     NextLevel {
         id: u32,
     },
+    Cast {
+        id: u32,
+    },
     Free {
         id: u32,
     },
@@ -1032,6 +1035,20 @@ impl Bridge {
                 game.step_platform(dt, dx, jump, dx2, jump2);
                 encode(game.snapshot())
             }
+            Request::Cast { id } => {
+                let Session::Classic(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                if !matches!(
+                    game.snapshot().arcade,
+                    Some(weft_engine::Arcade::Salvage(_))
+                ) {
+                    return Err(INVALID_INPUT.into());
+                }
+                // A cast uses the current sweep angle, independent of pointer position.
+                game.tap(0., 0.);
+                encode(game.snapshot())
+            }
             Request::Tap { id, x, y } => {
                 let game = self.game(id)?;
                 match game {
@@ -1306,6 +1323,26 @@ mod tests {
             assert!(run(b, json!({"op":"free","id":id})).is_null());
         }
         assert!(b.games.is_empty());
+    }
+
+    #[test]
+    fn cast_only_controls_the_live_harbour() {
+        let b = &mut Bridge::default();
+        let mut cfg = GameSpec::default();
+        let other = run(b, json!({"op":"newGame","cfg":cfg,"seed":0}));
+        assert_eq!(
+            run(b, json!({"op":"cast","id":other["id"]}))["error"],
+            INVALID_INPUT
+        );
+        cfg.mode = Mode::Salvage;
+        let id = run(b, json!({"op":"newGame","cfg":cfg,"seed":0}))["id"].clone();
+        let cast = json!({"op":"cast","id":id});
+        let frame = run(b, cast.clone());
+        assert_eq!(frame["arcade"]["phase"], "extend");
+        assert_eq!(frame["arcade"]["cast"]["id"], 1);
+        assert_eq!(frame, run(b, cast.clone()));
+        run(b, json!({"op":"free","id":id}));
+        assert_eq!(run(b, cast)["error"], GAME_MISSING);
     }
 
     #[test]

@@ -166,13 +166,15 @@ fn normalize_quantities(mut q: &str) -> String {
         let digits = &part[..part.len() - q.len()];
         if q.starts_with([
             '秒', '个', '只', '封', '颗', '条', '次', '命', '枚', '关', '人', '对', '块', '组',
-            '刀',
+            '刀', '分', '色', '种',
         ]) || q.starts_with("分钟")
             || q.starts_with("点生命")
             || q.starts_with("标靶")
             || q.starts_with("靶心")
             || (q.is_empty() || q.starts_with(['，', '。', ',', '；']))
-                && super::numbers::stage_label(&out)
+                && (super::numbers::stage_label(&out)
+                    || super::numbers::color_label(&out)
+                    || super::numbers::score_label(&out))
         {
             out.push_str(&chinese_integer(digits).to_string());
         } else {

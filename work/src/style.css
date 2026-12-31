@@ -129,7 +129,9 @@ option{background:#181c30}
 .more{font-size:14px;color:#b1bad1;gap:4px}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px clamp(15px,1.55vw,26px)}
 @media(min-width:981px){
- .classics .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .classics .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .classics .gameCard:first-child{grid-column:span 2}
+ .classics .gameCard:first-child .poster{aspect-ratio:auto;height:clamp(116px,12vw,174px)}
  .classics .titleRow{gap:4px}
  .classics .titleRow small{font-size:12px}
 }

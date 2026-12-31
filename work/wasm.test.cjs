@@ -366,6 +366,7 @@ function arcadeReplay(t,prompt,seed=417){
   }
   return {
     read:()=>both('snapshot'),
+    cast:()=>both('cast'),
     tap:({x,y})=>both('tap',x,y),
     step:(frames,dx=0,dy=0,touch=null)=>{
       let frame
@@ -374,6 +375,63 @@ function arcadeReplay(t,prompt,seed=417){
     }
   }
 }
+
+test('花圃连片 v1 replays complete board refills and stops on the winning harvest',t=>{
+  const game=arcadeReplay(t,'森林花圃连片，4 种颜色，45 秒内达到 120 分')
+  let state=game.read()
+  assert.equal(state.arcade.version,1)
+  assert.equal(state.arcade.side,6)
+  assert.equal(state.arcade.colors,4)
+  assert.equal(state.arcade.points,10)
+  assert.deepEqual(game.tap({x:0,y:0}),state)
+  for(let i=0;i<6&&state.outcome==='running';i++){
+    const {flowers,side}=state.arcade
+    const tile=flowers.find(({color},idx)=>flowers[idx+side]?.color===color||
+      (idx%side!==side-1&&flowers[idx+1]?.color===color))
+    const prev=state.count
+    state=game.tap(tile)
+    assert.ok(state.count>=prev+20)
+    assert.equal(state.arcade.flowers.length,36)
+    assert.ok(state.arcade.flowers.every(f=>f.color>=0&&f.color<4))
+    assert.equal(state.events.length,1)
+    state=game.step(1)
+  }
+  assert.equal(state.outcome,'won')
+  assert.deepEqual(game.tap(state.arcade.flowers[0]),state)
+})
+
+test('云港打捞 v1 replays contact and delivery separately in the embedded engine',t=>{
+  const game=arcadeReplay(t,'做一局云港打捞，45 秒内收够 60 分')
+  const initial=game.read().arcade
+  assert.equal(initial.version,1)
+  assert.equal(initial.phase,'swing')
+  assert.deepEqual(initial.origin,initial.hook)
+  for(const [id,total] of [[0,10],[1,30],[2,60]]){
+    const {x,y}=initial.parcels[id]
+    const angle=Math.atan2(x-initial.origin.x,y-initial.origin.y)
+    let frame=game.read()
+    for(let i=0;i<140&&Math.abs(frame.arcade.angle-angle)>.04;i++)frame=game.step(1)
+    const prior=frame.count
+    const cast=game.cast().arcade.cast
+    assert.equal(cast.at,frame.time)
+    assert.equal(cast.id,id+1)
+    assert.equal(game.read().arcade.phase,'extend')
+    for(let i=0;i<40;i++){
+      frame=game.step(1)
+      if(frame.arcade.phase==='swing')break
+      assert.equal(frame.count,prior)
+      assert.notDeepEqual(frame.arcade.hook,initial.origin)
+      assert.deepEqual(game.cast().arcade,frame.arcade)
+    }
+    const receipt=frame.arcade.cast
+    assert.equal(receipt.target,id)
+    assert.ok(receipt.at<receipt.contact&&receipt.contact<receipt.docked)
+    assert.deepEqual(frame.arcade.hook,initial.origin)
+    assert.equal(frame.count,total)
+    assert.equal(frame.outcome,id===2?'won':'running')
+  }
+  assert.equal(game.cast().arcade.cast.id,3)
+})
 
 test('云田鼹鼠 counts each hole once and freezes hits at the deadline',t=>{
   for(const finish of ['won','lost']){
