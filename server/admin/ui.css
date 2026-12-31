@@ -209,6 +209,9 @@ main:has(>#updates)>.title{grid-column:1/-1}
 .release-card>.tools{padding:0;gap:12px}
 .release-card p{font-size:13px;line-height:1.7;margin:0 0 14px}
 .release-card #update-status:empty{display:none}
+.update-progress:not([hidden]){display:flex;align-items:center;gap:10px;margin:0 0 16px;color:var(--brand);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.update-progress progress{display:block;flex:1;min-width:0;height:12px;accent-color:var(--brand)}
+.update-progress span:empty{display:none}
 .cli-help{border-top:1px solid var(--rule);margin-top:18px;padding-top:14px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 .cli-help summary{color:var(--brand);font-weight:600;cursor:pointer}
 .cli-help p{margin:10px 0 0}

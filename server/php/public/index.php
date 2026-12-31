@@ -84,7 +84,19 @@ function adminWrite(string $page, array $user, array $body): array
 {
     $id = $user['id'];
     if ($page === 'update-check' || $page === 'update-install') {
-        return updateService($page === 'update-check' ? 'check' : 'install',$id,$body['sha'] ?? null);
+        $progress = null;
+        if ($page === 'update-install' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/x-ndjson') {
+            header('Content-Type: application/x-ndjson; charset=utf-8');
+            header('X-Accel-Buffering: no');
+            $progress = static function(int $percent, string $stage): void {
+                echo encode(['progress'=>$percent,'stage'=>$stage])."\n";
+                if (ob_get_level() > 0) {
+                    @ob_flush();
+                }
+                flush();
+            };
+        }
+        return updateService($page === 'update-check' ? 'check' : 'install',$id,$body['sha'] ?? null,progress:$progress);
     }
     if ($page === 'create-user') {
         loginOrCreate('create', $body, $id);
@@ -194,12 +206,15 @@ header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 try {
-    echo encode(dispatch());
+    echo encode(dispatch())."\n";
 } catch (Throwable $e) {
     $error = $e instanceof Problem ? $e : new Problem(500, '服务暂时不可用', 'internal');
     if (!$e instanceof Problem) {
         error_log('ThinkBeyond '.get_class($e).' '.basename($e->getFile()).':'.$e->getLine().' '.$e->getCode());
     }
-    http_response_code($error->status);
-    echo encode(['error'=>$error->getMessage(),'code'=>$error->tag]);
+    // After a progress frame the HTTP status is fixed. The last frame carries the outcome.
+    if (!headers_sent()) {
+        http_response_code($error->status);
+    }
+    echo encode(['error'=>$error->getMessage(),'code'=>$error->tag])."\n";
 }

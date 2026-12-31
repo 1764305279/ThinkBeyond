@@ -138,7 +138,7 @@ function runPhp(array $args, string $failure='新版本预检失败，请检查 
     check(proc_close($process) === 0,$failure,503);
 }
 
-function stageVersion(string $dir, string $path, array $release): void
+function stageVersion(string $dir, string $path, array $release, ?\Closure $progress=null): void
 {
     $zip = new ZipArchive();
     check($zip->open($path,ZipArchive::RDONLY) === true, '升级包无法打开',502);
@@ -195,6 +195,7 @@ function stageVersion(string $dir, string $path, array $release): void
     } finally {
         $zip->close();
     }
+    $progress?->__invoke(90,'正在检查规则程序和数据库…');
     // Resolve the site's private directory even when checking a staged release.
     runPhp(['-d','auto_prepend_file='.TB_HOME.'/bootstrap.php',$dir.'/server/php/install.php','--upgrade']);
 }
@@ -214,7 +215,8 @@ function removeStage(string $dir): void
     rmdir($dir);
 }
 
-function updateService(string $action, ?int $actor, ?string $expected=null, ?callable $send=null): array
+function updateService(string $action, ?int $actor, ?string $expected=null, ?callable $send=null,
+    ?\Closure $progress=null): array
 {
     $send ??= updateRequest(...);
     $current = currentBuild();
@@ -233,6 +235,7 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
             return ['status'=>'disabled'];
         }
         $policy['proxy'] = updateProxy($policy);
+        $progress?->__invoke(5,'正在核对正式版…');
         $release = latestRelease($current,$policy,$send);
         if (isset($release['reason'])) {
             check($action !== 'install',$release['message'],409,$release['reason']);
@@ -244,8 +247,11 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
             return $release+['status'=>$release['available']?'available':'current'];
         }
         check($action === 'scheduled' || $expected === $release['sha'],'版本已变化，请重新检查',409);
+        $progress?->__invoke(15,'正在检查 PHP CLI…');
         checkUpdateCli();
-        $bytes = fetchPackage($assets,$policy,$send);
+        $progress?->__invoke(20,'正在核对校验清单…');
+        $bytes = fetchPackage($assets,$policy,$send,$progress);
+        $progress?->__invoke(75,'正在解压并校验版本文件…');
         $id = bin2hex(random_bytes(8));
         $tmp = TB_HOME.'/download-'.$id.'.zip';
         $pointer = TB_HOME.'/next-'.$id;
@@ -253,7 +259,8 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         check(file_put_contents($tmp,$bytes)===strlen($bytes) && mkdir(TB_HOME.'/'.$target,0750,true),'无法暂存升级包',503);
         $dir = TB_HOME.'/'.$target;
         unset($bytes);
-        stageVersion($dir,$tmp,$release);
+        stageVersion($dir,$tmp,$release,$progress);
+        $progress?->__invoke(96,'正在切换版本…');
         $active = TB_HOME.'/current';
         $previous = is_file($active) ? trim(file_get_contents($active)) : 'app';
         check(TB_HOME.'/'.$previous === TB_APP && updatePolicy()['revision'] === $policy['revision'],
