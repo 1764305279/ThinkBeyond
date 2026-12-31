@@ -146,6 +146,8 @@ function draw(dt) {
   animateParticles(scene==='pause'?0:dt)
 }
 function cycle(now){
+  requestAnimationFrame(cycle)
+  if(scene==='pause')return
   const dt=lastTime===undefined?0:Math.max(0,Math.min(.06,(now-lastTime)*.001))
   lastTime=now;clock+=dt
   if(scene==='play'){
@@ -156,7 +158,6 @@ function cycle(now){
     }
   }
   draw(dt)
-  requestAnimationFrame(cycle)
 }
 new ResizeObserver(()=>{
   const scale=Math.max(1,Math.min(2,Math.ceil(canvas.clientWidth*devicePixelRatio/960)))
