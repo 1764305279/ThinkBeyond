@@ -107,10 +107,6 @@ fn parse(
         // The item suggests a forest but is not an explicit choice of scenery.
         next.theme = Theme::Wood;
     }
-    if let Some(item) = items(&q).next() {
-        next.item = item;
-        sources.item = FieldSource::Explicit;
-    }
     // In a chopping game it is the fish that jumps and dodges. "点击" in a
     // description of the controls must not turn it into a treasure hunt.
     let chop = contains(&q, &["剁鱼", "切鱼", "砍鱼", "这鱼会躲", "chop"])
@@ -144,6 +140,17 @@ fn parse(
         sources.mode = FieldSource::Explicit;
     }
     next.mode = forced.or(requested).unwrap_or(old.mode);
+    // The Link title and its board symbols do not request a star collectible.
+    // Preserve the dormant item when switching games, but still detect explicit items.
+    let item = if next.mode == Mode::Link {
+        items(&q.replace("星图连线", "连线").replace("星标", "")).next()
+    } else {
+        items(&q).next()
+    };
+    if let Some(item) = item {
+        next.item = item;
+        sources.item = FieldSource::Explicit;
+    }
     // A named replacement can mention the old mode, e.g. “把泡泡对战改成剁鱼”.
     // Keep checking the original text for unsupported mechanics and assets.
     let mode_query = if requested.is_some() { &q } else { &folded };
