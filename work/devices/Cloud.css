@@ -1,0 +1,7 @@
+#sound,#full,#pause{min-width:36px;min-height:36px}
+#select,#learn{min-height:34px}
+@media(any-pointer:coarse){
+  #pad{left:max(3cqw,env(safe-area-inset-left));right:max(3cqw,env(safe-area-inset-right))}
+  #pad button{min-width:42px;min-height:42px}
+  #panel .row button{min-height:36px}
+}

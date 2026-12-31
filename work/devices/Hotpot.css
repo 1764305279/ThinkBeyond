@@ -1,0 +1,41 @@
+/* The action bar occupies real space outside the canvas. Leave the two
+   groups of direction buttons independent for simultaneous jumps. */
+main{--top:env(safe-area-inset-top);padding-top:var(--top)}
+#stage{flex:none;width:min(100%,calc((100dvh - var(--bar) - var(--top))*16/9))}
+.touching #touch{flex:none;height:var(--bar);margin-top:0}
+.touching #touch button{min-height:40px}
+@media(max-width:760px),(max-height:430px){
+  #actions .round{width:34px!important;height:34px!important;font-size:16px!important}
+  #actions .round[aria-label="暂停"],#actions .round[aria-label="玩法说明"]{left:calc(100% - 22px)!important}
+  #actions .round[aria-label$="全屏"]{left:calc(100% - 62px)!important}
+  #actions .round[aria-label$="音效"]{left:calc(100% - 102px)!important}
+  #actions .round[aria-label="重开本关"]{left:calc(100% - 142px)!important}
+  #actions .round{top:22px!important}
+}
+@media(max-aspect-ratio:9/10) and (max-width:760px){
+  main[data-screen=home]{padding-bottom:clamp(160px,30dvh,220px)}
+  #actions .round{top:-36px!important;width:38px!important;height:38px!important}
+  #actions .round[aria-label$="全屏"]{left:calc(100% - 70px)!important}
+  #actions .round[aria-label$="音效"]{left:calc(100% - 118px)!important}
+  #actions .round[aria-label="重开本关"]{left:calc(100% - 166px)!important}
+  main:not([data-screen=play]) #actions{
+    top:calc(100% + 12px);height:auto;padding:0 5vw;
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px
+  }
+  main:not([data-screen=play]) #actions button:not(.round){
+    position:static;transform:none;min-height:42px;height:auto!important;width:auto!important;
+    font-size:15px!important;border-radius:12px;border-width:2px;gap:6px
+  }
+  main:not([data-screen=play]) #actions .round{top:calc(-56.25cqw - 48px)!important}
+  main[data-screen=home] #actions button:not(.round),#actions button.primary,
+  main[data-screen=pause] #actions button:nth-child(2),main[data-screen=help] #actions button{grid-column:1/-1}
+  main[data-screen=home] #actions button.primary{font-size:19px!important;min-height:50px}
+  main[data-screen=levels] #actions .tile{font-size:13px!important;gap:0}
+  #actions .tile span,#actions .tile b{font-size:11px}
+  main[data-screen=levels] #actions button.primary{grid-column:auto;font-size:13px!important}
+  main:is([data-screen=levels],[data-screen=pause]){padding-bottom:min(42dvh,245px)}
+  main:is([data-screen=help],[data-screen=win]){padding-bottom:140px}
+  main:not([data-screen=play]) #rotate{display:none}
+  #touch button:not(.switch){width:13vw;max-width:76px}
+  #touch button.switch{width:min(38vw,200px);min-width:110px}
+}

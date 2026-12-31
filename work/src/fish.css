@@ -146,3 +146,8 @@ body:has(.fishBoard.expanded),body.fishSolo{overflow:hidden;margin:0}
  .fishLogo{font-size:1.92em}
  .fishFoot{font-size:1.12em}
 }
+
+@media(any-pointer:coarse){
+ .fishSolo .fishTools button{min-width:37px;min-height:37px}
+ .fishSolo .fishTools svg{min-width:17px;min-height:17px}
+}

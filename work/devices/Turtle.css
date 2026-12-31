@@ -1,0 +1,6 @@
+#choice button:after,#help:after{inset:-16px}
+#dismiss,.round:is(#audio,#full,#pause){min-width:38px;min-height:38px}
+#hud button{touch-action:none}
+
+/* Menu coordinates are scaled around the viewport centre. */
+body:not(.portrait) #choice{left:min(283px,calc(50vw / var(--fit) - 220px))}

@@ -1,0 +1,3 @@
+/* Keyboard focus uses the same rectangles as the painted menu. */
+nav button:focus-visible{opacity:1;background:transparent;outline:3px solid white;outline-offset:-3px;border-radius:12px}
+main{height:100dvh}

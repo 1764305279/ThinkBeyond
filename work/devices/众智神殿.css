@@ -1,0 +1,10 @@
+@media(any-pointer:coarse){
+  #prev,#next,#date,#replay{min-height:34px}
+  #prev,#next,#replay{min-width:32px}
+  #replay{flex-shrink:0}
+}
+@media(max-width:380px){
+  footer{left:3%;right:3%}
+  #prev,#next,#replay{min-width:28px}
+  #date{min-width:0;padding-inline:2px}
+}

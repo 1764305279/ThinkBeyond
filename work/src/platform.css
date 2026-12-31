@@ -104,3 +104,21 @@
  .twoPlayers .soundToggle{min-width:28px;width:10cqw}
  .platformBoard .hud>*{padding:0 3px}
 }
+
+/* Reserve both system edges in landscape and keep the two players apart. */
+.platformShell:is(:fullscreen,.expanded){
+ padding-top:env(safe-area-inset-top);
+ padding-bottom:max(6px,env(safe-area-inset-bottom));
+}
+.platformShell:is(:fullscreen,.expanded) .platformBoard{
+ width:min(100%,calc((100dvh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*16/9));
+}
+@media(any-pointer:coarse){
+ .controlDeck{touch-action:none;-webkit-user-select:none;user-select:none}
+ .controlGroup button{min-height:46px}
+}
+@container (max-width:370px){
+ .twoPlayers:is(:fullscreen,.expanded) .platformBoard{
+  width:min(100%,calc((100dvh - 110px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*16/9));
+ }
+}

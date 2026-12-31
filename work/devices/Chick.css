@@ -1,0 +1,9 @@
+#tools{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+#tools .round,#pause,#planes .round{min-width:40px;min-height:40px}
+@media(max-height:440px){
+  #tools{gap:6px}
+  #tools .round,#pause,#planes .round{min-width:34px;min-height:34px}
+}
+
+/* The animated pilot extends beyond the right edge while banking. */
+#home{overflow:clip}

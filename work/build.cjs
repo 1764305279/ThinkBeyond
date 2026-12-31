@@ -6,12 +6,12 @@ const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(__dirname, 'src', file), 'utf8')
 const webp = file => 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, file), 'base64')
 
-function compile() {
+function compile(cwd = root) {
   const target = 'wasm32-unknown-unknown'
   const args = ['build', '--locked', '--release', '--target', target,
     '-p', 'weft-wasm', '--message-format=json-render-diagnostics']
   const messages = execFileSync('cargo', args, {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8'
+    cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8'
   }).trim().split('\n').map(line => JSON.parse(line))
   const file = messages.find(m => m.reason === 'compiler-artifact' &&
     m.target.name === 'weft_wasm')?.filenames.find(f => f.endsWith('.wasm'))
@@ -59,6 +59,8 @@ function build(wasm, solo = '') {
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
+
+module.exports = {compile, build}
 
 if (require.main === module) {
   const catalog = require('./models/catalog.json')

@@ -1,0 +1,7 @@
+#options{gap:8px}
+#options button,#pause,#prev,#next{min-width:38px;min-height:38px}
+#options button:focus-visible,#controls button:focus-visible{outline-color:#102342}
+@media(max-width:370px),(max-height:380px){
+  #options{gap:5px}
+  #options button,#pause{min-width:34px;min-height:34px;border-width:2px}
+}
