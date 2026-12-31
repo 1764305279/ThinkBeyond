@@ -1,3 +1,4 @@
+.composeTools #mode{min-width:0;max-width:100%;justify-self:start;font-size:14px;min-height:44px;padding:0 8px}
 .modelBar.home{grid-column:2;position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;justify-self:center;min-width:0;width:100%;max-width:300px;font-size:13px}
 .modelTrigger{max-width:100%;min-width:0;min-height:40px;border-radius:22px;padding:0 13px;gap:8px;color:#ebefff;background:#9fafff14;border:1px solid #afc2ff40}
 .modelTrigger:hover,.modelTrigger[aria-expanded=true]{background:#a3b9ff26;border-color:#b7c7ff85}
@@ -13,12 +14,12 @@
 .modelPopup input{margin-bottom:6px;padding:8px 11px}
 .modelPopup [hidden]{display:none}
 .modelPopup .noModels{display:none;padding:14px 8px;color:#c2cee9;text-align:center}
-.modelPopup:not(:has([data-team]:not([hidden]))) .noModels{display:block}
-#homeTeams button:not([hidden]){display:grid;grid-template-columns:32px minmax(0,1fr) auto 16px;gap:9px;text-align:left;white-space:normal;width:100%;border-radius:11px;padding:11px 9px}
-#homeTeams button[aria-checked=true]{background:#9ab0ff1c;color:#d7e2ff}
-#homeTeams button:enabled:hover,#homeTeams button:focus-visible{background:#323d5d}
-#homeTeams button:focus-visible{outline-offset:-2px}
-#homeTeams button:disabled{opacity:.65;cursor:not-allowed}
+.modelPopup:not(:has(:is([data-team],[data-model]):not([hidden]))) .noModels{display:block}
+:is(#homeTeams,#homeModels) button:not([hidden]){display:grid;grid-template-columns:32px minmax(0,1fr) auto 16px;gap:9px;text-align:left;white-space:normal;width:100%;border-radius:11px;padding:11px 9px}
+:is(#homeTeams,#homeModels) button[aria-checked=true]{background:#9ab0ff1c;color:#d7e2ff}
+:is(#homeTeams,#homeModels) button:enabled:hover,:is(#homeTeams,#homeModels) button:focus-visible{background:#323d5d}
+:is(#homeTeams,#homeModels) button:focus-visible{outline-offset:-2px}
+:is(#homeTeams,#homeModels) button:disabled{opacity:.65;cursor:not-allowed}
 .modelIcon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#a8bbff1c;color:#aec2ff}
 .modelInfo{overflow-wrap:anywhere}
 .modelInfo strong{font-size:14px}
@@ -30,7 +31,7 @@ button.modelGuide{grid-template-columns:18px 1fr auto;align-items:center;padding
  .modelPopup input{font-size:16px}
 }
 @media(max-width:375px){
- #homeTeams button:not([hidden]){grid-template-columns:minmax(0,1fr) auto 16px;gap:6px}
+ :is(#homeTeams,#homeModels) button:not([hidden]){grid-template-columns:minmax(0,1fr) auto 16px;gap:6px}
  .modelIcon{display:none}
  button.modelGuide:not([hidden]){grid-template-columns:18px 1fr auto}
 }

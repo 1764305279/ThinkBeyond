@@ -112,9 +112,11 @@ module.exports=async function checkLivePreview(browser,url) {
    assert.deepEqual(await current(),[[8,30,'mint'],[12,30,'mint']])
    assert.equal(await page.inputValue('#say'),'尚未发送')
    assert.equal(await page.evaluate(()=>playtested.has(project().versions[0])),false)
+   assert.deepEqual(await page.evaluate(()=>historyFor(project()).undo),[1])
    await press('undoAssistant')
    assert.deepEqual((await current())[0],[12,30,'mint'])
    const checkpoint=await saved()
+   const history=await page.evaluate(()=>historyFor(project()))
    assert.equal(JSON.parse(checkpoint).projects[0].versions[0].cfg.target,12)
    assert.equal(await page.evaluate(()=>volatile),false)
    await send(prompt)
@@ -130,6 +132,7 @@ module.exports=async function checkLivePreview(browser,url) {
    await choose('apply')
    assert.match(await page.textContent('.liveStatus'),/保存失败/)
    assert.equal(await saved(),checkpoint)
+   assert.deepEqual(await page.evaluate(()=>historyFor(project())),history)
    await choose('discard')
    await page.evaluate(()=>{
     for(let i=0;i<20;i++){

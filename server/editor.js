@@ -1,7 +1,8 @@
 // The server marks its own copy of the HTML. Offline releases and exported
 // snapshots never discover services, sign in or make requests on their own.
 let cloud=null, selectedModel='', generating=false, loginContext=null
-const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
+const activeModel=()=>teamMode()?cloud.teams.find(t=>'team:'+t.id===selectedModel):cloud?.models.find(m=>String(m.id)===selectedModel)
+const selectionReady=m=>!!m&&(teamMode()||m.ready)&&cloud.online
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
 async function service(path,body,signal) {
@@ -19,7 +20,7 @@ async function service(path,body,signal) {
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
  cloud=next
- if(!activeModel()?.ready||!cloud.online)selectedModel=''
+ if(!selectionReady(activeModel()))selectedModel=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
  // Public release bylines must never expose an account's login name.
@@ -43,6 +44,7 @@ function accountTools() {
 function modelBar(place) {
  const m=activeModel()
  if(place==='home')return homeModelPicker('modelsInfo',m,available())
+ if(teamMode())return teamBar(place,m)
  const options=(cloud?.models||[]).map(row=>{
   const disabled=!row.ready||!cloud.online
   return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
@@ -54,6 +56,13 @@ function modelBar(place) {
   <option value="">本地规则 · 免费</option>${options}</select>${icon('down',12)}</label>
   ${place==='remix' && (cloud?.user||!m)?`<span class="modelHint">${esc(hint)}</span>`:btn(!cloud||!cloud.online||(!m&&!cloud.user)?'modelsInfo':'account',esc(hint),'modelHint')}</div>
   ${note}<span class="generationState" role="status"></span></div>`
+}
+function teamBar(place,team){
+ const options=cloud.teams.map(row=>`<option value="team:${row.id}" ${row===team?'selected':''}>${esc(row.name)} · ${row.price} 积分/次</option>`).join('')
+ return `<div class="modelBar ${place}"><div class="modelLine"><label class="modelPick">${icon('star',15)}
+  <select class="modelSelector" aria-label="选择创作团队"><option value="">不使用团队</option>${options}</select>${icon('down',12)}</label>
+  ${btn('account',cloud.user?'余额 '+available():'登录使用','modelHint')}</div>
+  <span class="generationState" role="status"></span></div>`
 }
 function refreshBars() {
  for(const b of $$('.modelBar'))b.outerHTML=modelBar(b.classList[1])
@@ -185,7 +194,7 @@ async function authenticate(f) {
    if(ctx.say)$('#say').value=ctx.say
   }else if(ctx?.report){
    go('player',ctx.report)
-   game.exit()
+   game?.exit()
    return report(ctx.report)
   }else if(ctx?.reviews){
    go('mine')
@@ -193,7 +202,7 @@ async function authenticate(f) {
   }else{
    go('home')
    $('#idea').value=ctx?.idea||''
-   $('#mode').value=ctx?.mode||''
+   if($('#mode'))$('#mode').value=ctx?.mode||''
    if(ctx?.fork && lookup(ctx.fork.id)?.allow){
     remix(lookup(ctx.fork.id))
     $('#forkidea').value=ctx.text
@@ -366,6 +375,11 @@ function loadPlatformShelf(root,homePage){
  load()
 }
 const serviceActions={
+ chooseTeam(id){
+  if(!cloud?.online||!cloud.teams?.some(t=>String(t.id)===id))return
+  selectedModel='team:'+id
+  refreshBars()
+ },
  chooseModel(id){
   if(id&&(!cloud?.online||!cloud.models.some(m=>String(m.id)===id&&m.ready)))return
   selectedModel=id
@@ -432,7 +446,7 @@ function modelPreview(payload,unchanged){
     const fresh=await service('catalog',null,signal).catch(()=>null)
     if(!signal.aborted&&fresh?.user?.id===cloud.user?.id){
      cloud=fresh
-     if(!activeModel()?.ready||!cloud.online)selectedModel=''
+     if(!selectionReady(activeModel()))selectedModel=''
      refreshBars()
     }
    }
@@ -474,7 +488,7 @@ function usageFeedback(decision,base,apply) {
   button.addEventListener('click',action)
   box.append(' ',button)
  }
- if(reason==='choose_mode'){
+ if(reason==='choose_mode'&&$('#mode')){
   for(const [value,label] of Object.entries(modes)){
    choice(value,label,()=>{
     $('#mode').value=value
@@ -493,6 +507,10 @@ function usageFeedback(decision,base,apply) {
 async function requestGame(input,apply) {
  if(generating||live?.remote&&live.busy)return
  const {kind,prompt,base,forced,guided}=input
+ // Even a free edit can replace a stopped sample or discard a paid receipt.
+ if(kind==='edit'&&live?.remote)return error('请先应用或放弃这轮预览。')
+ if(kind==='edit'&&!selectedModel&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone))
+  return localGame(input,apply)
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
@@ -504,7 +522,7 @@ async function requestGame(input,apply) {
     (forced&&!['collect','avoid','tap'].includes(forced))||
     badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
     weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode)))return localGame(input,apply)
- if(cloud?.usagePolicy){
+ if(cloud?.usagePolicy||teamMode()){
   let decision
   try{decision=guided?weft.classify(prompt,'edit',base,''):weft.classify(prompt,kind,base,forced)}
   catch{return error('暂时无法判断用途，请重新描述游戏规则。')}
@@ -514,10 +532,10 @@ async function requestGame(input,apply) {
  }
  if(!selectedModel)return cloud?.usagePolicy?error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。'):localGame(input,apply)
  const model=activeModel()
- if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
+ if(!selectionReady(model))return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,...(teamMode()?{team:model.id}:{model:model.id}),revision:model.revision,request:crypto.randomUUID()}
  const draft=kind==='edit'?project().versions[0]:null
  const key=dbkey
  const unchanged=()=>{
@@ -530,7 +548,7 @@ async function requestGame(input,apply) {
   }catch{return false}
  }
  if(!unchanged())return error('本机草稿已变化或无法读取，请刷新后再提交。')
- if(!guided&&kind!=='remix'&&canPreview(base)){
+ if(!teamMode()&&!guided&&kind!=='remix'&&canPreview(base)){
    if(kind==='edit'&&!canChange('chat'))return
    const plan=kind==='edit'?previewPlan(prompt,base):{rules:prompt}
    if(plan.error)return error(plan.error)
