@@ -14,6 +14,7 @@ const harborNames={...sceneNames,beacon:'信标',door:'出口'}
 const sceneLabels=c=>isHarbor(c)?harborNames:sceneNames
 const sceneTitle=c=>isHarbor(c)?'雾港信号室':(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室')
 function sceneDescription(c){
+ if(c.secondary)return c.time+' 秒内完成第一组 '+sceneGoal(c).value+' 个目标和第二组 '+c.secondary.value+' 个目标，再靠近并使用'+sceneNames[sceneExit(c).kind]
  const group=sceneTask(c)
  const uniform=group.every(e=>e.kind===group[0].kind)
  const actions=c.rules.filter(r=>r.event==='tap'&&r.action!=='win')

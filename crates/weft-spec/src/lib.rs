@@ -1,6 +1,9 @@
 //! Stable wire format shared by the editor, game and published snapshots.
 pub mod effects;
 
+mod behavior;
+pub use behavior::*;
+pub mod input;
 use serde::{Deserialize, Serialize};
 
 pub mod assets;
@@ -208,6 +211,31 @@ pub struct SpatialEntity {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SpatialWall {
+    pub id: String,
+    pub model: ModelRef,
+    pub x: i32,
+    pub z: i32,
+}
+
+/// v4 partitions the non-exit entities by stable ID. Members of this group
+/// contribute only to its threshold. Both groups guard the same exit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountGroup {
+    pub sources: Vec<String>,
+    pub value: i32,
+}
+
+// Optional revision fields may be absent on the wire, but never null.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Scene3dSpec {
     pub version: u8,
     pub mode: SpatialMode,
@@ -216,14 +244,36 @@ pub struct Scene3dSpec {
     pub stage: ModelRef,
     pub actor: ModelRef,
     pub marker: ModelRef,
+    /// v3 uses the baked stage. v4 requires one independent wall, in decimetres.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub wall: Option<SpatialWall>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub secondary: Option<CountGroup>,
     pub entities: Vec<SpatialEntity>,
     pub rules: Vec<SceneRule>,
+    /// Optional stage-3 behavior composition. Its absence preserves the v3
+    /// scene wire shape and the legacy rule executor.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub behaviors: Option<BehaviorSpec>,
 }
 
 impl Scene3dSpec {
     pub fn resources(&self) -> impl Iterator<Item = &ModelRef> {
         [&self.stage, &self.actor, &self.marker]
             .into_iter()
+            .chain(self.wall.iter().map(|w| &w.model))
             .chain(self.entities.iter().map(|e| &e.model))
     }
 }
@@ -265,6 +315,13 @@ pub struct SceneSpec {
     pub time: i32,
     pub entities: Vec<SceneEntity>,
     pub rules: Vec<SceneRule>,
+    /// Optional stage-3 behavior composition. Old v2 documents omit it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub behaviors: Option<BehaviorSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

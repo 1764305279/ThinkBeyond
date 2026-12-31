@@ -64,7 +64,10 @@ async function mobileGames(browser){
     const first=await board(p)
     assert.equal(first.kind,mode)
     await p.locator('#board').screenshot({path:shot(mode+'-mobile')})
-    const tap=async tile=>p.touchscreen.tap(...await point(p,tile.x,tile.y))
+    const tap=async tile=>{
+      await p.touchscreen.tap(...await point(p,tile.x,tile.y))
+      await p.clock.runFor(34)
+    }
     if(mode==='fish'){
       assert.equal(await score(p),'0 / 12')
       assert.equal(await p.locator('#life').textContent(),'3')
@@ -249,6 +252,7 @@ async function desktopGames(browser){
       await p.clock.runFor(2700)
       for(const tile of (await board(p)).cards)await p.mouse.click(...await point(p,tile.x,tile.y))
     }else await p.clock.runFor(1500)
+    if(mode==='mole'||mode==='memory')await p.clock.runFor(34)
     assert.match(await p.locator('.result').innerText(),/挑战成功/)
     await exitGame(p)
     await button(p,'home').click()
@@ -274,6 +278,7 @@ async function tryRevision(p,mode){
     const b=others.find(card=>card.face===a.face)
     await p.clock.runFor(3600)
     for(const card of [a,b])await p.mouse.click(...await point(p,card.x,card.y))
+    await p.clock.runFor(34)
   }else{
     const fish=(await board(p)).school.find(f=>!f.danger)
     await p.mouse.click(...await point(p,fish.x,fish.y))

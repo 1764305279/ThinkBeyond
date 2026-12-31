@@ -16,6 +16,17 @@ function createWeft(base64) {
     if (reply?.error) throw new Error(reply.error)
     return reply
   }
+  function timed(id) {
+    return {
+      snapshot: () => checked({op:'snapshot',id}),
+      input: event => checked({op:'input',id,event}),
+      frame: ms => checked({op:'frame',id,ms}),
+      pause: () => checked({op:'pause',id}),
+      resume: () => checked({op:'resume',id}),
+      replay: () => checked({op:'timedReplay',id}),
+      verifyReplay: () => checked({op:'verifyReplay',id})
+    }
+  }
   function graphics(id) {
     return {
       load(key, data) {
@@ -46,7 +57,7 @@ function createWeft(base64) {
   }
   function controls(id) {
     return {
-      snapshot: () => checked({op: 'snapshot', id}),
+      ...timed(id),
       settle: dt => checked({op: 'settle', id, dt}),
       step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
       bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
@@ -70,8 +81,7 @@ function createWeft(base64) {
         if(!data)throw new Error('资源 '+name+' 缺失。')
         renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
       }
-      return {...renderer,snapshot:()=>checked({op:'snapshot',id}),
-        pause:()=>checked({op:'pause3d',id}),
+      return {...renderer,...timed(id),
         advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
     } catch(err) {
       renderer.free()
@@ -106,6 +116,7 @@ function createWeft(base64) {
     },
     view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
     decode3d: (text,old) => call({op:'decode3d',text,old}),
+    upgrade3d: cfg => checked({op:'upgrade3d',cfg}),
     spatial(cfg,assets) {
       const {id}=checked({op:'new3d',cfg})
       return spatialSession(id,cfg,assets)
@@ -263,5 +274,5 @@ function createWeft(base64) {
 const weft = createWeft('/*__WASM__*/')
 function modelRefs(cfg){
   if(cfg?.mode!=='scene3d')return new Map()
-  return new Map([cfg.stage,cfg.actor,cfg.marker,...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
+  return new Map([cfg.stage,cfg.actor,cfg.marker,...(cfg.wall?[cfg.wall.model]:[]),...cfg.entities.map(e=>e.model)].map(key=>[key.id+'-v'+key.version,key]))
 }

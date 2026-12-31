@@ -571,6 +571,9 @@ mod tests {
             stage: missing.clone(),
             actor: missing.clone(),
             marker: missing.clone(),
+            wall: None,
+            secondary: None,
+            behaviors: None,
             entities: Vec::new(),
             rules: Vec::new(),
         };

@@ -35,18 +35,10 @@ async function openPlayer(t,id='sky'){
   return p
 }
 
-// Observe the next actual Rust step without replacing the WASM engine or mutating the input.
+// Observe pointer events committed by Rust, including resets on pause.
 async function drag(t){
   const p=await openPlayer(t)
   await p.evaluate(()=>{
-    const encode=TextEncoder.prototype.encode
-    TextEncoder.prototype.encode=function(value){
-      if(typeof value==='string'&&value.includes('"step"')){
-        const request=JSON.parse(value)
-        if(request.op==='step')window.lastTouch=request.touch
-      }
-      return encode.apply(this,arguments)
-    }
     document.querySelector('#surface').addEventListener('pointerdown',e=>{
       if(e.isPrimary)window.dragId=e.pointerId
     })
@@ -54,9 +46,17 @@ async function drag(t){
     window.addEventListener('pointermove',()=>window.moved=true)
   })
   const input=async ()=>{
-    await p.evaluate(()=>delete window.lastTouch)
     await p.clock.runFor(34)
-    return p.evaluate(()=>window.lastTouch)
+    return p.evaluate(()=>{
+      let target=null
+      for(const {reset,actions} of game.replay().steps){
+        if(reset)target=null
+        for(const {device} of actions){
+          if(device.kind==='pointer')target=device.phase==='up'?null:{x:device.x,y:device.y}
+        }
+      }
+      return target
+    })
   }
   const session=await p.context().newCDPSession(p)
   const send=async(type,...touchPoints)=>{
@@ -212,6 +212,7 @@ test('small phones can tap, pause, restart, rotate and exit without losing contr
     await check('pause','settings','exitGame')
     const box=await p.locator('#surface').boundingBox()
     await p.touchscreen.tap(box.x+box.width*290/960,box.y+box.height*280/540)
+    await p.clock.runFor(34)
     assert.equal(await p.innerText('#score'),'1 / 12')
     await control(p,'pause').tap()
     await check('run','restart')

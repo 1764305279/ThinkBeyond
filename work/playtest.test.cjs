@@ -139,10 +139,12 @@ test('same-tick scene win and nested revision data survive replay',async t=>{
   const {entities,rules}=original.project.versions[0].cfg
   const exit=entities.find(e=>e.id===rules.find(r=>r.event==='count').target)
   for(const {x,y} of [...entities.filter(e=>e!==exit),exit])await tap(p,x,y)
+  await p.clock.runFor(34)
   assert.match(await p.innerText('.result'),/挑战成功/)
   await click(p,'exitGame')
   await click(p,'replay')
-  assert.match(await p.innerText('#playtestInfo'),/第 0 步.*成功/)
+  await click(p,'replayStep')
+  assert.match(await p.innerText('#playtestInfo'),/第 1 步.*成功/)
   await click(p,'stop')
   assert.deepEqual(await draft(p),original)
 })

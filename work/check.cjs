@@ -248,6 +248,7 @@ assert.equal((await db()).projects[0].line[0].title,'星屿邮差')
 await run()
 await ctx.clock.runFor(290)
 {const r=await get('#surface').boundingBox();await p.mouse.click(r.x+290*r.width/960,r.y+280*r.height/540)}
+await ctx.clock.runFor(34)
 assert.match(await get('#score').innerText(),/^1 /)
 await click('pause');await click('exitGame')
 await shot('forkStudio')

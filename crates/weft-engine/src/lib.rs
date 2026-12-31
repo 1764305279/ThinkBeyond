@@ -6,11 +6,13 @@ pub mod bubble;
 pub mod dive;
 pub mod duel;
 pub mod duo;
+mod fixed;
 pub mod heist;
 pub mod hotpot;
 pub mod model;
 pub mod playtest;
 pub mod render;
+pub mod run;
 pub mod sausage;
 pub mod scene;
 pub mod snack;
@@ -284,7 +286,7 @@ impl Game {
         }
     }
 
-    /// Advances one browser frame. Delta is in seconds, direction components
+    /// Legacy bounded single step. Timed hosts use Run::frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
         if self.arena.is_some() {

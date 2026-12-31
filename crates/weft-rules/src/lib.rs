@@ -1,5 +1,6 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
 mod badminton;
+pub mod behavior;
 mod coverage;
 mod duel;
 mod intent;

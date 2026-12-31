@@ -5,6 +5,14 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use weft_engine::playtest::{Playback, Recording, STEP};
+use weft_engine::run::Action;
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum Recorded {
+    Tick(bool, Vec<Action>),
+    Direct(Box<Request>),
+}
 
 #[derive(Default)]
 pub(super) struct Playtests {
@@ -66,6 +74,22 @@ impl Bridge {
     }
 
     pub(super) fn dispatch_input(&mut self, mut req: Request, bytes: &[u8]) -> Reply {
+        // Timed scene recordings come from committed Rust ticks at seal time.
+        if let Request::Input { id, .. }
+        | Request::Frame { id, .. }
+        | Request::Pause { id }
+        | Request::Resume { id }
+        | Request::Settle { id, .. } = &req
+        {
+            if self.playtests.playing.contains_key(id) {
+                return Err("回放时不能操作游戏。".into());
+            }
+            if let Some((start, _)) = self.playtests.live.get(id)
+                && !matches!(start["op"].as_str(), Some("newScene" | "new3d"))
+            {
+                return Err(INVALID_INPUT.into());
+            }
+        }
         let Some((id, dt)) = req.play_input() else {
             return self.handle(req);
         };
@@ -90,13 +114,31 @@ impl Bridge {
 
     pub(super) fn seal(&mut self, id: u32) -> Reply {
         let (start, log) = self.playtests.live.remove(&id).ok_or(GAME_MISSING)?;
+        let mut log = log;
+        let mut inputs = log.as_ref().map_or(0, Recording::inputs);
+        if matches!(start["op"].as_str(), Some("newScene" | "new3d"))
+            && let Some(recording) = &mut log
+            && let Ok(replay) = self.game(id)?.play()?.replay()
+        {
+            // Keep accepted device actions and pause boundaries, never rendered frames
+            // or inputs still waiting for a future tick. Retain the studio size limit.
+            for step in &replay.steps {
+                let bytes =
+                    serde_json::to_vec(&(step.reset, &step.actions)).map_err(|_| INVALID_INPUT)?;
+                if !recording.record(true, &bytes) {
+                    log = None;
+                    break;
+                }
+                inputs += step.actions.len();
+            }
+        }
         self.handle(Request::Free { id })?;
         let Some(log) = log else {
             return Ok("null".into());
         };
         let info = json!({
             "engine": env!("CARGO_PKG_VERSION"), "seed": start["seed"],
-            "steps": log.steps(), "inputs": log.inputs(),
+            "steps": log.steps(), "inputs": inputs,
         });
         self.playtests.saved.insert(id, (start, Rc::new(log)));
         Ok(info.to_string())
@@ -119,9 +161,15 @@ impl Bridge {
     fn play_tick(&mut self, id: u32, player: &mut Playback) -> Reply {
         let (tick, entries) = player.next_tick().ok_or("回放已结束。")?;
         for (_, bytes) in entries {
-            let mut req: Request = serde_json::from_slice(bytes).map_err(|_| INVALID_INPUT)?;
-            *req.play_input().ok_or(INVALID_INPUT)?.0 = id;
-            self.handle(req)?;
+            match serde_json::from_slice(bytes).map_err(|_| INVALID_INPUT)? {
+                Recorded::Tick(reset, actions) => {
+                    self.game(id)?.play()?.play_recorded_tick(reset, actions)?;
+                }
+                Recorded::Direct(mut req) => {
+                    *req.play_input().ok_or(INVALID_INPUT)?.0 = id;
+                    self.handle(*req)?;
+                }
+            }
         }
         let state = self.game(id)?.snapshot()?;
         let done = player.done();

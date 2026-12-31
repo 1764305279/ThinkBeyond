@@ -75,6 +75,9 @@ async function buildArchive() {
       zip.file(vendor + 'LICENSE', fs.readFileSync(license))
     }
   }
+  add('crates/weft-engine/src/run/replay.rs')
+  add('crates/weft-engine/src/scene/behavior.rs')
+  add('crates/weft-engine/tests/fixtures/rescue.json')
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
   addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic|classic-(snake|bricks|memory|mole|fish))\.webp$/)

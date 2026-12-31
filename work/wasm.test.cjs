@@ -91,7 +91,7 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
   }
 })
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
-const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
+const {parseScene} = new Function('weft','copy',client+'\nreturn {parseScene}')(weft,structuredClone)
 
 test('new backgrounds and aiming targets work with both embedded scene and legacy protocols',()=>{
   const base=weft.defaults()
@@ -112,16 +112,17 @@ test('fixed 60 Hz steps preserve five seconds at different display rates and pau
   let replay
   for (const hz of [5,10,15,30,60,90,120,144]) {
     const g=weft.newGame({...weft.defaults(),mode:'avoid',lives:9},42)
-    const advance=simulationClock()
-    const step=dt=>g.step(dt,0,0,null)
     try {
-      for (let i=0;i<hz*5;i++) assert.equal(advance(1/hz,step),true)
+      for (let i=1;i<=hz*5;i++) assert.equal(g.frame(i*1000/hz).paused,false)
       const snapshot=g.snapshot()
       assert.ok(Math.abs(snapshot.time-5)<1e-8)
+      assert.equal(g.replay().steps.length,300)
       replay??=snapshot
       assert.deepEqual(snapshot,replay)
-      assert.equal(advance(2,step),false)
+      assert.equal(g.frame(7000).paused,true)
       assert.deepEqual(g.snapshot(),snapshot)
+      g.resume()
+      assert.equal(g.frame(100).tick,306)
     } finally {g.free()}
   }
 })
@@ -1318,4 +1319,260 @@ test('playtest replays the chosen pickup effect and reduced motion from its revi
     }
     finally{replay.free();record.free();live.free()}
   }
+})
+
+test('ordered scene clicks at the deadline, replay evidence, pause and stale handles',()=>{
+  const {cfg}=parseScene('集齐三把钥匙开门，限时10秒',weft.defaults())
+  const click=(ms,seq,{x,y})=>({ms,seq,player:1,device:{kind:'pointer',phase:'down',x,y}})
+  const door=cfg.entities.at(-1)
+  for(const [ms,expected] of [[9995,'won'],[10000,'won'],[10000.1,'lost'],[10025,'lost']]){
+    const g=weft.newGame(cfg)
+    try{
+      for(let t=500;t<=9500;t+=500)g.frame(t)
+      g.frame(9900)
+      const batch=[door,...cfg.entities.slice(0,-1),door]
+      batch.forEach((obj,i)=>g.input(click(ms,i+1,obj)))
+      const result=g.frame(10100)
+      assert.equal(result.tick,600)
+      assert.equal(result.state.outcome,expected)
+      assert.equal(result.state.time,10)
+      assert.equal(result.hits.length,expected==='won'?4:0)
+      assert.deepEqual(g.frame(10700).hits,[])
+      assert.equal(g.verifyReplay(),null)
+      const {header,steps}=g.replay()
+      assert.equal(header.version,1)
+      assert.equal(header.hz,60)
+      assert.equal(header.seed,0)
+      assert.deepEqual(steps.at(-1).objects,expected==='won'?cfg.entities.map(e=>e.id):[])
+      assert.throws(()=>g.tap(door.x,door.y))
+    }finally{g.free()}
+    assert.throws(()=>g.replay())
+  }
+  const g=weft.newGame(cfg)
+  try{
+    const ev=click(8,1,cfg.entities[0])
+    assert.throws(()=>g.input({...ev,object:door.id}))
+    assert.throws(()=>g.input({...ev,device:{kind:'won'}}))
+    g.input(ev)
+    g.pause()
+    assert.equal(g.frame(30000).paused,true)
+    g.resume()
+    assert.equal(g.frame(50).state.count,0)
+    g.input(click(50,2,cfg.entities[0]))
+    assert.equal(g.frame(100).state.count,1)
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+test('timed controls drive both platform players independently in real WASM',()=>{
+  const cfg={...weft.defaults(),mode:'duo',target:1}
+  const g=weft.newGame(cfg,987)
+  try{
+    const initial=g.snapshot().stage.actors
+    for(const [player,code] of [[1,'KeyD'],[2,'ArrowUp']]){
+      g.input({ms:0,player,seq:player,device:{kind:'key',code,down:true}})
+    }
+    const {state:{stage:{actors}}}=g.frame(100)
+    assert.ok(actors[0].x>initial[0].x)
+    assert.ok(actors[1].y<initial[1].y)
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+test('moving the upgraded wall changes the rendered scene, movement and interaction together',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  const {cfg}=weft.decode3d('3D 密室')
+  const edited=weft.upgrade3d(cfg)
+  assert.equal(cfg.version,3)
+  assert.equal(edited.version,4)
+  assert.throws(()=>weft.spatial(edited,{...assets,'wall-v1':''}),/wall/)
+  const moved=structuredClone(edited)
+  moved.wall.x=21
+  const pixels=[]
+  for(const spec of [cfg,edited,moved]){
+    const g=weft.spatial(spec,assets)
+    try{
+      pixels.push(Buffer.from(g.pixels(480,270)))
+      for(const [dx,dz,ticks] of [[1,0,80],[0,-1,41]]){
+        for(let i=0;i<ticks;i++)g.advance(1/60,{dx,dz,interact:false})
+      }
+      assert.equal(g.snapshot().nearby,spec===moved?'key-2':null)
+      const state=g.advance(1/3,{dx:0,dz:-1,interact:true})
+      assert.equal(state.count,spec===moved?1:0)
+      assert.equal(state.player[1]<0,spec===moved)
+    }finally{g.free()}
+  }
+  assert.ok(pixels[0].equals(pixels[1]))
+  assert.ok(!pixels[1].equals(pixels[2]))
+})
+
+test('secondary group is part of timed snapshots and replay, even with a shared model',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  const cfg=weft.upgrade3d(weft.decode3d('3D 密室').cfg)
+  cfg.secondary={sources:['key-1'],value:1}
+  cfg.rules.find(r=>r.event==='count').value=2
+  const g=weft.spatial(cfg,assets)
+  try{
+    g.input({ms:0,seq:1,player:1,device:{kind:'key',code:'KeyW',down:true}})
+    for(let ms=100;ms<=1500;ms+=100){
+      if(ms===1100)g.input({ms:1095,seq:2,player:1,device:{kind:'key',code:'KeyE',down:true}})
+      g.frame(ms)
+    }
+    const state=g.snapshot()
+    assert.equal(state.count,0)
+    assert.equal(state.secondaryCount,1)
+    assert.equal(state.entities.find(e=>e.id==='door').enabled,false)
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),['key-1'])
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+// The exact same level is exercised by native Rust and the delivered module.
+// Only submit device inputs here. All targeting and rules live in Rust.
+const rescue = () => structuredClone(require('../crates/weft-engine/tests/fixtures/rescue.json'))
+function planarRescue() {
+  const {time,theme,entities,behaviors}=rescue()
+  return {version:2,mode:'scene',time,theme,behaviors,rules:[],
+    entities:entities.map(({id,kind,visible,enabled},i)=>({id,kind,visible,enabled,x:100+i*100,y:200}))}
+}
+function sceneAssets() {
+  return Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+}
+
+test('embedded behavior validation rejects missing references, cycles, unknown versions and excessive events',()=>{
+  for(const make of [planarRescue,rescue]){
+    for(const [edit,reason] of [
+      [b=>{b.events[0].trigger.entity='missing'},/missing/],
+      [b=>{b.events[0].actions[0].entity='absent'},/absent/],
+      [b=>{b.version=9},/版本/],
+      [b=>{b.events[1].trigger=b.events[0].trigger},/重复/],
+      [b=>{b.events.find(e=>e.id==='power-on').actions=[{action:'set_variable',variable:'power',value:2}]},/循环/],
+      [b=>{b.events=Array(65).fill({id:'x',trigger:{trigger:'start'},conditions:[],actions:[{action:'win'}]})},/上限/]
+    ]){
+      const cfg=make()
+      edit(cfg.behaviors)
+      assert.match(weft.validate(cfg),reason)
+      assert.throws(()=>cfg.mode==='scene'?weft.newGame(cfg,1):weft.spatial(cfg,{}),reason)
+    }
+    assert.equal(weft.validate(make()),'')
+  }
+})
+
+test('one embedded 2D tick handles ordered inputs, repeated targets and independent sessions',()=>{
+  const cfg=planarRescue()
+  const g=weft.newGame(cfg,1),other=weft.newGame(cfg,1)
+  try{
+    let seq=0
+    const click=(i,ms)=>g.input({ms,seq:++seq,player:1,device:{kind:'pointer',phase:'down',x:100+i*100,y:200}})
+    for(const i of [7,5,4,0,0,2,1,3,4,6,6,7])click(i,1)
+    const first=g.frame(17).state
+    assert.equal(first.outcome,'running')
+    assert.deepEqual(first.behaviors.counters,{keys:3,beacons:1})
+    assert.equal(first.behaviors.variables.power,1)
+    assert.equal(first.behaviors.timers.rescue,599)
+    assert.equal(first.entities[7].visible,false)
+    assert.deepEqual(other.snapshot().behaviors.counters,{keys:0,beacons:0})
+    click(5,18)
+    click(7,19)
+    const end=g.frame(34).state
+    assert.equal(end.outcome,'won')
+    assert.equal(end.behaviors.timers.rescue,0)
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),
+      ['key-1','key-3','key-2','door','battery','east','west','boat'])
+    assert.equal(g.verifyReplay(),null)
+    assert.deepEqual(cfg,planarRescue())
+  }finally{g.free();other.free()}
+})
+
+test('embedded 3D rescue uses real movement, models, timers and replay in one level',()=>{
+  const cfg=rescue()
+  const g=weft.spatial(cfg,sceneAssets())
+  try{
+    const initial=Buffer.from(g.pixels(640,360))
+    let seq=0
+    for(let tick=1;tick<=360;tick++){
+      const ms=(tick-1)*1000/60
+      const key=(code,down)=>g.input({ms,seq:++seq,player:1,device:{kind:'key',code,down}})
+      if(tick===1)key('KeyW',true)
+      if(tick===101){key('KeyW',false);key('KeyD',true)}
+      if(tick===261){key('KeyD',false);key('KeyS',true)}
+      if([1,40,41,80,140,180,220,260,261,310,360].includes(tick)){
+        key('KeyE',true)
+        key('KeyE',false)
+      }
+      if(tick%10===0)g.frame(tick*1000/60)
+      if(tick===180)assert.equal(g.snapshot().entities[4].visible,true)
+      if(tick===260)assert.equal(g.snapshot().entities[7].visible,false)
+      if(tick===310){
+        assert.equal(g.snapshot().entities[7].visible,true)
+        assert.equal(g.snapshot().outcome,'running')
+      }
+    }
+    const end=g.snapshot()
+    assert.equal(end.outcome,'won')
+    assert.deepEqual(end.behaviors.counters,{keys:3,beacons:2})
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),cfg.entities.map(e=>e.id))
+    assert.equal(g.verifyReplay(),null)
+    assert(!initial.equals(Buffer.from(g.pixels(640,360))))
+  }finally{g.free()}
+})
+
+test('v2, v3 and v4 without behavior blocks retain legacy snapshot fields',()=>{
+  const planar=parseScene('集齐三把钥匙开门',weft.defaults()).cfg
+  const old=weft.decode3d('3D 密室').cfg
+  const assets=sceneAssets()
+  for(const cfg of [planar,old,weft.upgrade3d(old)]){
+    assert(!Object.hasOwn(cfg,'behaviors'))
+    const g=cfg.mode==='scene'?weft.newGame(cfg,1):weft.spatial(cfg,assets)
+    try{
+      const state=g.snapshot()
+      assert(!Object.hasOwn(state,'behaviors'))
+      assert(!Object.hasOwn(state,'secondaryCount'))
+      assert.equal(state.count,0)
+      assert.equal(state.outcome,'running')
+      assert.equal(g.verifyReplay(),null)
+    }finally{g.free()}
+  }
+})
+
+test('timed feedback preserves gameplay evidence and studio handles reject timed mutations',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:2}
+  const game=weft.newGame(cfg,17,{reducedMotion:true})
+  const studio=weft.playtest(cfg,17)
+  const event={ms:1,seq:1,player:1,device:{kind:'pointer',phase:'down',x:290,y:280}}
+  try{
+    game.input(event)
+    const update=game.frame(34)
+    assert.equal(update.state.count,1)
+    assert.equal(update.feedback.bursts[0].particles.length,1)
+    assert.equal(game.verifyReplay(),null)
+    assert.throws(()=>game.tap(720,177))
+    assert.throws(()=>studio.input(event))
+    assert.throws(()=>studio.frame(34))
+    assert.equal(studio.tap(290,280).count,1)
+  }finally{game.free();studio.free()}
+})
+
+test('studio replays accepted scene ticks and discards queued inputs on pause',()=>{
+  const {cfg}=parseScene('集齐三把钥匙开门，限时10秒',weft.defaults())
+  const live=weft.playtest(cfg,0)
+  const click=(seq,{x,y})=>live.input({ms:1,seq,player:1,device:{kind:'pointer',phase:'down',x,y}})
+  let log,viewer
+  try{
+    click(1,cfg.entities[1])
+    live.pause()
+    live.resume()
+    click(2,cfg.entities[0])
+    const next=live.frame(17)
+    assert.equal(next.state.count,1)
+    log=live.seal()
+    assert.equal(log.inputs,1)
+    assert.equal(log.steps,1)
+    viewer=log.play()
+    assert.equal(viewer.next().state.count,0)
+    assert.deepEqual(viewer.next(),{tick:1,state:next.state,done:true})
+  }finally{viewer?.free();log?.free();live.free()}
 })

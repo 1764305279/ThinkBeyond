@@ -55,9 +55,11 @@ function key() {
 }
 
 
-// A single baked stage includes the floor and a waist-high wall at the origin.
-// The physics layout is versioned in Rust alongside this asset revision.
-function stage() {
+// Keep the original baked stage byte-for-byte for existing v3 releases.
+// Editable scenes draw the same two meshes at independent placements.
+function stage() { floor(); wall() }
+
+function floor() {
   box('ink',0,-.34,0,12,.50,8)
   box('amber',0,-.28,0,12.03,.05,8.03)
   for(let ix=0;ix<12;ix++)for(let iz=0;iz<8;iz++){
@@ -72,6 +74,9 @@ function stage() {
       box('jade',side*5.63,.033,end*3.63,.095,.025,.095,Math.PI/4)
     }
   }
+}
+
+function wall() {
   box('ink',0,.47,0,3.6,.94,.4)
   for(let i=-2;i<=2;i++){
     box('stone',i*.706,.465,0,.681,.82,.416)
@@ -198,7 +203,7 @@ async function exportVerified(id, make, version=1) {
 
 await mkdir(new URL('generated/',import.meta.url), {recursive:true})
 const assets = []
-for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat})) {
+for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat,floor,wall})) {
   assets.push(await exportVerified(id,make))
 }
 const catalog = new URL('catalog.json',import.meta.url)
