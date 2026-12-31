@@ -85,7 +85,8 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
-  addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
+  add('work/art.cjs')
+  for (const name of require('./art.cjs')) add('work/art/' + name + '.webp')
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
