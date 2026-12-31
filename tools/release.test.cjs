@@ -12,6 +12,7 @@ const tag = 'main-' + sha.slice(0, 12)
 const html = 'ThinkBeyond.html'
 const zip = 'ThinkBeyond-Source.zip'
 const admin = 'ThinkBeyond-Admin.zip'
+const apk = 'ThinkBeyond-Player-debug.apk'
 const sums = 'SHA256SUMS.txt'
 
 function fixture(t) {
@@ -88,6 +89,36 @@ test('the single Windows release reports the verified installer version', async 
   state.installerVersion = '0.3.12'
   await state.run()
   assert.match(state.release.body, /Windows 版 0\.3\.12/)
+  assert.doesNotMatch(state.release.body, /\.apk/)
+})
+
+test('an Android project requires its test APK and checks it alongside both Windows installers', async t => {
+  const state = fixture(t)
+  for (const name of ['ThinkBeyond.exe', 'ThinkBeyond.msi']) writeFileSync(join(state.dir, name), 'installer')
+  state.installerVersion = '0.3.12'
+  const file = join(state.dir, apk)
+  assert.throws(() => collect(state.dir, true, true), /ENOENT.*ThinkBeyond-Player-debug\.apk/)
+  writeFileSync(file, '')
+  assert.throws(() => collect(state.dir, true, true), /Empty release asset: ThinkBeyond-Player-debug\.apk/)
+  writeFileSync(file, 'test build')
+  state.files = collect(state.dir, true, true)
+  assert.deepEqual([...state.files.keys()], [html, zip, admin, 'ThinkBeyond.exe', 'ThinkBeyond.msi', apk, sums])
+  const digest = createHash('sha256').update('test build').digest('hex')
+  assert.ok(state.files.get(sums).toString().endsWith(digest + '  ' + apk + '\n'))
+  state.corrupt = apk
+  await assert.rejects(state.run(), /Upload mismatch: ThinkBeyond-Player-debug\.apk/)
+  assert.equal(state.release.draft, true)
+  state.corrupt = null
+  await state.run()
+  assert.equal(state.release.draft, false)
+  assert.match(state.release.body, /ThinkBeyond-Player-debug\.apk.*测试版.*不能覆盖安装/)
+  assert.equal(state.release.assets.find(asset => asset.name === apk).digest, 'sha256:' + digest)
+  // A rebuild uses a fresh test signature. The published APK and its checksums stay together.
+  state.writes = []
+  writeFileSync(file, 'rebuilt with a new test signature')
+  state.files = collect(state.dir, true, true)
+  await state.run()
+  assert.deepEqual(state.writes, [])
 })
 
 test('publishes once and verifies the original checksums on reruns', async t => {
