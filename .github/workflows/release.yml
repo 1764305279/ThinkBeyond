@@ -8,7 +8,26 @@ permissions:
   contents: read
 
 jobs:
+  linux-rules:
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-22.04
+    outputs:
+      artifact: ${{ steps.rules.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --release -p weft-wasm --bin thinkbeyond-rules --features php-service
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: rules
+        with:
+          name: linux-rules-${{ github.run_attempt }}
+          path: target/release/thinkbeyond-rules
+          if-no-files-found: error
+          retention-days: 2
+
   build:
+    needs: linux-rules
     if: github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: windows-2025
     timeout-minutes: 45
@@ -35,6 +54,14 @@ jobs:
       - run: pnpm run test:service
       - run: pnpm run test:team
       - run: pnpm run package
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.linux-rules.outputs.artifact }}
+          path: outputs/native
+          merge-multiple: true
+      - run: cargo build --locked --release -p weft-wasm --bin thinkbeyond-rules --features php-service
+      - run: node server/php/build.cjs
+      - run: node server/php/package.cjs --universal
       - name: Build Windows installers when the desktop project is present
         id: desktop
         if: hashFiles('desktop/src-tauri/tauri.conf.json') != ''
@@ -74,6 +101,7 @@ jobs:
           path: |
             outputs/ThinkBeyond.html
             outputs/ThinkBeyond-Source.zip
+            outputs/ThinkBeyond-Admin.zip
             outputs/ThinkBeyond.exe
             outputs/ThinkBeyond.msi
 

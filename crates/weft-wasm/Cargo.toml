@@ -13,3 +13,10 @@ serde_json.workspace = true
 weft-spec.workspace = true
 weft-rules.workspace = true
 weft-engine.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+scrypt = { version = "0.11", default-features = false, optional = true }
+subtle = { version = "2.6", default-features = false, optional = true }
+
+[features]
+php-service = ["dep:scrypt", "dep:subtle"]

@@ -26,6 +26,7 @@ const paths = {
 const icon = (key, size=18) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
 const logo = `<div class="logo"><img alt="" src="/admin/ThinkBeyond.svg"><b>ThinkBeyond</b></div>`
 paths.costs = paths.ledger
+paths.updates = paths.refresh
 const titles = {overview:'运营概览',jobs:'生成记录',costs:'调用成本',models:'模型与定价',channels:'算力渠道',users:'账号管理',ledger:'积分流水',audit:'操作日志',settings:'运营设置'}
 titles.reviews='作品审核'
 const reviewStates={pending:'待审核',approved:'已通过',rejected:'已退回',removed:'已下架',withdrawn:'已撤回'}
@@ -92,11 +93,15 @@ const go = () => {
 }
 function mount() {
   if (info.user?.role !== 'admin') return gate()
+  if (info.updates) {
+    titles.updates='后台升级'
+    sub.updates='从 GitHub 正式版检查并安装管理后台更新。'
+  }
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
     <aside>${logo}<nav>${group('运营中心',['overview','reviews','jobs','costs'])}${group('模型服务',['models','channels'])}
-    ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings'])}</nav><div class="grow"></div>
+    ${group('用户与积分',['users','ledger'])}${group('系统管理',info.updates?['audit','settings','updates']:['audit','settings'])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
     <div><header><button class="menu" data-do="menu" aria-label="导航菜单">${icon('menu')}</button>
@@ -143,7 +148,7 @@ async function load() {
     const title = `<div class="head title"><div><h1>${titles[page]}</h1><p>${sub[page]}</p></div><div class="tools">${ops}
       <button class="btn icon" aria-label="刷新数据" title="刷新数据" data-do="refresh">${icon('refresh',17)}</button></div></div>`
     chart = null
-    main.innerHTML = title + ({overview, models, channels, settings}[page] || records)()
+    main.innerHTML = title + ({overview, models, channels, settings, updates}[page] || records)()
     if (chart) draw()
   } catch(e) {
     if (t === ticket && page) main.innerHTML = `<div class="panel empty">${safe(e.message)}　${btn('refresh','重新加载')}</div>`
@@ -316,6 +321,56 @@ function channels() {
     <div class="foot">${rows.filter(m=>m.enabled).length} / ${rows.length} 已上架<div class="grow"></div><a href="#models" class="text">管理模型 ${icon('right',14)}</a></div>
     </section>`
   }).join('')}</div><div class="callout">${info.demo?'演示仅在本地解析中文规则，两个档位用于体验不同的扣费流程。正式服务支持 OpenAI、DeepSeek 和自定义兼容接口。':'在服务端配置对应的环境变量后重启服务。自定义渠道需提供完整的 HTTPS Chat Completions 地址。配置状态仅表示参数已设置，可到模型目录发起一次测试验证连通性。'}</div>`
+}
+function updates() {
+  const build=data.build
+  if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
+  const auth = data.tokenSource === 'environment' ? '已配置 GitHub 授权（环境变量优先）' :
+    data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 私仓授权'
+  return `<section class="settings panel"><h2>当前版本 · r${build.revision}</h2>
+    <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
+    <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
+    <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
+    </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
+    <div class="proxy-endpoint">
+    <label>代理协议${select('proxyType',{socks5:'SOCKS5',http:'HTTP'},data.proxyType,'代理协议')}</label>
+    ${input('host','代理主机名或 IPv4 地址',data.proxy_host,'maxlength="253" placeholder="留空时直连 GitHub"')}
+    ${input('port','端口',data.proxy_port||'','type="number" min="1" max="65535" step="1" placeholder="例如 1080"')}
+    </div>
+    <div class="proxy-login">
+    ${input('proxyUser','代理账号（可选）','','maxlength="255" autocomplete="off" placeholder="无需认证时留空"')}
+    ${input('proxyPassword','代理密码（可选）','','type="password" maxlength="255" autocomplete="new-password" placeholder="与代理账号一起填写"')}
+    </div>
+    ${data.proxyAuthenticated?check('clearProxyAuth','清除已保存的代理账号和密码',false):''}
+    <p>${data.proxyAuthenticated?'已保存代理认证。两项留空可保留，更换协议、主机或端口需重新填写。':''}代理仅用于后台升级。清空主机和端口并保存可恢复直连，同时清除代理认证。</p>
+    <label>GitHub 私仓授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
+    <p class="token-link"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">前往 GitHub 获取令牌 ↗</a>　仅为目标仓库授予 Contents 只读权限。</p>
+    <p>令牌只保存在站点 private 目录，页面不会回显。填写新令牌可更换授权。${data.tokenSource==='environment'?'当前使用环境变量 TB_GITHUB_TOKEN，后台令牌仍可保存。':''}</p>
+    ${check('clearToken','清除后台保存的 GitHub 授权令牌',false)}
+    ${check('automatic','允许计划任务自动安装正式版',data.automatic)}
+    <p class="callout">启用前请备份数据库，并在服务器设置定时执行 php update.php。升级期间请勿关闭页面。</p>
+    ${warn}<button class="btn primary">保存升级设置</button></form>`
+}
+async function requestUpdate(sha) {
+  const status=$('#update-status'), action=$('#update-action'), button=$('[data-do="checkUpdate"]')
+  button.disabled=true
+  action.replaceChildren()
+  status.textContent=sha?'正在下载、校验并安装…':'正在检查正式版…'
+  try {
+    const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{})
+    if (result.status==='installed') return location.reload()
+    if (result.status!=='available' || result.available!==true) {
+      status.textContent=result.message || '没有可用的新版本。'
+      return
+    }
+    status.textContent='可升级至 r'+result.revision+' · '+result.tag
+    const install=document.createElement('button')
+    install.className='btn'
+    install.textContent='安装更新'
+    install.onclick=()=>{if(confirm('请确认已备份数据库。现在安装并切换至新版本？'))requestUpdate(result.sha)}
+    action.append(install)
+  } catch (err) { status.textContent=err.message }
+  finally { button.disabled=false }
 }
 function settings() {
   return `<form class="settings panel" id="settings"><h2>创作服务</h2>
@@ -546,6 +601,7 @@ async function reports(id,n=1){
   dialog.dataset.review=id
 }
 const commands = {
+  checkUpdate(){return requestUpdate()},
   exportCosts(){
     const a=document.createElement('a')
     a.href='/api/admin/costs.csv?'+new URLSearchParams(query)
@@ -623,6 +679,12 @@ el.addEventListener('submit',e=>{
       mount()
     } else if (form.id==='search') {
       query={...b,page:1}
+      await load()
+    } else if (form.id==='updates') {
+      await api('admin/updates',{revision:data.revision,host:b.host.trim(),port:Number(b.port),automatic:!!b.automatic,
+        proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
+        githubToken:b.githubToken,clearToken:!!b.clearToken})
+      toast('升级设置已保存')
       await load()
     } else if (form.id==='settings') {
       await api('admin/settings',{revision:data.revision,daily:+b.daily,gift:+b.gift,registration:!!b.registration,online:!!b.online})

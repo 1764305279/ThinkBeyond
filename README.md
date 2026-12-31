@@ -202,6 +202,10 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 旧草稿仍使用原来的存储键。部分浏览器按本地文件路径隔离数据。如果改名后看不到旧稿，请先保留旧文件，用原浏览器从原路径打开并导出作品。
 
+### 部署管理后台
+
+解压独立包 `ThinkBeyond-Admin.zip`，将站点根目录设为 `public`，按 [PHP 8.6 和 MySQL 安装说明](server/php/README.md) 配置站点。支持 MySQL 5.7.9 及以上的 5.7 系列和 8.x。首次打开首页，输入安装码后自动检测运行环境。检测数据库并填写管理员账号，完成安装后自动进入后台。旧库迁移仍提供命令行入口。`pnpm run package:admin` 可生成本机平台包。正式包同时包含 Windows 和 Linux x64 规则程序。离线创作、游玩和 Windows 桌面版仍可单独使用。
+
 ## 代码与测试
 
 | 目录 | 责任 |

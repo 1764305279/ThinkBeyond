@@ -1,0 +1,21 @@
+<?php
+declare(strict_types=1);
+namespace ThinkBeyond;
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+require __DIR__.'/core.php';
+require __DIR__.'/updates.php';
+try {
+    ready();
+    $result = updateService('scheduled',null);
+    echo match ($result['status']) {
+        'disabled'=>"已关闭自动升级。\n",
+        'unavailable'=>$result['message']."\n",
+        'installed'=>"后台已升级至 ".$result['tag']."。\n",
+        default=>"当前没有可用的新版本。\n",
+    };
+} catch (\Throwable $e) {
+    fwrite(STDERR,($e instanceof Problem ? $e->getMessage() : '后台升级未完成，请检查配置和权限')."\n");
+    exit(1);
+}

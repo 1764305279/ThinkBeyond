@@ -120,6 +120,12 @@ label.check{display:flex;align-items:center;font-size:14px;gap:10px}
 input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--brand)}
 .settings{max-width:690px;padding:24px}
 .settings h2{padding-bottom:14px;margin:0 0 20px;border-bottom:1px solid var(--rule)}
+#updates .proxy-endpoint,#updates .proxy-login{display:grid;gap:0 14px;grid-template-columns:126px minmax(0,1fr) 112px}
+#updates .proxy-login{grid-template-columns:repeat(2,minmax(0,1fr))}
+#updates p:not(.callout){color:var(--sub);font-size:13px;margin-bottom:18px}
+#updates .token-link{margin-top:-10px}
+#updates .token-link a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:920px){#updates .proxy-endpoint,#updates .proxy-login{grid-template-columns:minmax(0,1fr)}}
 .account button{margin-left:auto;padding:6px;border-radius:6px}
 .account button:hover{background:#ffffff18}
 .callout{padding:13px 16px;background:var(--tint);color:#484884;border-radius:10px;margin-bottom:18px;font-size:13px;line-height:1.75;overflow-wrap:anywhere}
