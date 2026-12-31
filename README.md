@@ -262,6 +262,8 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 ## 代码与测试
 
+在 Git 工作树开发游戏生成流程时，先看 `docs/GAME-PRODUCTION.md`。从 `$tb-production` 或阶段表里的单个岗位开始，按 `.agents/skills/` 下的说明核对样片、玩法、素材、试玩和离线分享。用 `node --test tools/game-production.test.cjs` 验证制作单检查工具。岗位技能和制作单工具仅供仓库开发使用，玩家打开 HTML 无需安装任何技能。
+
 | 目录 | 责任 |
 | --- | --- |
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |

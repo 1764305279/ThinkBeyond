@@ -1576,3 +1576,53 @@ test('studio replays accepted scene ticks and discards queued inputs on pause',(
     assert.deepEqual(viewer.next(),{tick:1,state:next.state,done:true})
   }finally{viewer?.free();log?.free();live.free()}
 })
+
+test('forest revisions replay complete winning and losing routes without changing the original', () => {
+  const first = weft.decode('森林里，30 秒内点击 12 只萤火虫，避开尖刺。', weft.defaults(), '')
+  assert.equal(first.error, '')
+  const original = {...weft.defaults(), theme: 'wood', mode: 'tap', item: 'light', time: 30, target: 12}
+  assert.deepEqual(first.cfg, original)
+  const edit = text => weft.decode(text, first.cfg, '')
+  assert.equal(edit('10 秒点亮 9 只萤火虫').error, '')
+  assert.match(edit('10 秒点亮 10 只萤火虫').error, /时间太短/)
+  assert.ok(edit('改成多人联网寻宝').error)
+  const fork = edit('把目标改为 8 只萤火虫')
+  assert.deepEqual(fork.cfg, {...original, target: 8})
+  assert.deepEqual(first.cfg, original)
+
+  function play(cfg, seed, active) {
+    const game = weft.newGame(cfg, seed)
+    const replay = weft.newGame(cfg, seed)
+    try {
+      let state = game.snapshot()
+      assert.deepEqual(state, replay.snapshot())
+      // Pick a visible target from the actual engine, then replay only the input.
+      for (let tick = 0; tick < 620 && state.outcome === 'running'; tick++) {
+        state = game.step(.05, 0, 0, null)
+        assert.deepEqual(state, replay.step(.05, 0, 0, null))
+        if (!active || tick % 5 || state.outcome !== 'running') continue
+        const hit = state.objects.find(o => !o.bad)
+        if (!hit) continue
+        const before = state.count
+        state = game.tap(hit.x, hit.y)
+        assert.deepEqual(state, replay.tap(hit.x, hit.y))
+        assert.equal(state.count, before + 1)
+        if (state.count < cfg.target) assert.equal(state.outcome, 'running')
+      }
+      assert.equal(state.outcome, active ? 'won' : 'lost')
+      assert.equal(state.count, active ? cfg.target : 0)
+      if (!active) assert.equal(state.time, cfg.time)
+      const end = game.snapshot()
+      game.tap(290, 280)
+      game.step(.05, 0, 0, null)
+      assert.deepEqual(game.snapshot(), {...end, events: []})
+    } finally {
+      game.free()
+      replay.free()
+    }
+  }
+  for (const cfg of [first.cfg, fork.cfg]) {
+    for (const seed of [0, 42, 12345]) play(cfg, seed, true)
+    play(cfg, 42, false)
+  }
+})

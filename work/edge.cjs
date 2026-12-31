@@ -13,13 +13,22 @@ async function checkTouch(browser){
  await p.tap('#playWindow [data-a=run]')
  const surface=p.locator('#surface'),board=p.locator('#board'),resume=p.locator('#playWindow [data-a=run]')
  await p.waitForSelector('#board[data-state=run]')
- // Read the actual requests sent to WASM. Never substitute a game or a clock step.
+ // Observe timed input and real WASM frame results, including both sides of a pause.
  await p.evaluate(()=>{
-  const encode=TextEncoder.prototype.encode
+  const encode=TextEncoder.prototype.encode,decode=TextDecoder.prototype.decode
+  window.inputs=[]
   window.steps=[]
   TextEncoder.prototype.encode=function(value){
-   if(typeof value==='string'&&value.includes('"op":"step"'))window.steps.push(JSON.parse(value))
+   if(typeof value==='string'&&value.startsWith('{"op":"input",'))inputs.push(JSON.parse(value).event.device)
    return encode.apply(this,arguments)
+  }
+  TextDecoder.prototype.decode=function(){
+   const value=decode.apply(this,arguments)
+   if(value.includes('"tick":')&&value.includes('"state":')){
+    const frame=JSON.parse(value)
+    if(frame.state?.player)steps.push(frame.state.player)
+   }
+   return value
   }
   $('#surface').addEventListener('pointerdown',e=>window.activeId=e.pointerId)
   $('#surface').addEventListener('pointermove',()=>window.didMove=true)
@@ -30,10 +39,11 @@ async function checkTouch(browser){
   await session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{id:1,x,y}]})
   if(type==='touchMove')await p.waitForFunction(()=>window.didMove)
  }
- async function input(){
-  await p.evaluate(()=>window.steps.length=0)
+ async function pointer(phase){
   await p.clock.runFor(50)
-  return p.evaluate(()=>window.steps.at(-1))
+  const event=await p.evaluate(()=>inputs.splice(0).findLast(e=>e.kind==='pointer'))
+  assert.equal(event?.phase,phase)
+  return {x:event.x,y:event.y}
  }
  const errors=[]
  for(const event of ['visibilitychange','pagehide']){
@@ -43,16 +53,16 @@ async function checkTouch(browser){
   const x=box.x+box.width*.25,y=box.y+box.height*.75
   await p.keyboard.down('ArrowRight')
   await send('touchStart',x,y)
-  const {touch:start,dx}=await input()
-  assert.equal(dx,1,'keyboard input held before backgrounding')
+  assert.ok(await p.evaluate(()=>inputs.some(e=>e.kind==='key'&&e.code==='ArrowRight'&&e.down)))
+  const start=await pointer('down')
   assert.ok(Math.abs(start.x-240)<1&&Math.abs(start.y-405)<1,'logical position after resize')
   // Keep capture while outside. The bridge must only see the nearest canvas edge.
   if(portrait)await send('touchMove',x,box.y-16)
   else await send('touchMove',box.x+box.width+16,y)
-  const edge=(await input()).touch
+  const edge=await pointer('move')
   assert.deepEqual(edge,portrait?{x:start.x,y:0}:{x:960,y:start.y})
   await send('touchMove',x,y)
-  assert.deepEqual((await input()).touch,start)
+  assert.deepEqual(await pointer('move'),start)
   const time=await p.innerText('#time')
   const transition=hidden=>p.evaluate(({event,hidden})=>{
    if(event==='pagehide'){
@@ -80,8 +90,10 @@ async function checkTouch(browser){
   assert.equal(await p.innerText('#time'),time)
   assert.equal(await p.evaluate(()=>steps.length),before)
   await resume.evaluate(button=>button.click())
-  const step=await input()
-  assert.deepEqual([step.touch,step.dx,step.dy],[null,0,0])
+  await p.clock.runFor(100)
+  const positions=await p.evaluate(n=>steps.slice(n-1),before)
+  assert.ok(before>0&&positions.length>1,'WASM frames before and after resume')
+  for(const position of positions.slice(1))assert.deepEqual(position,positions[0],'no stale keyboard or drag movement')
   await p.keyboard.up('ArrowRight')
   await send('touchEnd')
   await p.clock.runFor(1100)
@@ -100,7 +112,7 @@ let b
  await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  await p.clock.install({time:new Date('2026-01-01T10:00:00Z')})
  await p.clock.pauseAt(new Date('2026-01-01T10:00:03Z'))
- const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap({timeout:3500})
+ const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap()
  const test=await p.evaluate(()=>{
     let issues=[]
     const expected={

@@ -450,10 +450,23 @@ function submitRelease(f,exportOnly=false){
  ${cloud?btn('review',icon('cloud')+'提交在线审核','btn wide primary',r.id)+'<small class="footnote">审核通过后可获得在线分享链接</small>':''}
  ${btn('play',icon('play',16)+'查看游戏',cloud?'btn wide':'btn wide primary',r.id)}${btn('export',icon('download',16)+(projectFiles.enabled?'分享游戏包':'导出游玩页'),'btn wide',r.id)}`)
 }
-function exportGame(r){
- if(projectFiles.enabled)return projectFiles.share(r)
- const problem=verifySpatial(r.cfg)
+// Project only public fields. Other spec versions go through strict Rust validation.
+function publicRelease({id,pid,v,rev,author,avatar,title,intro,cfg,ui,effects,allow,line,plays,forks}){
+ const {theme,mode,time,target,lives,speed,item}=cfg
+ const structured=isScene(cfg)||isDuel(cfg)||isWater(cfg)||isBadminton(cfg)||
+  (mode==='duo'&&('version' in cfg||'level' in cfg))
+ return {id,pid,v,rev,author,avatar,title,intro,
+  cfg:structured?cfg:{theme,mode,time,target,lives,speed,item},
+  ui:ui===undefined?undefined:gameDesign(ui),
+  effects:effects==null?effects:weft.normalizeEffects(effects),allow,
+  line:line.map(({id,title,v,author})=>({id,title,v,author})),plays,forks}
+}
+function exportGame(source){
+ let r
+ try{r=publicRelease(source)}catch(err){return toast(err.message)}
+ const problem=validate(r.cfg)||verifySpatial(r.cfg)
  if(problem)return toast(problem)
+ if(projectFiles.enabled)return projectFiles.share(r)
  const documentCopy=shell.cloneNode(true)
  const assets=isSpatial(r.cfg)?spatialAssets():{}
  documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
