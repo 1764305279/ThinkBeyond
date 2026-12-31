@@ -142,6 +142,11 @@ dialog:has(.agentText) h2,dialog:has(.agentPreview) h2{overflow-wrap:anywhere}
   .agentRow .text{min-height:44px}
   .agentPreview dl div{grid-template-columns:minmax(0,1fr)}
 }
+#risk-groups,#risk-members,#risk-members+.panel{margin-bottom:18px}
+#risk-members>.head{padding-bottom:0}
+#risk-groups p,#risk-members+.panel p{font-size:13px;line-height:1.7;color:var(--sub)}
+#risk-models:disabled{opacity:.55}
+#risk-models legend{margin-bottom:12px}
 .settings h2{padding-bottom:14px;margin:0 0 20px;border-bottom:1px solid var(--rule)}
 #updates .proxy-endpoint,#updates .proxy-login{display:grid;gap:0 14px;grid-template-columns:126px minmax(0,1fr) 112px}
 #updates .proxy-login{grid-template-columns:repeat(2,minmax(0,1fr))}

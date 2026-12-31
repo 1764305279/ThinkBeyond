@@ -9,6 +9,7 @@ mod platform;
 pub mod spatial;
 mod text;
 mod water;
+pub mod usage;
 
 pub use badminton::{decode_badminton, validate_badminton};
 pub use duel::{decode_duel, validate_duel};

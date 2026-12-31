@@ -50,6 +50,45 @@ const changes = [
    ALTER TABLE calls ADD COLUMN response_model TEXT;
    ALTER TABLE calls ADD COLUMN response_id TEXT;
    ALTER TABLE calls ADD COLUMN usage_invalid INTEGER;`,
+  `CREATE TABLE budgets (
+     currency TEXT PRIMARY KEY, revision INTEGER NOT NULL, limits_json TEXT NOT NULL
+   ) STRICT;
+   ALTER TABLE calls ADD COLUMN budget_revision INTEGER;
+   ALTER TABLE calls ADD COLUMN reserved_pico TEXT;
+   ALTER TABLE calls ADD COLUMN posted_pico TEXT;
+   ALTER TABLE calls ADD COLUMN anomaly INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE calls ADD COLUMN reviewed INTEGER;
+   ALTER TABLE calls ADD COLUMN pause_revision INTEGER;
+   CREATE INDEX calls_period ON calls(currency,started);
+   CREATE INDEX calls_anomaly ON calls(anomaly) WHERE anomaly=1;
+   UPDATE calls SET posted_pico=cost_pico WHERE cost_pico IS NOT NULL;`,
+  `CREATE TABLE risk_policies (
+     revision INTEGER PRIMARY KEY, rules TEXT NOT NULL,
+     actor INTEGER REFERENCES accounts(id), note TEXT NOT NULL, created INTEGER NOT NULL
+   ) STRICT;
+   INSERT INTO risk_policies VALUES(1,'{
+     "threshold":4,"cooldown":5,"groups":{
+       "default":{"minute":10,"daily":10000,"chars":240,"tasks":["create","edit","remix"],"models":null},
+       "free":{"minute":3,"daily":10,"chars":240,"tasks":["create","edit","remix"],"models":[]},
+       "standard":{"minute":10,"daily":100,"chars":240,"tasks":["create","edit","remix"],"models":[]},
+       "premium":{"minute":10,"daily":300,"chars":240,"tasks":["create","edit","remix"],"models":[]}
+     }
+   }',NULL,'保留原账号上限',0);
+   ALTER TABLE accounts ADD COLUMN risk_group TEXT NOT NULL DEFAULT 'default';
+   ALTER TABLE accounts ADD COLUMN risk_version INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN cooldown_until INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN risk_reset INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE jobs ADD COLUMN policy_revision INTEGER REFERENCES risk_policies(revision);
+   ALTER TABLE jobs ADD COLUMN policy_group TEXT;
+   CREATE TABLE risk_decisions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES accounts(id),
+     request_hash TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, reason TEXT NOT NULL,
+     revision INTEGER NOT NULL REFERENCES risk_policies(revision), created INTEGER NOT NULL,
+     UNIQUE(owner,request_hash)
+   ) STRICT;
+   CREATE INDEX risk_time ON risk_decisions(created);
+   CREATE INDEX risk_owner_time ON risk_decisions(owner,created);`,
   // Agent profiles and skill references are separate from generator jobs.
   `CREATE TABLE IF NOT EXISTS agent_roles (
      id TEXT PRIMARY KEY,
@@ -107,7 +146,12 @@ function initialize(db, schema, transaction) {
     version(db)
     db.exec(schema)
     transaction(() => {
-      for (let i = version(db); i < changes.length; i++) {
+      // Version 4 in the agent branch installed the agent tables instead of budgets.
+      // Replay the budget and risk steps for those stores. Agent DDL is idempotent.
+      const current = version(db)
+      const hasTable = name => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)
+      const agentOnly = current === 4 && hasTable('agent_roles') && !hasTable('budgets')
+      for (let i = agentOnly ? 3 : current; i < changes.length; i++) {
         db.exec(changes[i])
         db.exec('PRAGMA user_version=' + (i + 1))
       }

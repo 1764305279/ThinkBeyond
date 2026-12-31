@@ -7,9 +7,11 @@ const {check, Problem, integer} = require('./common.cjs')
 const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter, directory} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
-const {overview, list, costs, costCsv} = require('./reports.cjs')
+const {overview, list, costs, costCsv, riskReport} = require('./reports.cjs')
+const risk = require('./risk.cjs')
 const {Readable} = require('node:stream')
 const {pipeline} = require('node:stream/promises')
+const {configure,budgets,reconcile} = require('./budget.cjs')
 const {pricing,currentPrice} = require('./pricing.cjs')
 const {moderation} = require('./moderation.cjs')
 
@@ -76,8 +78,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     finally { hashing-- }
   }
   function catalog(user) {
-    const {registration,online,daily,gift} = store.config()
-    return {user, models: store.catalog(), agents: true, demo, setup: store.needsAdmin(), registration, online, daily, gift}
+    const settings = store.config()
+    const {registration,online,gift} = settings
+    return {user, ...risk.catalog(store,user,settings), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port
@@ -136,6 +139,12 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     if (!get && path === '/api/reviews/report') return reviews.creator(user, 'report', body)
     if (!get && path === '/api/generate') {
       check(body.owner === actor, '登录账号已变化，请刷新后操作。', 409, 'account')
+      // Count submissions independently of the paid job quota, including refusals.
+      const key = 'generate:' + actor
+      const now = Date.now()
+      const recent = (attempts.get(key) || []).filter(t=>now-t<60000)
+      check(recent.length < 60, '提交过于频繁，请稍后重试。', 429, 'limited')
+      attempts.set(key, [...recent,now])
       return jobs.execute(actor, body)
     }
     if (get && path === '/api/history') return list(store, 'jobs', url.searchParams, actor)
@@ -160,6 +169,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       }
       if (page === 'agents/context') return store.agentContext(url.searchParams.get('id'))
       if (page === 'agents') return store.agentConfig()
+      if (page === 'budgets') return {policies:budgets(store),channels:Object.keys(channels)}
+      if (page === 'risk') return riskReport(store,url.searchParams)
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
@@ -176,6 +187,10 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     return store.transaction(() => {
       switch (page) {
         case 'reviews': return reviews.decide(actor, body)
+        case 'risk': return risk.configure(store,body,actor)
+        case 'risk-account': return risk.review(store,body,actor)
+        case 'budgets': return configure(store,body,actor,channels)
+        case 'reconcile': return reconcile(store,body,actor)
         case 'preview-price': return pricing(store,body)
         case 'purchase': return pricing(store,body,actor)
         case 'preview-import': return store.importModels(body)

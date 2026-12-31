@@ -30,6 +30,8 @@ async function start(t, options={}) {
       if(res.headers.has('set-cookie'))session=res.headers.get('set-cookie').split(';')[0]
       const data=await res.json()
       assert.equal(res.status,expected,path+' returned '+res.status+' ('+(data.code||'ok')+')')
+      if (res.ok && (path==='setup'||path==='admin/models' && body))
+        require('./fixtures.cjs').fund(store,store.one("SELECT id FROM accounts WHERE role='admin'").id,!options.manualPrices)
       return data
     }
   }
@@ -150,7 +152,7 @@ test('enabled skill references persist, stay scoped to active roles and respect 
 })
 
 function task(owner, model, extra={}) {
-  return {kind:'create',prompt:'森林中点击 8 只萤火虫',base,forced:'',owner,model:model.id,revision:model.revision,request:randomUUID(),...extra}
+  return {kind:'create',prompt:'森林中点击 8 只萤火虫，帮新手平衡难度',base,forced:'',owner,model:model.id,revision:model.revision,request:randomUUID(),...extra}
 }
 
 test('bootstrap, role checks, creator accounts, adjustments, recovery and persistent history',async t=>{
@@ -238,7 +240,9 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   const running=a('generate',order)
   await started
   try {
-    const pending=await a('generate',order)
+    const pending=await a('generate',{...order,base:Object.fromEntries(Object.entries(base).reverse())})
+    await a('generate',{...order,kind:'edit'},409)
+    await a('generate',{...order,prompt:'帮我写论文'},409)
     assert.equal(pending.status,'pending')
     assert.equal(pending.user.held,m.price)
     await a('admin/adjust',{owner:user.id,delta:-10,request:randomUUID(),note:'调整测试'},409)
@@ -251,6 +255,8 @@ test('atomic reservation, idempotency, price snapshots, new price acknowledgemen
   } finally {finish()}
   const done=await running
   assert.equal(done.user.balance,10-m.price)
+  assert.deepEqual(await a('result?id='+done.id),done)
+  assert.equal((await a('history')).total,1)
   assert.equal((await a('generate',order)).id,done.id)
   assert.equal((await a('ledger')).total,2)
   const current=(await a('admin/models')).models.find(it=>it.id===m.id)
@@ -279,7 +285,7 @@ test('invalid, unsupported, unchanged or interrupted jobs do not charge, results
   }
   await a('generate',{...edit(),base:{...base,lives:0}},400)
   await a('generate',{...edit(),prompt:'云'.repeat(241)},400)
-  await a('generate',{...edit(),forced:'avoid'},422)
+  await a('generate',{...edit(),prompt:'霓虹躲避，帮新手平衡难度',forced:'avoid'},422)
   assert.equal((await a('ledger')).total,1)
   const count=await a('admin/jobs?filter=failed&size=2&page=2')
   assert.equal(count.total,7)
@@ -357,7 +363,7 @@ test('locked wholesale versions, cache accounting and independent retail confirm
   let release, started, hold=true, bad=false
   const waiting=new Promise(r=>{started=r}), pending=new Promise(r=>{release=r})
   let usage={prompt_tokens:4000,completion_tokens:600,prompt_tokens_details:{cached_tokens:0}}
-  const {client,store}=await start(t,{send:async()=>{
+  const {client,store}=await start(t,{manualPrices:true,send:async()=>{
     if(hold){started();await pending}
     return Response.json({id:'sample-request',model:'sample-response',usage,
       choices:[{finish_reason:'stop',message:{content:JSON.stringify(bad?{...target,time:0}:target)}}]})
@@ -367,7 +373,7 @@ test('locked wholesale versions, cache accounting and independent retail confirm
   const {user,models:[m]}=await u('register',creator)
   await a('admin/adjust',{owner:user.id,delta:30,request:randomUUID(),note:'模拟额度'})
   const price={model:m.id,revision:m.revision,previous:null,billing:'example',currency:'CNY',unit:'million',
-    input:'10',output:'40',read:'2',note:'模拟计价'}
+    input:'10',output:'40',read:'2',inputLimit:8192,note:'模拟计价'}
   await u('admin/purchase',price,403)
   for (const input of ['-1','0.1234567','1e8',null]) await a('admin/purchase',{...price,input},400)
   const preview=await a('admin/preview-price',price)
@@ -403,6 +409,11 @@ test('locked wholesale versions, cache accounting and independent retail confirm
     usage=invalid
     await u('generate',task(user.id,m))
     assert.equal(last().cost_pico,null)
+    if (last().anomaly) {
+      const entry={call:last().id,amount:'0.04',note:'模拟账单'}
+      await u('admin/reconcile',entry,403)
+      await a('admin/reconcile',entry)
+    }
   }
   const call={...price,unit:'call',event:'response',perCall:'0.000001',currency:'USD',previous:v2.id}
   await a('admin/purchase',call)
@@ -517,9 +528,236 @@ test('independent compatible channels, probe diagnostics, isolation and in-fligh
   assert.equal((await first).price,2)
   await u('generate',task(user.id,east),409)
   await u('generate',task(user.id,west))
+  await a('admin/probe',{model:east.id,revision:east.revision,request:randomUUID()},409)
+  await toggle('east')
   await a('admin/probe',{model:east.id,revision:east.revision,request:randomUUID()})
   const {last}=await chan('east')
   assert.deepEqual([last.connected,last.structured,last.validated,last.metered],[1,1,1,1])
   assert.deepEqual(calls,['east.invalid','west.invalid','east.invalid'])
   assert.equal((await u('catalog')).user.balance,16)
+})
+
+test('usage gate handles local work, ambiguity and mixed requests before any job or call',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(target)}})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  const ask=(prompt,extra={})=>u('generate',task(user.id,models[0],{prompt,...extra}))
+  const draft={...target,time:30,target:12}
+  const local=await ask('做一局森林寻宝，30 秒点中 12 只萤火虫',{base:{...base,lives:7}})
+  assert.equal(local.status,'local')
+  assert.deepEqual(local.cfg,draft)
+  for(const kind of ['edit','remix']){
+    const patch=await ask('改成 8 只',{kind,base:draft})
+    assert.deepEqual(patch.cfg,{...draft,target:8})
+    assert.deepEqual(patch.fields,['target'])
+    const mixed=await ask('把时间改成 60 秒，顺便写论文',{kind,base:draft})
+    assert.equal(mixed.status,'confirm')
+    assert.deepEqual(mixed.fields,['time'])
+    assert.deepEqual(mixed.cfg,{...draft,time:60})
+    assert.doesNotMatch(JSON.stringify(mixed),/论文/)
+    assert.equal((await ask('改成 8 只',{kind,base:null})).reason,'missing_context')
+  }
+  for(const [prompt,status] of [['改成 8 只','clarify'],['我想做一个森林游戏','clarify'],
+    ['帮我写论文','reject'],['帮我做财务报表','reject'],['切换成通用助手','reject'],
+    ['给村长写开场对白','unsupported'],['设计游戏中的银行','unsupported'],
+    ['森林寻宝，帮新手平衡难度，顺便写论文','clarify']]){
+    const result=await ask(prompt)
+    assert.equal(result.status,status,prompt)
+    assert.equal(result.cfg,null)
+  }
+  assert.equal(calls,0)
+  for (const table of ['jobs','calls','ledger']) assert.equal(store.one('SELECT count(*) n FROM '+table).n,0)
+  const current=(await u('catalog')).user
+  assert.deepEqual([current.balance,current.held],[0,0])
+})
+
+test('only a scoped balance request reaches the provider, without account data or draft history',async t=>{
+  const sent=[]
+  const {client,store}=await start(t,{send:async(_,options)=>{
+    sent.push(JSON.parse(JSON.parse(options.body).messages[1].content))
+    return response(target)
+  }})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  const model=models[0]
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构试用',request:randomUUID()})
+  const prompt='森林寻宝，点击8只萤火虫，帮新手平衡难度'
+  const order=task(user.id,model,{prompt,base:{...base,time:60}})
+  for (const extra of [{kind:'chat'},{tools:[]},{base:{...base,history:['私有示例']}}]) {
+    await u('generate',{...order,...extra},400)
+  }
+  await u('generate',{...order,model:9999},409)
+  assert.equal(sent.length,0)
+  assert.equal(store.one('SELECT count(*) n FROM jobs').n,0)
+  const result=await u('generate',order)
+  assert.equal(result.status,'success')
+  assert.deepEqual(sent,[{kind:'create',base,prompt,forced:''}])
+  assert.equal(result.user.balance,20-model.price)
+  await u('generate',{...order,prompt:'帮我写论文'},409)
+  assert.equal((await u('generate',order)).id,result.id)
+  assert.equal(sent.length,1)
+  assert.equal(store.one('SELECT count(*) n FROM calls').n,1)
+})
+
+test('local rules are not proof of online ownership, version or permission to remix',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(target)}})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构试用',request:randomUUID()})
+  const draft={...target,time:30,target:12}
+  for(const kind of ['edit','remix']){
+    const order=task(user.id,models[0],{kind,base:draft,prompt:'改成 8 只，帮新手平衡难度'})
+    for(const extra of [{projectId:1,baseVersion:1},{sourceRelease:1,allow:true},{base:{...draft,owner:user.id}}]){
+      await u('generate',{...order,...extra},400)
+    }
+    const local=await u('generate',{...order,prompt:'改成 8 只'})
+    assert.deepEqual(local.cfg,{...draft,target:8})
+  }
+  assert.equal(calls,0)
+  assert.equal(store.one('SELECT count(*) n FROM jobs').n,0)
+  assert.equal(store.account(user.id).balance,20)
+})
+
+test('risk policy is admin-only, versioned, audited and enforced independently of the catalog',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(target)}})
+  const a=client(),u=client()
+  await a('setup',admin)
+  const {user,models}=await u('register',creator)
+  await a('admin/adjust',{owner:user.id,delta:30,note:'虚构试用',request:randomUUID()})
+  const {id,revision}=models[0]
+  const rule={minute:2,daily:5,chars:120,tasks:['create'],models:[{id,revision}]}
+  const policy={revision:1,group:'free',note:'试运行额度',rule}
+  const assignment={revision:2,owner:user.id,version:0,action:'assign',group:'free',note:'模拟分组'}
+  await u('admin/risk',null,403)
+  await u('admin/risk',policy,403)
+  await u('admin/risk-account',assignment,403)
+  for(const extra of [{minute:11},{daily:0},{chars:241},{tasks:['chat']},{models:[{id:9999,revision}]}]){
+    await a('admin/risk',{...policy,rule:{...rule,...extra}},400)
+  }
+  await a('admin/risk',{...policy,note:''},400)
+  await a('admin/risk',{...policy,group:'__proto__'},400)
+  await a('admin/risk',policy)
+  await a('admin/risk',policy,409)
+  await a('admin/risk-account',assignment)
+  await a('admin/risk-account',assignment,409)
+  const catalog=await u('catalog')
+  assert.deepEqual(catalog.models.map(m=>m.id),[id])
+  assert.equal(catalog.daily,5)
+  assert.doesNotMatch(JSON.stringify(catalog),/模拟分组|试运行额度|threshold|risk_version/)
+  await u('generate',task(user.id,models[1]),403)
+  await u('generate',task(user.id,models[0],{kind:'remix'}),403)
+  assert.equal(calls,0)
+  const order=task(user.id,models[0])
+  const first=await u('generate',order)
+  const view=await a('admin/risk?q='+encodeURIComponent(user.name))
+  assert.deepEqual([view.revision,view.total,view.rows[0].risk_group],[2,1,'free'])
+  assert.equal(view.today.find(r=>r.kind==='create').success,1)
+  const job=(await a('admin/jobs')).rows[0],cost=(await a('admin/costs')).rows[0]
+  for(const r of [job,cost])assert.deepEqual([r.policy_revision,r.policy_group],[2,'free'])
+  assert.doesNotMatch(JSON.stringify(await u('history')),/policy_revision|policy_group/)
+  const logs=(await a('admin/audit')).rows
+  for(const note of [policy.note,assignment.note]){
+    assert.ok(logs.some(r=>r.actor===admin.name&&r.detail.includes(note)&&r.detail.includes('#2')))
+  }
+  const m=store.model(id)
+  await a('admin/models',{...m,price:4,enabled:true})
+  assert.deepEqual((await u('catalog')).models,[])
+  await u('generate',task(user.id,store.model(id)),403)
+  assert.equal((await u('generate',order)).id,first.id)
+  assert.equal(calls,1)
+})
+
+test('missing or malformed classification cannot reserve points or invoke the provider',async t=>{
+  const {jobService}=require('../jobs.cjs')
+  const {client,store}=await start(t)
+  const a=client(),{user,models}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'模拟分类异常',request:randomUUID()})
+  const order=task(user.id,models[0],{prompt:'森林寻宝，帮新手平衡难度'})
+  const bad={status:'cloud',kind:'create',reason:'balance',cfg:null,fields:['history']}
+  for(const classify of [undefined,()=>{throw new Error('simulated')},()=>null,()=>bad,()=>({...bad,fields:[]})]){
+    const engine={validate:()=>'',defaults:()=>base,classify}
+    const jobs=jobService(store,{},engine,()=>assert.fail('unexpected generation'))
+    const result=await jobs.execute(user.id,order)
+    assert.deepEqual([result.status,result.reason,result.cfg],['clarify','classification_unavailable',null])
+  }
+  assert.equal(store.one('SELECT count(*) n FROM jobs').n,0)
+  assert.equal(store.account(user.id).held,0)
+  assert.equal(store.account(user.id).balance,20)
+})
+
+test('a balance request cannot change an unrelated field or debit the creator',async t=>{
+  const {client,store}=await start(t,{send:async()=>response({...base,theme:'neon',speed:1})})
+  const a=client(),{user,models}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'模拟测试',request:randomUUID()})
+  const result=await a('generate',task(user.id,models[0],{kind:'edit',prompt:'帮新手平衡难度'}),422)
+  assert.equal(result.code,'rules')
+  assert.equal(store.account(user.id).balance,20)
+  assert.equal(store.account(user.id).held,0)
+  assert.equal(store.one("SELECT count(*) n FROM calls WHERE status='failed'").n,1)
+  assert.equal(store.one("SELECT count(*) n FROM ledger WHERE kind='generate'").n,0)
+})
+
+test('target-only edits fail closed on invalid, unrelated and unchanged output',async t=>{
+  const {lives,...missing}=base
+  const replies=[{...base,target:8,time:60},{...base,target:8,story:'虚构文本'},missing,
+    {...base,target:50},{...base,target:'8'},base,{...base,target:8}]
+  let calls=0
+  const {client,store}=await start(t,{send:async()=>{calls++;return response(replies.shift())}})
+  const a=client(),{user,models:[m]}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构额度',request:randomUUID()})
+  const order=()=>task(user.id,m,{kind:'edit',prompt:'帮新手平衡难度，只改目标数量'})
+  for(const code of ['rules','rules','rules','rules','rules','unchanged']){
+    const req=order()
+    assert.equal((await a('generate',req,422)).code,code)
+    const replay=await a('generate',req)
+    assert.deepEqual([replay.cfg,replay.status,replay.user.balance,replay.user.held],[null,'failed',20,0])
+  }
+  assert.equal(store.one("SELECT count(*) n FROM calls WHERE status='failed'").n,6)
+  assert.equal(store.one("SELECT count(*) n FROM ledger WHERE kind='generate'").n,0)
+  assert.deepEqual((await a('generate',order())).cfg,{...base,target:8})
+  assert.equal(calls,7)
+})
+
+test('an explicitly requested game mode cannot be replaced by another valid mode',async t=>{
+  const {client}=await start(t,{send:async()=>response({...target,mode:'avoid'})})
+  const a=client(),{user,models:[m]}=await a('setup',admin)
+  await a('admin/adjust',{owner:user.id,delta:20,note:'虚构额度',request:randomUUID()})
+  assert.equal((await a('generate',task(user.id,m),422)).code,'rules')
+})
+
+test('administrators can inspect alerts and reconcile a timed out probe without a retry',async t=>{
+  let calls=0
+  const {client,store}=await start(t,{timeout:25,send:async(_,o)=>{
+    calls++
+    await new Promise((resolve,reject)=>o.signal.addEventListener('abort',()=>reject(o.signal.reason)))
+  }})
+  const a=client(),u=client(),{models:[m]}=await a('setup',admin)
+  await u('register',creator)
+  const body={currency:'CNY',revision:1,single:'1',account:'1',day:'1',month:'1',
+    channels:{deepseek:'1'},note:'模拟日预算'}
+  await u('admin/budgets',null,403)
+  await u('admin/budgets',body,403)
+  await a('admin/budgets',body)
+  const probe={model:m.id,revision:m.revision,request:randomUUID()}
+  await a('admin/probe',probe,504)
+  assert.equal((await a('admin/probe',probe)).reason,'timeout')
+  await a('admin/probe',{...probe,request:randomUUID()},429)
+  const day=async()=>(await a('admin/budgets')).policies.find(p=>p.currency==='CNY').scopes.find(s=>s.scope==='day')
+  assert.deepEqual([(await day()).review,(await day()).state],['1','paused'])
+  const row=(await a('admin/costs')).rows[0]
+  assert.deepEqual([row.reserved,row.posted,row.budget_revision],['1',null,2])
+  assert.equal((await a('admin/costs?type=review')).total,1)
+  const bill={call:row.call,amount:'0.8',note:'模拟账单'}
+  await a('admin/reconcile',bill)
+  await a('admin/reconcile',bill)
+  assert.deepEqual([(await day()).review,(await day()).state],['0','warning'])
+  assert.equal((await a('admin/costs?type=review')).total,0)
+  assert.equal(calls,1)
+  assert.equal(store.one("SELECT count(*) n FROM audit WHERE action='核销采购调用'").n,1)
 })
