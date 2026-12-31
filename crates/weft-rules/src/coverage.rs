@@ -5,7 +5,7 @@ use weft_spec::Mode;
 
 const UNKNOWN_OBJECT: &str =
     "无法确认物品，整条要求未应用。请选择星星、宝石、萤火虫或信封，或直接写“目标改为 8”。";
-const SEPARATORS: [char; 8] = ['，', '。', '；', '、', ',', ';', '！', '!'];
+pub(super) const SEPARATORS: [char; 8] = ['，', '。', '；', '、', ',', ';', '！', '!'];
 const ACTIONS: &[&str] = &[
     "收集", "搜集", "接住", "拾取", "吃到", "点击", "点亮", "点按", "点中",
 ];

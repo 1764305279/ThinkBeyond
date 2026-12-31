@@ -60,6 +60,11 @@ enum Request {
         text: String,
         selected: Option<Mode>,
     },
+    AnalyzeEdit {
+        text: String,
+        old: GameSpec,
+        forced: Option<Mode>,
+    },
     Validate {
         cfg: GameSpec,
     },
@@ -169,6 +174,26 @@ fn creation_options(mode: Mode) -> serde_json::Value {
     })
 }
 
+fn analyze(text: &str, old: Option<&GameSpec>, selected: Option<Mode>) -> Reply {
+    let (result, report) = weft_rules::analyze_intent(text, old, selected);
+    let coverage = json!({
+        "covered": report.covered,
+        "ignored": report.ignored,
+        "unsupported": report.unsupported,
+    });
+    match result {
+        Ok(a) => encode(json!({
+            "cfg": a.candidate, "coverage": coverage,
+            "sources": encode_sources(a.sources),
+            "options": creation_options(a.candidate.mode),
+            "validation": { "error": "" }, "error": "",
+        })),
+        Err(error) => {
+            encode(json!({"error":error,"coverage":coverage,"validation":{"error":error}}))
+        }
+    }
+}
+
 impl Bridge {
     /// Independent staging area. Consume a supplied file exactly once.
     pub fn prepare_model(&mut self, len: usize) -> Option<&mut [u8]> {
@@ -275,18 +300,8 @@ impl Bridge {
                 encode(())
             }
             Request::Defaults => encode(GameSpec::default()),
-            Request::AnalyzeCreation { text, selected } => {
-                let analysis = weft_rules::analyze_creation(&text, selected)?;
-                let candidate = analysis.candidate;
-                weft_rules::validate(&candidate)?;
-                encode(json!({
-                    "cfg": candidate,
-                    "sources": encode_sources(analysis.sources),
-                    "options": creation_options(candidate.mode),
-                    "validation": { "error": "" },
-                    "error": "",
-                }))
-            }
+            Request::AnalyzeCreation { text, selected } => analyze(&text, None, selected),
+            Request::AnalyzeEdit { text, old, forced } => analyze(&text, Some(&old), forced),
             Request::Validate { cfg } => {
                 weft_rules::validate(&cfg)?;
                 encode(json!({ "error": "" }))

@@ -1,0 +1,42 @@
+use weft_rules::analyze_intent;
+use weft_spec::{GameSpec, Mode};
+
+#[test]
+fn reports_only_explicit_active_fields_even_when_no_value_changes() {
+    let old = GameSpec::default();
+    let (result, report) = analyze_intent("森林，45 秒，梦幻氛围", Some(&old), None);
+    assert_eq!(result.unwrap().candidate.time, old.time);
+    assert_eq!(report.covered, ["theme", "time"]);
+    assert_eq!(report.ignored, ["梦幻氛围"]);
+    assert!(report.unsupported.is_empty());
+    let (_, report) = analyze_intent("躲避，目标8个，30秒", Some(&old), None);
+    assert_eq!(report.covered, ["mode", "time"]);
+    assert_eq!(report.ignored, ["目标8个"]);
+    let (_, report) = analyze_intent("限时20秒，限时40秒", Some(&old), None);
+    assert_eq!(report.ignored, ["限时20秒"]);
+    let (_, report) = analyze_intent("森林", None, Some(Mode::Tap));
+    assert_eq!(report.covered, ["theme", "mode"]);
+}
+
+#[test]
+fn mixed_requests_have_diagnostics_but_never_a_partial_candidate() {
+    for old in [None, Some(&GameSpec::default())] {
+        let (result, report) = analyze_intent(
+            "做一个森林寻宝游戏，梦幻氛围，支持双人合作，开启排行榜",
+            old,
+            None,
+        );
+        assert!(result.is_err());
+        assert_eq!(report.covered, ["theme", "mode"]);
+        assert_eq!(report.ignored, ["梦幻氛围"]);
+        assert_eq!(report.unsupported, ["支持双人合作", "开启排行榜"]);
+        let (result, report) = analyze_intent("收集8颗宝石，每收集一颗，延长十秒", old, None);
+        assert!(result.is_err());
+        assert!(!report.covered.contains(&"time"));
+        assert_eq!(report.unsupported, ["每收集一颗", "延长十秒"]);
+        let (result, report) = analyze_intent("限时30秒，增加一个追击玩家的怪物", old, None);
+        assert!(result.is_err());
+        assert_eq!(report.covered, ["time"]);
+        assert_eq!(report.unsupported, ["增加一个追击玩家的怪物"]);
+    }
+}

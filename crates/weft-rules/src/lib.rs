@@ -1,5 +1,7 @@
 //! Intent parsing for the local Chinese templates. No DOM, clock or network state.
 mod coverage;
+mod intent;
+pub use intent::{IntentReport, analyze_intent};
 mod numbers;
 mod platform;
 pub mod spatial;

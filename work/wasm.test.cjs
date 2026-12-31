@@ -239,6 +239,18 @@ test('guided creation uses Rust analysis for text and selection, while decode st
   assert.deepEqual(old, weft.defaults())
 })
 
+test('intent coverage survives rejection without extending the seven saved fields', () => {
+  const old = weft.defaults()
+  const mixed = weft.analyzeCreation('森林寻宝，梦幻氛围，支持双人合作')
+  assert.ok(mixed.error)
+  assert.equal(mixed.cfg, undefined)
+  assert.deepEqual(mixed.coverage, {covered:['theme','mode'],ignored:['梦幻氛围'],unsupported:['支持双人合作']})
+  const edit = weft.analyzeEdit('45秒，目标8个，梦幻氛围', old)
+  assert.deepEqual(edit.coverage, {covered:['time','target'],ignored:['梦幻氛围'],unsupported:[]})
+  assert.deepEqual(edit.cfg, {...old,target:8})
+  assert.deepEqual(weft.decode('45秒，目标8个，梦幻氛围', old), {cfg:edit.cfg,error:''})
+})
+
 test('same seed and recorded inputs give equal frames, independent of other sessions', () => {
   const cfg = {...weft.defaults(), mode: 'avoid', lives: 9, time: 10}
   const a = weft.newGame(cfg, 42), b = weft.newGame(cfg, 42)
