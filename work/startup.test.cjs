@@ -40,6 +40,11 @@ test('Web startup paints before the payload, respects reduced motion and clears 
     assert.ok(await p.locator(name === 'editor' ? '#idea' : '#app h1').isVisible())
     await p.close()
   }
+  const preview = await browser.newPage()
+  await preview.setContent(gallery.slice(0, gallery.indexOf('<script type="application/json"')))
+  await preview.evaluate(() => window.dispatchEvent(new Event('error')))
+  assert.match(await preview.innerText('#startup[role=alert]', {timeout:3000}), /展示页加载失败，请重新加载/)
+  await preview.close()
   const broken = await browser.newPage()
   await broken.addInitScript(() => { window.WebAssembly = undefined })
   await broken.goto(require('node:url').pathToFileURL(resolve('outputs/ThinkBeyond.html')).href)

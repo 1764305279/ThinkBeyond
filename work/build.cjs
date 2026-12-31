@@ -42,7 +42,8 @@ function build(wasm, solo = '') {
   const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'effects.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('__STARTUP__', () => read('startup.html'))
+    .replace('__STARTUP__', () => read('startup.html')
+      .replace('__STARTUP_ERROR__', JSON.stringify('页面启动失败，请重新加载或使用支持 WebAssembly 的浏览器。')))
     .replaceAll('__LOGO__', fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
     .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('effects.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('spatial.css') + read('workshop.css') + read('creation.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(require('./standalone.cjs').map(({title, genre, name}) => ({title, genre, name}))))
