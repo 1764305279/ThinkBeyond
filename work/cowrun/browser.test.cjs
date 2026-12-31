@@ -158,3 +158,40 @@ test('touch taps, four swipes, view rotation and disabled storage',()=>play(true
   assert.equal((await step()).mode,'help')
   await visibleButtons(page)
 }))
+
+test('slide and recovery ease across frames, stride follows metres and landing settles',()=>play(false,async(page)=>{
+  const samples=await page.evaluate(()=>{
+    const cow=makeCow(0), body=cow.root.children[0], motion=runnerMotion()
+    let previous=null
+    const frames=[]
+    for(let i=0;i<96;i++) {
+      const s={x:0,lane:0,slide:i>=8 && i<48 ? 48-i : 0,y:0,flight:0,jumps:0,
+        speed:12,distance:i*.2}
+      const m=motion(s,previous,1/60,false)
+      cow.pose(m.phase,s,m)
+      frames.push([body.position.y,body.rotation.x,body.scale.y,m.slide])
+      previous=s
+    }
+    function runAt(hz,speed) {
+      const advance=runnerMotion()
+      let prev=null, m, total=0
+      for(let i=0;i<=hz;i++) {
+        const s={...previous,distance:speed*i/hz,speed}
+        const previousPhase=m?.phase || 0
+        m=advance(s,prev,1/hz,false)
+        total+=(m.phase-previousPhase+TAU)%TAU
+        prev=s
+      }
+      return total
+    }
+    const touchdown=motion(previous,{...previous,y:.1},1/60,false)
+    return {frames,slow:runAt(60,12),fast:runAt(60,22),highRefresh:runAt(144,12),compression:touchdown.land}
+  })
+  assert.ok(samples.frames[24][3]>.99 && samples.frames[84][3]<.01)
+  for(let i=1;i<samples.frames.length;i++) {
+    const delta=samples.frames[i].map((v,j)=>Math.abs(v-samples.frames[i-1][j]))
+    assert.ok(delta[0]<.46 && delta[1]<.39 && delta[2]<.07)
+  }
+  assert.ok(samples.compression>0 && samples.fast>samples.slow && samples.slow>14)
+  assert.ok(Math.abs(samples.highRefresh-samples.slow)<1e-6)
+}))

@@ -149,31 +149,42 @@ function makeCow(id) {
   }
   pack(rocket)
 
-  function pose(time,phase,state,menu) {
-    const slide=state.slide>0 && state.y<.15, flying=state.flight>0
-    const air=state.y>.05, run=sin(phase)
-    const flip=state.jumps===2 && !flying ? clamp((10.7-state.vy)/17,0,1) : 0
-    pivot.position.y=slide ? .62 : 1.69+.133*run*run
-    pivot.rotation.x=slide ? -1.18 : TAU*flip
-    pivot.rotation.z=slide ? -.22 : .072*run
-    pivot.scale.setScalar(slide ? .75 : 1)
-    torso.rotation.x=slide ? .34 : .18
-    head.rotation.x=-.165+.064*sin(phase*2+.4)
-    head.rotation.y=.093*run + (menu ? -.07 : 0)
-    head.rotation.z=-.11*run
-    tongue.rotation.x=.24*sin(phase*2)
+  const targetTilt=new T.Quaternion(), tiltAngles=new T.Euler()
+  function pose(phase,state,motion) {
+    const {slide,air,jet,land,lean,pace,dt,menu}=motion
+    const run=sin(phase), stride=(1-air)*(1-slide)
+    const blend=(ground,jump,glide)=>ground*stride+(jump*air)*(1-slide)+glide*slide
+    // Follow the second jump through a full turn. Slerp also handles a dive
+    // interrupting the flip, when vertical velocity changes abruptly.
+    const flip=state.jumps===2 && !state.flight ? ease((10.7-state.vy)/17) : 0
+    const bounce=(.172+.055*pace)*run*run
+    pivot.position.y=blend(1.665+bounce-.19*land,1.69,.69)
+    tiltAngles.set(TAU*flip-1.19*slide,0,.076*run*stride-.19*slide)
+    targetTilt.setFromEuler(tiltAngles)
+    pivot.quaternion.slerp(targetTilt,1-Math.exp(-45*dt))
+    const scale=1-.16*slide
+    pivot.scale.set(scale+.045*land,scale-.075*land,scale+.045*land)
+    torso.rotation.x=blend(.205+.115*pace+.092*land,.17+.21*jet,.32)
+    torso.rotation.y=.205*run*stride
+    head.rotation.x=-.17-.073*pace+.058*sin(phase*2+.4)*stride+.15*slide
+    head.rotation.y=-.135*run*stride-.22*lean+(menu ? -.07 : 0)
+    head.rotation.z=-.105*sin(phase-.28)*stride+.1*lean
+    tongue.rotation.x=.27*sin(phase*2-.44)
     tongue.rotation.z=.31*cos(phase)
-    tail.rotation.x=.34*cos(phase)
-    tie.rotation.set(-.66+.3*cos(phase*2),0,.54*run)
-    ends.forEach((e,i)=>{e.rotation.x=.19*sin(phase+i)+.29*i})
-    rocket.visible=flying
+    tail.rotation.x=.48*cos(phase-.36)
+    tail.rotation.y=.34*sin(phase-.65)-.44*lean
+    tie.rotation.set(-.72+.31*cos(phase*2-.64)-.26*pace,0,.54*sin(phase-.36))
+    ends.forEach((e,i)=>{e.rotation.x=.24*sin(phase+i)+.29*i-.18*pace})
+    rocket.visible=jet>.01
+    rocket.scale.setScalar(jet)
     for (const {s,arm,leg,shin} of limbs) {
-      const step=run*s
-      arm.rotation.x=slide ? .22 : flying ? -.95 : air ? -1.42 : step*1.15-.29
-      arm.rotation.z=s*(flying ? 1.22 : air ? 1.03 : .43+.23*step)
-      leg.rotation.x=slide ? -.19 : air ? s*.84-.52 : -step*1.19-.21
-      leg.rotation.z=s*(slide ? .26 : .14)
-      shin.rotation.x=slide ? .06 : air ? .57 : .16+max(0,cos(phase)*s)*1.09
+      const step=run*s, recover=max(0,cos(phase-.34)*s)
+      // Tuck the heel on the forward swing, extend on the planted stroke.
+      arm.rotation.x=blend(sin(phase-.13)*s*1.36-.32,-1.42+.47*jet,.22)
+      arm.rotation.z=s*blend(.38+.16*step,1.03+.19*jet,.28)
+      leg.rotation.x=blend(-step*1.23-.25-.42*recover-.39*land,s*.84-.52,-.19)
+      leg.rotation.z=s*blend(.14,.19,.26)
+      shin.rotation.x=blend(.25+recover*1.28+.79*land,.57,.06)
     }
   }
   return {root,pose}

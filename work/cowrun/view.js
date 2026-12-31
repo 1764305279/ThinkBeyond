@@ -1,3 +1,38 @@
+function ease(t) {
+  const x=clamp(t,0,1)
+  return x*x*(3-2*x)
+}
+
+// The stride follows metres travelled. A short settling time at each joint
+// keeps discrete commands from snapping the body between unrelated poses.
+function runnerMotion() {
+  let phase=0, slide=0, air=0, jet=0, lean=0, landing=1, follow=0
+  return (state,prev,dt,menu)=>{
+    const pace=menu ? 0 : clamp((state.speed-12)/10,0,1)
+    const dist=prev && !menu ? max(0,state.distance-prev.distance) : 0
+    if(!prev) {
+      phase=slide=air=jet=lean=0
+      landing=1
+      follow=state.x
+    }
+    const smooth=(from,to,rate)=>from+(to-from)*(1-Math.exp(-rate*dt))
+    const gliding=state.slide>0 && state.y<.15
+    slide=smooth(slide,gliding?1:0,gliding?25:18)
+    jet=smooth(jet,state.flight>0?1:0,18)
+    air=smooth(air,ease(state.y/.76),32)
+    lean=smooth(lean,menu?0:clamp(state.lane-state.x,-1,1),16)
+    follow=smooth(follow,state.x,20)
+    if(prev && prev.y>0 && state.y===0 && !gliding) landing=0
+    landing=min(1,landing+dt/.19)
+    const land=sin(PI*landing)*(1-slide)
+    // Shorter ground contact and longer strides at speed, never a faster
+    // collision clock. Preserve the leg phase across jumps and slides.
+    const advance=menu ? dt*8.9 : dist*TAU/(5.05+1.68*pace)
+    phase=(phase+advance*(1-.84*air)*(1-.93*slide))%TAU
+    return {phase,slide,jet,air,lean,follow,land,pace,dt,menu}
+  }
+}
+
 function createView(canvas) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(52,1,.09,150)
@@ -75,10 +110,31 @@ function createView(canvas) {
     }
   }
 
-  let width=0,height=0,last=0,seconds=0,phase=0,lastMenu=true,lastState=null
+  const motionFor=runnerMotion()
+  // Peripheral streaks move away from the vanishing point. Keep the centre
+  // and the lower corners clear so inputs and the next obstacle stay visible.
+  const wind=texture(256,8,ctx=>{
+    const light=ctx.createLinearGradient(0,0,256,0)
+    light.addColorStop(0,'rgba(255,255,255,0)')
+    light.addColorStop(.82,'rgba(255,255,255,.9)')
+    light.addColorStop(1,'rgba(255,255,255,0)')
+    ctx.fillStyle=light
+    ctx.fillRect(0,0,256,8)
+  })
+  const slipstream=part(camera)
+  scene.add(camera)
+  const streaks=Array.from({length:32},()=>sticker(slipstream,wind,0,0,-1,1,1,true))
+  for(const o of streaks) {
+    o.material.depthTest=false
+    o.material.fog=false
+    o.renderOrder=10
+  }
+  let width=0,height=0,last=0,seconds=0,lastMenu=true,lastState=null
   let roll=0, shake=0, zoom=0
   function draw(now,st,menu,style) {
-    const dt=clamp((now-last)/1000,0,.08)
+    const dt=menu ? clamp((now-last)/1000,0,.1)
+      : lastState && !lastMenu && st.ticks>lastState.ticks
+        ? min(.1,(st.ticks-lastState.ticks)/120) : 1/120
     last=now
     seconds+=dt
     const portrait=innerHeight>innerWidth*1.12
@@ -154,6 +210,8 @@ function createView(canvas) {
       shake=roll=zoom=0
       for (const f of flecks) f.t=0
     }
+    const motion=motionFor(state,lastState,dt,menu)
+    const {phase,pace,jet,slide,land,lean,follow}=motion
     lastMenu=menu
     if(lastState && !menu) {
       if(state.coins>lastState.coins) burst(x,state.y+1,gold,6)
@@ -178,11 +236,9 @@ function createView(canvas) {
     shake=max(0,shake-dt)
     const cow=cows[style]
     for(const item of cows) item.root.visible=item===cow
-    phase+=dt*(menu ? 7.2 : 7.8+state.speed*.35)
-    cow.pose(seconds,phase,state,menu)
+    cow.pose(phase,state,motion)
     cow.root.position.set(x,state.y+(menu ? .092 : 0),0)
-    const lean=menu ? 0 : clamp(state.lane-state.x,-1,1)
-    cow.root.rotation.set(0,menu ? -.255+.12*sin(seconds*1.3) : PI-lean*.33,menu ? -.085 : -lean*.24)
+    cow.root.rotation.set(0,menu ? -.255+.12*sin(seconds*1.3) : PI-lean*.39,menu ? -.085 : lean*.32)
     cow.root.scale.setScalar(menu ? 1 : .586)
     if(!menu && !flying && state.safe>0 && state.safe%20<6) cow.root.visible=false
     shadowBody.position.x=x
@@ -203,16 +259,30 @@ function createView(canvas) {
       camera.rotation.set(portrait ? 0 : -.01,0,-.036)
       camera.setViewOffset(width,height,portrait ? 0 : -width*.193,portrait ? -height*.063 : 0,width,height)
     } else {
-      zoom+=((flying ? 7 : 0)-zoom)*min(1,dt*6)
-      const h=portrait ? 6.28 : 5
-      const back=portrait ? max(10,5.65/aspect) : 8.03
-      const amp=shake*.44
-      camera.fov=(portrait ? 65 : 57)+zoom
-      camera.position.set(x*(portrait ? .69 : .46)+sin(seconds*72)*amp,h+state.y*.46+cos(seconds*53)*amp,back)
-      const target=-.063*cos(s/47)-.034*sin(s/34)-lean*.037
-      roll+=(target-roll)*min(1,dt*5)
-      camera.rotation.set(-Math.atan((h+state.y*.46)/back)+(portrait ? .347 : .302),0,roll)
+      zoom+=(pace*4.2+jet*6+slide*2.1-zoom)*(1-Math.exp(-6*dt))
+      const h=(portrait ? 5.98 : 4.61)-.38*slide-.079*land+state.y*.44
+      const back=(portrait ? max(9.8,5.5/aspect) : 7.27)-.24*pace
+      const amp=shake*.36
+      camera.fov=(portrait ? 67 : 62)+zoom
+      camera.position.set(follow*laneWidth*(portrait ? .69 : .46)+sin(seconds*72)*amp,
+        h+cos(seconds*53)*amp+.026*sin(phase*2-.72)*(1-motion.air)*(1-slide),back)
+      const target=-.036*cos(s/47)-.023*sin(s/34)-lean*.089
+      roll+=(target-roll)*(1-Math.exp(-7*dt))
+      const pitch=Math.atan((portrait ? .54 : .56)*Math.tan(camera.fov*PI/360))
+      camera.rotation.set(-Math.atan(h/back)+pitch,0,roll)
+      const sy=Math.tan(camera.fov*PI/360), sx=sy*aspect
+      const intensity=.15+.16*pace+.23*jet+.13*slide
+      streaks.forEach((o,i)=>{
+        const t=(s*.066+i*.618034)%1
+        const nx=(i%2 ? 1 : -1)*(.605+.61*t)
+        const ny=.36+(((i*17)%31)/31-.57)*1.43*(.58+t)
+        o.position.set(nx*sx,ny*sy,-1)
+        o.rotation.z=Math.atan2((ny-.36)*sy,nx*sx)
+        o.scale.set((.12+t*.33+.22*jet)*sx,(.003+.005*t)*sy,1)
+        o.material.opacity=intensity*sin(PI*t)
+      })
     }
+    slipstream.visible=!menu
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
   }

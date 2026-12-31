@@ -51,6 +51,9 @@ function makeRoad(scene) {
         for (const side of [-1,1]) {
           if(alt) band(0xfff4cc,side*1.56,side*1.69,.008)
           band(0x506199,side*4.56,side*5.05,.009)
+          // Near-field pavement seams and edge marks make passing speed readable.
+          if(alt) band(0xb1c6e0,side*4.29,side*4.42,.011)
+          if(k%3===0) band(0xf6ba92,side*5.35,side*7.24,.184)
           band(0xffdb69,side*4.69,side*4.81,.015)
           band(alt ? 0xff5f53 : 0xfff6d6,side*5,side*5,0,.19)
           band(alt ? 0xff6c55 : 0xffffed,side*5,side*5.35,.19)
