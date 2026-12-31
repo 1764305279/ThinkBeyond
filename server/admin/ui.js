@@ -597,6 +597,38 @@ const roleKinds = {specialist:'专业职位', reviewer:'审核职位'}
 const agentText = (name,label,value,max,rows) => `<label>${label}<textarea class="agentText" name="${name}"
   required minlength="20" maxlength="${max}" rows="${rows}">${safe(value)}</textarea></label>`
 const agentStatus = enabled => enabled ? pill('已启用','ok') : pill('已停用')
+function teamPanel() {
+  if(!data.teams)return ''
+  const model=id=>data.teamModels.find(m=>m.id===id)
+  const member=id=>safe(data.roles.find(r=>r.id===id)?.name||id)
+  return `<section class="panel agentPanel">
+    <div class="head"><div><h2>创作团队</h2><p>协作职位依次给出方案，负责人最后复核。每个角色调用一次，整单成功只向创作者收取一次标价。</p></div>
+    ${data.teamModels.length?btn('agent-team-new',icon('add',16)+'新增团队','','btn'):'<a class="text" href="#models">配置执行模型</a>'}</div>
+    ${data.teams.map(t=>`<article class="agentRow"><div>
+      <div class="flex"><h3>${safe(t.name)}</h3>${!t.enabled?pill('已停用'):t.ready?pill('已启用','ok'):pill('配置不完整')}</div>
+      <p>${[...t.roles,data.settings.main_role].map(member).join(' → ')}</p>
+      <small>${model(t.model)?safe(model(t.model).name)+' · '+model(t.model).price+' 积分/单':'请检查模型和渠道'} · ${safe(t.description)}</small>
+      </div>${btn('agent-team-edit','编辑团队',t.id)}</article>`).join('')||
+      '<p>还没有创作团队。启用团队后，有权限的创作者才能在下拉菜单中选择。</p>'}</section>`
+}
+function editTeam(team) {
+  const t=team||{roles:[],enabled:true}
+  const roles={'':'不添加'}
+  for(const r of data.roles)if(!r.system && (r.enabled||t.roles.includes(r.id)))
+    roles[r.id]=r.name+(r.enabled?'':'（停用）')
+  const models=Object.fromEntries(data.teamModels.map(m=>[m.id,m.name+' · '+m.price+' 积分/单']))
+  if(t.model && !models[t.model])models[t.model]='原模型不可用，请更换或停用团队'
+  modal(team?'编辑创作团队':'新增创作团队',
+    input('name','团队名称',t.name,'required maxlength="32"')+
+    input('description','团队简介',t.description,'maxlength="120"')+
+    '<label>团队共用的执行模型'+select('model',models,t.model,'执行模型')+'</label>'+
+    [0,1,2].map(i=>`<label>协作职位 ${i+1}${i?'（选填）':''}${select('role'+i,roles,t.roles[i]||'','协作职位 '+(i+1))}</label>`).join('')+
+    '<p>选择 1 至 3 个不同的职位。最后由负责人复核。创作台仅显示团队名称、简介、成员和价格。</p>'+
+    check('enabled','启用团队',t.enabled),'保存团队',async b=>{
+      await api('admin/agents/team',{id:t.id,revision:t.revision,name:b.name,description:b.description,
+        model:Number(b.model),roles:[b.role0,b.role1,b.role2].filter(Boolean),enabled:!!b.enabled})
+    })
+}
 function agents() {
   const {settings:s,roles,skills,leadSkills}=data
   const team=roles.filter(r=>!r.system)
@@ -620,7 +652,7 @@ function agents() {
           <a href="${safe(k.source_url)}" target="_blank" rel="noopener noreferrer">${safe(k.repo)} @ ${safe(k.pinned_commit.slice(0,12))} ↗</a>
         </small></div><div class="tools">${toggle('skill',k)}</div></article>`
   }
-  return `<section class="panel agentPanel">
+  return `${teamPanel()}<section class="panel agentPanel">
     <div class="head"><div><h2>主要负责人</h2><p>唯一对外角色，始终启用。保存配置不会发起模型调用。</p></div>
       ${btn('agent-preview','预览已保存配置',safe(s.main_role),'btn')}</div>
     <form id="agentSettings" data-revision="${s.revision}">
@@ -933,6 +965,8 @@ const commands = {
       return '正在读取最新配置'
     },true)
   },
+  'agent-team-new':()=>editTeam(),
+  'agent-team-edit':id=>editTeam(data.teams.find(row=>String(row.id)===id)),
   'agent-role-new':()=>editAgentRole(),
   'agent-role-edit':id=>editAgentRole(data.roles.find(r=>r.id===id)),
   'agent-role-toggle':id=>toggleAgent('role',data.roles.find(r=>r.id===id)),

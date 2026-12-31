@@ -1,7 +1,10 @@
 // The server marks its own copy of the HTML. Offline releases and exported
 // snapshots never discover services, sign in or make requests on their own.
-let cloud=null, selectedModel='', generating=false, loginContext=null
-const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
+let cloud=null, selectedTeam='', generating=false, loginContext=null
+const availableTeams=()=>cloud?.online&&!cloud.restriction&&Array.isArray(cloud.teams)?
+ cloud.teams.filter(t=>t.ready!==false&&t.enabled!==false&&t.id&&t.name&&Array.isArray(t.members)&&t.members.length>1):[]
+const teamsFor=kind=>cloud?.tasks&&!cloud.tasks.includes(kind)?[]:availableTeams()
+const activeTeam=()=>availableTeams().find(t=>String(t.id)===selectedTeam)
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
 async function service(path,body) {
@@ -19,7 +22,7 @@ async function service(path,body) {
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
  cloud=next
- if(!activeModel()?.ready||!cloud.online)selectedModel=''
+ if(!activeTeam())selectedTeam=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
  // Public release bylines must never expose an account's login name.
@@ -29,7 +32,7 @@ function useAccount(next) {
 async function startEditor() {
  if(document.documentElement.dataset.service==='yes'){
   try{useAccount(await service('catalog'))}
-  catch{toast('暂时无法连接，仍可使用本地规则。')}
+  catch{toast('暂时无法连接，仍可打开已有作品。')}
  }
  render()
 }
@@ -40,57 +43,56 @@ function accountTools() {
  const account=cloud.user ? `${avatar()}<span>${available()} 积分</span>` : cloud.demo?'登录体验':'登录'
  return download+admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
 }
-function modelBar(place) {
- const m=activeModel()
- if(place==='home')return homeModelPicker('modelsInfo',m,available())
- const options=(cloud?.models||[]).map(row=>{
-  const disabled=!row.ready||!cloud.online
-  return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
- }).join('')
- const hint=!cloud?'了解云端模型':!cloud.online?'服务暂停':m && !cloud.user?'登录使用':cloud.user?`余额 ${available()}`:cloud.demo?'模拟体验':'模型说明'
- const note=m?`<div class="modelNote">${m.price} 积分/次 · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
+function teamBar(place) {
+ if(gift||!cloud)return ''
+ const kind=place==='remix'?'remix':place==='editor'?'edit':'create'
+ const teams=teamsFor(kind),team=teams.find(t=>String(t.id)===selectedTeam)
+ if(!teams.length){
+  const hint=cloud.restriction||(!cloud.online?'团队创作已暂停':cloud.tasks&&!cloud.tasks.includes(kind)?'未开放此团队任务':'暂无可用团队')
+  return `<div class="modelBar ${place}"><span class="modelHint" role="status">${esc(hint)}</span></div>`
+ }
+ if(place==='home')return homeTeamPicker(teams,team,available())
+ const options=teams.map(t=>`<option value="${esc(t.id)}" ${t===team?'selected':''}>${esc(t.name)} · ${t.price} 积分/次</option>`).join('')
+ const hint=cloud.user?`余额 ${available()}`:team?'登录使用':'团队说明'
+ const note=team?`<div class="modelNote">${esc(team.members.join(' → '))}${cloud.user&&available()<team.price?' · <b>积分不足</b>':''}</div>`:''
  return `<div class="modelBar ${place}">
-  <div class="modelLine"><label class="modelPick">${icon('star',15)}<select class="modelSelector" aria-label="选择创作模型">
-  <option value="">本地规则 · 免费</option>${options}</select>${icon('down',12)}</label>
-  ${place==='remix' && (cloud?.user||!m)?`<span class="modelHint">${esc(hint)}</span>`:btn(!cloud||!cloud.online||(!m&&!cloud.user)?'modelsInfo':'account',esc(hint),'modelHint')}</div>
+  <div class="modelLine"><label class="modelPick">${icon('star',15)}<select class="teamSelector" aria-label="选择 Agent 编排团队">
+   ${team?'':'<option value="" disabled selected>选择 Agent 团队</option>'}${options}</select>${icon('down',12)}</label>
+   ${place==='remix'&&(cloud.user||!team)?`<span class="modelHint">${esc(hint)}</span>`:btn(team?'account':'teamsInfo',esc(hint),'modelHint')}</div>
   ${note}<span class="generationState" role="status"></span></div>`
 }
 function refreshBars() {
- for(const b of $$('.modelBar'))b.outerHTML=modelBar(b.classList[1])
+ for(const b of $$('.modelBar'))b.outerHTML=teamBar(b.classList[1])
  const tools=$('.tools')
  if(tools)tools.innerHTML=accountTools()
 }
 document.addEventListener('change',e=>{
- if(!e.target.matches('.modelSelector'))return
- selectedModel=e.target.value
+ if(!e.target.matches('.teamSelector'))return
+ selectedTeam=e.target.value
  refreshBars()
- $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
+ $('dialog[open] .teamSelector, #app .teamSelector')?.focus()
 })
 function cloudLimits(){
  const limits=cloud.user?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
- const blocked=cloud.restriction||(!cloud.online?'云端生成已暂停。':cloud.user&&!cloud.models.length?'暂无已授权的上架模型。':'')
+ const blocked=cloud.restriction||(!cloud.online?'云端生成已暂停。':cloud.user&&!availableTeams().length?'暂无已授权的团队。':'')
  return `<p>每日上限 ${cloud.daily} 次，包含失败请求。北京时间零点重置。${limits}</p>${blocked?'<p>'+esc(blocked)+'</p>':''}`
 }
-function modelsInfo() {
- if(!cloud)return modal('使用云端模型',`<div class="details"><p>当前是离线版，本地规则免费使用。云端模型、账号和积分由思无界服务端管理。</p>
- <h3>在本机体验</h3><p>在项目目录运行 <code>pnpm demo</code>，然后打开演示创作台。模拟使用本地规则，无真实费用。</p>
- <a class="btn wide" href="http://127.0.0.1:4174/">打开演示创作台</a><p>已运行 <code>pnpm start</code> 时，可进入服务版选择已配置的模型。两个版本的草稿分开保存。</p>
- <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
- modal('模型与计费',`<div class="details"><p>本地能完成的规则始终免费。选择模型后，只有明确要求综合调节难度时才提交本轮游戏描述和必要规则，例如“森林寻宝，帮新手平衡难度”。云端生成成功后按次结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
- ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
- ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
+function teamsInfo() {
+ modal('团队与计费',`<div class="details"><p>团队依次给出方案，由负责人复核。明确要求平衡难度时才会提交描述和必要规则，例如“森林寻宝，帮新手平衡难度”。整单成功扣一次积分。直接修改数值、试玩和导出免费。</p>
+ ${cloud.demo?'<p class="disclaimer">演示团队使用模拟服务，无真实费用。</p>':''}
+ ${teamsFor('create').map(t=>`<h3>${esc(t.name)} · ${t.price} 积分/次</h3><p>${esc(t.members.join(' → '))}</p>`).join('')}
  ${cloudLimits()}
  ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
 }
 function captureContext() {
  const fork=$('#fork')
- return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
+ return {idea:$('#idea')?.value,say:$('#say')?.value,
   draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
 }
 function login(register=false) {
  const setup=cloud.setup
  modal(register?'注册创作者':'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
- ${cloud.demo?'<p class="disclaimer">本机演示使用模拟模型和独立积分。重启后重置，不会调用付费服务。</p>':
+ ${cloud.demo?'<p class="disclaimer">本机演示使用模拟团队和独立积分。重启后重置，不会调用付费服务。</p>':
  setup?'<p class="disclaimer">请先在本机后台初始化管理员账号。</p><a class="btn wide primary" href="/admin">进入管理后台</a>':
  `<label>账号<input name="name" required minlength="2" maxlength="24" autocomplete="username"></label>
  <label>密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="至少 10 个字符"></label>`}
@@ -132,13 +134,12 @@ async function authenticate(f) {
   }else{
    go('home')
    $('#idea').value=ctx?.idea||''
-   $('#mode').value=ctx?.mode||''
    if(ctx?.fork && lookup(ctx.fork.id)?.allow){
     remix(lookup(ctx.fork.id))
     $('#forkidea').value=ctx.text
    }
   }
-  toast('已登录，提交前请核对模型和价格。')
+  toast('已登录，提交前请核对团队和价格。')
  }catch(e){error(e.message)}
  finally{f.inert=false}
 }
@@ -305,16 +306,16 @@ function loadPlatformShelf(root,homePage){
  load()
 }
 const serviceActions={
- chooseModel(id){
-  if(id&&(!cloud?.online||!cloud.models.some(m=>String(m.id)===id&&m.ready)))return
-  selectedModel=id
+ chooseTeam(id){
+  if(!teamsFor('create').some(t=>String(t.id)===id))return
+  selectedTeam=id
   refreshBars()
  },
  review,reviews,report,withdraw,copyLink,
- modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
+ teamsInfo,account(){accountPage()},login(){login()},register(){login(true)},
  historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
  async logout(){
-  try{useAccount(await service('logout',{}));selectedModel='';go('home')}
+  try{useAccount(await service('logout',{}));selectedTeam='';go('home')}
   catch(e){toast(e.message)}
  },
  async recover(id){
@@ -338,7 +339,7 @@ function pending(value) {
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
 function usageFeedback(decision,base,apply) {
  const {status,reason,message,cfg,fields}=decision
- if(status==='local')return apply(cfg,'本地规则 · 免费')
+ if(status==='local')return apply(cfg,'')
  const box=$('dialog[open] #err')||$('#err')
  error(message)
  function choice(value,label,action) {
@@ -350,36 +351,38 @@ function usageFeedback(decision,base,apply) {
   button.addEventListener('click',action)
   box.append(' ',button)
  }
- if(reason==='choose_mode'){
-  for(const [value,label] of Object.entries(modes)){
-   choice(value,label,()=>{
-    $('#mode').value=value
-    box.textContent='已选择'+label+'，点击「开始创作」继续。'
-    $('#idea').focus()
-   })
-  }
- }
  if(status==='confirm'){
   const summary=fields.map(key=>labels[key]+' '+pick(base,key)+' → '+pick(cfg,key)).join('，')
   box.append(' 只应用以下改动吗？'+summary+'。')
-  choice('apply','确认应用',()=>apply(cfg,'本地规则 · 免费','确认修改：'+summary))
+  choice('apply','确认应用',()=>apply(cfg,'','确认修改：'+summary))
   choice('cancel','取消',()=>{box.textContent='未修改草稿。'})
  }
 }
 async function requestGame(input,apply) {
  if(generating)return
  const {kind,prompt,base,forced,guided}=input
- if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(selectedModel&&weft.decodeWater(prompt,base,forced))return error('挖土引水使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
-  return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(guided&&!prompt)return localGame(input,apply)
- if(!selectedModel&&(!cloud?.usagePolicy||!['collect','avoid','tap'].includes(base.mode)||
-    (forced&&!['collect','avoid','tap'].includes(forced))||
-    badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
-    weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode)))return localGame(input,apply)
+ if(!cloud){
+  if(document.documentElement.dataset.service!=='yes')return localGame(input,apply)
+  return error('暂时无法连接创作服务，请刷新后重试。')
+ }
+ const template=badmintonIntent(prompt,base,forced)?'羽毛球':duelIntent(prompt,base,forced)?'双人对战':
+  sceneIntent(prompt,base)?'互动场景':weft.decodeWater(prompt,base,forced)?'挖土引水':
+  isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)?'横版闯关':''
+ if(template||!['collect','avoid','tap'].includes(base.mode)||(forced&&!['collect','avoid','tap'].includes(forced))){
+  if(activeTeam()){
+   error((template||'此玩法')+'暂不支持团队生成。未提交任务。')
+   const box=$('dialog[open] #err')||$('#err')
+   const open=document.createElement('button')
+   open.type='button'
+   open.className='btn'
+   open.textContent='使用模板'
+   open.addEventListener('click',()=>localGame(input,apply),{once:true})
+   box.append(' ',open)
+   return
+  }
+  return localGame(input,apply)
+ }
+ if(guided&&!prompt)return apply(base,'',prompt)
  if(cloud?.usagePolicy){
   let decision
   try{decision=guided?weft.classify(prompt,'edit',base,''):weft.classify(prompt,kind,base,forced)}
@@ -388,12 +391,11 @@ async function requestGame(input,apply) {
    return error('补充想法与所选分类或风格冲突。请调整选项，或只补充时长、数量等规则。')
   if(decision.status!=='cloud')return usageFeedback(decision,base,apply)
  }
- if(!selectedModel)return cloud?.usagePolicy?error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。'):localGame(input,apply)
- const model=activeModel()
- if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
+ const team=activeTeam()
+ if(!team)return error(cloud.restriction||(!cloud.online?'团队创作已暂停。':teamsFor(kind).length?'请先选择 Agent 编排团队。':'暂无可用的创作团队。'))
  if(!cloud.user)return accountPage()
- // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ if(cloud.tasks&&!cloud.tasks.includes(kind))return error('该账号未开放此云端任务。')
+ const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,team:team.id,revision:team.revision,request:crypto.randomUUID()}
  const draft=kind==='edit'?project().versions[0]:null
  const key=dbkey
  const unchanged=()=>{
@@ -419,7 +421,7 @@ async function requestGame(input,apply) {
   if(result.user?.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
    throw new Error('请从生成记录中核对本次结果。')
   cloud.user=result.user
-  const report='本地规则分析 · '+coverageText(analysis.coverage)
+  const report='需求分析 · '+coverageText(analysis.coverage)
   if(origin)previewAssistant(origin,result.cfg,report,receiptText(result))
   else apply(result.cfg,receiptText(result),prompt,report)
  }catch(e){

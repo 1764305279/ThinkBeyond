@@ -41,7 +41,7 @@ function creation(){
     <div class="creationPreview" aria-live="polite"></div>
     <label for="idea">补充想法 <small>选填</small></label>
     <textarea id="idea" rows="3" maxlength="240" spellcheck="false"></textarea>
-    ${modelBar('creation')}
+    ${teamBar('creation')}
     <div class="error" id="err" role="alert"></div>
     <button type="submit" class="btn primary wide">${icon('star',18)}生成游戏</button>
    </aside>
@@ -57,7 +57,7 @@ function setupCreation(){
   const scene=isScene(cfg)
   $('.creationPreview').innerHTML=`<div class="poster" style="background-image:url(${art[theme]})">${badgeArt(cfg)}</div>
    <h2>${themes[theme]} · ${genres[genre].action}</h2>
-   <p>${desc(cfg)}${scene?'。互动场景使用本地规则。':''}</p>`
+   <p>${desc(cfg)}${scene?'。互动场景可直接试玩。':''}</p>`
   $('#idea').placeholder=scene?'例如，限时 60 秒，目标改为 1 个':cfg.mode==='avoid'?'例如，坚持 45 秒，给我 5 条命':'例如，限时 60 秒，目标改为 6 个'
  }
  form.addEventListener('change',event=>{

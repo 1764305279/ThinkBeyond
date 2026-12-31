@@ -456,7 +456,9 @@ test('operator settings and routing to each compatible endpoint with no live tra
 test('network timeout, missing channel and no simulated accounts in live mode',async t=>{
   const {client}=await start(t,{env:{}})
   const a=client()
-  assert.ok((await a('catalog')).models.every(m=>!m.ready))
+  const catalog=await a('catalog')
+  assert.deepEqual(catalog.models,[])
+  assert.deepEqual(catalog.teams,[])
   await a('demo',{},401)
   const channel=routes(env)
   const adapter=makeAdapter(channel,{},async(url,{signal})=>new Promise((resolve,reject)=>{

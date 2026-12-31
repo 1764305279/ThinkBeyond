@@ -47,7 +47,7 @@ test('home prompts, suggestions, explicit templates and discovery use the same m
   await action(p, 'confirmAssistant').click()
   assert.deepEqual(await draft(p), {...two, target: 1, lives: 7})
   await action(p, 'home').click()
-  await p.selectOption('#mode', 'traps')
+  await p.fill('#idea', '在霓虹城市躲机关，避开尖刺和锯轮，60 秒闯 3 关，5 条命。')
   await action(p, 'create').click()
   const traps = await draft(p)
   assert.deepEqual([traps.theme, traps.mode, traps.target], ['neon', 'traps', 3])

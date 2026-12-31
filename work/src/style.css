@@ -37,7 +37,7 @@ p{color:#afb7cc;line-height:1.8;overflow-wrap:anywhere}
 .iconBtn{color:#b9c2d9;width:34px;height:34px;border-radius:8px;flex-shrink:0}
 .iconBtn:hover,.history:hover{background:#ffffff0e}
 .line{height:16px;width:1px;background:#ffffff26;display:block}
-.tag,.stamp,.hits,.saved,.demo,.kicker,.finder,.numbers span,.applied,.boardBar b,.hud>*,.status,.lineage small,.locked,.selectMode{display:inline-flex;align-items:center;gap:7px}
+.tag,.stamp,.hits,.saved,.demo,.kicker,.finder,.numbers span,.applied,.boardBar b,.hud>*,.status,.lineage small,.locked{display:inline-flex;align-items:center;gap:7px}
 .tag,.stamp,.hits{line-height:1.2;border-radius:7px;font-size:12px;white-space:nowrap}
 .tag{color:#b7c5e4;background:#202637;padding:6px 10px}
 .mark{width:39px}
@@ -66,19 +66,13 @@ nav .sel:after,.tabs .sel:after{content:'';position:absolute;inset:auto 15% -1px
 .hero h1{font-size:clamp(40px,3.55vw,60px);letter-spacing:1px;font-weight:680;margin:9px 0 26px;text-shadow:0 3px 26px #080e3699}
 .composer{position:relative;z-index:1;box-shadow:0 14px 50px #03071d66,0 1px 0 #edf3ff17 inset;backdrop-filter:blur(23px);background:linear-gradient(120deg,#151b33f5,#10172ce6);border:1px solid #adbeff80;border-radius:22px;padding:19px 16px 15px;transition:border-color .2s,box-shadow .2s}
 .composer:focus-within,.say:focus-within{border-color:#b4c8ff;box-shadow:0 0 0 3px #94aaff24,0 8px 30px #0a133155}
-.composer textarea,.say textarea,.finder input,.selectMode select{padding:0;background:none;border:0;outline:none}
+.composer textarea,.say textarea,.finder input{padding:0;background:none;border:0;outline:none}
 .composer textarea{font-size:17px;color:white;padding:0 6px;margin-bottom:12px}
 .composer textarea::placeholder{color:#aeb9d4}
+.random{font-size:14px;color:#cdd7f2;position:relative;gap:7px}
+.random:hover{background:#a6b9ff17;color:white}
 .composeTools{display:grid;grid-template-columns:1fr minmax(0,min(300px,42%)) 1fr;align-items:center;gap:12px}
 .composer .btn{grid-column:3;justify-self:end;min-height:44px;font-size:15px;gap:10px;padding:0 18px;border-radius:13px}
-.selectMode,.random{font-size:14px;color:#cdd7f2;position:relative;gap:7px}
-.selectMode{justify-self:start;border-radius:10px}
-.selectMode:hover,.selectMode:focus-within,.random:hover{background:#a6b9ff17;color:white}
-.selectMode:focus-within{box-shadow:0 0 0 2px var(--accent)}
-.selectMode select{appearance:none;padding:10px 28px 10px 35px;margin:0;width:auto}
-.selectMode svg{position:absolute;pointer-events:none}
-.selectMode svg:first-child{left:9px}
-.selectMode svg:last-child{right:8px}
 option{background:#181c30}
 .samples{justify-content:center;gap:9px;margin-top:18px;flex-wrap:wrap}
 .random{padding:6px 9px;border-radius:18px;font-size:13px;text-shadow:0 1px 6px #0c1027}
@@ -100,7 +94,6 @@ option{background:#181c30}
  .composeTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 4px}
  .composeTools .modelBar.home{grid-column:1/-1;grid-row:1;justify-self:center}
  .composer .btn{grid-column:2}
- .selectMode{font-size:13px}
  .random{width:34px;height:34px;background:#111831a6;border:1px solid #e3eaff36}
  .random span{display:none}
  .samples .chip{padding:5px clamp(5px,1.9vw,10px)}
@@ -108,9 +101,6 @@ option{background:#181c30}
 @media(max-width:375px){
  .samples{gap:4px}
  .samples .chip{font-size:11px;padding:5px 5px}
- .selectMode select{padding-left:29px;padding-right:21px}
- .selectMode svg:first-child{left:5px}
- .selectMode svg:last-child{right:3px}
  .composer .btn{padding:0 10px}
 }
 .error{color:#ffb5ae;font-size:13px;line-height:1.65;white-space:normal}
