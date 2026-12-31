@@ -19,6 +19,7 @@ mod bricks;
 pub mod garden;
 pub mod grid;
 pub mod grid_path;
+pub mod link;
 mod memory;
 mod mole;
 mod reef;

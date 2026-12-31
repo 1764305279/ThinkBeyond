@@ -11,6 +11,7 @@ pub enum Arcade {
     Fish(Reef),
     Salvage(salvage::Salvage),
     Garden(garden::Garden),
+    Link(link::Link),
 }
 
 impl Arcade {
@@ -24,8 +25,8 @@ impl Arcade {
             Mode::Salvage => Self::Salvage(salvage::Salvage::new(speed)),
             Mode::Fish => Self::Fish(Reef::new(speed, rng)),
             Mode::Mole => Self::Mole(Mole::new(speed, rng)),
+            Mode::Link => Self::Link(link::Link::new(spec.target as usize, rng)),
             Mode::Chop
-            | Mode::Link
             | Mode::Collect
             | Mode::Tap
             | Mode::Avoid
@@ -40,6 +41,7 @@ impl Arcade {
     pub(super) fn tap(&mut self, x: f64, y: f64, now: f64, rng: &mut Random) -> Option<(Hit, i32)> {
         match self {
             Self::Garden(b) => return b.tap(x, y, rng),
+            Self::Link(b) => b.tap(x, y, rng),
             Self::Salvage(station) => {
                 station.cast(now);
                 None
@@ -82,6 +84,10 @@ impl Game {
                 None
             }
             Some(Arcade::Garden(_)) => None,
+            Some(Arcade::Link(b)) => {
+                b.step(dt);
+                None
+            }
             Some(Arcade::Salvage(station)) => {
                 if let Some((hit, points)) = station.step(dt, self.time) {
                     self.resolve_points(hit, points);
