@@ -1,0 +1,45 @@
+:root{font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:#fff9ed;--glass:#171c2bd9;--gold:#ffd9a1;--line:#fff3}
+*{box-sizing:border-box}
+body{margin:0;background:#262c49;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,nav,aside,footer,#status,#reticle{position:fixed}
+header,nav,.row{display:flex;gap:9px;align-items:center}
+header{top:30px;left:34px;text-shadow:0 1px 8px #33244299;pointer-events:none;gap:15px}
+.mark{background:#aa3429;width:49px;height:49px;border-radius:14px 4px;display:grid;place-items:center;box-shadow:0 3px 18px #582a342e}
+svg{width:37px;fill:none;stroke:currentColor;stroke-width:2.5}
+h1{font:700 32px/1.2 "STSong","SimSun",serif;letter-spacing:.14em;margin:0 0 6px}
+h1 span{font-size:18px;letter-spacing:.22em;margin-left:13px;padding-left:15px;border-left:1px solid #fff9}
+small{font-size:10px;letter-spacing:.17em;font-weight:500}
+nav{right:30px;top:28px}
+button,input{font:inherit;color:inherit}
+button,input[type=text]{border:1px solid var(--line);border-radius:12px;padding:10px 16px;background:var(--glass);backdrop-filter:blur(14px);cursor:pointer;white-space:nowrap}
+button:hover,button:focus-visible{border-color:#fff9}
+button[aria-pressed=true],button[aria-expanded=true],button.active{background:#fff4db;color:#50281e}
+aside{top:84px;right:30px;width:312px;max-height:calc(100dvh - 112px);overflow:auto;background:var(--glass);backdrop-filter:blur(24px);border-radius:20px;border:1px solid var(--line);padding:18px;scrollbar-width:thin;z-index:3}
+aside b{font:600 19px serif;flex:1}
+aside button,aside input[type=text]{background:#fffcf011;font-size:13px;padding:8px 13px;border-radius:9px}
+aside .row{margin-bottom:14px}
+aside .row:not(:first-child) button{flex:1}
+input[type=text]{width:64%;cursor:text}
+label{display:grid;grid-template-columns:52px 1fr 72px;align-items:center;font-size:13px;line-height:34px}
+input[type=range]{min-width:0;width:100%;accent-color:var(--gold);cursor:pointer}
+output{text-align:right;color:var(--gold);font:12px Consolas,monospace}
+summary{padding:14px 0;cursor:pointer;border-top:1px solid #fff2}
+section{padding-bottom:11px}
+footer{bottom:28px;left:32px;display:grid;gap:12px}
+footer small{font:12px Consolas,monospace;text-shadow:0 1px 5px #0008;letter-spacing:.08em}
+#status{bottom:34px;left:50%;transform:translateX(-50%);max-width:84vw;border-radius:20px;background:var(--glass);padding:10px 18px;pointer-events:none;z-index:4;white-space:pre-wrap}
+#reticle{transform:translate(-50%,-50%);width:40px;height:40px;border:2px solid #fff3bf;border-radius:50%;pointer-events:none;box-shadow:0 0 8px #0004}
+#slots button{max-width:190px;text-overflow:ellipsis;overflow:hidden}
+body.clean :is(header,footer,aside,nav button:not(#clean)){display:none}
+body.clean #clean{opacity:.35}
+[hidden]{display:none!important}
+@media(max-width:800px){
+ header{top:18px;left:16px;gap:8px}h1{font-size:22px;margin:0}h1 span{display:none}header small{display:none}
+ .mark{width:34px;height:34px;border-radius:9px 3px}svg{width:28px}
+ nav{top:16px;right:14px;gap:5px}button{padding:9px 11px;font-size:13px}
+ aside{right:12px;top:66px;max-height:calc(100dvh - 84px);width:min(310px,calc(100vw - 24px))}
+ footer{left:16px;bottom:20px}#status{bottom:110px;font-size:12px}
+}
+@media(max-width:360px){header h1{display:none}}

@@ -36,3 +36,15 @@ impl Model {
         std::array::from_fn(|i| self.max[i] - self.min[i])
     }
 }
+
+impl Model {
+    /// Baked, validated vertices grouped by stable instance name.
+    pub fn vertices(&self) -> impl Iterator<Item = (&str, impl Iterator<Item = [Vec3; 3]>)> {
+        self.names.iter().zip(&self.objects).map(|(id, vertices)| {
+            (
+                id.as_str(),
+                vertices.iter().map(|v| [v.position, v.normal, v.color]),
+            )
+        })
+    }
+}

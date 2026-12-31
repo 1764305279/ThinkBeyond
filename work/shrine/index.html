@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>春境 · 博丽神社 | 思无界</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="world" aria-label="博丽神社空岛，拖动环绕、滚轮推拉，点选对焦"></canvas>
+<header>
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M3 7Q20 11 37 7L35 11H5ZM7 14H33M12 11L10 33M28 11L30 33M6 19H34M20 15V20"/></svg></div>
+  <div><h1>春境<span>博丽神社</span></h1><small>思无界　 /　 SKY GARDEN</small></div>
+</header>
+<nav>
+<button id="night" aria-pressed="false">入夜</button>
+<button id="panel" aria-expanded="false">相机</button>
+<button id="capture">拍照</button>
+<button id="clean" title="隐藏界面 (H)">净屏</button>
+</nav>
+<aside id="settings" hidden>
+<div class="row"><b>虚拟相机</b><button id="reset">复位</button><button id="close">收起</button></div>
+<div class="row"><button id="zoom" aria-pressed="false">点选放大</button><button id="grid" aria-pressed="false">焦平面</button></div>
+<section id="lens"></section>
+<details><summary>移轴与构图</summary><section id="shift"></section></details>
+<details><summary>机位管理</summary>
+<div class="row"><input type="text" id="name" maxlength="28" placeholder="新机位名称" aria-label="机位名称"><button id="save">保存</button></div>
+<div id="slots"></div>
+<div class="row"><button id="export">导出机位</button><button id="import">载入机位</button></div>
+<input type="file" hidden accept=".json" id="file">
+</details>
+</aside>
+<div id="reticle" hidden></div>
+<footer><div id="presets" class="row"></div><small id="readout"></small></footer>
+<div id="status" role="status">正在构建春境…</div>
+<script id="engine" type="application/octet-stream">/*WASM*/</script>
+<script id="asset" type="application/octet-stream">/*MODEL*/</script>
+<script>/*VIEWER*/</script>
+</body></html>
