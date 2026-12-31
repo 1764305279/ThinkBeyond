@@ -4,6 +4,7 @@ const path = require('node:path')
 const {execFileSync} = require('node:child_process')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(__dirname, 'src', file), 'utf8')
+const webp = file => 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, file), 'base64')
 
 function compile() {
   const target = 'wasm32-unknown-unknown'
@@ -32,9 +33,11 @@ function build(wasm, solo = '') {
   }
   const art = {}
   for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'hellas', 'modern', 'palace', 'ink', 'orbit', 'egypt', 'aurora', 'gothic', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole', 'classic-fish']) {
-    const image = fs.readFileSync(path.join(__dirname, 'art', k + '.webp'))
-    art[k] = 'data:image/webp;base64,' + image.toString('base64')
+    art[k] = webp('art/' + k + '.webp')
   }
+  // The export scaffold removes this entire catalog, including its artwork.
+  const offlineGames = require('./standalone.cjs').map(({title, genre, name, cover}) =>
+    ({title, genre, name, cover: webp(cover)}))
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
@@ -45,7 +48,7 @@ function build(wasm, solo = '') {
     .replace('__STARTUP__', () => read('startup.html'))
     .replaceAll('__LOGO__', fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
     .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('effects.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('spatial.css') + read('creation.css'))
-    .replace('__OFFLINE_GAMES__', () => JSON.stringify(require('./standalone.cjs').map(({title, genre, name}) => ({title, genre, name}))))
+    .replace('__OFFLINE_GAMES__', () => JSON.stringify(offlineGames).replace(/</g,'\\u003c'))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__MODELS__', () => JSON.stringify(models))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))

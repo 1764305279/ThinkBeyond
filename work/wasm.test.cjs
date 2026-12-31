@@ -64,6 +64,42 @@ test('studio records drag and held keys separately from unrelated player session
   replay.free();log.free();other.free()
 })
 
+test('cow run accepts discrete actions, isolates seeds and frees stopped games', () => {
+  const a = weft.newCowRun(13), b = weft.newCowRun(13)
+  const start = b.snapshot()
+  assert.deepEqual(a.snapshot(), start)
+  assert.throws(() => a.step(1, {jump: 1}))
+  assert.throws(() => a.step(1, {side: 'left'}))
+  const moving = a.step(0.05, {jump: true, side: -1})
+  assert.ok(moving.y > 0 && moving.x < 0 && moving.distance > 0)
+  assert.deepEqual(b.snapshot(), start)
+  b.free()
+  b.free()
+  assert.throws(() => b.snapshot())
+  assert.throws(() => b.step(0.05))
+  for (let i = 0; i < 500 && a.snapshot().hearts; ++i) a.step(.1)
+  const lost = a.snapshot()
+  assert.equal(lost.hearts, 0)
+  assert.deepEqual(a.step(.1, {jump: true}), lost)
+  a.free()
+})
+
+test('ski course metadata stays separate from fixed-step state and released handles', () => {
+  for (const level of [0, 4, 1.5]) assert.throws(() => weft.newSki(level))
+  const a = weft.newSki(1), b = weft.newSki(3)
+  const initial = b.snapshot()
+  assert.equal(a.course.features[0].kind, 'ring')
+  assert.equal(b.course.length, 1580)
+  assert.throws(() => a.step(0.05, {jump: 1}))
+  const moving = a.step(0.05, {turn: -1, jump: true})
+  assert.ok(moving.height > 0 && moving.x < 0 && moving.ticks === 6)
+  assert.deepEqual(b.snapshot(), initial)
+  a.free()
+  a.free()
+  assert.throws(() => a.snapshot())
+  b.free()
+})
+
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))

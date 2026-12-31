@@ -137,6 +137,31 @@ function createWeft(source) {
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
     decodeBadminton: (text, old) => call({op: 'decodeBadminton', text, old}),
     validate: cfg => call(specRequest('validate', cfg)).error,
+    newCowRun(seed) {
+      const {id} = checked({op: 'newCowRun', seed: seed >>> 0})
+      return {
+        snapshot: () => checked({op: 'cowRunSnapshot', id}),
+        step: (dt, input = {}) => checked({op: 'cowRunStep', id, dt, input}),
+        free: () => checked({op: 'free', id})
+      }
+    },
+    newDorm(stage, seed) {
+      const {id} = checked({op: 'newDorm', stage, seed: seed >>> 0})
+      return {
+        step: ticks => checked({op: 'dormStep', id, ticks}),
+        act: action => checked({op: 'dormAction', id, action}),
+        free: () => checked({op: 'free', id})
+      }
+    },
+    newSki(level) {
+      const {id, course} = checked({op: 'newSki', level})
+      return {
+        course,
+        snapshot: () => checked({op: 'skiSnapshot', id}),
+        step: (dt, input = {}) => checked({op: 'skiStep', id, dt, input}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newStarfall(level) {
       const {id} = checked({op: 'newStarfall', level})
       return {

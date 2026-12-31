@@ -73,3 +73,44 @@ h2{font-size:4.4cqw;line-height:1.14;transform:skew(-7deg);color:#ffdf4a;text-sh
   #shoot{right:max(-8cqw,calc(51cqw - 50vw))}
   #dash{right:max(5cqw,calc(64cqw - 50vw))}
 }
+
+/* Keep the arena in world coordinates. Put character selection and dialogs
+   outside the scaled 16:9 picture on narrow screens. */
+#tools{right:max(2.9cqw,env(safe-area-inset-right));top:max(2.1cqw,env(safe-area-inset-top))}
+#tools button{min-width:36px;min-height:36px}
+@media(max-width:740px),(max-height:416px){
+  #modal{position:fixed;inset:0;width:auto;height:auto;padding:10px}
+  #panel{max-width:min(96vw,620px);width:100%;max-height:92dvh;overflow:auto;touch-action:pan-y;padding:14px}
+  #panel *{touch-action:pan-y}
+  #content,#content .faint,#tag{font-size:clamp(12px,2.1vw,16px)}
+  h2{font-size:clamp(22px,4vw,30px)}
+  .buttons{flex-wrap:wrap;gap:8px;margin-top:12px}
+  .buttons button{font-size:14px;min-height:40px;padding:0 13px}
+  #cards{gap:5px}
+  #cards button{flex:1;min-width:0;height:auto;min-height:92px}
+  #cards small{font-size:11px;white-space:normal}
+  #cards strong{font-size:13px}
+  #cards i{font-size:11px}
+  #cards canvas{width:32px;height:32px}
+}
+@media(max-width:740px) and (orientation:portrait){
+  #rotate{display:none}
+  #stage:has(#menu:not([hidden])){top:-13dvh}
+  #tools{top:auto;bottom:calc(100% + 12px);gap:9px}
+  #tools button{width:42px;height:42px}
+  #roster,#actions,#record{left:50%;transform:translateX(-50%);width:min(88vw,350px)}
+  #roster{top:calc(100% + 14px);height:56px;border-radius:12px}
+  #roster button{width:46px}
+  .employee{flex:1;gap:10px;justify-content:center}
+  #avatar{width:41px;height:41px}
+  .employee strong{font-size:16px}
+  .employee small,#record{font-size:12px}
+  #actions{top:calc(100% + 82px);gap:10px}
+  #actions button{height:48px;border-radius:11px;font-size:19px}
+  #actions svg{width:22px}
+  #guide{width:50px}
+  #record{top:calc(100% + 145px)}
+}
+@media(max-width:740px) and (min-aspect-ratio:1/1) and (max-aspect-ratio:13/10){
+  #record{display:none}
+}

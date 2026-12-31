@@ -1,7 +1,8 @@
 // Use the same pages for local builds, the Windows shell and source checks.
 function game(dir, title, genre, method, filename) {
   const mod = require('./' + dir + '/build.cjs')
-  return {dir, title, genre, name: filename || mod.name, build: method ? mod[method] : mod, threeFiles: mod.threeFiles}
+  return {dir, title, genre, cover: 'art/standalone/' + dir + '.webp',
+    name: filename || mod.name, build: method ? mod[method] : mod, threeFiles: mod.threeFiles}
 }
 
 module.exports = [
@@ -20,5 +21,9 @@ module.exports = [
   game('legday', '鸡腿长脚了！', '街头跑酷', 'buildRun'),
   game('chick', '菜鸡起飞！', '街机射击', 'buildChick'),
   game('rabbit', '兔子快跑！谁把我挂上外卖了？', '派对跑酷', 'build'),
+  game('cowrun', '牛马大逃班！', '城市跑酷', 'buildCowRun'),
+  game('ski', '雪脊回响', '高山滑雪', 'buildSki'),
+  game('dorm', '已读乱睡！', '宿舍塔防', 'build'),
+  game('wardrobe', '衣橱画报', '换装设计', 'build'),
   game('shrine', '众智神殿', '互动展厅', 'build'),
 ]

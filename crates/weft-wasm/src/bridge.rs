@@ -4,7 +4,9 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use weft_engine::badminton::{Badminton, Input as BadmintonInput};
 use weft_engine::bubble::Input as BubbleInput;
+use weft_engine::cow_run::{Command as CowCommand, Run as CowRun};
 use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
+use weft_engine::dorm::{Action as DormAction, Dorm};
 use weft_engine::duel::{Duel, Input as DuelInput};
 use weft_engine::duo::{self, DuoGame};
 use weft_engine::heist::{Command, Heist};
@@ -14,6 +16,7 @@ use weft_engine::render::Frame;
 use weft_engine::run::{Project, Run, World};
 use weft_engine::sausage::{Defense, Order};
 use weft_engine::scene;
+use weft_engine::ski::{Ski, SkiInput};
 use weft_engine::snack::{Defense as SnackDefense, Input as SnackInput};
 use weft_engine::spatial::{self, Intent};
 use weft_engine::starfall::{Keys, Starfall};
@@ -316,6 +319,40 @@ enum Request {
     RunSnapshot {
         id: u32,
     },
+    NewCowRun {
+        seed: u32,
+    },
+    CowRunStep {
+        id: u32,
+        dt: f64,
+        input: CowCommand,
+    },
+    CowRunSnapshot {
+        id: u32,
+    },
+    NewDorm {
+        stage: usize,
+        seed: u32,
+    },
+    DormAction {
+        id: u32,
+        action: DormAction,
+    },
+    DormStep {
+        id: u32,
+        ticks: u8,
+    },
+    NewSki {
+        level: u8,
+    },
+    SkiStep {
+        id: u32,
+        dt: f64,
+        input: SkiInput,
+    },
+    SkiSnapshot {
+        id: u32,
+    },
     NewChick {
         hull: u8,
         seed: u32,
@@ -510,6 +547,9 @@ pub struct Bridge {
     kitchens: BTreeMap<u32, Kitchen>,
     dives: BTreeMap<u32, Dive>,
     runs: BTreeMap<u32, LegRun>,
+    cow_runs: BTreeMap<u32, CowRun>,
+    dorms: BTreeMap<u32, Dorm>,
+    skis: BTreeMap<u32, Ski>,
     chicks: BTreeMap<u32, Chick>,
     flights: BTreeMap<u32, Flight>,
     overtime: BTreeMap<u32, Overtime>,
@@ -1085,6 +1125,46 @@ impl Bridge {
                 encode(game)
             }
             Request::RunSnapshot { id } => encode(self.runs.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewCowRun { seed } => {
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.cow_runs.insert(self.serial, CowRun::new(seed));
+                encode(json!({"id": self.serial}))
+            }
+            Request::CowRunStep { id, dt, input } => {
+                let run = self.cow_runs.get_mut(&id).ok_or(GAME_MISSING)?;
+                run.step(dt, input);
+                encode(run)
+            }
+            Request::CowRunSnapshot { id } => encode(self.cow_runs.get(&id).ok_or(GAME_MISSING)?),
+            Request::NewDorm { stage, seed } => {
+                let dorm = Dorm::new(stage, seed)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.dorms.insert(self.serial, dorm);
+                encode(json!({"id":self.serial}))
+            }
+            Request::DormStep { id, ticks } => {
+                let dorm = self.dorms.get_mut(&id).ok_or(GAME_MISSING)?;
+                dorm.advance(ticks);
+                encode(dorm)
+            }
+            Request::DormAction { id, action } => {
+                let dorm = self.dorms.get_mut(&id).ok_or(GAME_MISSING)?;
+                dorm.act(action)?;
+                encode(dorm)
+            }
+            Request::NewSki { level } => {
+                let game = Ski::new(level).ok_or(INVALID_INPUT)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                let response = encode(json!({"id": self.serial, "course": game.course}));
+                self.skis.insert(self.serial, game);
+                response
+            }
+            Request::SkiStep { id, dt, input } => {
+                let game = self.skis.get_mut(&id).ok_or(GAME_MISSING)?;
+                game.step(dt, input);
+                encode(game)
+            }
+            Request::SkiSnapshot { id } => encode(self.skis.get(&id).ok_or(GAME_MISSING)?),
             Request::NewChick { hull, seed } => {
                 let game = Chick::new(hull, seed).ok_or(INVALID_INPUT)?;
                 self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
@@ -1242,6 +1322,9 @@ impl Bridge {
                 self.defenses.remove(&id);
                 self.starfall.remove(&id);
                 self.runs.remove(&id);
+                self.cow_runs.remove(&id);
+                self.dorms.remove(&id);
+                self.skis.remove(&id);
                 self.chicks.remove(&id);
                 self.flights.remove(&id);
                 self.overtime.remove(&id);
@@ -1584,5 +1667,23 @@ mod tests {
         assert_eq!(decoded["error"], "");
         assert_eq!(decoded["cfg"]["mode"], "tap");
         assert_eq!(decoded["cfg"]["target"], 8);
+    }
+
+    #[test]
+    fn dorm_handles_are_independent_and_released() {
+        let mut b = Bridge::default();
+        let new = json!({"op":"newDorm","stage":0,"seed":3});
+        let a = run(&mut b, new.clone())["id"].clone();
+        let c = run(&mut b, new)["id"].clone();
+        let cost = run(
+            &mut b,
+            json!({"op":"dormAction","id":a,"action":{"kind":"bed"}}),
+        );
+        assert_eq!(cost["gold"], 50);
+        let step = |id| json!({"op":"dormStep","id":id,"ticks":5});
+        assert_eq!(run(&mut b, step(c))["gold"], 105);
+        assert_eq!(run(&mut b, step(a.clone()))["income"], 9);
+        assert!(run(&mut b, json!({"op":"free","id":a})).is_null());
+        assert_eq!(run(&mut b, step(a))["error"], GAME_MISSING);
     }
 }
