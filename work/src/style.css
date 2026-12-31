@@ -219,3 +219,41 @@ footer.wrap{display:flex;gap:16px;align-items:center;color:#79849b;font-size:12p
 .offlinePlayer button{justify-self:start;background:transparent;color:inherit;border:0;padding:9px 18px;font:inherit;cursor:pointer}
 .offlinePlayer iframe{display:block;width:100%;height:100%;border:0}
 body:has(.offlinePlayer[open]){overflow:hidden}
+/* Template cards use the game's scene art and sprites. */
+.sky .hero{padding:28px 0 36px;min-height:0}
+.starterShelf{padding:12px 0 22px}
+.starterShelf h2,.recent h2{font-size:20px}
+.starters,.recent .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.starter{background:#161b2a;border:1px solid #303850;padding:10px;gap:12px;border-radius:14px;text-align:left;white-space:normal;justify-content:flex-start;min-width:0}
+.starter .mini{width:36%}
+.starter b,.starter small{display:block}
+.starter b{font-size:15px;color:#edf1ff}
+.starter small{font-size:13px;line-height:1.5;color:#b8c2dc;margin-top:5px}
+.starter>.ico{margin-left:auto;color:#abb8e6}
+.starter:hover,.starter.selected{border-color:#afa6ff;background:#212742}
+.recent{padding:22px 0 0}
+.recent .sectionHead{margin:0}
+.recent .cards>*,.draftCard{min-width:0}
+.recent .card{background:#13192ceb;border:1px solid #454d6c;border-radius:12px;padding:10px}
+.recent .poster{height:84px;aspect-ratio:auto}
+.recent .poster .decor{max-width:160px;margin:auto}
+.snapshotLink{font-size:13px;color:#bdc9ff;padding:6px 2px;min-height:36px}
+.gameCard .stamp{font-size:11px;top:10px;left:9px}
+@media(max-width:960px){
+ .starter>.ico{display:none}
+ .starter{gap:8px;padding:7px}
+ .starter small{font-size:12px}
+}
+@media(max-width:720px){
+ .sky .hero{padding:18px 0 16px}
+ .starters,.recent .cards{grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+ .recent .cards>:nth-child(n+2){display:none}
+ .starter .mini{width:26%}
+ .starter>.ico{display:block}
+ .starterShelf{padding:6px 0 12px}
+ .starterShelf h2,.recent h2{font-size:17px}
+ .starter small{margin-top:2px}
+ .gameCard .stamp{font-size:10px;left:4px;top:9px;padding:4px}
+ .gameCard .remixEntry{right:3px;padding:0 6px}
+ .gameCard .remixEntry .ico{display:none}
+}

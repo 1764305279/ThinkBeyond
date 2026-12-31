@@ -4,6 +4,7 @@ let b
  b=await require('./browser.cjs')()
  const p=await b.newPage({locale:'zh-CN'});await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  let flags=[]
+ const goals={1366:[960,540],1280:[896,504],1024:[864,486],768:[720,405],390:[359,202],320:[294,166]}
  for(const [w,h] of [[320,568],[360,780],[375,812],[390,844],[430,932],[501,840],[768,1024],[820,900],[980,640],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080]]){
   await p.setViewportSize({width:w,height:h})
   let res=await p.evaluate(async()=>{
@@ -35,18 +36,25 @@ let b
     go('player','sky');game.exit();check('play')
     remix(lookup('sky'));check('fork')
     makeProject(hints[0],defaults);check('studio')
-    let stage=$('.board').getBoundingClientRect()
+    if(innerWidth===1024)foldTools(true)
+    let stage=$('#board').getBoundingClientRect()
+    const boardSize=[Math.round(stage.width),Math.round(stage.height)]
     let bg=$('.stage').getBoundingClientRect()
     if(stage.top<bg.top-1)findings.push(['clippedTop',Math.round(bg.top-stage.top)])
+    if(innerWidth===1024)foldTools(false)
     publish();check('playtest required')
     actions.cancel();playtested.add(project().versions[0]);publish();check('publish')
     actions.cancel();actions.params();check('params');actions.design();check('design');go('mine');check('mine')
     makeProject(sceneExamples[1],decode(sceneExamples[1]).cfg);check('scene studio')
     actions.sceneEdit();check('scene editor')
     actions.cancel();go('mine');check('scene cards')
-    return findings
+    return {findings,boardSize}
   })
-  if(res.length)flags.push([w,res])
+  if(goals[w]){
+   console.log('canvas',w,h,res.boardSize.join('x'))
+   if(res.boardSize.some((n,i)=>n<goals[w][i]))res.findings.push(['canvas below target',res.boardSize])
+  }
+  if(res.findings.length)flags.push([w,res.findings])
  }
  console.log('layout checks',JSON.stringify(flags).slice(0,1500))
  if(flags.length)throw new Error('Viewport layout regression')

@@ -40,7 +40,7 @@ test('inline play and pause block edits and restore unapplied fields on stop',as
   await p.waitForSelector('[data-state=run]')
   for(const phase of ['run','pause']){
     assert.equal(await p.getAttribute('#board','data-state'),phase)
-    assert.equal(await p.locator('.assistant').evaluate(el=>el.inert),true)
+    assert.equal(await p.locator('.assistant [name],.assistant #say').evaluateAll(fields=>fields.length>0&&fields.every(el=>el.inert)),true)
     assert.equal(await p.isDisabled('[data-a=rename]'),true)
     await p.evaluate(()=>{
       actions.send()

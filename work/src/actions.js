@@ -29,7 +29,11 @@ function help(){
  <p>单人用方向键或 A、D、W 移动和跳跃。双人共用一台设备，青色用 A、D、W，橙色用方向键。触屏可同时按住方向和跳跃键。空格暂停。</p>
 <h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
-function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
+function error(msg){
+ const b=$('dialog[open] #err')||$(screen==='studio'&&tab==='params'?'#paramError':screen==='studio'&&tab==='design'?'#designError':'#err')
+ if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
+}
+
 function makeProject(q,c,r=null,receipt='',report=''){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
@@ -43,17 +47,26 @@ function makeProject(q,c,r=null,receipt='',report=''){
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,receipt='',design=project().versions[0].ui,assistant=false){
+function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false){
  if(editingLocked())return toast('请先停止试玩再编辑草稿。')
+ if(!canChange(from))return
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const p=project(),old=newest(p)
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
- p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old),receipt})
- if(assistant)p.versions[0].assistant=true
+ const text=$('#say').value
+ const revision={q,cfg:copy(c),ui,note:note||explain(c,old),receipt}
+ pendingInputs.delete(old)
+ // Move the session stacks only after all checks pass, before the next render.
+ recordRevision(p,from)
+ p.versions.unshift(revision)
+ if(assistant)revision.assistant=true
+ if(tab==='params'&&isScene(c))tab='chat'
+ if(from!=='chat'&&text)pendingInputs.set(newest(p),{text})
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
+ return true
 }
 function submitIdea(prompt,kind,source=null){
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
@@ -79,7 +92,7 @@ function localGame({prompt,base,forced,guided,kind,source},apply){
 }
 function applyPrompt(create){
  if(create&&screen==='creation')return $('#creation').requestSubmit()
- if(!create&&editingLocked())return
+ if(!create&&editingLocked())return error('请先停止试玩，再应用修改。')
  const t=$(create?'#idea':'#say')
  const q=t.value.trim()||(create&&$('#mode').value==='duel'?duelExample:'')
  if(create&&!q&&(isPlatform($('#mode').value)||['chop','bubble'].includes($('#mode').value)))return actions.template($('#mode').value)
@@ -92,28 +105,36 @@ function remix(r){
  const edits=isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
+ <p id="forkDiff" class="changePreview" role="status" hidden></p>
  <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
  if(editingLocked())game.test.stop()
  const p=project(),r=current(p),c=newest(p)
+ const pending=pendingReason()
+ if(pending)return modal('发布前请检查修改',`<p>${pending}</p>`+(pending===staleMessage?'':btn('inspectPending','查看修改','btn primary wide')))
  if(!playtested.has(p.versions[0])){
   return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(c)})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
+ <p class="publishCheck">试玩已通过 · 署名 ${esc(me)} · 仅发布到本机</p>
  <label>游戏名称<input name="title" value="${esc(p.title)}" maxlength="24" required></label>
  <label>玩法简介<textarea name="intro" maxlength="160" rows="2" required>${esc(r&&r.rev===p.versions.length?r.intro:desc(c)+'。'+guide(c)+'。')}</textarea></label>
- <label class="checkRow"><input type="checkbox" name="allow" ${r?.allow?'checked':''}><span><b>允许其他玩家二创</b><small>仅当前发布版本生效，副本自动保留来源。</small></span></label>
+ <label class="checkRow"><input type="checkbox" name="allow" ${r?.allow?'checked':''}><span><b>允许其他玩家二创</b><small>副本保留来源和署名。离线许可表达作者意愿，无法限制文件复制。</small></span></label>
  ${lineage(p)}<label class="checkRow"><input type="checkbox" name="confirm" required><span>我已试玩并确认有权发布本版本的内容。</span></label>
  <div id="err" class="error" role="alert"></div>
- <button class="btn primary wide" type="submit">${icon('publish',17)}提交到发现页</button><small class="footnote">离线模拟发布 · 仅在本机可见</small>
+ <button class="btn primary wide" type="submit">${icon('publish',17)}发布到本机发现页</button><small class="footnote">离线模拟发布 · 仅在本机可见</small>
  </form>`)
+ $('#publishForm').revision=p.versions[0]
 }
 function submitRelease(f,exportOnly=false){
  if(editingLocked())return
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
+ if(f.revision!==p.versions[0])return error(staleMessage)
+ const pending=pendingReason()
+ if(pending)return error(pending)
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
  const problem=validate(cfg)||verifySpatial(cfg)
@@ -170,7 +191,7 @@ const actions={
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  duelHint(){$('#idea').value=duelExample;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
- inspire(i){$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
+ inspire(i){for(const b of $$('.starter'))b.classList.toggle('selected',b.dataset.id===String(i));$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  waterHint(){$('#idea').value=waterIdea;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  badmintonHint(){$('#idea').value=badmintonExample;$('#mode').value='badminton';$('#err').textContent='';$('#idea').focus()},
  template(mode){
@@ -186,27 +207,34 @@ const actions={
   openEditor(revision.cfg,cfg=>{
    if(project()!==p||p.versions[0]!==revision)return error('草稿已更新，请重新打开编辑器。')
    if(!diff(revision.cfg,cfg).length){$('#dialog').close();return}
-   change('编辑场景与通关规则',cfg)
+   change('编辑场景与通关规则',cfg,'','',revision.ui,'scene')
   })
  },
  tryRevision(){$('#dialog').close();game.start()},
  random(){actions.inspire(dice++%hints.length)},create(){applyPrompt(true)},send(){applyPrompt(false)},
  play(id){go('player',id)},open(id){go('studio',id)},remix(id){remix(lookup(id))},
- forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#err').textContent=''},
- stop(){game.test?.stop()},replay(){game.test?.replay()},
+ forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#fork #err').textContent='';reviewFork()},
+ replay(){game.test?.replay()},
  replayPause(){game.test?.toggle()},replayStep(){game.test?.step()},
  run(){game.start()},pause(){game.pause()},restart(){game.restart()},retry(){game.restart()},
  full(){game.expand()},exitGame(){game.exit()},settings(){game.settings()},
- design(){if(tab!=='design'){tab='design';render(false)}},
+ ...studioActions,
  resetDesign(){
   $('#design').outerHTML=designForm(designDefaults)
-  previewDesign($('#design'))
+  previewDesign($('#design'));rememberInputs()
  },
- previewIntro(){game.previewIntro()},
+ previewIntro(){
+  if(game.active)return error('请先停止试玩，再预览开场。')
+  game.previewIntro()
+ },
  source(){modal('二创来源',lineage(project())+'<p>副本保留所有上游版本的署名。导出时只附带来源信息。</p>')},
- chat(){if(tab!=='chat'){tab='chat';render(false)}},params(){if(tab!=='params'){tab='params';render(false)}},
- suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent=''},
- history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();tab='chat';change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui))},
+ discardParams(){
+  $('#params').outerHTML=params(newest(project()))
+  syncMode($('#params').elements.mode,false);clearEditorErrors()
+  rememberInputs();$('#params [name]').focus()
+ },
+ suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
+ history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore')},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
  cancel(){$('#dialog').close()}
@@ -264,59 +292,37 @@ document.addEventListener('click',e=>{
   }
  }
  const b=e.target.closest('[data-a]')
- if(b&&editingLocked()&&(b.closest('.assistant')||['history','rename','restore','sceneEdit','send'].includes(b.dataset.a)))return
+ if(b&&editingLocked()&&((b.closest('.assistant')&&!['chat','params','design'].includes(b.dataset.a))||['history','rename','restore','sceneEdit','send'].includes(b.dataset.a))){
+  if(b.dataset.a==='send')error('请先停止试玩，再应用修改。')
+  return
+ }
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
+function clearEditorErrors(){
+ for(const field of $$('#params [aria-invalid]'))field.removeAttribute('aria-invalid')
+ for(const box of $$('.assistant .error'))box.textContent=''
+}
+document.addEventListener('focusin',e=>{if(e.target.closest('.assistant'))game?.blur()})
 document.addEventListener('input',e=>{
  if(e.target.matches('.modelPopup input')){
   const q=e.target.value.trim().toLowerCase()
   for(const item of $$('[data-model]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
   positionModels()
  }
+ if(e.target.id==='forkidea')reviewFork()
  if(e.target.id==='search'){search=e.target.value;$('#results').innerHTML=results()}
  if(editingLocked()&&e.target.closest('.assistant'))return
- if(e.target.id==='say')game?.blur()
- if(e.target.form?.id==='design')previewDesign(e.target.form)
- const n=e.target.closest('form,#app')?.querySelector('#err');if(n)n.textContent=''
- if(e.target.name==='mode'&&e.target.form){
-  const fields=e.target.form.elements
-  const {target,time}=fields
-  const mode=e.target.value,stages=isPlatform(mode)
-  // Keep stage, collection and strike goals separate while changing the selector.
-  const unit=m=>isPlatform(m)?'stages':m==='chop'?'strikes':(pointGame(m)||m==='link')?m:'quantity'
-  const last=target.dataset.unit||unit(newest(project()).mode)
-  if(unit(mode)!==last){
-   target.dataset[last]=target.value
-   target.dataset.unit=unit(mode)
-   const previous=target.dataset[unit(mode)]
-   // Ask the same rules as the chat editor for an initial goal at this time limit.
-   const initial=()=>decode(time.value+'秒',newest(project()),mode).cfg?.target
-   target.value=previous??initial()??(stages?1:defaults.target)
-  }
-  target.max=targetMax(mode)
-  target.disabled=['avoid','bubble'].includes(mode)
-  const life=fields.namedItem('lives'),garden=mode==='garden'
-  const wasGarden=life.dataset.kind?life.dataset.kind==='colors':newest(project()).mode==='garden'
-  if(wasGarden!==garden){
-   life.dataset[wasGarden?'colors':'health']=life.value
-   life.dataset.kind=garden?'colors':'health'
-   life.value=garden?(life.dataset.colors??arcadeInfo.garden.cfg.lives):(life.dataset.health??defaults.lives)
-  }
-  life.min=garden?2:1
-  life.max=garden?6:9
-  life.disabled=!garden&&!usesLives(mode)
-  fields.namedItem('speed').disabled=garden||mode==='link'
-  $('#linkNote').hidden=mode!=='link'
-  e.target.form.querySelector('[data-label="lives"]').textContent=lifeLabel(mode)
-  $('#gardenNote').hidden=!garden
-  fields.namedItem('item').disabled=!usesItem(mode)
-  $('#targetLabel').textContent=stages?'关数':mode==='chop'?'命中刀数':targetLabel(mode)
-  $('#stageNote').hidden=!stages
-  e.target.form.querySelector('[data-label="speed"]').textContent=speedLabel(mode)
-  $('#bubbleNote').hidden=mode!=='bubble'
-  $('#chopNote').hidden=mode!=='chop'
+ if(e.target.closest('.assistant')){
+  game?.blur()
+  clearEditorErrors()
+  if(e.target.form?.id==='design')previewDesign(e.target.form)
+  if(e.target.name==='mode')syncMode(e.target)
+  if(e.target.name==='item')syncMode(e.target.form.elements.mode,false)
+  rememberInputs()
+  return
  }
+ const n=e.target.closest('form,#app')?.querySelector('#err');if(n)n.textContent=''
 })
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.key!=='Enter'||e.shiftKey)return
@@ -326,18 +332,18 @@ document.addEventListener('submit',e=>{
  e.preventDefault()
  if(generating)return
  let f=e.target
- if(editingLocked()&&['params','design','rename','publishForm'].includes(f.id))return
+ if(editingLocked()&&['params','design','rename','publishForm'].includes(f.id))return error('请先停止试玩，再应用修改。')
  const o=new FormData(f)
  if(f.id==='accountForm')return authenticate(f)
  if(f.id==='creation')return createSelection(f)
  if(f.id==='publishForm')submitRelease(f,e.submitter?.name==='exportOnly')
  if(f.id==='design'){
    const ui=readDesign(f)
-   change('调整游戏界面',newest(project()),'已应用'+designOptions.skin[ui.skin]+'风格，操作按钮位于'+designOptions.dock[ui.dock]+'。','',ui)
+   change('调整游戏界面',newest(project()),'已应用'+designOptions.skin[ui.skin]+'风格，操作按钮位于'+designOptions.dock[ui.dock]+'。','',ui,'design')
  }
  if(f.id==='rename'){
    const s=o.get('title').trim();if(!s)return error('名称不能为空。')
-   project().title=s;save();render(false)
+   project().title=s;save();$('.projectName strong').textContent=s;$('#dialog').close()
  }
  if(f.id==='fork'){
    const r=lookup(f.dataset.id);if(!r?.allow)return
@@ -345,19 +351,6 @@ document.addEventListener('submit',e=>{
    if(!q)makeProject(`基于《${r.title}》创建副本`,r.cfg,r)
    else submitIdea(q,'remix',r)
  }
- if(f.id==='params'){
-   const c={...newest(project())}
-   for(const [k,v] of o)c[k]=typeof c[k]==='number'?+v:v
-   // FormData omits disabled goals. Let Rust retain quantities or replace stages and strikes.
-   if(f.elements.namedItem('target').disabled&&c.mode!==newest(project()).mode){
-    const result=decode(c.time+'秒',newest(project()),c.mode)
-    if(result.error)return error(result.error)
-    c.target=result.cfg.target
-   }
-   if(newest(project()).mode==='garden'&&!usesLives(c.mode)&&c.mode!=='garden')c.lives=defaults.lives
-   const problem=validate(c)
-   if(problem)return error(problem)
-   change('手动调整游戏参数',c)
- }
+ if(f.id==='params')applyRules()
 })
 startEditor()

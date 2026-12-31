@@ -82,7 +82,7 @@ function bubbleSounds() {
     return enabled
   },dispose(){ctx?.close().catch(()=>{})}}
 }
-function mountBubble(original,onStart,onInput,test=null) {
+function mountBubble(original,onStart,onInput,test=null,onMode=null) {
   const root=document.querySelector('.bubbleShell')
   const el=q=>root.querySelector(q),canvas=el('canvas'),shade=el('.bbShade')
   const audio=bubbleSounds(),controller=new AbortController()
@@ -106,6 +106,7 @@ function mountBubble(original,onStart,onInput,test=null) {
   function setMode(next) {
     mode=next
     root.dataset.mode=mode
+    onMode?.(({title:'new',end:'over',ready:'run',help:'pause'})[mode]||mode)
     resetInput()
     shade.hidden=!['pause','help','end'].includes(mode)
     el('.bbTools').inert=!shade.hidden
@@ -321,7 +322,7 @@ function mountBubble(original,onStart,onInput,test=null) {
   }
   title()
   frame=requestAnimationFrame(tick)
-  return {start:()=>begin(false),restart:()=>begin(duel),pause,blur,toggleFull,
+  return {start:()=>mode==='pause'?resume():begin(false),stop:title,get active(){return !!session},restart:()=>begin(duel),pause,blur,toggleFull,
    playtestDetails:()=>({duel}),
    showReplay(snapshot,viewer,record){
     if(mode!=='replay'){

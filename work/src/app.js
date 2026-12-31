@@ -93,6 +93,7 @@ function savedLabel(){
  return icon(projectFiles.enabled?'check':'cloud',16)+(projectFiles.enabled?'草稿保存在本机':'已保存到本机')
 }
 function updateStorageStatus(){
+ updateStorage()
  const label=$('.studio .saved')
  if(!label)return
  label.innerHTML=savedLabel()
@@ -118,9 +119,12 @@ function studioPlaytest(revision){
  function update(){
   const lockedNow=locked(),watching=!!viewer
   root.dataset.playtest=watching?(done?'done':paused?'paused':'replay'):started?'live':'edit'
-  editor.inert=lockedNow
+  for(const field of editor.querySelectorAll('input,textarea,select'))field.inert=lockedNow
   for(const name of ['rename','history'])root.querySelector('[data-a="'+name+'"]').disabled=lockedNow
-  button('stop').hidden=!lockedNow
+  button('stop').hidden=false
+  button('stop').disabled=!lockedNow&&root.dataset.play!=='over'
+  button('testPlay').hidden=watching
+  for(const name of ['undo','redo'])button(name).hidden=watching
   button('replay').hidden=started||!matches()||watching&&!done
   button('replayPause').hidden=!watching||done
   button('replayPause').textContent=paused?'继续':'暂停'
@@ -162,9 +166,10 @@ function studioPlaytest(revision){
   if(started)finish(game.playtestDetails?.())
   // Remount only the board. Unapplied chat, parameter and design fields survive.
   game.destroy()
-  $('.stageIn').firstElementChild.outerHTML=board(revision.cfg,true)
-  mountStudio(project())
+  $('.stageIn').innerHTML=board(revision.cfg,true)
+  mountPlaytest(project())
   if($('#design'))previewDesign($('#design'))
+  updateControls('new')
  }
  function draw(){
   const frame=viewer.next()
@@ -189,6 +194,8 @@ function studioPlaytest(revision){
   if(started||!matches()||viewer&&!done)return
   if(viewer){stop();return game.test.replay()}
   try{viewer=lastPlaytest.record.play()}catch(err){return toast(err.message)}
+  window.addEventListener('blur',pause)
+  document.addEventListener('visibilitychange',pause)
   paused=done=false
   advance=simulationClock()
   update()
@@ -220,21 +227,22 @@ function studioPlaytest(revision){
   live?.free();viewer?.free()
   viewer=live=null
   started=false
-  editor.inert=false
+  for(const field of editor.querySelectorAll('input,textarea,select'))field.inert=false
   heading.innerHTML=badge
  }
- window.addEventListener('blur',pause)
- document.addEventListener('visibilitychange',pause)
  const api={open,begin,finish,locked,stop,replay,pause,toggle,step,destroy}
  update()
  return api
 }
-function mountStudio(p){
+function mountPlaytest(p){
  const revision=p.versions[0]
  if(lastPlaytest?.revision!==revision)discardPlaytest()
  const test=studioPlaytest(revision)
  mountGame(copy(revision.cfg),p.title,gameDesign(revision.ui),null,()=>{
-  if(project()===p&&p.versions[0]===revision&&test.locked())playtested.add(revision)
+  if(project()===p&&p.versions[0]===revision&&test.locked()&&!playtested.has(revision)){
+   playtested.add(revision)
+   updateControls()
+  }
  },test)
  const destroy=game.destroy
  game.test=test
@@ -267,14 +275,15 @@ function remixEntry(r){
 }
 function card(r,draft=false){
  let c=draft?newest(r):r.cfg,rel=draft?current(r):r
- const badge=draft&&(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿')
+ const badge=draft&&(rel?rel.rev===r.versions.length&&rel.title===r.title?`已发布 v${rel.v}`:'发布后有修改':'本机草稿')
  const main=`<button type="button" class="card${arcadeInfo[c.mode]?' classicMark':''}" data-a="${draft?'open':'play'}" data-id="${esc(r.id)}">
  <span class="poster" style="background-image:url(${posterFor(c)})">
- ${badgeArt(c)}${draft?`<span class="stamp">${icon('folder',13)}${badge}</span>`:`<span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
+ ${badgeArt(c)}${draft?`<span class="stamp">${icon('folder',13)}${badge}</span>`:`<span class="stamp">${db.releases.includes(r)?'本机发布':r===gift?'分享版':seeds.includes(r)||arcade.includes(r)||r===fishEdition?'内置示例':'导入版'}</span><span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
  <span class="playDot">${icon(draft?'pen':'play',22)}</span></span>
  <span class="titleRow"><strong>${esc(r.title)}</strong><small>${modeName(c)}</small></span>
  <span class="by">${avatar(r.avatar)}${esc(draft?`草稿 v${r.versions.length} · ${themeName(c)}`:r.author)}<span class="push"></span>${draft?`${icon('pen',14)}编辑`:r.allow?`${icon('branch',14)}${stat(r,'forks')}`:''}</span>
  </button>`
+ if(draft&&rel)return `<div class="draftCard">${main}${btn('play','查看发布版 v'+rel.v+icon('right',14),'snapshotLink',rel.id)}</div>`
  return draft?main:`<div class="gameCard">${main}${remixEntry(r)}</div>`
 }
 const cards=(arr,d=false)=>`<div class="cards">${arr.map(r=>card(r,d)).join('')}</div>`
@@ -291,7 +300,7 @@ function arcadeShelf(){
  </article>`).join('')}</div></section>`
 }
 function home(){
- return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}
+ return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
  ${btn('aiCreate',icon('star',19)+'AI 创作<span>选择分类和风格</span>'+icon('right',15),'kicker creationEntry','','AI 创作')}
  <h1>思无界，造万物</h1>
@@ -303,6 +312,7 @@ function home(){
  <span class="generationState" role="status"></span></div>
  <div class="samples">${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
+ ${starterShelf()}
  ${arcadeShelf()}
     ${offlineShelf()}
  <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
@@ -395,17 +405,21 @@ function player(){
 function params(c){
  const stages=isPlatform(c.mode),garden=c.mode==='garden'
  const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${(key==='item'&&!usesItem(c.mode))||(key==='speed'&&(garden||c.mode==='link'))?'disabled':''}>${options(opts,c[key])}</select></label>`
- const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${isWater(c)?'每关水量（滴）':isBadminton(c)?'目标分':stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:key==='lives'?`<span data-label="lives">${lifeLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&!usesLives(c.mode)&&!garden)?'disabled':''}></label>`
- if(isWater(c))return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('level',{1:'第一关',2:'第二关',3:'第三关'})}${num('time',20,180)}${num('target',10,40)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
- if(isBadminton(c))return `<form id="params"><div class="formGrid">${select('players',badmintonPlayers)}${num('target',1,21)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
- if(isDuel(c))return `<form id="params"><div class="formGrid">${num('time',10,120)}${num('hp',10,300)}</div><button class="btn primary wide" type="submit">应用设置</button><div id="err" class="error" role="alert"></div></form>`
- return `<form id="params"><div class="formGrid">${select('theme',themes)}${select('mode',classicModes)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${num('time',10,120)}${num('lives',garden?2:1,garden?6:9)}${num('target',1,targetMax(c.mode))}${select('item',items)}</div>
+ const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${isWater(c)?'每关水量（滴）':isBadminton(c)?'目标分':stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:key==='lives'?`<span data-label="lives">${lifeLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" aria-describedby="paramError" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&!usesLives(c.mode)&&!garden)?'disabled':''}></label>`
+ const inputs=isWater(c)?`${select('theme',themes)}${select('level',{1:'第一关',2:'第二关',3:'第三关'})}${num('time',20,180)}${num('target',10,40)}`:
+  isBadminton(c)?`${select('players',badmintonPlayers)}${num('target',1,21)}`:
+  isDuel(c)?`${num('time',10,120)}${num('hp',10,300)}`:
+  `${num('target',1,targetMax(c.mode))}${num('time',10,120)}${num('lives',garden?2:1,garden?6:9)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${select('mode',classicModes)}${select('theme',themes)}${select('item',items)}`
+ return `<form id="params" novalidate>
+ <h3>关卡规则</h3><p class="currentRule">当前预览 · ${desc(c)}</p><div class="formGrid">${inputs}</div>
  <p id="stageNote" class="footnote" ${stages?'':'hidden'}>可选 1 至 3 关。限时和生命由整局共用，每关至少预留 10 秒。</p>
  <p id="bubbleNote" class="footnote" ${c.mode==='bubble'?'':'hidden'}>场景决定地图。生命按每人计算，可在游戏首页选择电脑对手或双人同屏。</p>
  <p id="linkNote" class="footnote" ${c.mode==='link'?'':'hidden'}>可选 1 至 16 对，限时 10 至 120 秒。相同星标之间只走空格和一圈外沿，最多转两次弯。无解时自动重排。</p>
  <p id="gardenNote" class="footnote" ${garden?'':'hidden'}>6 × 6 花圃可选 2 至 6 种颜色，每朵 10 分，目标为 1 至 360 分。相邻两朵同色即可摘取。</p>
  <p id="chopNote" class="footnote" ${c.mode==='chop'?'':'hidden'}>场景决定厨房配色。剁鱼不扣生命，目标最多 50 刀且不能超过限时秒数。</p>
- <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
+ <div class="paramReview" hidden><strong>待应用</strong><p id="paramDiff" role="status"></p></div>
+ <div class="ruleActions"><div class="error" id="paramError" role="alert"></div>
+ <div class="row"><button class="btn primary" type="submit">应用修改</button>${btn('discardParams','放弃修改','discard')}</div></div></form>`
 }
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
@@ -413,25 +427,24 @@ function chat(p){
  const arr=isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  const undo=p.versions[0].assistant&&p.versions.length>1?btn('undoAssistant',icon('undo',15)+'撤销这次修改','assistantUndo',String(p.versions.length)):''
  return `<div class="chatlog">${msgs}${undo}</div>
- <div class="chatBox"><div class="suggest">${chips(arr,'suggest')}</div>
+ <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
 function studio(){
- const p=project(),c=newest(p),n=p.versions.length
- const detail=isWater(c)?'第 '+c.level+' 关起':isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':c.mode==='link'?c.target+' 对星标':c.mode==='garden'?c.lives+' 种颜色':speeds[c.speed]+'速度'
+ const p=project(),c=newest(p)
  const fixedDesign=c.mode==='chop'||c.mode==='bubble'
  if(fixedDesign&&tab==='design')tab='chat'
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${savedLabel()}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
- ${storageWarning()}<div class="workbench"><aside class="assistant">
- <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
+ ${storageWarning()}<div class="workbench"><aside id="editorTools" class="assistant" aria-label="创作工具">
+ <div class="tabs">${btn('chat',icon('star',16)+'用中文改',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'规则',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
- ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
- <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div><button data-a="replay" hidden>回放</button><button data-a="replayPause" hidden>暂停</button><button data-a="replayStep" hidden>单步</button><button data-a="stop" hidden>停止</button>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div></div></div>
- <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
+ <div id="chatPanel">${chat(p)}</div>${isScene(c)?'':params(c)}${designForm(p.versions[0].ui)}</aside>
+ <main class="preview">${studioBar(p)}
+ <div class="stage"><div class="stageIn">${board(c,true)}</div></div>
+ ${studioStatus(c)}</main></div></div>`
 }
 function render(top=true){
  game?.destroy();game=null
@@ -441,13 +454,13 @@ function render(top=true){
  if(screen==='creation')setupCreation()
  if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(screen==='studio'){
-  mountStudio(project())
-  const log=$('.chatlog')
-  if(log)log.scrollTop=log.scrollHeight
+  mountPlaytest(project())
+  mountStudio(project().versions[0])
  }else if(screen==='player'){
   const r=lookup(chosen)
   mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))
   game.enter()
  }
+ updateStorage()
  if(top)scrollTo(0,0)
 }

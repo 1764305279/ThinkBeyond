@@ -105,14 +105,14 @@ function simulationClock(){
 }
 function mountGame(c,title,ui,onStart,onInput,test=null){
  if(c.mode==='bubble'){
-  const match=mountBubble(c,onStart,onInput,test)
-  game={...match,enter(){},expand:match.toggleFull,exit:match.blur,settings:match.pause,
+  const match=mountBubble(c,onStart,onInput,test,screen==='studio'?updateControls:null)
+  game={...match,get active(){return match.active},enter(){},expand:match.toggleFull,exit:match.blur,settings:match.pause,
    setDesign(){},previewIntro:match.restart}
   return
  }
  if(c.mode==='chop'){
-  const fish=mountFish(c,onStart,onInput,test)
-  game={...fish,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
+  const fish=mountFish(c,onStart,onInput,test,screen==='studio'?updateControls:null)
+  game={...fish,get active(){return fish.active},stop:fish.restart,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
    setDesign(){},previewIntro:fish.restart}
   return
  }
@@ -145,6 +145,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
  let stroke=null
  function setStatus(value){
   status=board.dataset.state=value
+  if(studio&&value!=='destroyed')updateControls(value)
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   if(retryButton)retryButton.hidden=value!=='run'
@@ -154,7 +155,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   setStatus('new')
   curtain.className='curtain intro'
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
-   <h2>${esc(title)}</h2><p>${desc(c)}</p></div>
+   <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
    ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})
@@ -162,9 +163,11 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
  function cancelLoading(){
   loadingId++
   clearTimeout(loadingTimer);clearTimeout(decodeTimer)
+  if(status==='loading')release()
  }
  function loadScene(autoStart){
   if(status!=='new')return
+  listen()
   setStatus('loading')
   if(autoStart)test?.begin()
   startWhenReady=autoStart
@@ -187,7 +190,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   })
   Promise.all([animation,decoded]).then(([,ok])=>{
    if(status!=='loading'||loadingId!==id)return
-   clearTimeout(decodeTimer)
+   clearTimeout(decodeTimer);release()
    if(test?.locked()&&(!ok||!startWhenReady||document.hidden||$('#dialog').open))test.finish()
    if(!ok){
     setStatus('new')
@@ -286,7 +289,19 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   spatial?.reset()
   court?.clear()
  }
+ function listen(){
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up)
+  window.addEventListener('blur',blur)
+  window.addEventListener('pagehide',blur)
+  document.addEventListener('visibilitychange',blur)
+ }
  function release(){
+  window.removeEventListener('keydown',down)
+  window.removeEventListener('keyup',up)
+  window.removeEventListener('blur',blur)
+  window.removeEventListener('pagehide',blur)
+  document.removeEventListener('visibilitychange',blur)
+
   cancelAnimationFrame(raf)
   clearInput()
   session?.free()
@@ -389,7 +404,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   setStatus('over');test?.finish();release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
+   ${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -420,7 +436,11 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
     const next=session.advance(dt,spatial.input(keys))
     if(next.count>state.count){onInput?.();sound.play('pickup')}
     present(next,dt,false)
-   }else present(court?session.badminton(court.read()):duel?session.duel(duel.sample()):controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null),dt,false)
+   }else{
+    const next=court?session.badminton(court.read()):duel?session.duel(duel.sample()):controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null)
+    if(onInput&&(c.mode==='collect'||avoid)&&(next.player.x!==state.player.x||next.player.y!==state.player.y))onInput()
+    present(next,dt,false)
+   }
    pressed.clear()
    return status==='run'
   }))return pause()
@@ -456,6 +476,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    }
    present(session.snapshot())
    if(!session)return
+   listen()
    sound.play('start')
    onStart?.()
   }
@@ -465,10 +486,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   curtain.className='curtain hidden'
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
  }
- function start(){
+ function start(inline=false){
   if(!['new','pause','over','cleared'].includes(status))return
   sound.unlock()
-  if(design.display==='fill')fill()
+  if(!inline&&design.display==='fill'&&status!=='pause')fill()
   if(!texture){loadScene(true);return}
   startSession()
  }
@@ -480,7 +501,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
    ${btn('run',icon('play')+'继续游戏','btn playPrimary')}
    ${btn('restart',icon('reset',17)+(water?'重试本关':'重开'),'btn playSecondary')}${studio&&playWindow.open?btn('stop','停止试玩','btn playSecondary'):''}</div>`
-  canvas.focus({preventScroll:true})
+  if(!document.activeElement.closest('.assistant'))focus()
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
@@ -527,7 +548,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    else if(!drag){
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target:point(e)}
-    onInput?.()
+    if(c.mode==='bricks'||reef)onInput?.()
     if(c.mode==='bricks'||reef)present(session.tap(drag.target.x,drag.target.y))
    }
  }
@@ -594,11 +615,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   if(status==='run')pause()
   else exit()
  }
- window.addEventListener('keydown',down);window.addEventListener('keyup',up)
- window.addEventListener('blur',blur)
- window.addEventListener('pagehide',blur)
  window.addEventListener('resize',resize)
- document.addEventListener('visibilitychange',blur)
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
@@ -616,11 +633,20 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    }
    state=snapshot;refresh();paint()
   },
+  get active(){return session!==null||status==='loading'},
+  stop(){
+   if(status==='destroyed')return
+   exit();cancelLoading();release()
+   state=coverState;particles=[];shake=0
+   if(platform||boardPreview(c.mode))refresh()
+   ready();paint()
+   curtain.querySelector('button').focus({preventScroll:true})
+  },
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
   restart(){
    if(['destroyed','loading','replay'].includes(status))return
    if(texture)setStatus('over')
-   start()
+   start(studio&&!playWindow.open)
   },
   destroy(){
    setStatus('destroyed');cancelLoading();release()
@@ -633,7 +659,6 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    window.removeEventListener('blur',blur)
    window.removeEventListener('pagehide',blur)
    window.removeEventListener('resize',resize)
-   document.removeEventListener('visibilitychange',blur)
   }
  }
 }

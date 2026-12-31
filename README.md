@@ -271,7 +271,7 @@ pnpm run test:service
 pnpm run package
 ```
 
-`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局、场景编辑与闯关。构建后可用 `node --test work/platform.test.cjs` 单独复验闯关。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖创作台输入保留与暂停续玩、离线创作和发布、移动端交互、规则回归、窗口布局、场景编辑与闯关。构建后可用 `node --test work/platform.test.cjs` 单独复验闯关。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 

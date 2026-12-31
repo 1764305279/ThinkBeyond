@@ -38,7 +38,7 @@ function localIdea(prompt,kind,source,base,forced){
  const result=analyzeIdea(prompt,base,forced)
  const report=coverageText(result.coverage)
  if(result.error)return error(result.error+' '+report)
- if(kind==='edit')return previewAssistant(editOrigin(prompt),result.cfg,report)
+ if(kind==='edit')return canChange('chat')&&previewAssistant(editOrigin(prompt),result.cfg,report)
  const create=()=>makeProject(prompt,result.cfg,source,'',report)
  // A new independent draft has no prior edit to undo. Still ask before
  // accepting an incomplete template match.
@@ -78,7 +78,7 @@ function previewAssistant(origin,candidate,report,receipt=''){
   if(!current()){weft.cancelEdit(id);return error(stale)}
   const result=weft.applyEdit(id,{baseRevision:project().versions.length,old:newest(project())})
   if(result.error)return error(result.error)
-  change(prompt,result.cfg,explain(result.cfg,context.old)+' '+report,receipt,undefined,true)
+  change(prompt,result.cfg,explain(result.cfg,context.old)+' '+report,receipt,undefined,'chat',true)
  }
 }
 function undoAssistant(id){

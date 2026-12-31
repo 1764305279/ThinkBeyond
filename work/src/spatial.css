@@ -6,12 +6,24 @@
 .spatialPad .directions button{padding:0;font-size:20px}
 .spatialPad [data-move=w]{grid-column:2}
 .spatialPad [data-move=a]{grid-column:1}
-#spatialEditor{display:grid;gap:12px}
-#spatialEditor p{font-size:14px;color:#b9c8dc;line-height:1.6}
-#spatialEditor canvas{width:100%;height:auto;border-radius:12px}
+#spatialEditor{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;--scene-line:#303649;--scene-error:#ffabb1}
+#spatialEditor>p{font-size:14px;color:#b9c8dc;line-height:1.6}
+#spatialEditor>canvas{width:100%;height:auto;border-radius:12px}
+#spatialEditor label{min-width:0;margin:0}
+#spatialEditor .propertyGroup{min-width:0;margin:0;padding-top:6px}
+#spatialEditor .sceneFields{margin:0}
 #spatialEditor .row{flex-wrap:wrap}
 #spatialEditor .primary{margin-left:auto}
 #spatialEditor .error:empty{display:none}
+#spatialEditor .spatialSelection{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+#spatialEditor .spatialObjects{display:flex;gap:7px;flex-wrap:wrap}
+#spatialEditor .spatialObjects button{font-size:13px;color:#bbc5da;background:#1c2130;min-height:34px;padding:4px 11px;border:1px solid #303649;border-radius:9px}
+#spatialEditor .spatialObjects button[aria-pressed=true]{background:#283154;border-color:#8699ea;color:#e1e7ff}
+#spatialEditor>.row{position:sticky;bottom:0;background:#141823;padding:8px 0;gap:6px}
+#spatialEditor button:disabled{opacity:.45;cursor:default}
+@media(max-width:400px){
+ #spatialEditor .btn{padding:0 9px}
+}
 @container (max-height:260px){
  .spatialPad{--side:30px;bottom:5px}
  .spatialPad [data-move=use]{font-size:12px}
