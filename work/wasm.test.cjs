@@ -251,6 +251,59 @@ test('intent coverage survives rejection without extending the seven saved field
   assert.deepEqual(weft.decode('45秒，目标8个，梦幻氛围', old), {cfg:edit.cfg,error:''})
 })
 
+test('registered operations are validated, atomic and bound to one baseline and request', () => {
+  const old = weft.defaults(), context = {old,baseRevision:7}
+  const next = {...old,theme:'wood',mode:'tap',time:30,target:8,item:'light',lives:5,speed:1}
+  const preview = () => weft.previewEdit(context,next)
+  for (const candidate of [old,{...next,time:9},{...next,target:50},{...next,author:'demo'},{...next,allow:true}]) {
+    assert.ok(weft.previewEdit(context,candidate).error)
+  }
+  const first = preview()
+  assert.equal(first.baseRevision,7)
+  assert.deepEqual(first.operations.map(o=>o.op),['setTheme','setMode','setTime','setTarget','setLives','setSpeed','setItem'])
+  assert.deepEqual(first.cfg,next)
+  const second = preview()
+  assert.ok(weft.applyEdit(first.requestId,context).error)
+  second.operations[0].value = 'neon'
+  second.cfg.theme = 'sea'
+  assert.deepEqual(weft.applyEdit(second.requestId,context).cfg,next)
+  assert.ok(weft.applyEdit(second.requestId,context).error)
+  assert.ok(weft.applyEdit(preview().requestId,{...context,baseRevision:8}).error)
+  assert.ok(weft.applyEdit(preview().requestId,{...context,old:{...old,time:46}}).error)
+  const last = preview()
+  weft.cancelEdit(last.requestId)
+  assert.ok(weft.applyEdit(last.requestId,context).error)
+  assert.deepEqual(old,weft.defaults())
+})
+
+test('selected objects and areas use stable IDs, validate geometry and preserve bindings', () => {
+  const old = {version:2,mode:'scene',theme:'wood',time:45,entities:[
+    {id:'first',kind:'key',x:120,y:132,visible:true,enabled:true},
+    {id:'second',kind:'key',x:300,y:210,visible:true,enabled:true},
+    {id:'exit',kind:'door',x:810,y:300,visible:true,enabled:false}
+  ],rules:[
+    {event:'tap',source:'first',action:'take'}, {event:'tap',source:'second',action:'take'},
+    {event:'count',value:2,target:'exit',action:'activate'}, {event:'tap',source:'exit',action:'win'}
+  ]}
+  const context = {old,baseRevision:1,selection:{id:'second'}}
+  const preview = text => weft.previewSelection(context,text)
+  const move = preview('把这个改成宝石，并把它移到右上角')
+  assert.deepEqual(move.operations,[{op:'setKind',id:'second',value:'gem'},{op:'moveEntity',id:'second',x:840,y:132}])
+  assert.deepEqual(move.cfg.rules,old.rules)
+  assert.ok(weft.applyEdit(move.requestId,{...context,selection:{id:'first'}}).error)
+  assert.match(preview('移到左上角').error,/太近/)
+  assert.ok(preview('改成星星，添加怪物').error)
+  assert.ok(weft.previewSelection({...context,selection:{id:'missing'}},'改成宝石').error)
+  const region = {...context,selection:{region:'topLeft'}}
+  const group = weft.previewSelection(region,'把这个区域改成灯塔')
+  assert.deepEqual(group.operations.map(o=>o.id),['first','second'])
+  assert.deepEqual(weft.applyEdit(group.requestId,region).cfg.entities.map(e=>e.kind),['beacon','beacon','door'])
+  const changed = structuredClone(old)
+  changed.rules[0].action='light'
+  assert.ok(weft.previewEdit({old,baseRevision:1},changed).error)
+  assert.equal(old.entities[1].kind,'key')
+})
+
 test('same seed and recorded inputs give equal frames, independent of other sessions', () => {
   const cfg = {...weft.defaults(), mode: 'avoid', lives: 9, time: 10}
   const a = weft.newGame(cfg, 42), b = weft.newGame(cfg, 42)

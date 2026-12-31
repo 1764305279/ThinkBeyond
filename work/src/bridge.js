@@ -58,6 +58,10 @@ function createWeft(base64) {
       op: 'analyzeCreation', text, selected: selected || null
     }),
     analyzeEdit: (text, old, forced) => call({op:'analyzeEdit', text, old, forced:forced || null}),
+    previewEdit: (context, candidate) => call({op:'previewEdit', context, candidate}),
+    previewSelection: (context, text) => call({op:'previewEdit', context, text}),
+    applyEdit: (id, context) => call({op:'applyEdit', id, context}),
+    cancelEdit: id => call({op:'cancelEdit', id}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: cfg?.mode==='scene3d'?'validate3d':cfg?.mode==='scene'?'validateScene':'validate', cfg}).error,
     newGame(cfg, seed) {
