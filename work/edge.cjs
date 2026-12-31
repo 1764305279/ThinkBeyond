@@ -11,6 +11,19 @@ let b
  const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap({timeout:3500})
  const test=await p.evaluate(()=>{
     let issues=[]
+    const expected={
+      星航采集:{theme:'sky',mode:'collect',target:10},
+      深海穿流:{theme:'sea',mode:'avoid',target:10},
+      林间微光:{theme:'wood',mode:'tap',target:12},
+      珊瑚湾:{theme:'sea',mode:'fish',target:12,time:45},
+      雾港信号室:{theme:'sea',mode:'scene',version:2,time:45},
+      风铃云阶:{theme:'sky',mode:'jump',target:3,item:'star'},
+      霓虹险轨:{theme:'neon',mode:'traps',target:3,lives:5},
+      双灯渡桥:{theme:'wood',mode:'duo',target:3,time:90},
+      深海探险:{theme:'sea',mode:'collect',target:8}
+    }
+    const labels=inspirations.map(e=>e.title||e.label)
+    if(labels.length!==Object.keys(expected).length||Object.keys(expected).some(name=>!labels.includes(name)))issues.push('examples')
     const cases=[
      ['做一个云海收集游戏，30 秒内收集 8 颗星星，有 3 条命。',{target:8,time:30,lives:3}],
      ['把霓虹城市换成云海',{theme:'sky'}],
@@ -21,7 +34,7 @@ let b
      ['做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。',{item:'light',mode:'tap',target:12}],
      ['收集８颗宝石，限时１分钟',{time:60,target:8,item:'gem'}],
      ['改成生存模式，坚持 10 秒，9 条命',{mode:'avoid',time:10,lives:9}],
-     ...hints.map((s,i)=>[s,{theme:['sky','sea','wood','sea'][i],mode:['collect','avoid','tap','collect'][i],target:[10,10,12,8][i]}]),
+     ...hints.map((s,i)=>[s,expected[labels[i]]]),
      ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机'].map(s=>[s,null])
     ]
     for(const [q,r] of cases){
