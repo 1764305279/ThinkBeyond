@@ -399,6 +399,49 @@ test('same seed and recorded inputs give equal frames, independent of other sess
   }
 })
 
+test('星航采集 replays pickups and damage, and times out without the tenth star', t => {
+  const {cfg,error}=weft.decode('在天空收集 10 颗星星，限时 45 秒',weft.defaults())
+  assert.equal(error,'')
+  assert.deepEqual(cfg,weft.defaults())
+  const flight=weft.newGame(cfg,5), replay=weft.newGame(cfg,5)
+  t.after(()=>{flight.free();replay.free()})
+  // Fly right until nine pickups, then steer only the second plane clear of the stars.
+  let frame=flight.snapshot()
+  for(let tick=0;tick<45*60 && frame.count<9;tick++){
+    frame=flight.step(1/60,1,0,null)
+    assert.deepEqual(replay.step(1/60,1,0,null),frame)
+  }
+  assert.deepEqual([frame.count,frame.hp,frame.outcome],[9,2,'running'])
+  let other=frame
+  for(let tick=0;tick<45*60 && other.outcome==='running';tick++){
+    if(frame.outcome==='running')frame=flight.step(1/60,1,0,null)
+    other=replay.step(1/60,0,-1,null)
+  }
+  assert.deepEqual([frame.outcome,frame.count],['won',10])
+  assert.deepEqual([other.outcome,other.time,other.count],['lost',45,9])
+  assert.deepEqual(flight.step(1/60,0,-1,null),{...frame,events:[]})
+})
+
+test('深海穿流 replays survival to the deadline and losing all three lives early', t => {
+  const {cfg,error}=weft.decode('深海躲避挑战，30 秒，3 条命',weft.defaults())
+  assert.equal(error,'')
+  assert.deepEqual(cfg,{...weft.defaults(),theme:'sea',mode:'avoid',time:30,lives:3})
+  for(const [dy,expected] of [[-1,'won'],[0,'lost']]){
+    const a=weft.newGame(cfg,42), b=weft.newGame(cfg,42)
+    t.after(()=>{a.free();b.free()})
+    let frame=a.snapshot()
+    for(let tick=1;tick<=30*60 && frame.outcome==='running';tick++){
+      frame=a.step(1/60,0,dy,null)
+      assert.deepEqual(b.step(1/60,0,dy,null),frame)
+      assert.ok(frame.objects.every(o=>o.bad))
+    }
+    assert.equal(frame.outcome,expected)
+    if(expected==='won')assert.ok(frame.time===30 && frame.hp>0)
+    else assert.ok(frame.time<30 && frame.hp===0)
+    assert.deepEqual(a.step(1/60,1,0,null),{...frame,events:[]})
+  }
+})
+
 test('林间微光 replays eleven hits, then only a twelfth hit before timeout can win', t => {
   const {cfg,error}=weft.decode('森林里点击 12 只萤火虫，限时 30 秒',weft.defaults())
   assert.equal(error,'')
