@@ -60,13 +60,16 @@ async function buildArchive() {
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   add('work/standalone.cjs')
+  add('work/rabbit/models.mjs')
+  add('work/rabbit/catalog.json')
+  add('outputs/' + require('./rabbit/catalog.json').file)
   for (const game of require('./standalone.cjs')) {
     addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
