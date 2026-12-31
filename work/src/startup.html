@@ -1,17 +1,35 @@
 <div id="startup" role="status" aria-live="polite">
 <style>
-#startup{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at center,#1b2040,#0b0e17 72%);color:#f4f6ff;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;padding:24px;overflow:auto}
-#startup img{border-radius:24%;box-shadow:0 10px 48px #786cff45}
-#startup strong{font-size:24px;letter-spacing:.01em;margin:16px 0 4px}
-#startup span{color:#bac5df}
-#startup .startupTrack{width:min(200px,65vw);height:4px;margin:22px 0;background:#343b56;border-radius:5px;overflow:hidden}
-#startup .startupTrack i{display:block;width:48%;height:100%;background:linear-gradient(90deg,#998cff,#66edcd);border-radius:inherit;animation:startupSweep 1.15s ease-in-out infinite alternate}
-@keyframes startupSweep{to{transform:translateX(108%)}}
-@media(prefers-reduced-motion:reduce){#startup .startupTrack i{width:100%;animation:none}}
+#startup{
+ position:fixed;inset:0;z-index:1000;display:grid;place-content:safe center;justify-items:center;
+ text-align:center;overflow:auto;padding:24px;box-sizing:border-box;
+ background:radial-gradient(ellipse 540px 400px at 50% 43%,#20234a 0%,#12162a 55%,transparent),#0b0e17;
+ color:#f4f6ff;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif
+}
+#startup .startupMark{display:grid;place-items:center;position:relative;margin:10px}
+#startup .startupMark::before{
+ content:"";position:absolute;inset:-10px;border:1px solid #a2aaff59;border-radius:31%;
+ box-shadow:0 0 42px #776dff47;animation:startupPulse 1.8s ease-in-out infinite alternate
+}
+#startup img{display:block;border-radius:24%;box-shadow:0 12px 34px #07081c80}
+#startup strong{font-size:clamp(20px,5vw,26px);letter-spacing:.01em;margin:22px 0 3px}
+#startup span{color:#bbc6df;max-width:24em;overflow-wrap:anywhere}
+#startup .startupTrack{width:min(216px,65vw);height:4px;margin:22px 0 8px;background:#353b58;border-radius:5px;overflow:hidden}
+#startup .startupTrack i{
+ display:block;width:45%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#968aff,#78f5d3);
+ animation:startupSweep 1s ease-in-out infinite alternate
+}
+@keyframes startupSweep{to{transform:translateX(122%)}}
+@keyframes startupPulse{to{transform:scale(1.1);opacity:.25}}
+@media(prefers-reduced-motion:reduce){
+ #startup .startupMark::before,#startup .startupTrack i{animation:none}
+ #startup .startupTrack i{width:100%}
+}
+#startup[role=alert] .startupMark::before{animation:none}
 #startup[role=alert] .startupTrack{display:none}
-#startup button{padding:9px 18px;border:0;border-radius:10px;background:#bbcbff;color:#10172c;margin-top:18px}
+#startup button{cursor:pointer;min-height:44px;padding:9px 18px;border:0;border-radius:10px;background:#bbcbff;color:#10172c;margin-top:18px}
 </style>
-<img src="data:image/svg+xml;base64,__LOGO__" width="64" height="64" alt="">
+<div class="startupMark"><img src="data:image/svg+xml;base64,__LOGO__" width="76" height="76" alt=""></div>
 <strong>思无界 ThinkBeyond</strong>
 <span>正在加载…</span>
 <div class="startupTrack" aria-hidden="true"><i></i></div>
