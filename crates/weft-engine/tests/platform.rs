@@ -283,6 +283,43 @@ fn per_player_inputs_match_the_legacy_first_controller_and_replay_deterministica
 }
 
 #[test]
+fn neon_tracks_respawn_once_and_keep_the_original_deadline_across_stages() {
+    let mut g = game(Mode::Traps, 2, 2);
+    for _ in 0..100 {
+        g.step_platform(1. / 60., 1, false, 0, false);
+        if g.snapshot().hp < 3 {
+            break;
+        }
+    }
+    let hit = g.snapshot();
+    assert_eq!(hit.hp, 2);
+    assert_eq!(hit.player.x, 72.);
+    assert!(hit.inv > 0.);
+    for _ in 0..12 {
+        g.step_platform(1. / 60., 1, false, 0, false);
+        assert_eq!(g.snapshot().hp, 2);
+        assert!(g.snapshot().events.is_empty());
+    }
+
+    let mut run = game(Mode::Traps, 2, 2);
+    for frame in 0..240 {
+        let before = run.snapshot().time;
+        run.step_platform(1. / 60., 1, matches!(frame, 17 | 72 | 124), 0, false);
+        if run.snapshot().count == 1 {
+            assert!(run.snapshot().time > before);
+            break;
+        }
+    }
+    assert_eq!(run.snapshot().stage.unwrap().number, 2);
+    assert_eq!(run.snapshot().hp, 3);
+    for _ in 0..600 {
+        run.step_platform(0.06, 0, false, 0, false);
+    }
+    let end = run.snapshot();
+    assert_eq!((end.count, end.time, end.outcome), (1, 30., Outcome::Lost));
+}
+
+#[test]
 fn spikes_cost_one_heart_then_respawn_and_final_loss_freezes_the_stage() {
     let mut g = game(Mode::Traps, 2, 1);
     let mut hits = 0;

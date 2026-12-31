@@ -73,6 +73,7 @@ const inspirations=[
  {title:arcadeInfo.fish.title,prompt:'珊瑚湾，目标吃掉 12 条鱼，限时 45 秒'},
  {title:'雾港信号室',prompt:'雾港信号室，集齐三枚信标后再点击出口，限时 45 秒'},
  adventures.jump,
+ adventures.traps,
  {label:'深海探险',prompt:'在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。'}
 ]
 const hints=inspirations.map(example=>example.prompt)

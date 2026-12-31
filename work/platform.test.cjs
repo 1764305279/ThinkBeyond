@@ -338,6 +338,9 @@ async function verifyPlatformRemix(t, mode, title, edit, patch) {
 test('风铃云阶 keeps stage count and collectibles separate in offline releases', t =>
   verifyPlatformRemix(t, 'jump', '风铃云阶', '只玩一关，收集宝石', {target: 1, item: 'gem'}))
 
+test('霓虹险轨 keeps lives and stage count separate in offline releases', t =>
+  verifyPlatformRemix(t, 'traps', '霓虹险轨', '只玩一关，改成两条命', {target: 1, lives: 2}))
+
 async function publish(p, allow) {
   await action(p, 'publish').click()
   await p.locator('[name=allow]').setChecked(allow)
