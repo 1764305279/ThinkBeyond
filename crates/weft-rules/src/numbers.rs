@@ -33,7 +33,11 @@ fn target_label(before: &str, mode: Mode) -> bool {
         _ => &[],
     };
     let verbs = &["改为", "改成", "设为", "变成", "为"];
-    labelled(before, &["收集", "数量", "目标", "点击"], verbs) || labelled(before, local, verbs)
+    labelled(
+        before,
+        &["收集", "数量", "目标", "点击", "点中", "射中", "击中"],
+        verbs,
+    ) || labelled(before, local, verbs)
 }
 
 pub(super) fn seconds(unit: &str) -> bool {

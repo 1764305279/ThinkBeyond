@@ -27,14 +27,6 @@ function modelBar(place){
 
 function authenticate(){error('桌面版使用本机离线模式，暂不需要账号登录。')}
 
-function submitIdea(q,intent,source){
- const create=intent==='create'
- const base=create?defaults:intent==='remix'?(source?.cfg||defaults):newest(project())
- const {cfg,error:msg}=decode(q,base,create?$('#mode').value:'')
- if(msg)return error(msg)
- if(create)makeProject(q,cfg)
- else if(intent==='remix')makeProject(q,cfg,source)
- else change(q,cfg)
-}
+const requestGame=localGame
 
 function startEditor(){render()}

@@ -22,6 +22,14 @@
 
 网页和 Windows 编辑器共用离线页面。可以从中文描述开始，也可以先试玩横版闯关、经典街机或剁鱼挑战，再从喜欢的版本创作。
 
+### AI 创作
+
+在首页点「AI 创作」，从 9 个分类和 12 种风格中各选一项。预览会显示背景、目标和过关条件。选「射击」和「古希腊」，点「生成游戏」就能试玩 30 秒击中 8 个标靶的游戏。也可以先在「补充想法」输入「限时 60 秒，目标改为 6 个」。生成的草稿可以继续编辑、试玩、发布和二创。
+
+离线版使用免费的本地中文模板。服务版可为经典玩法选择已配置的模型，解谜和冒险使用本地互动场景。各分类的具体操作见 [AI 创作示例](work/README.md#ai-创作示例)。
+
+### 用同一套规则做两款游戏
+
 ### 玩《小水獭泡温泉》
 
 在首页「社区精选」打开《小水獭泡温泉》，点「开始游戏」。用鼠标或手指拖动挖开泥土，让泉水绕过岩石流进小水獭的木桶。默认每关限时 60 秒，接到 30 滴就能过关。第三关有两处泉眼。
@@ -208,7 +216,7 @@ pnpm install --frozen-lockfile
 node work/build.cjs outputs/ThinkBeyond.html
 ```
 
-用浏览器打开生成的 `outputs/ThinkBeyond.html`。飞行和躲避可拖动或使用方向键、WASD，空格暂停。页面内嵌 Rust/WASM 引擎、样式、脚本、场景图、街机封面和 3D 模型。
+用浏览器打开生成的 `outputs/ThinkBeyond.html`。飞行和躲避可拖动或使用方向键、WASD，空格暂停。页面内嵌 Rust/WASM 引擎、样式、脚本、十二张场景图、街机封面和 3D 模型。
 
 运行 `pnpm run build` 或上面的命令，都会在 `outputs/` 生成创作台、剁鱼独立页 `ThinkBeyond-Fish.html` 和钥匙预览页 `ThinkBeyond-Key.html`。向构建脚本传入其他输出路径时，只生成指定的创作台文件和同目录的钥匙预览页。
 
@@ -234,6 +242,7 @@ node work/build.cjs outputs/ThinkBeyond.html
 | `crates/weft-engine/src/overtime.rs`、`work/overtime/` | 办公室射击、敌人寻路、强化选择、角色绘制与离线游玩页 |
 | `crates/weft-engine/src/flight.rs`、`work/flight/` | 飞行与餐车模拟、分屏输入、Three.js 原创模型和离线游玩页 |
 | `work/src/platform-art.js`、`platform-ui.js`、`platform.css` | 闯关模板、像素画、按键和多点触控 |
+| `work/src/creation.js`、`creation.css` | AI 创作的分类与风格选择、组合预览和补充要求 |
 | `work/src/scenes.js`、`scene-editor.js`、`scene-editor.css` | 两组场景预设、中文指令、对象绘制、属性修改与撤销 |
 | `work/src/experience.js`、`work/src/play.css` | 游戏界面设计、本机偏好、音效与开场样式 |
 | `work/art`、`work/src/*.cjs` | 场景素材、思无界矢量图标与早期产品规划源稿 |

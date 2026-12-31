@@ -54,13 +54,27 @@ fn below_hundred(raw: &str) -> Option<i32> {
 }
 
 pub(super) fn fold(text: &str) -> String {
-    text.chars()
+    let folded: String = text
+        .chars()
         .filter(|ch| !ch.is_whitespace() && *ch != '\u{feff}')
         .map(|ch| match ch {
             '０'..='９' => (b'0' + (ch as u32 - '０' as u32) as u8) as char,
             _ => ch.to_ascii_lowercase(),
         })
-        .collect()
+        .collect();
+    // Only a shot at a named target is a tap. Use the same trigger and
+    // quantity checks as “射中” before removing any part of the request.
+    if folded.contains("射击") && folded.split("射击").skip(1).all(aims_at_target) {
+        folded.replace("射击", "射中")
+    } else {
+        folded
+    }
+}
+
+fn aims_at_target(tail: &str) -> bool {
+    let after_count = tail.trim_start_matches(is_numeral);
+    let noun = after_count.strip_prefix('个').unwrap_or(after_count);
+    noun.starts_with("标靶") || noun.starts_with("靶心")
 }
 
 pub(super) fn normalize(mut q: &str) -> String {
@@ -155,6 +169,8 @@ fn normalize_quantities(mut q: &str) -> String {
             '刀',
         ]) || q.starts_with("分钟")
             || q.starts_with("点生命")
+            || q.starts_with("标靶")
+            || q.starts_with("靶心")
             || (q.is_empty() || q.starts_with(['，', '。', ',', '；']))
                 && super::numbers::stage_label(&out)
         {

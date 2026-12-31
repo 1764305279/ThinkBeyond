@@ -8,8 +8,8 @@ mod numbers;
 mod platform;
 pub mod spatial;
 mod text;
-mod water;
 pub mod usage;
+mod water;
 
 pub use badminton::{decode_badminton, validate_badminton};
 pub use duel::{decode_duel, validate_duel};
@@ -98,11 +98,11 @@ fn parse(
     let q = text::normalize(&folded);
     let mut next = old;
     let mut sources = FieldSources::default();
-    let scene = match_theme(&q, !creating);
+    let scene = theme(&q);
     if let Some(theme) = scene {
         next.theme = theme;
         sources.theme = FieldSource::Explicit;
-    } else if creating && q.contains("萤火") {
+    } else if old.item != Item::Light && q.contains("萤火") {
         // The item suggests a forest but is not an explicit choice of scenery.
         next.theme = Theme::Wood;
     }
@@ -123,7 +123,7 @@ fn parse(
             mode(&q).filter(|m| {
                 if old.mode == Mode::Chop
                     && matches!(m, Mode::Tap | Mode::Avoid | Mode::Collect)
-                    && contains(&q, &["命中", "落刀", "剁中", "刀数"])
+                    && contains(&q, &["命中", "落刀", "剁中", "刀数", "击中"])
                 {
                     return false;
                 }
@@ -295,10 +295,21 @@ fn contains(q: &str, words: &[&str]) -> bool {
 }
 
 fn theme(q: &str) -> Option<Theme> {
-    match_theme(q, true)
-}
-
-fn match_theme(q: &str, infer_forest: bool) -> Option<Theme> {
+    for (name, theme) in [
+        ("古希腊", Theme::Hellas),
+        ("后现代", Theme::Modern),
+        ("宫廷", Theme::Palace),
+        ("水墨", Theme::Ink),
+        ("深空", Theme::Orbit),
+        ("古埃及", Theme::Egypt),
+        ("极光", Theme::Aurora),
+        ("哥特", Theme::Gothic),
+        ("云海", Theme::Sky),
+    ] {
+        if q.contains(name) {
+            return Some(theme);
+        }
+    }
     if contains(
         q,
         &[
@@ -306,18 +317,14 @@ fn match_theme(q: &str, infer_forest: bool) -> Option<Theme> {
         ],
     ) {
         Some(Theme::Neon)
-    } else if !q.contains("云海")
-        && contains(
-            q,
-            &[
-                "海底", "深海", "水下", "海洋", "潜水", "鲸", "大海", "海中", "ocean",
-            ],
-        )
-    {
+    } else if contains(
+        q,
+        &[
+            "海底", "深海", "水下", "海洋", "潜水", "鲸", "大海", "海中", "ocean",
+        ],
+    ) {
         Some(Theme::Sea)
-    } else if contains(q, &["森林", "树林", "林间", "丛林", "草地", "forest"])
-        || (infer_forest && q.contains("萤火"))
-    {
+    } else if contains(q, &["森林", "树林", "林间", "丛林", "草地", "forest"]) {
         Some(Theme::Wood)
     } else if contains(q, &["云", "天空", "天际", "飞岛", "白天", "sky"]) {
         Some(Theme::Sky)
@@ -328,6 +335,7 @@ fn match_theme(q: &str, infer_forest: bool) -> Option<Theme> {
 
 fn items(q: &str) -> impl Iterator<Item = Item> + '_ {
     [
+        (Item::Bullseye, &["标靶", "靶心", "打靶"][..]),
         (Item::Light, &["萤火", "萤光"][..]),
         (Item::Gem, &["钻石", "宝石", "水晶"]),
         (Item::Mail, &["信封", "封信", "邮件", "信件"]),
@@ -379,7 +387,12 @@ fn arcade_modes(q: &str) -> impl Iterator<Item = Mode> + '_ {
 fn mode(q: &str) -> Option<Mode> {
     if let Some(arcade) = arcade_mode(q) {
         Some(arcade)
-    } else if contains(q, &["点选", "点击", "点亮", "点按", "寻宝", "tap"]) {
+    } else if contains(
+        q,
+        &[
+            "点选", "点击", "点亮", "点按", "点中", "寻宝", "打靶", "射中", "击中", "tap",
+        ],
+    ) {
         Some(Mode::Tap)
     } else if contains(
         q,

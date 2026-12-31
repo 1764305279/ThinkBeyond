@@ -151,7 +151,7 @@ function arcadeShelf(){
 function home(){
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}
  <main class="wrap hero"><div class="composeArea">
- <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
+ ${btn('aiCreate',icon('star',19)+'AI 创作<span>选择分类和风格</span>'+icon('right',15),'kicker creationEntry','','AI 创作')}
  <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="composeTools">
@@ -207,7 +207,7 @@ function results(){
    const {mode,theme}=r.cfg,classic=arcadeInfo[mode]
    const matches=filter==='all'||filter===mode||(filter==='classic'&&classic)||
      (filter==='remix'&&r.allow)||(filter==='branch'&&r.line.length)
-   const fields=[r.title,r.author,r.intro,themes[theme],modeName(r.cfg),classic?.keywords]
+   const fields=[r.title,r.author,r.intro,themes[theme],theme==='neon'?'霓虹':'',modeName(r.cfg),classic?.keywords]
    return matches&&fields.join(' ').toLowerCase().includes(query)
  })
  return arr.length?cards(arr):blank('暂时没有匹配的作品','换个关键词，或查看全部作品。','clear','查看全部')
@@ -291,7 +291,8 @@ function studio(){
 function render(top=true){
  game?.destroy();game=null
  if($('#dialog').open)$('#dialog').close()
- $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()
+ $('#app').innerHTML=({home,creation,discover,mine,player,studio})[screen]()
+ if(screen==='creation')setupCreation()
  if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(screen==='studio'){
   const p=project()

@@ -18,7 +18,7 @@ function validate(engine, cfg) {
 }
 
 const kinds = ['create','edit','remix']
-const requestKeys = ['kind','prompt','base','forced','owner','model','revision','request']
+const requestKeys = ['kind','prompt','base','forced','owner','model','revision','request','guided']
 const ruleKeys = ['theme','mode','time','target','lives','speed','item']
 
 function classify(engine, input) {
@@ -26,10 +26,18 @@ function classify(engine, input) {
   const fallback = {kind,status:'clarify',reason:'classification_unavailable',fields:[],cfg:null,
     message:'暂时无法判断用途，请重新描述游戏规则或切换到本地规则。'}
   let decision
-  try { decision = engine.classify(prompt,kind,base,forced) }
+  // Classify a guided supplement relative to the selected preset. The task
+  // remains a creation for pricing, permissions, quotas and replay.
+  const scope = input.guided ? 'edit' : kind
+  try { decision = engine.classify(prompt,scope,base,input.guided?'':forced) }
   catch { return fallback }
-  if (decision?.kind !== kind || !Array.isArray(decision.fields) ||
+  if (decision?.kind !== scope || !Array.isArray(decision.fields) ||
       !decision.fields.every(key => ruleKeys.includes(key))) return fallback
+  if (input.guided) {
+    if (decision.fields.some(key=>['mode','theme','item'].includes(key)))
+      return {...fallback,reason:'preset_conflict',message:'补充想法与所选分类或风格冲突，请调整选项。'}
+    decision = {...decision,kind}
+  }
   switch (decision.status) {
     case 'cloud':
       return decision.reason === 'balance' && decision.fields.length && decision.cfg === null &&
@@ -98,7 +106,7 @@ function jobService(store, channels, engine, generate) {
       '已达账号每分钟生成上限，请稍后再试。', 429, 'limited')
     check(probe || count("owner=? AND kind<>'probe' AND created>=?", owner, today(now)) < Math.min(settings.daily,rule.daily),
       '已达今日调用上限，明天可继续使用。', 429, 'daily')
-    if (input.kind === 'create') input.base = engine.defaults()
+    if (input.kind === 'create' && !input.guided) input.base = engine.defaults()
     const purchase = currentPrice(store,row)
     const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,now)
     const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,
@@ -119,6 +127,12 @@ function jobService(store, channels, engine, generate) {
     check(input.forced === '' || cloudModes.includes(input.forced), '玩法有误。')
     check(input.base == null || validate(engine, input.base),
       '请先修正当前草稿。')
+    // Keep the original fingerprint for requests made before guided creation.
+    if (body.guided !== undefined) {
+      check(body.guided === true && input.kind === 'create' && input.forced === input.base?.mode,
+        '请在 AI 创作中选择与模板一致的玩法。')
+      input.guided = true
+    }
     const {id, replay, row, price, now, purchase, cap, decision, fields, requiredMode} = transaction(() => reserve(owner, body, probe, input))
     if (replay) return receipt(owner, id)
     if (decision) return decision
@@ -138,6 +152,12 @@ function jobService(store, channels, engine, generate) {
       usage.validated = 0
       check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
         '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
+      if (input.guided) {
+        check(cfg.theme === input.base.theme && cfg.item === input.base.item,
+          '生成结果与所选风格或目标物不符，请仅补充数值要求。', 422, 'rules')
+        check(cfg.mode !== 'avoid' || cfg.target === input.base.target,
+          '生存玩法没有收集目标，请调整时长、生命数或速度。', 422, 'rules')
+      }
       check(probe || ruleKeys.every(key=>fields.includes(key) || cfg[key] === input.base[key]),
         '生成结果包含未要求的改动。', 422, 'rules')
       check(!['edit','remix'].includes(input.kind) || changed(cfg, input.base),

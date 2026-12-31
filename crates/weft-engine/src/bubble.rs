@@ -119,34 +119,40 @@ impl Arena {
         for i in 0..=SIZE / 2 {
             let (x, y) = (i % W, i / W);
             let reef = match spec.theme {
-                Theme::Sky => x % 2 == 1 && y % 2 == 1,
-                Theme::Sea => y % 2 == 1 && (x % 4 == 1 || x % 4 == 3) && (x != 5 || y != 3),
-                Theme::Wood => x % 2 == 1 && y % 2 == 1 && !(x == 3 && y == 1),
-                Theme::Neon => x % 2 == 1 && y % 2 == 1 && !(x == 9 && y == 3),
+                Theme::Sky | Theme::Hellas | Theme::Orbit => x % 2 == 1 && y % 2 == 1,
+                Theme::Sea | Theme::Aurora | Theme::Egypt => {
+                    y % 2 == 1 && (x % 4 == 1 || x % 4 == 3) && (x != 5 || y != 3)
+                }
+                Theme::Wood | Theme::Palace | Theme::Gothic => {
+                    x % 2 == 1 && y % 2 == 1 && !(x == 3 && y == 1)
+                }
+                Theme::Neon | Theme::Modern | Theme::Ink => {
+                    x % 2 == 1 && y % 2 == 1 && !(x == 9 && y == 3)
+                }
             };
             let boxes: &[&str] = match spec.theme {
-                Theme::Sky => &[
+                Theme::Sky | Theme::Hellas | Theme::Orbit => &[
                     "...x.x.x..x..",
                     "....x...x....",
                     "..x..x.x..x.x",
                     "..x...x...x..",
                     "x.xx.....xx.x",
                 ],
-                Theme::Sea => &[
+                Theme::Sea | Theme::Aurora | Theme::Egypt => &[
                     "..x.x...x.x..",
                     "..x...x...x..",
                     "....x..x.x...",
                     "x...x...x...x",
                     "..x..x.x..x..",
                 ],
-                Theme::Wood => &[
+                Theme::Wood | Theme::Palace | Theme::Gothic => &[
                     "...x..x..x...",
                     "..xxx...x....",
                     "x...x..x..x.x",
                     "..x...x...x..",
                     "x..xx...xx..x",
                 ],
-                Theme::Neon => &[
+                Theme::Neon | Theme::Modern | Theme::Ink => &[
                     "...x.x.x.x...",
                     "..x...x...x..",
                     ".x..x...xx..x",

@@ -4,6 +4,7 @@ shell.removeAttribute('data-service')
 shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
 function go(dest,id,back=false){
+ const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
  if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
  else if(!back&&dest!=='player')historyStack=[]
  if(dest==='player')chosen=id
@@ -11,6 +12,11 @@ function go(dest,id,back=false){
  if(dest==='discover'&&!back){filter=id==='classic'?'classic':'all';search=''}
  if(dest==='mine'&&!back)library='all'
  screen=dest;render()
+ if(previous?.dbkey===dbkey){
+  $('#idea').value=previous.idea
+  $('#mode').value=previous.mode
+  $('[data-a=aiCreate]').focus({preventScroll:true})
+ }
 }
 function modal(title,body,cls=''){
  game?.blur()
@@ -19,7 +25,7 @@ function modal(title,body,cls=''){
  if(!d.open)d.showModal()
 }
 function help(){
- modal('原型体验指南',`<div class="details"><h3>挖土引水</h3><p>试试“帮小水獭泡温泉，每关 60 秒，接满 30 滴水”。拖动挖开泥土，绕过岩石，连通水源与温泉。</p><h3>海滨羽毛球</h3><p>用“羽毛球，抢 7 分”创作。用 A、D 移动，F 发球或回球，G 扣杀。双人时右方用方向键和 K、L。</p><h3>泡泡对战</h3><p>用“泡泡对战，60 秒，每人两条命”创作，或在首页点《泡泡岛大作战》。1P 用 WASD 和空格，2P 用方向键和回车，P 暂停。手机可用方向盘和彩色泡泡键。</p><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避、点选寻宝、贪吃蛇、打砖块、翻牌配对、打地鼠、大鱼吃小鱼和剁鱼挑战。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p> <h3>横版闯关</h3><p>输入“横版跳跃”“躲机关”或“双人闯关”，也可以在首页直接打开模板。每局可挑战 1 至 3 关，时限与生命整局共用。试试“森林双人闯关，60 秒过两关，5 条命”。</p>
+ modal('原型体验指南',`<div class="details"><h3>挖土引水</h3><p>试试“帮小水獭泡温泉，每关 60 秒，接满 30 滴水”。拖动挖开泥土，绕过岩石，连通水源与温泉。</p><h3>海滨羽毛球</h3><p>用“羽毛球，抢 7 分”创作。用 A、D 移动，F 发球或回球，G 扣杀。双人时右方用方向键和 K、L。</p><h3>泡泡对战</h3><p>用“泡泡对战，60 秒，每人两条命”创作，或在首页点《泡泡岛大作战》。1P 用 WASD 和空格，2P 用方向键和回车，P 暂停。手机可用方向盘和彩色泡泡键。</p><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>${Object.values(themes).join("、")}。飞行收集、极限躲避、点选寻宝、贪吃蛇、打砖块、翻牌配对、打地鼠、大鱼吃小鱼和剁鱼挑战。目标物包括${Object.values(items).join("、")}。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p> <h3>横版闯关</h3><p>输入“横版跳跃”“躲机关”或“双人闯关”，也可以在首页直接打开模板。每局可挑战 1 至 3 关，时限与生命整局共用。试试“森林双人闯关，60 秒过两关，5 条命”。</p>
  <p>单人用方向键或 A、D、W 移动和跳跃。双人共用一台设备，青色用 A、D、W，橙色用方向键。触屏可同时按住方向和跳跃键。空格暂停。</p>
 <h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
@@ -46,7 +52,29 @@ function change(q,c,note,receipt='',design=project().versions[0].ui){
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
+function submitIdea(prompt,kind,source=null){
+ const base=source?source.cfg:kind==='create'?defaults:newest(project())
+ const forced=kind==='create'?$('#mode').value:''
+ requestGame({kind,prompt,base,forced},(cfg,receipt,text=prompt)=>{
+  if(kind==='edit')change(text,cfg,'',receipt)
+  else makeProject(text,cfg,source,receipt)
+ })
+}
+function localGame({prompt,base,forced,guided},apply){
+ if(guided&&!prompt)return apply(base,'',prompt)
+ // Parse the supplement on its own so a valid preset cannot mask an unknown request.
+ const {cfg,error:problem}=decode(prompt,base,guided?'':forced)
+ if(problem)return error(problem)
+ if(guided&&(cfg.mode!==base.mode||cfg.theme!==base.theme||cfg.item!==base.item)){
+  return error('补充想法与所选分类或风格冲突。请调整选项，或只补充时长、数量等规则。')
+ }
+ if(guided&&cfg.mode==='avoid'&&cfg.target!==base.target){
+  return error('生存玩法没有收集目标，请调整时长、生命数或速度。')
+ }
+ apply(cfg,'',prompt)
+}
 function applyPrompt(create){
+ if(create&&screen==='creation')return $('#creation').requestSubmit()
  const t=$(create?'#idea':'#say')
  const q=t.value.trim()||(create&&$('#mode').value==='duel'?duelExample:'')
  if(create&&!q&&(isPlatform($('#mode').value)||['chop','bubble'].includes($('#mode').value)))return actions.template($('#mode').value)
@@ -65,7 +93,7 @@ function remix(r){
 function publish(){
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
-  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
+  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(c)})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
@@ -123,6 +151,12 @@ function versions(){
 const actions={
  ...serviceActions,
  ...projectFiles.actions,
+ aiCreate(){
+  const homeInput={dbkey,idea:$('#idea').value,mode:$('#mode').value}
+  go('creation')
+  $('#creation').homeInput=homeInput
+  $('#idea').value=homeInput.idea
+ },
  ...desktopUpdates.actions,
  home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
@@ -268,6 +302,7 @@ document.addEventListener('submit',e=>{
  if(generating)return
  let f=e.target,o=new FormData(f)
  if(f.id==='accountForm')return authenticate(f)
+ if(f.id==='creation')return createSelection(f)
  if(f.id==='publishForm')submitRelease(f,e.submitter?.name==='exportOnly')
  if(f.id==='design'){
    const ui=readDesign(f)

@@ -19,6 +19,7 @@ async function service(path,body) {
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
  cloud=next
+ if(!activeModel()?.ready||!cloud.online)selectedModel=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
  // Public release bylines must never expose an account's login name.
@@ -107,7 +108,11 @@ async function authenticate(f) {
   const ctx=loginContext
   loginContext=null
   useAccount(next)
-  if(ctx?.draft){
+  if(screen==='creation'){
+   // Keep both radio groups and the creator's text in place for price confirmation.
+   $('#dialog').close()
+   refreshBars()
+  }else if(ctx?.draft){
    const p=copy(ctx.draft)
    p.id=uid()
    db.projects.unshift(p)
@@ -143,8 +148,7 @@ async function accountPage(type='history',page=1) {
  try {
   const fresh=await service('catalog')
   if(fresh.user?.id!==cloud.user.id)throw new Error('登录状态已变化，请刷新页面。')
-  cloud=fresh
-  if(!activeModel()?.ready||!cloud.online)selectedModel=''
+  useAccount(fresh)
   refreshBars()
   const {rows,total,size}=await service(type+'?size=6&page='+page)
   const history=type==='history'
@@ -311,37 +315,34 @@ function usageFeedback(decision,base,apply) {
   choice('cancel','取消',()=>{box.textContent='未修改草稿。'})
  }
 }
-async function submitIdea(prompt,kind,source=null) {
+async function requestGame(input,apply) {
  if(generating)return
- const base=source?source.cfg:kind==='create'?defaults:newest(project())
- const forced=kind==='create'?$('#mode').value:''
- const apply=(cfg,receipt,text=prompt)=>kind==='edit'?change(text,cfg,'',receipt):makeProject(text,cfg,source,receipt)
+ const {kind,prompt,base,forced,guided}=input
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&weft.decodeWater(prompt,base,forced))return error('挖土引水使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
   return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
+ if(guided&&!prompt)return localGame(input,apply)
  if(!selectedModel&&(!cloud?.usagePolicy||!['collect','avoid','tap'].includes(base.mode)||
     (forced&&!['collect','avoid','tap'].includes(forced))||
     badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
-    weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode))){
-  const result=decode(prompt,base,forced)
-  if(result.error)return error(result.error)
-  return apply(result.cfg,'')
- }
+    weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode)))return localGame(input,apply)
  if(cloud?.usagePolicy){
   let decision
-  try{decision=weft.classify(prompt,kind,base,forced)}
+  try{decision=guided?weft.classify(prompt,'edit',base,''):weft.classify(prompt,kind,base,forced)}
   catch{return error('暂时无法判断用途，请重新描述游戏规则。')}
+  if(guided&&decision.fields.some(key=>['mode','theme','item'].includes(key)))
+   return error('补充想法与所选分类或风格冲突。请调整选项，或只补充时长、数量等规则。')
   if(decision.status!=='cloud')return usageFeedback(decision,base,apply)
  }
- if(!selectedModel)return error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。')
+ if(!selectedModel)return cloud?.usagePolicy?error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。'):localGame(input,apply)
  const model=activeModel()
  if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const payload={...input,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
  const draft=kind==='edit'?project().versions[0]:null
  const key=dbkey
  const unchanged=()=>{
@@ -370,8 +371,7 @@ async function submitIdea(prompt,kind,source=null) {
   if(['stale','balance','paused','unavailable','scope','model','length','suspended','cooldown','daily','limited'].includes(e.code)){
    const fresh=await service('catalog').catch(()=>null)
    if(fresh?.user?.id===cloud.user.id){
-    cloud=fresh
-    if(!activeModel()?.ready||!cloud.online)selectedModel=''
+    useAccount(fresh)
     refreshBars()
    }
   }
