@@ -270,6 +270,11 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
     check($meta && $meta['mode'] === $expectedMode && $meta['schema_version'] >= 0
         && $meta['schema_version'] <= SCHEMA_VERSION, '数据库版本或运行模式不匹配');
     $version = $meta['schema_version'];
+    $mailTables = ['account_emails','mail_attempts'];
+    // Earlier mail releases used v3/v4 before the team tables were introduced.
+    if (in_array($version,[3,4],true) && !array_diff($mailTables,$tables) && !in_array('agent_teams',$tables,true)) {
+        $version = in_array('agent_settings',$tables,true) ? 3 : 2;
+    }
     if ($version === 0) {
         check(!$upgrade && !array_diff($tables,$known[1]), '安装表不匹配');
         foreach (explode(';', $ddl) as $statement) {
@@ -288,8 +293,12 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         $version = 1;
     } else {
         check($legacy === null, '已安装，禁止再次导入');
-        $required = array_filter($known[1],fn($table)=>$table === 'agent_teams' ? $version >= 4
-            : ($version >= 3 || !str_starts_with($table,'agent_')));
+        $required = array_filter($known[1],fn($table)=>match (true) {
+            in_array($table,$mailTables,true) => false,
+            $table === 'agent_teams' => $version >= 4,
+            str_starts_with($table,'agent_') => $version >= 3,
+            default => true,
+        });
         check(!array_diff($required,$tables), '基础表不完整，请从备份恢复');
     }
     // MySQL DDL commits implicitly. Each additive step can safely run again.
@@ -334,6 +343,17 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         }
         sql('UPDATE service_meta SET schema_version=4 WHERE id=1');
     }
+    // Some v4 packages shipped without mail. Repair both fresh and existing sites on install/upgrade.
+    if (array_diff($mailTables,$tables)) {
+        foreach (explode(';', $ddl) as $statement) {
+            if (preg_match('/CREATE TABLE IF NOT EXISTS (\w+)/', $statement, $match)
+                && in_array($match[1],$mailTables,true)) {
+                mysqlStep('建表', fn()=>db()->exec($statement));
+            }
+        }
+    }
+    sql('SELECT email,owner FROM account_emails LIMIT 0');
+    sql('SELECT id,recipient,ip_hash,created,digest,failures FROM mail_attempts LIMIT 0');
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');
     check(one('SELECT revision FROM update_policy WHERE id=1'), '升级设置表不完整');
