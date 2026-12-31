@@ -43,6 +43,7 @@ wire_enum!(Mode {
     Fish,
     Salvage,
     Garden,
+    Link,
     Chop,
     Bubble
 });
@@ -73,6 +74,11 @@ pub const GARDEN_COLORS: std::ops::RangeInclusive<i32> = 2..=6;
 pub const GARDEN_DEFAULT_COLORS: i32 = 4;
 pub const GARDEN_POINTS: i32 = 10;
 pub const GARDEN_MAX: i32 = (GARDEN_SIDE * GARDEN_SIDE) as i32 * GARDEN_POINTS;
+
+/// Link v1: one board, target pairs, time in seconds. The other five fields
+/// keep their legacy types. Lives and speed do not affect this mode.
+pub const LINK_DEFAULT_PAIRS: i32 = 12;
+pub const LINK_MAX_PAIRS: i32 = 16;
 
 pub const MAX_STAGES: i32 = 3;
 wire_enum!(Item {

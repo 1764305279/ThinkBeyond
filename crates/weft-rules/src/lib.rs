@@ -155,6 +155,16 @@ fn parse(
     {
         return Err("请在剁鱼、泡泡对战和街机中选择一种玩法，整条要求未应用。".into());
     }
+    if next.mode == Mode::Link {
+        if old.mode != Mode::Link && scene.is_none() {
+            next.theme = Theme::Neon;
+        }
+        if speed(&q, old.speed).is_some()
+            || contains(&q, &["命", "机会", "血量", "速度", "颜色数", "目标分"])
+        {
+            return Err(numbers::LINK_HINT.into());
+        }
+    }
     if matches!(next.mode, Mode::Garden | Mode::Salvage)
         && contains(&q, &["条命", "生命", "次机会", "血量", "命数"])
     {
@@ -238,7 +248,8 @@ fn parse(
     if sources == FieldSources::default() && !selector_only {
         return Err(UNKNOWN.into());
     }
-    if (mode_query.contains("益智") && next.mode != Mode::Memory)
+    if (mode_query.contains("益智") && !matches!(next.mode, Mode::Memory | Mode::Link))
+        || (mode_query.contains("消除") && next.mode != Mode::Link)
         || (mode_query.contains("对战") && next.mode != Mode::Bubble)
         || unsupported(&folded)
     {
@@ -280,6 +291,15 @@ pub fn validate(c: &GameSpec) -> Result<(), String> {
     }
     if !(1..=3).contains(&c.speed) {
         return Err("速度请设为 1 到 3。".into());
+    }
+    if c.mode == Mode::Link {
+        if !(1..=weft_spec::LINK_MAX_PAIRS).contains(&c.target) {
+            return Err(format!(
+                "星图连线请设为 1 至 {} 对。",
+                weft_spec::LINK_MAX_PAIRS
+            ));
+        }
+        return Ok(());
     }
     if c.mode == Mode::Garden {
         if !(1..=weft_spec::GARDEN_MAX).contains(&c.target) {
@@ -400,6 +420,7 @@ fn arcade_modes(q: &str) -> impl Iterator<Item = Mode> + '_ {
                 "fish",
             ][..],
         ),
+        (Mode::Link, &["星图连线", "连连看", "连线"]),
         (Mode::Snake, &["贪吃蛇", "青芽巡游", "snake"]),
         (
             Mode::Bricks,
@@ -417,7 +438,13 @@ fn arcade_modes(q: &str) -> impl Iterator<Item = Mode> + '_ {
         (Mode::Garden, &["花圃连片", "花圃", "连片摘花", "garden"]),
     ]
     .into_iter()
-    .filter_map(move |(mode, aliases)| contains(q, aliases).then_some(mode))
+    .filter_map(move |(mode, aliases)| {
+        (contains(q, aliases)
+            || (mode == Mode::Link
+                && q.split(|ch: char| !ch.is_ascii_alphabetic())
+                    .any(|word| word == "link")))
+        .then_some(mode)
+    })
 }
 
 fn mode(q: &str) -> Option<Mode> {
@@ -492,7 +519,6 @@ fn unsupported(q: &str) -> bool {
             "跑酷",
             "回合制",
             "角色扮演",
-            "消除",
             "太空",
             "赛车",
             "攻击",

@@ -40,6 +40,8 @@ mod arcade;
 mod bricks;
 pub mod garden;
 pub mod grid;
+pub mod grid_path;
+pub mod link;
 mod memory;
 mod mole;
 mod reef;
@@ -172,6 +174,8 @@ impl Game {
                 weft_spec::salvage_total()
             } else if spec.mode == Mode::Garden {
                 weft_spec::GARDEN_MAX
+            } else if spec.mode == Mode::Link {
+                weft_spec::LINK_MAX_PAIRS
             } else {
                 50
             },
@@ -401,6 +405,7 @@ impl Game {
                     | Mode::Bricks
                     | Mode::Memory
                     | Mode::Garden
+                    | Mode::Link
                     | Mode::Salvage
                     | Mode::Mole
                     | Mode::Fish

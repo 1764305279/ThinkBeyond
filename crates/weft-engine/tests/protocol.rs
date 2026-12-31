@@ -57,6 +57,21 @@ fn legacy_and_scene_documents_are_distinct_and_round_trip() {
 }
 
 #[test]
+fn link_v1_pairs_fit_the_unchanged_classic_wire_format() {
+    for (mode, target) in [
+        ("link", 16),
+        ("memory", 6),
+        ("garden", 120),
+        ("collect", 10),
+    ] {
+        let saved = json!({"theme":"neon","mode":mode,"time":45,"target":target,
+            "lives":4,"speed":2,"item":"star"});
+        let cfg = from_value::<GameSpec>(saved.clone()).unwrap();
+        assert_eq!(to_value(cfg).unwrap(), saved);
+    }
+}
+
+#[test]
 fn garden_v1_and_legacy_lives_round_trip_independently() {
     let saved = json!({"theme":"wood","mode":"garden","time":45,"target":120,
         "lives":4,"speed":2,"item":"star"});

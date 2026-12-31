@@ -40,6 +40,32 @@ fn target_label(before: &str, mode: Mode) -> bool {
     ) || labelled(before, local, verbs)
 }
 
+pub(super) const LINK_HINT: &str =
+    "星图连线只需设置对数和时限，例如“12 对，限时 45 秒”。整条要求未应用。";
+const PAIR_FIELDS: &[&str] = &["对数", "目标"];
+const TIME_FIELDS: &[&str] = &["限时", "时间", "时长", "时限"];
+const EDIT: &[&str] = &["调为", "设为", "改为", "改成", "改到", "为", "：", ":"];
+
+pub(super) fn link_label(before: &str) -> bool {
+    labelled(before, PAIR_FIELDS, EDIT) || labelled(before, TIME_FIELDS, EDIT)
+}
+
+// Do not silently apply the timer when the pair count is missing, or vice versa.
+fn check_link_request(q: &str) -> Result<(), String> {
+    for field in PAIR_FIELDS.iter().chain(TIME_FIELDS) {
+        for tail in q.split(field).skip(1) {
+            let value = EDIT
+                .iter()
+                .find_map(|verb| tail.strip_prefix(verb))
+                .unwrap_or(tail);
+            if !value.starts_with(|c: char| c.is_ascii_digit() || c == '-') {
+                return Err(LINK_HINT.into());
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn seconds(unit: &str) -> bool {
     unit.strip_prefix('s')
         .is_some_and(|tail| !tail.starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_'))
@@ -95,6 +121,9 @@ pub(super) fn apply(
     let noun_mode = super::arcade_mode(q).unwrap_or(next.mode);
     let garden = next.mode == Mode::Garden;
     let scoring = matches!(next.mode, Mode::Salvage | Mode::Garden);
+    if next.mode == Mode::Link {
+        check_link_request(q)?;
+    }
     if garden {
         if old_mode != Mode::Garden {
             next.lives = weft_spec::GARDEN_DEFAULT_COLORS;
@@ -117,6 +146,32 @@ pub(super) fn apply(
         let raw = &q[before.len()..q.len() - rest.len()];
         // Never allow a very large value to wrap back into the accepted range.
         let n = raw.parse::<i32>().unwrap_or(i32::MAX);
+        if next.mode == Mode::Link {
+            let pairs = labelled(before, PAIR_FIELDS, EDIT);
+            let timer = labelled(before, TIME_FIELDS, EDIT);
+            if rest.starts_with('对') && !timer {
+                target.explicit = Some(n);
+            } else if (starts(rest, &["秒", "分钟"]) || seconds(rest)) && !pairs {
+                time.explicit = Some(if rest.starts_with("分钟") {
+                    n.saturating_mul(60)
+                } else {
+                    n
+                });
+                time.increase |= ends(prefix, &["延长", "加"]);
+                time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
+            } else if (pairs || timer)
+                && (rest.is_empty() || rest.starts_with(['，', ',', '。', '；', '、']))
+            {
+                if pairs {
+                    target.label = Some(n);
+                } else {
+                    time.label = Some(n);
+                }
+            } else if !(n == 1 && starts(rest, &["局", "款", "个游戏"])) {
+                return Err(LINK_HINT.into());
+            }
+            continue;
+        }
         if starts(rest, &["关", "个关卡"]) || stage_label(before) {
             if !next.mode.is_platform() {
                 return Err("请先选择横版跳跃、躲机关或双人闯关，再设置关数。".into());
@@ -255,12 +310,14 @@ pub(super) fn apply(
         next.target = (next.time / platform::MIN_STAGE_SECONDS).clamp(1, MAX_STAGES);
     } else if next.mode == Mode::Chop && old_mode != Mode::Chop {
         next.target = 12.min(super::collection_cap(next.mode, next.time));
+    } else if next.mode == Mode::Link && old_mode != Mode::Link {
+        next.target = weft_spec::LINK_DEFAULT_PAIRS;
     } else if scoring && old_mode != next.mode {
         next.target = if garden { 120 } else { 60 };
     } else if (old_mode.is_platform()
         || matches!(
             old_mode,
-            Mode::Chop | Mode::Bubble | Mode::Salvage | Mode::Garden
+            Mode::Chop | Mode::Bubble | Mode::Salvage | Mode::Garden | Mode::Link
         ))
         && old_mode != next.mode
         && !next.mode.is_platform()

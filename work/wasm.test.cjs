@@ -376,6 +376,63 @@ function arcadeReplay(t,prompt,seed=417){
   }
 }
 
+test('星图连线 v1 replays blocked pairs, automatic reshuffling and a complete win',t=>{
+  const game=arcadeReplay(t,'星图连线，3 对，限时 10 秒',12)
+  const {kind,version,rows,cols,stars}=game.read().arcade
+  assert.deepEqual([kind,version,rows,cols],['link',1,2,3])
+  const patterns=state=>state.arcade.stars.map(s=>s.pattern)
+  assert.deepEqual(patterns(game.read()),[2,0,1,0,2,1])
+  const tap=i=>game.tap(stars[i])
+  assert.equal(tap(0).arcade.selected,0)
+  assert.equal(tap(0).arcade.selected,null)
+  tap(0)
+  assert.equal(tap(1).arcade.notice,'mismatch')
+  tap(0)
+  const blocked=tap(4)
+  assert.equal(blocked.arcade.notice,'blocked')
+  assert.equal(blocked.count,0)
+  assert.deepEqual(blocked.arcade.stars,stars)
+  tap(2)
+  const shuffled=tap(5)
+  assert.equal(shuffled.arcade.notice,'shuffled')
+  assert.deepEqual(patterns(shuffled),[0,0,null,2,2,null])
+  assert.equal(shuffled.count,1)
+  assert.equal(game.step(26).arcade.notice,null)
+  tap(0)
+  assert.equal(tap(1).count,2)
+  tap(3)
+  const result=tap(4)
+  assert.equal(result.count,3)
+  assert.equal(result.outcome,'won')
+  assert.ok(patterns(result).every(pattern=>pattern===null))
+  assert.deepEqual(tap(4),game.step(1))
+})
+
+test('星图连线 v1 transmits outer corners, times out and frees its session',t=>{
+  const prompt='连连看，3 对，10 秒'
+  const game=arcadeReplay(t,prompt,15)
+  const {stars,pitch}=game.read().arcade
+  const [a,,b]=stars
+  game.tap(a)
+  const {path}=game.tap(b).arcade
+  assert.deepEqual(path,[
+    {x:a.x,y:a.y},{x:a.x,y:a.y-pitch},{x:b.x,y:b.y-pitch},{x:b.x,y:b.y}
+  ])
+  assert.deepEqual(game.step(10).arcade.path,[])
+  game.tap(stars[1])
+  const result=game.step(190)
+  assert.equal(result.outcome,'lost')
+  assert.equal(result.time,10)
+  assert.deepEqual(game.tap(stars[4]),result)
+  const {cfg}=weft.decode(prompt,weft.defaults())
+  assert.equal(weft.validate(cfg),'')
+  assert.match(weft.validate({...cfg,target:17}),/16 对/)
+  const fresh=weft.newGame(cfg,15)
+  assert.deepEqual(fresh.snapshot().arcade.stars,stars)
+  fresh.free()
+  assert.throws(()=>fresh.tap(a.x,a.y),/结束/)
+})
+
 test('花圃连片 v1 replays complete board refills and stops on the winning harvest',t=>{
   const game=arcadeReplay(t,'森林花圃连片，4 种颜色，45 秒内达到 120 分')
   let state=game.read()
