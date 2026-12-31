@@ -152,6 +152,32 @@ pub struct SceneGame {
 }
 
 impl SceneGame {
+    /// Spatial validation provides an independent layout and an explicit exit.
+    /// These entities have no 2D hit regions and never receive screen taps.
+    pub(super) fn spatial(spec: &weft_spec::Scene3dSpec, exit: usize) -> Self {
+        Self {
+            entities: spec
+                .objects
+                .iter()
+                .map(|e| EntityState {
+                    id: e.id.clone(),
+                    visible: e.visible,
+                    enabled: e.action != TapAction::Win,
+                    active: false,
+                    x: f64::NAN,
+                    y: f64::NAN,
+                    action: e.action,
+                })
+                .collect(),
+            deadline: spec.time.into(),
+            threshold: spec.target,
+            exit,
+            time: 0.,
+            count: 0,
+            outcome: Outcome::Running,
+        }
+    }
+
     pub fn new(spec: SceneSpec) -> Result<Self, String> {
         let Plan {
             taps,
@@ -227,7 +253,7 @@ impl SceneGame {
 
     // Only the engine resolves an input to an ID. Every input path must
     // recheck the current state before applying the object's rule.
-    fn interact(&mut self, id: &str) {
+    pub(super) fn interact(&mut self, id: &str) {
         if self.outcome != Outcome::Running {
             return;
         }

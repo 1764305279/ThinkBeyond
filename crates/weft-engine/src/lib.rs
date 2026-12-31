@@ -3,6 +3,7 @@
 
 pub mod duel;
 pub mod scene;
+pub mod spatial;
 
 use serde::Serialize;
 use weft_spec::{GameSpec, Mode};
