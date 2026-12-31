@@ -76,6 +76,24 @@ CREATE TABLE IF NOT EXISTS reports (
   UNIQUE(review,reporter), FOREIGN KEY(review) REFERENCES reviews(id),
   FOREIGN KEY(reporter) REFERENCES accounts(id), FOREIGN KEY(resolved) REFERENCES accounts(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS agent_roles (
+  id VARCHAR(48) PRIMARY KEY, name VARCHAR(60) NOT NULL, kind VARCHAR(12) NOT NULL, description VARCHAR(240) NOT NULL,
+  soul TEXT NOT NULL, default_prompt MEDIUMTEXT NOT NULL, `system` TINYINT NOT NULL DEFAULT 0,
+  enabled TINYINT NOT NULL DEFAULT 1, revision INT NOT NULL DEFAULT 1, created BIGINT NOT NULL, updated BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS agent_settings (
+  id INT PRIMARY KEY, main_role VARCHAR(48) NOT NULL, soul TEXT NOT NULL, default_prompt MEDIUMTEXT NOT NULL,
+  question_policy TEXT NOT NULL, max_parallel INT NOT NULL, max_attempts INT NOT NULL,
+  revision INT NOT NULL, updated BIGINT NOT NULL, FOREIGN KEY(main_role) REFERENCES agent_roles(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS agent_lead_skills (
+  id VARCHAR(48) PRIMARY KEY, position INT NOT NULL, name VARCHAR(100) NOT NULL, instructions TEXT NOT NULL,
+  enabled TINYINT NOT NULL, revision INT NOT NULL, updated BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS agent_skills (
+  id VARCHAR(48) PRIMARY KEY, pinned_commit CHAR(40) NOT NULL, enabled TINYINT NOT NULL,
+  revision INT NOT NULL, updated BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
 CREATE TABLE IF NOT EXISTS service_meta (
   id INT PRIMARY KEY, schema_version INT NOT NULL, mode VARCHAR(10) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
