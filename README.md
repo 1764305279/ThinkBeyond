@@ -16,6 +16,10 @@
 
 有交付文件时，直接打开 [outputs/ThinkBeyond.html](outputs/ThinkBeyond.html)。无需启动服务。可输入「做一个森林寻宝游戏，30 秒内点击 12 只萤火虫」。飞行和躲避支持拖动、方向键和 WASD，空格暂停。
 
+### 独立离线游戏《夜幕台球》
+
+运行 `node work/billiards/build.cjs` 后，用新版 Edge 或 Chrome 打开 [夜幕台球](outputs/ThinkBeyond-Billiards.html)。支持第一人称与俯视瞄准、击打点和力度调整、人机对战及本机双人轮流击球。详见[玩法、模型和重建说明](work/billiards/README.md)。
+
 ### 开发和试玩 3D 游戏
 
 在首页选「3D 游戏开发」，点「钥匙密室」或「灯塔救援」直接创建 60 秒的第三人称关卡。也可以输入「做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去」，点「开始创作」。使用服务版输入描述时请选择「本地规则」。
