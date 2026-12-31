@@ -1,13 +1,20 @@
 const seeds=[duelSeed,badmintonSeed,...arcadeSeeds,...featuredSeeds]
-const gift=JSON.parse($('#gift').textContent)
+const gift=readGift()
+// A cached page can receive pagehide without a visibility change. Restoring it
+// only re-enables the controls. The player must explicitly resume the session.
+let pageHidden=false
+const playSuspended=()=>pageHidden||document.hidden
+window.addEventListener('pagehide',()=>{pageHidden=true;game?.blur()})
+window.addEventListener('pageshow',()=>{pageHidden=false})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)game?.blur()})
 const spring={id:'spring',pid:'spring',title:waterTitle,author:'思无界',avatar:1,plays:0,forks:0,
  intro:'山泉被岩石挡住了。挖一条水道，让小水獭泡上温泉。第三关有两处泉眼。',
  cfg:weft.decodeWater(waterIdea).cfg,allow:true,v:1,line:[]}
 // 沿用旧版存储键，让本机草稿和每份分享页的二创记录仍可读取。
 const guestKey='weftarc.ui.2'+(gift&&document.documentElement.dataset.service!=='yes'?'.guest.'+gift.id:'')
 let dbkey=guestKey,me=gift?'思无界访客':'星野'
-const empty=()=>({projects:[],releases:[],stats:{}})
-let db=empty(),volatile=false,storedDrafts,storageIssue=''
+const empty=()=>({projects:[],releases:[],stats:{},favorites:[],recent:[]})
+let skipped=0,db=empty(),volatile=false,storedDrafts,storageIssue=''
 const unreadable='本机作品记录无法完整读取，原数据未覆盖。'
 const changedElsewhere='其他页面已更改本机作品，为保留新版，本页未覆盖。'
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
@@ -28,15 +35,18 @@ function readLibrary(raw){
   const rows=source[key]
   result[key]=Array.isArray(rows)?rows.filter(check):[]
   if(!Array.isArray(rows)||rows.length!==result[key].length)storageIssue=unreadable
+  if(key==='releases'&&Array.isArray(rows))skipped=rows.length-result[key].length
  }
  if(!validStats(source.stats)){
   result.stats={}
   if(Object.hasOwn(source,'stats'))storageIssue=unreadable
  }
+ result.favorites=releaseIds(source.favorites)
+ result.recent=releaseIds(source.recent).slice(0,recentLimit)
  return result
 }
 function loadDrafts(){
- db=empty();storedDrafts=undefined;storageIssue=''
+ skipped=0;db=empty();storedDrafts=undefined;storageIssue=''
  try{
   const raw=localStorage.getItem(dbkey)
   if(raw!==null)db=readLibrary(raw)
@@ -45,7 +55,7 @@ function loadDrafts(){
  volatile=!!storageIssue
 }
 loadDrafts()
-let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
+let screen=gift===undefined?'unavailable':gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
 // A second player may have incremented counters without editing any work.
 function mergedStats(raw,stats){
  if(raw===null)return null
@@ -253,7 +263,10 @@ function editingLocked(){return !!game?.test?.locked()}
 const project=()=>db.projects.find(p=>p.id===pid)
 const newest=p=>p.versions[0].cfg
 const allReleases=()=>[...db.releases,...(projectFiles.enabled?db.imports||[]:[]),...(gift?[gift]:[]),spring,fishEdition,bubbleEdition,...arcade,...seeds]
-const showList=()=>allReleases().filter((r,i,a)=>a.findIndex(x=>x.pid===r.pid)===i)
+const showList=()=>{
+ const seen=new Set()
+ return allReleases().filter(r=>!seen.has(r.pid)&&seen.add(r.pid))
+}
 const lookup=id=>allReleases().find(r=>r.id===id)
 const current=p=>db.releases.find(r=>r.pid===p.id)
 const stat=(r,k)=>(r[k]||0)+(db.stats[r.id]?.[k]||0)
@@ -281,7 +294,7 @@ function card(r,draft=false){
  ${badgeArt(c)}${draft?`<span class="stamp">${icon('folder',13)}${badge}</span>`:`<span class="stamp">${db.releases.includes(r)?'本机发布':r===gift?'分享版':seeds.includes(r)||arcade.includes(r)||r===fishEdition?'内置示例':'导入版'}</span><span class="hits">${icon('play',12)}${number(stat(r,'plays'))}</span>`}
  <span class="playDot">${icon(draft?'pen':'play',22)}</span></span>
  <span class="titleRow"><strong>${esc(r.title)}</strong><small>${modeName(c)}</small></span>
- <span class="by">${avatar(r.avatar)}${esc(draft?`草稿 v${r.versions.length} · ${themeName(c)}`:r.author)}<span class="push"></span>${draft?`${icon('pen',14)}编辑`:r.allow?`${icon('branch',14)}${stat(r,'forks')}`:''}</span>
+ <span class="by">${avatar(r.avatar)}<span class="byline">${esc(draft?`草稿 v${r.versions.length} · ${themeName(c)}`:r.author)}</span><span class="push"></span>${draft?`${icon('pen',14)}编辑`:`${db.favorites.includes(r.id)?'<span class="savedHeart" aria-label="已收藏">'+icon('heart',14)+'</span>':''}<span class="edition">v${r.v}</span>`}</span>
  </button>`
  if(draft&&rel)return `<div class="draftCard">${main}${btn('play','查看发布版 v'+rel.v+icon('right',14),'snapshotLink',rel.id)}</div>`
  return draft?main:`<div class="gameCard">${main}${remixEntry(r)}</div>`
@@ -369,13 +382,16 @@ function blank(t,s,a,l){return `<div class="blank">${icon('folder',38)}<h3>${t}<
 function discover(){
  return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>发现游戏</h1><label class="finder">${icon('search',17)}<input type="search" value="${esc(search)}" id="search" aria-label="搜索游戏或作者" placeholder="搜索游戏或作者"></label></div>
  <div class="filters">${Object.entries({all:'全部',classic:'经典街机',remix:'可二创',...modes,scene:'互动场景',scene3d:'3D 场景',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
- <div id="results">${results()}</div></main>${minor()}`
+ ${skippedNote()}<div id="results">${results()}</div></main>${minor()}`
 }
 function mine(){
- const arr=library==='releases'?db.releases:db.projects.filter(p=>library==='all'||p.line.length)
+ const tabs=[['all','全部草稿'],['forks','我的二创'],['releases','发布记录'],['favorites','我的收藏','heart'],['recent','最近玩过','history']]
  return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>我的作品</h1>${btn('home',icon('plus')+'新建游戏','btn primary')}</div>
- <div class="filters">${Object.entries({all:'全部草稿',forks:'我的二创',releases:'发布记录'}).map(([k,t])=>btn('library',t,k===library?'on':'',k)).join('')}${cloud?btn('reviews','审核记录'):''}</div>
- ${arr.length?library==='releases'?`<div class="listing">${arr.map(r=>`<div class="ver"><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(desc(r.cfg))} · ${r.allow?'可二创':'仅游玩'}</p></div>${btn('play','查看版本','btn',r.id)}</div>`).join('')}</div>`:cards(arr,true):blank('这里还没有作品',library==='forks'?'去发现页，选择一款允许二创的游戏。':'从一句话开始，做一款可以分享的小游戏。',library==='forks'?'discover':'home',library==='forks'?'发现游戏':'开始创作')}</main>${minor()}`
+ <div class="filters libraryTabs">${tabs.map(([k,t,i])=>btn('library',(i?icon(i,16):'')+t,k===library?'on':'',k)).join('')}${cloud?btn('reviews','审核记录'):''}</div>
+ ${libraryContent()}</main>${minor()}`
+}
+function unavailable(){
+ return `${nav()}<main class="wrap index">${blank('这个版本暂时无法打开','分享文件可能不完整。请向作者索取完整的游玩页。','discover','发现其他游戏')}</main>`
 }
 const identity=r=>`<span class="by">${avatar(r.avatar)}${esc(r.author)}</span>`
 function lineage(r){
@@ -390,14 +406,14 @@ function player(){
  <div class="breadcrumbs">${btn('back',icon('back',16)+'返回')}${icon('right',13)}<span>游戏详情</span></div>
  <div class="gameGrid"><section><div class="row boardBar"><b>${icon('game')}游玩</b><div class="push"></div>${ib('restart','reset','重新开始')}${ib('full','full','全屏游玩')}${remixEntry(r)}</div>${board(c)}
  <div class="instructions"><b>目标</b>${desc(c)}<span class="push"></span>${guide(c)}</div></section>
- <aside class="meta"><div class="row">${tag(r.line.length?'二创作品':'原创作品',r.line.length?'branch':'star')}<small>v${r.v}</small></div>
+ <aside class="meta"><div class="row releaseInfo">${tag(r.line.length?'二创作品':'原创作品',r.line.length?'branch':'star')}<small>v${r.v}</small>${favoriteButton(r)}</div>
  <h1>${esc(r.title)}</h1>${identity(r)}<p>${esc(r.intro)}</p>
  ${configTable(c)}
  <div class="numbers"><span>${icon('play',15)}${number(stat(r,'plays'))} 次游玩</span><span>${icon('branch',15)}${stat(r,'forks')} 次二创</span></div>
  ${r.allow?btn('remix',icon('branch')+'二创这个版本','btn primary wide',r.id):`<div class="locked">${icon('lock',16)}作者设置为仅游玩</div>`}
  ${r.allow?'<small class="footnote">保留原作署名，在独立副本中修改</small>':''}
  ${r===fishEdition||r===bubbleEdition?btn('template','用此模板创作','btn wide',r.cfg.mode):''}
- ${own||arcade.includes(r)||arcadeSeeds.includes(r)||r===fishEdition||r===bubbleEdition?`<div class="moreBtns">${btn('export',icon('download',16)+(projectFiles.enabled?'分享游戏包':'导出游玩页'),'btn',r.id)}${own?btn('open','编辑草稿','btn',r.pid):''}</div>`:''}
+ ${own||arcade.includes(r)||arcadeSeeds.includes(r)||r===fishEdition||r===bubbleEdition?`<div class="moreBtns">${btn('export',icon('download',16)+(projectFiles.enabled?'分享游戏包':'导出游玩页'),'btn',r.id)}${own&&db.projects.some(p=>p.id===r.pid)?btn('open','编辑草稿','btn',r.pid):''}</div>`:''}
  ${cloud&&db.releases.includes(r)?btn('review','提交在线审核','btn wide',r.id):''}
  ${cloud&&r===gift?btn('report','举报这个版本','textLink reportLink',r.id):''}
  ${lineage(r)}</aside></div>
@@ -497,7 +513,7 @@ function render(top=true){
  game?.destroy();game=null
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
- $('#app').innerHTML=({home,creation,discover,mine,player,studio})[screen]()
+ $('#app').innerHTML=({home,creation,discover,mine,player,studio,unavailable})[screen]()
  if(screen==='creation')setupCreation()
  if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(screen==='studio'){
@@ -505,7 +521,7 @@ function render(top=true){
   mountStudio(project().versions[0])
  }else if(screen==='player'){
   const r=lookup(chosen)
-  mountGame(r.cfg,r.title,r.ui,()=>countUp(r,'plays'))
+  mountGame(r.cfg,r.title,r.ui,()=>rememberPlay(r))
   game.enter()
  }
  updateStorage()

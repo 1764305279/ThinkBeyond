@@ -5,7 +5,8 @@ shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
 function go(dest,id,back=false){
  const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
- if(!back&&dest==='player')historyStack.push([screen,chosen,pid])
+ if(dest==='player'&&!lookup(id))return toast('这个版本在本机不可用。')
+ if(!back&&dest==='player')historyStack.push({screen,id:screen==='studio'?pid:chosen,y:scrollY})
  else if(!back&&dest!=='player')historyStack=[]
  if(dest==='player')chosen=id
  if(dest==='studio'){pid=id;tab='chat'}
@@ -390,7 +391,7 @@ function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  const platform=isPlatform(r.cfg.mode)
  const edits=isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
- modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
+ modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <p id="forkDiff" class="changePreview" role="status" hidden></p>
  <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
@@ -475,7 +476,17 @@ const actions={
  },
  ...desktopUpdates.actions,
  home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
- back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
+ back(){
+  const previous=historyStack.pop()
+  if(!previous)return go('discover')
+  go(previous.screen,previous.id,true)
+  scrollTo(0,previous.y)
+ },
+ favorite:toggleFavorite,
+ another(){
+  if(['discover','mine'].includes(historyStack.at(-1)?.screen))actions.back()
+  else go('discover')
+ },
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
  duelHint(){$('#idea').value=duelExample;$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
  inspire(i){for(const b of $$('.starter'))b.classList.toggle('selected',b.dataset.id===String(i));$('#idea').value=hints[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},

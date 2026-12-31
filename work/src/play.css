@@ -84,6 +84,14 @@
 .board .playPrimary:hover,.playSettings .btn:hover{filter:brightness(1.1);transform:translateY(-2px)}
 .board .playSecondary{padding:0 16px}
 .result h2{font-size:clamp(22px,5cqw,54px)}
+.resultActions{display:flex;gap:10px}
+.resultActions .btn{padding:0 14px;font-size:14px}
+.gameSlot .resultActions{display:none}
+@container (max-height:320px){
+ #playWindow .curtain:has(.resultActions){padding:50px 3% 4px;gap:8px}
+ #playWindow [data-dock^=b] .curtain:has(.resultActions){padding:4px 3% 50px}
+}
+@container (max-height:225px){.resultActions{display:none}}
 .board[data-align=left] .curtain{align-items:flex-start;text-align:left}
 .board[data-align=right] .curtain{align-items:flex-end;text-align:right}
 .board[data-align=left] .intro{background:linear-gradient(90deg,#070e29c9,#070e2940)}

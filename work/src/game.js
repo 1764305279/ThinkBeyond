@@ -191,7 +191,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   Promise.all([animation,decoded]).then(([,ok])=>{
    if(status!=='loading'||loadingId!==id)return
    clearTimeout(decodeTimer);release()
-   if(test?.locked()&&(!ok||!startWhenReady||document.hidden||$('#dialog').open))test.finish()
+   if(test?.locked()&&(!ok||!startWhenReady||playSuspended()||$('#dialog').open))test.finish()
    if(!ok){
     setStatus('new')
     curtain.className='curtain dark'
@@ -201,7 +201,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    texture=scene
    paint()
    ready()
-   if(startWhenReady&&!document.hidden&&!$('#dialog').open)startSession()
+   if(startWhenReady&&!playSuspended()&&!$('#dialog').open)startSession()
   })
  }
  function fill(){
@@ -407,6 +407,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   const adjust=studio&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
   curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
    ${adjust}${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
+  if(!studio)curtain.insertAdjacentHTML('beforeend',`<div class="resultActions">${favoriteButton(lookup(chosen))}${btn('another',icon('game',17)+'换一款','btn playSecondary')}</div>`)
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -488,7 +489,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   canvas.focus({preventScroll:true});raf=requestAnimationFrame(frame)
  }
  function start(inline=false){
-  if(!['new','pause','over','cleared'].includes(status))return
+  if(playSuspended()||!['new','pause','over','cleared'].includes(status))return
   sound.unlock()
   if(!inline&&design.display==='fill'&&status!=='pause')fill()
   if(!texture){loadScene(true);return}
@@ -506,7 +507,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
-   return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
+   if(!r.width||!r.height)return null
+   // Pointer capture keeps delivering moves in the margins outside the canvas.
+   return {x:Math.max(0,Math.min(960,(e.clientX-r.left)*960/r.width)),
+           y:Math.max(0,Math.min(540,(e.clientY-r.top)*540/r.height))}
  }
  function cast(){
   const next=session.cast()
@@ -515,6 +519,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
  }
  function dig(e){
   const to=point(e)
+  if(!to)return
+  if(!to)return
   const next=session.dig(stroke.point,to)
   stroke.point=to
   if(next.dug>state.dug)onInput?.()
@@ -531,14 +537,16 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    }
    if(platform){focus();return}
    if(spatial){spatial.act();return}
+   const target=point(e)
+   if(!target)return
    if(water){
     if(stroke||e.button!==0)return
     canvas.setPointerCapture(e.pointerId)
-    stroke={id:e.pointerId,point:point(e)}
+    stroke={id:e.pointerId,point:target}
     dig(e)
    }else if(tap){
     if(c.mode==='link'&&(!e.isPrimary||e.button!==0))return
-    const {x,y}=point(e)
+    const {x,y}=target
     const next=session.tap(x,y)
     if(c.mode==='snake'||next.count>state.count){
      onInput?.()
@@ -548,19 +556,14 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    }
    else if(!drag){
     canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target:point(e)}
+    drag={id:e.pointerId,type:e.pointerType,portrait:innerHeight>=innerWidth,target}
     if(c.mode==='bricks'||reef)onInput?.()
     if(c.mode==='bricks'||reef)present(session.tap(drag.target.x,drag.target.y))
    }
  }
- // A winning touch can reveal the replay button under the same fingertip.
- // Suppress its synthetic click without blocking the next deliberate tap.
- canvas.ontouchend=e=>{
-  if(status==='over'&&e.cancelable)e.preventDefault()
- }
  canvas.onpointermove=e=>{
   if(stroke?.id===e.pointerId)return dig(e)
-  if(drag?.id===e.pointerId)drag.target=point(e)
+  if(drag?.id===e.pointerId)drag.target=point(e)??drag.target
  }
  canvas.onpointerup=canvas.onlostpointercapture=e=>{
   if(stroke?.id===e.pointerId){
@@ -577,6 +580,12 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   if(drag.type==='touch')pause()
   else endDrag()
  }
+ // A winning pointerdown can put a result button under the same finger.
+ // Suppress the compatibility click for touches that ended on the canvas.
+ function endTouch(e){
+   if(e.cancelable&&(status==='over'||status==='pause'))e.preventDefault()
+ }
+ canvas.addEventListener('touchend',endTouch,{passive:false})
  const down=e=>{
   if($('#dialog').open)return
   if(spatial&&status==='run'&&e.code==='KeyE'){
@@ -645,7 +654,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   },
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
   restart(){
-   if(['destroyed','loading','replay'].includes(status))return
+   if(playSuspended()||['destroyed','loading','replay'].includes(status))return
    if(texture)setStatus('over')
    start(studio&&!playWindow.open)
   },
@@ -654,11 +663,11 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    sound.close();observer.disconnect()
    if(playWindow.open){playWindow.close();board.remove()}
    playWindow.oncancel=null
-   canvas.ontouchend=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
+   canvas.removeEventListener('touchend',endTouch)
+   canvas.ontouchstart=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null
    window.removeEventListener('keydown',down)
    window.removeEventListener('keyup',up)
    window.removeEventListener('blur',blur)
-   window.removeEventListener('pagehide',blur)
    window.removeEventListener('resize',resize)
   }
  }
