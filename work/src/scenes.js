@@ -8,31 +8,40 @@ const isScene=c=>c?.mode==='scene'||isSpatial(c)
 const sceneGoal=c=>c.rules.find(r=>r.event==='count')
 const sceneExit=c=>c.entities.find(e=>e.id===sceneGoal(c).target)
 const sceneTask=c=>c.entities.filter(e=>e.id!==sceneGoal(c).target)
+// The port uses the existing v2 beacon and door artwork. IDs survive scene edits and export.
+const isHarbor=c=>c.mode==='scene'&&sceneGoal(c).target==='harbor-exit'
+const harborNames={...sceneNames,beacon:'信标',door:'出口'}
+const sceneLabels=c=>isHarbor(c)?harborNames:sceneNames
+const sceneTitle=c=>isHarbor(c)?'雾港信号室':(isSpatial(c)?'3D ':'')+(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室')
 function sceneDescription(c){
  const group=sceneTask(c)
  const uniform=group.every(e=>e.kind===group[0].kind)
  const actions=c.rules.filter(r=>r.event==='tap'&&r.action!=='win')
  const how=actions.every(r=>r.action==='take')?'收集':actions.every(r=>r.action==='light')?'点亮':'点击'
  const kind=group[0].kind
- const target=uniform?sceneUnits[kind]+sceneNames[kind]:'个目标'
- return c.time+' 秒内'+how+' '+sceneGoal(c).value+' '+target+(isSpatial(c)?'，再靠近并使用':'，再点击')+sceneNames[sceneExit(c).kind]
+ const labels=sceneLabels(c)
+ const unit=isHarbor(c)&&kind==='beacon'?'枚':sceneUnits[kind]
+ const target=uniform?unit+labels[kind]:'个目标'
+ return c.time+' 秒内'+how+' '+sceneGoal(c).value+' '+target+(isSpatial(c)?'，再靠近并使用':'，再点击')+labels[sceneExit(c).kind]
 }
-function scenePreset(island,n,time,theme){
- const kind=island?'beacon':'key',end=island?'boat':'door'
+function scenePreset(template,n,time,theme){
+ const island=template==='island',harbor=template==='harbor'
+ const kind=island||harbor?'beacon':'key',end=island?'boat':'door'
+ const exitId=harbor?'harbor-exit':end
  const points=n===3?[[186,212],[398,370],[558,166]]:n===2?[[238,310],[568,166]]:n===1?[[300,250]]:null
  const columns=Math.min(4,Math.ceil(Math.sqrt(n*1.25))),rows=Math.ceil(n/columns)
  const entities=Array.from({length:n},(_,i)=>{
   const [x,y]=points?points[i]:[135+(i%columns)*Math.round(500/(columns-1)),154+Math.floor(i/columns)*Math.round(266/(rows-1))]
-  return {id:kind+'-'+(i+1),kind,x,y,visible:true,enabled:true}
+  return {id:(harbor?'signal':kind)+'-'+(i+1),kind,x,y,visible:true,enabled:true}
  })
  const rules=entities.map(e=>({event:'tap',source:e.id,action:island?'light':'take'}))
- entities.push({id:end,kind:end,x:803,y:282,visible:!island,enabled:false})
- rules.push({event:'count',value:n,target:end,action:'activate'},{event:'tap',source:end,action:'win'})
- return {version:2,mode:'scene',theme:theme||(island?'sea':'wood'),time,entities,rules}
+ entities.push({id:exitId,kind:end,x:803,y:282,visible:!island,enabled:false})
+ rules.push({event:'count',value:n,target:exitId,action:'activate'},{event:'tap',source:exitId,action:'win'})
+ return {version:2,mode:'scene',theme:theme||(island||harbor?'sea':'wood'),time,entities,rules}
 }
 const sceneNumber=s=>/^\d+$/.test(s)?Number(s):s==='两'?2:s==='十一'?11:'零一二三四五六七八九十'.indexOf(s)
 function sceneIntent(text,base){
- return isScene(base)||/钥匙|灯塔|救援船|密室|海岛救援/.test(text)
+ return isScene(base)||/钥匙|灯塔|救援船|密室|海岛救援|雾港信号室|信标/.test(text)
 }
 // Only consume fully understood instructions. No fallback to v1 for a scene revision.
 function parseScene(text,base,forced){
@@ -43,7 +52,7 @@ function parseScene(text,base,forced){
  if(/\d[.,]\d/.test(normalized))return failure('请使用整数，未修改场景。')
  if(/怪物|敌人|联机|多人|双人|加时|扣时|扣命/.test(normalized))return failure('互动场景暂不支持敌人、联机或动态增减时间和生命，整条描述未应用。')
  let q=normalized.replace(/[\s，。,.！!、；;]/g,'')
- const placement=q.match(/(?:把|将)?第(\d+|十一|[一二两三四五六七八九十])(?:把钥匙|座灯塔)(?:移到|藏到|放到|放在|移至)(左上|右上|左下|右下)角$/)
+ const placement=q.match(/(?:把|将)?第(\d+|十一|[一二两三四五六七八九十])(?:把钥匙|座灯塔|枚信标)(?:移到|藏到|放到|放在|移至)(左上|右上|左下|右下)角$/)
  if(placement)q=q.slice(0,placement.index)
  const times=[...q.matchAll(/(?:限时|时间|时长)?(?:调整为|设置为|改为|改成|为)?(\d+|[一二三四五六七八九]?十[一二三四五六七八九]?)秒(?:内)?/g)]
  if(times.length>1)return failure(help)
@@ -63,6 +72,7 @@ function parseScene(text,base,forced){
   cfg.time=time
   if(theme)cfg.theme=theme
   const target=q.match(/^(?:把|将)?(?:目标|目标数量|达标数量)(?:改为|改成|设为|调整为|设置为)?(\d+|十一|[一二两三四五六七八九十])个?$/)
+   ||(isHarbor(base)&&q.match(/^(?:目标)?(?:改为|改成|设为|调整为|设置为)(\d+|十一|[一二两三四五六七八九十])枚(?:信标)?$/))
   if(target)sceneGoal(cfg).value=sceneNumber(target[1])
   else if(q||(!times.length&&!theme&&!placement))return failure(help)
  }else{
@@ -71,15 +81,18 @@ function parseScene(text,base,forced){
   const rescue=/^(?:海岛救援|灯塔救援)$/.test(q)
   const keys=q.match(/^(?:钥匙密室|密室逃脱|密室)?(?:加一扇门)?(?:收集|集齐|拿到|找到|捡到|拾取|点击|点)?(\d+|十一|[一二两三四五六七八九十])?把?钥匙(?:之?后|才能|就能|然后)?(?:(?:打开|开启|开)(?:一扇)?大?门|大?门就?打开)(?:点(?:击)?门过关)?$/)
   const lights=q.match(/^(?:海岛救援|灯塔救援)?点亮(\d+|十一|[一二两三四五六七八九十])?座?灯塔(?:之?后|就会|然后)?(?:出现救援船|救援船出现|召唤救援船)(?:点(?:击)?船获救)?$/)
-  if(!keys&&!lights&&!room&&!rescue)return failure(help)
+  const signals=q.match(/^(?:雾港信号室)?(?:收集|集齐|找到)(\d+|十一|[一二两三四五六七八九十])枚信标(?:后)?(?:再)?(?:点击|操作|打开)出口$/)
+  const harbor=!!signals||q==='雾港信号室'
+  if(!keys&&!lights&&!room&&!rescue&&!harbor)return failure(help)
   const island=!!lights||rescue
-  const raw=(lights||keys)?.[1]
-  const count=raw?sceneNumber(raw):island?2:room?3:1
+  const raw=(lights||keys||signals)?.[1]
+  const count=raw?sceneNumber(raw):island?2:room||harbor?3:1
   if(count<1||count>11)return failure('每个场景可放置 1 至 11 个目标，另有 1 个终点。')
-  cfg=scenePreset(island,count,time,theme)
+  cfg=scenePreset(harbor?'harbor':island?'island':'room',count,time,theme)
  }
  if(placement){
   const kind=placement[0].includes('钥匙')?'key':'beacon'
+  if(!placement[0].includes(sceneLabels(cfg)[kind]))return failure(help)
   const entity=sceneTask(cfg).filter(e=>e.kind===kind)[sceneNumber(placement[1])-1]
   if(!entity)return failure('没有找到指定序号的目标，整条描述未应用。')
   entity.x=placement[2][0]==='左'?120:840

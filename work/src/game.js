@@ -286,7 +286,7 @@ function mountGame(c,title,ui,onStart,onInput){
  function refresh(){
   const {time:t,count,hp}=state
   if(platform)updateStage(state.stage)
-  else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
+  else score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?(spatial?'前往':'点击')+sceneLabels(c)[sceneExit(c).kind]:`${count} / ${target}`
   if(life)life.textContent=hp
   const preview=state.arcade?.preview
   time.textContent=preview>0?'记牌 '+Math.ceil(preview)+'s':Math.max(0,Math.ceil(c.time-t))+'s'

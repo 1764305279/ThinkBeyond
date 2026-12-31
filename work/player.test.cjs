@@ -41,9 +41,7 @@ async function freezePlayClock(p){
   await p.clock.pauseAt(new Date(time.getTime()+60000))
 }
 
-test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
-  const author=await player(t)
-  const browser=author.context().browser()
+function sceneActions(){
   const click=(p,action)=>p.locator('[data-a='+action+']').first().click()
   const run=async p=>{
     await click(p,'run')
@@ -58,8 +56,17 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
       box.x+x*box.width/960,box.y+y*box.height/540)
     await tap(exit)
     assert.equal(await p.innerText('#score'),'0 / '+targets.length)
-    for(const obj of targets){await tap(obj);await tap(obj)}
+    for(const [i,obj] of targets.entries()){
+      await tap(obj)
+      await tap(obj)
+      if(i+1<targets.length){
+        await tap(exit)
+        assert.equal(await p.innerText('#score'),(i+1)+' / '+targets.length)
+        assert.equal(await p.getAttribute('#board','data-state'),'run')
+      }
+    }
     assert.match(await p.innerText('#score'),/点击/)
+    assert.equal(await p.getAttribute('#board','data-state'),'run')
     await tap(exit)
     assert.match(await p.innerText('.result'),/挑战成功/)
     await click(p,'exitGame')
@@ -77,6 +84,65 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
     assert.equal('q' in snapshot,false)
     return pathToFileURL(file).href
   }
+  return {click,run,solve,publish}
+}
+
+test('雾港信号室 requires a separate exit tap after three distinct signals or two in the remix',async t=>{
+  const {click,run,solve,publish}=sceneActions()
+  const desktop={reducedMotion:'reduce'}
+  const author=await player(t,desktop)
+  const browser=author.context().browser()
+  await author.locator('.samples').getByRole('button',{name:'雾港信号室'}).click()
+  assert.match(await author.inputValue('#idea'),/集齐三枚信标后再点击出口/)
+  assert.equal(await author.evaluate(()=>db.projects.length),0)
+  await click(author,'create')
+  const cfg=await author.evaluate(()=>newest(project()))
+  assert.equal(await author.evaluate(()=>project().title),'雾港信号室')
+  assert.equal(await author.evaluate(()=>desc(newest(project()))),'45 秒内收集 3 枚信标，再点击出口')
+  assert.deepEqual(cfg.entities.map(e=>e.id),['signal-1','signal-2','signal-3','harbor-exit'])
+  assert.deepEqual(cfg.rules.find(r=>r.event==='count'),{event:'count',value:3,target:'harbor-exit',action:'activate'})
+  for(const edit of ['改成四枚信标','目标改成两枚信标，增加一个敌人']){
+    await author.fill('#say',edit)
+    await click(author,'send')
+    assert.ok(await author.innerText('#err'))
+    assert.deepEqual(await author.evaluate(()=>project().versions.map(v=>v.cfg)),[cfg])
+  }
+  await freezePlayClock(author)
+  await run(author)
+  await solve(author,cfg)
+  const original=await publish(author,true,'harbor-original')
+  const mobile={...desktop,hasTouch:true,isMobile:true,viewport:{width:844,height:390}}
+  const guest=await player(t,mobile,original,browser)
+  await freezePlayClock(guest)
+  await run(guest)
+  await solve(guest,cfg,true)
+  await click(guest,'remix')
+  await guest.fill('#forkidea','目标改成两枚信标')
+  await guest.click('#fork [type=submit]')
+  const edited=await guest.evaluate(()=>newest(project()))
+  assert.deepEqual(edited,{...cfg,rules:cfg.rules.map(r=>r.event==='count'?{...r,value:2}:r)})
+  await run(guest)
+  await solve(guest,edited,true)
+  const child=await publish(guest,false,'harbor-remix')
+  const {id,title,v,author:creator}=await author.evaluate(()=>db.releases[0])
+  for(const [file,rules,touch] of [[original,cfg,false],[child,edited,true]]){
+    const p=await player(t,touch?mobile:desktop,file,browser)
+    const snapshot=await p.evaluate(()=>gift)
+    assert.deepEqual(snapshot.cfg,rules)
+    assert.deepEqual(snapshot.line,touch?[{id,title,v,author:creator}]:[])
+    assert.equal(snapshot.allow,!touch)
+    assert.equal(await p.locator('[data-a=remix]').count(),touch?0:2)
+    assert.ok(!(await p.content()).includes('目标改成两枚信标'))
+    await freezePlayClock(p)
+    await run(p)
+    await solve(p,rules,touch)
+  }
+})
+
+test('scene playtesting belongs to a revision, exported copies keep separate rules and credits',async t=>{
+  const {click,run,solve,publish}=sceneActions()
+  const author=await player(t)
+  const browser=author.context().browser()
   await author.fill('#idea','集齐三把钥匙开门，限时45秒')
   await click(author,'create')
   await click(author,'publish')
