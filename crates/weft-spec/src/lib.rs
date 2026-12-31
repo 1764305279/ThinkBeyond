@@ -1,4 +1,6 @@
 //! Stable wire format shared by the editor, game and published snapshots.
+pub mod package;
+
 use serde::{Deserialize, Serialize};
 
 macro_rules! wire_enum {
