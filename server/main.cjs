@@ -21,13 +21,13 @@ function loadEngine(html) {
   return new Function(read('work/src/bridge.js').replace('/*__WASM__*/', () => wasm) + '\nreturn weft')()
 }
 
-async function bodyOf(req) {
+async function bodyOf(req, limit) {
   check(req.headers['content-type']?.split(';')[0] === 'application/json', '需要 JSON 请求。', 415)
   const chunks = []
   let size = 0
   for await (const part of req) {
     size += part.length
-    check(size <= 16384, '请求过长。', 413)
+    check(size <= limit, '请求过长。', 413)
     chunks.push(part)
   }
   let obj
@@ -77,7 +77,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   }
   function catalog(user) {
     const {registration,online,daily,gift} = store.config()
-    return {user, models: store.catalog(), demo, setup: store.needsAdmin(), registration, online, daily, gift}
+    return {user, models: store.catalog(), agents: true, demo, setup: store.needsAdmin(), registration, online, daily, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port
@@ -109,7 +109,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(path.startsWith('/api/'), '没有此页面。', 404)
     check(get || req.method === 'POST', '不支持的操作。', 405)
     if (!get) check(req.headers.origin === expected, '请从本站提交操作。', 403)
-    const body = get ? null : await bodyOf(req)
+    const agentForm = path === '/api/admin/agents/settings' || path === '/api/admin/agents/role'
+    const body = get ? null : await bodyOf(req, agentForm ? 128 * 1024 : 16384)
     const user = store.current(raw)
     const session = id => {
       store.signOut(raw)
@@ -118,6 +119,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         (id ? ttl : 0) + (publicOrigin ? '; Secure' : ''))
       return catalog(id ? store.account(id) : null)
     }
+    if (get && path === '/api/agent') return store.publicAgent()
     if (get && path === '/api/catalog') return catalog(user)
     if (!get && path === '/api/logout') return session(null)
     if (!get && demo && path === '/api/demo') return session(demoId)
@@ -156,6 +158,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         await pipeline(Readable.from(lines),res)
         return
       }
+      if (page === 'agents/context') return store.agentContext(url.searchParams.get('id'))
+      if (page === 'agents') return store.agentConfig()
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
@@ -178,6 +182,10 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         case 'import': return store.importModels(body, actor)
         case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
+        case 'agents/settings': store.saveAgentSettings(actor, body); break
+        case 'agents/role': store.saveAgentRole(actor, body); break
+        case 'agents/role-status': store.changeAgentRoleStatus(actor, body); break
+        case 'agents/skill-status': store.changeAgentSkillStatus(actor, body); break
         case 'settings': store.updateSettings(actor, body); break
         case 'adjust': store.adjust(actor, body); break
         case 'status': store.changeUser(actor, body); break

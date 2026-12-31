@@ -56,7 +56,7 @@ async function buildArchive() {
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','agent-catalog.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm']) {
