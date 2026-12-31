@@ -12,6 +12,58 @@ const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
+test('studio replay owns its seed and config, preserves same-tick taps and stops at timeout',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:2,time:10,lives:3}
+  const live=weft.playtest(cfg,0xffffffff)
+  const before=live.snapshot()
+  cfg.target=1
+  const first=live.tap(290,280)
+  assert.equal(first.outcome,'running')
+  const frames=[first]
+  for(let i=0;i<600;i++)frames.push(live.step(1/60,0,0,null))
+  assert.equal(frames.at(-2).outcome,'running')
+  assert.equal(frames.at(-1).outcome,'lost')
+  assert.equal(frames.at(-1).time,10)
+  const archive=live.seal()
+  assert.equal(archive.steps,600)
+  assert.equal(archive.seed,0xffffffff)
+  assert.throws(()=>live.snapshot(),/结束/)
+  const a=archive.play(),b=archive.play()
+  archive.free()
+  assert.throws(()=>archive.play(),/结束/)
+  for(const [tick,state] of frames.entries()){
+    const frame=a.next()
+    assert.deepEqual(frame,{tick,state,done:tick===600})
+  }
+  assert.throws(()=>a.next(),/结束/)
+  assert.deepEqual(b.next().state,first)
+  a.free();b.free()
+  assert.throws(()=>b.next(),/结束/)
+  const retry=weft.playtest({...cfg,target:2},0xffffffff)
+  assert.deepEqual(retry.snapshot(),before)
+  retry.tap(290,280)
+  const win=retry.tap(720,177)
+  const log=retry.seal(), replay=log.play()
+  assert.equal(win.outcome,'won')
+  assert.deepEqual(replay.next(),{tick:0,state:win,done:true})
+  replay.free();log.free()
+})
+
+test('studio records drag and held keys separately from unrelated player sessions',()=>{
+  const cfg={...weft.defaults(),time:30,target:3}
+  const live=weft.playtest(cfg,19),other=weft.newGame(cfg,6)
+  const frames=[live.snapshot()]
+  for(let i=0;i<300;i++){
+    other.step(1/60,-1,0,null)
+    frames.push(live.step(1/60,i<30?1:0,0,i>=30?{x:315,y:187}:null))
+  }
+  const log=live.seal()
+  assert.equal(log.inputs,300)
+  const replay=log.play()
+  for(const state of frames)assert.deepEqual(replay.next().state,state)
+  replay.free();log.free();other.free()
+})
+
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))

@@ -31,6 +31,8 @@ use weft_spec::Scene3dSpec;
 use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Mode, SceneSpec, WaterSpec};
 use weft_spec::{ModelRef, ModelView};
 
+mod playtest;
+
 pub const MAX_INPUT: usize = 16 * 1024;
 const INVALID_INPUT: &str = "请检查玩法、场景、目标物和参数是否有效，数值需为整数。";
 const GAME_MISSING: &str = "本局游戏已结束，请重新开始。";
@@ -44,6 +46,18 @@ struct Point {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    Playtest {
+        start: serde_json::Value,
+    },
+    Seal {
+        id: u32,
+    },
+    Replay {
+        id: u32,
+    },
+    ReplayStep {
+        id: u32,
+    },
     Decode3d {
         text: String,
         old: Option<Scene3dSpec>,
@@ -396,6 +410,7 @@ impl Session {
 
 #[derive(Default)]
 pub struct Bridge {
+    playtests: playtest::Playtests,
     binary: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
@@ -442,7 +457,7 @@ impl Bridge {
         } else {
             serde_json::from_slice(bytes)
                 .map_err(|_| INVALID_INPUT.to_owned())
-                .and_then(|req| self.handle(req))
+                .and_then(|req| self.dispatch_input(req, bytes))
         };
         result.unwrap_or_else(|error| json!({ "error": error }).to_string())
     }
@@ -467,6 +482,10 @@ impl Bridge {
 
     fn handle(&mut self, req: Request) -> Reply {
         match req {
+            Request::Playtest { start } => self.start_playtest(start),
+            Request::Seal { id } => self.seal(id),
+            Request::Replay { id } => self.replay(id),
+            Request::ReplayStep { id } => self.replay_step(id),
             Request::Decode3d { text, old } => {
                 let cfg = weft_rules::spatial::decode(&text, old.as_ref())?;
                 spatial::validate(&cfg)?;
@@ -933,6 +952,7 @@ impl Bridge {
                 encode(game.snapshot())
             }
             Request::Free { id } => {
+                self.playtests.free(id);
                 self.games.remove(&id);
                 self.dives.remove(&id);
                 self.kitchens.remove(&id);
