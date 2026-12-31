@@ -29,7 +29,7 @@ const arcadeInfo={
     intro:'潮水带来一叠神秘卡牌。开局记住图案的位置，翻出相同的一对。配错会扣一条命，每盘最多六对。',
     guide:'先记图案，盖牌后点两张相同的牌，配错扣一条命',
     progress:'配成',unit:'对',
-    hints:['改成 4 对','速度慢一点','换成森林，给我 8 条命'],
+    hints:['配对数改为 4','给我 8 条命','换成森林，速度快一点'],
     cfg:{theme:'sea',time:45,target:6,lives:6,speed:1,item:'mail'}
   },
   mole:{
@@ -37,7 +37,7 @@ const arcadeInfo={
     intro:'云端菜园的小矿工们轮流探头。每轮找出两只戴黄帽的鼹鼠，留意出洞倒计时，小心红色尖刺。',
     guide:'点戴黄帽的鼹鼠，点到红刺会扣一条命',
     progress:'点中',unit:'只鼹鼠',
-    hints:['改成 10 只鼹鼠','换成森林，速度快一点','时间改为 45 秒'],
+    hints:['命中数改为 10','时间改为 45 秒','换成森林，速度快一点'],
     cfg:{theme:'sky',time:25,target:16,lives:3,speed:2,item:'light'}
   }
 }

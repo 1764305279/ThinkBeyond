@@ -21,7 +21,14 @@ let b
      ['做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。',{item:'light',mode:'tap',target:12}],
      ['收集８颗宝石，限时１分钟',{time:60,target:8,item:'gem'}],
      ['改成生存模式，坚持 10 秒，9 条命',{mode:'avoid',time:10,lives:9}],
-     ...hints.map((s,i)=>[s,{theme:['sky','sea','wood','sea'][i],mode:['collect','avoid','tap','collect'][i],target:[10,10,12,8][i]}]),
+     ...hints.map((s,i)=>[s,[
+       {theme:'sky',mode:'collect',target:10},
+       {theme:'sea',mode:'avoid',target:10},
+       {theme:'wood',mode:'tap',target:12},
+       {theme:'sea',mode:'collect',target:8},
+       {theme:'sky',mode:'mole',target:16,time:25},
+       {theme:'sea',mode:'memory',target:6,lives:6,speed:1}
+     ][i]]),
      ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机'].map(s=>[s,null])
     ]
     for(const [q,r] of cases){

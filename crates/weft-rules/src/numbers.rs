@@ -24,6 +24,17 @@ pub(super) fn stage_label(before: &str) -> bool {
     )
 }
 
+fn target_label(before: &str, mode: Mode) -> bool {
+    // Accept the editor's own field names without changing another game's goal.
+    let local: &[&str] = match mode {
+        Mode::Mole => &["命中数", "鼹鼠数", "命中"],
+        Mode::Memory => &["配对数", "对数"],
+        _ => &[],
+    };
+    let verbs = &["改为", "改成", "设为", "变成", "为"];
+    labelled(before, &["收集", "数量", "目标", "点击"], verbs) || labelled(before, local, verbs)
+}
+
 pub(super) fn seconds(unit: &str) -> bool {
     unit.strip_prefix('s')
         .is_some_and(|tail| !tail.starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_'))
@@ -183,13 +194,7 @@ pub(super) fn apply(
             {
                 target.explicit = Some(n);
             }
-        } else if !rest.starts_with(['秒', '条', '分'])
-            && labelled(
-                before,
-                &["收集", "数量", "目标", "点击"],
-                &["改为", "改成", "设为", "变成", "为"],
-            )
-        {
+        } else if !rest.starts_with(['秒', '条', '分']) && target_label(before, next.mode) {
             super::coverage::check_noun(rest, next.mode)?;
             target.label.get_or_insert(n);
         }

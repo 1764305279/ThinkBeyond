@@ -286,6 +286,73 @@ test('duo games accept separate controls and keep their own level and lifetime',
   assert.throws(() => a.stepDuo(1/60, [0,0], [false,false]))
 })
 
+// Send the same controls to two real embedded sessions and compare every frame.
+function arcadeReplay(t,prompt,seed=417){
+  const {cfg,error}=weft.decode(prompt,weft.defaults())
+  assert.equal(error,'')
+  const a=weft.newGame(cfg,seed),b=weft.newGame(cfg,seed)
+  t.after(()=>{a.free();b.free()})
+  function both(method,...args){
+    const frame=a[method](...args)
+    assert.deepEqual(b[method](...args),frame)
+    return frame
+  }
+  return {
+    read:()=>both('snapshot'),
+    tap:({x,y})=>both('tap',x,y),
+    step:(frames,dx=0,dy=0,touch=null)=>{
+      let frame
+      for(let i=0;i<frames;i++)frame=both('step',.05,dx,dy,touch)
+      return frame
+    }
+  }
+}
+
+test('云田鼹鼠 counts each hole once and freezes hits at the deadline',t=>{
+  for(const finish of ['won','lost']){
+    const game=arcadeReplay(t,'云海打地鼠，10 秒内命中 2 只鼹鼠')
+    const holes=game.read().arcade.holes.filter(h=>h.open)
+    for(const h of [holes.find(h=>h.bad),holes.find(h=>!h.bad)]){
+      game.tap(h)
+      assert.deepEqual(game.tap(h).events,[])
+    }
+    const last=game.step(199)
+    assert.deepEqual([last.outcome,last.count,last.hp],['running',1,2])
+    const tile=last.arcade.holes.find(h=>h.open&&!h.bad)
+    const end=finish==='won'?game.tap(tile):game.step(1)
+    assert.deepEqual([end.outcome,end.count],[finish,finish==='won'?2:1])
+    assert.deepEqual(game.tap(tile),{...end,events:[]})
+    assert.deepEqual(game.step(1),{...end,events:[]})
+  }
+})
+
+test('潮汐图鉴 locks the third card until the miss clears and never rescores a pair',t=>{
+  const game=arcadeReplay(t,'深海翻牌配对，配成 2 对，2 条命')
+  const {cards}=game.read().arcade
+  const [a,b]=cards.filter(c=>c.face===cards[0].face)
+  const [c,d]=cards.filter(c=>c.face!==a.face)
+  game.step(52)
+  game.tap(a)
+  assert.equal(game.tap(c).hp,1)
+  game.step(14)
+  const locked=game.read()
+  assert.deepEqual(game.tap(b),locked)
+  assert.ok(game.step(1).arcade.cards.every(card=>card.face===null))
+  game.tap(a)
+  assert.equal(game.tap(b).count,1)
+  game.tap(a)
+  const repeated=game.tap(b)
+  assert.deepEqual([repeated.count,repeated.hp,repeated.outcome],[1,1,'running'])
+  game.tap(c)
+  const win=game.tap(d)
+  assert.deepEqual([win.count,win.outcome],[2,'won'])
+  assert.deepEqual(game.tap(d),{...win,events:[]})
+  const lastLife=arcadeReplay(t,'深海翻牌配对，配成 2 对，1 条命')
+  lastLife.step(52)
+  lastLife.tap(a)
+  assert.equal(lastLife.tap(c).outcome,'lost')
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])

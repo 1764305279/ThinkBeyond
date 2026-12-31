@@ -474,6 +474,9 @@ function mountGame(c,title,ui,onStart,onInput){
   if(next.dug>state.dug)onInput?.()
   present(next,0,false)
  }
+ // A winning tap can put the restart button under the same finger. Pointer
+ // events already handled the hit, so suppress the synthesized touch click.
+ if(c.mode==='memory'||c.mode==='mole')canvas.ontouchstart=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
    if(status!=='run'||duel||court)return
    if(platform){focus();return}
