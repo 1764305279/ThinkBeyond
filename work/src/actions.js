@@ -397,7 +397,7 @@ function remix(r){
  modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <p id="forkDiff" class="changePreview" role="status" hidden></p>
- <div class="suggest">${chips(edits,'forkHint')}</div>${teamBar('remix')}<div id="err" class="error" role="alert"></div>
+ <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
@@ -524,7 +524,7 @@ const actions={
   const cfg=JSON.parse($('#kitData')?.textContent||'{}').example
   if(cfg)makeProject('海岛逃生',cfg)
  },
- sceneHint(i){$('#idea').value=sceneExamples[i];$('#mode').value='';$('#err').textContent='';$('#idea').focus()},
+ sceneHint(i){$('#idea').value=sceneExamples[i];$('#err').textContent='';$('#idea').focus()},
  sceneEdit(){
   const p=project(),revision=p.versions[0]
   if(!isScene(revision.cfg))return

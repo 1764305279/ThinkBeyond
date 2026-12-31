@@ -7,7 +7,7 @@ function accountTools(){
  return `${btn('help','<i></i>本机离线','demo')}${ib('help','help','原型说明')}${btn('mine',avatar(),'user','','查看我的作品')}`
 }
 
-function teamBar(){return ''}
+function modelBar(){return ''}
 
 function authenticate(){error('桌面版使用本机离线模式，暂不需要账号登录。')}
 

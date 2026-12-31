@@ -41,7 +41,7 @@ function creation(){
     <div class="creationPreview" aria-live="polite"></div>
     <label for="idea">补充想法 <small>选填</small></label>
     <textarea id="idea" rows="3" maxlength="240" spellcheck="false"></textarea>
-    ${teamBar('creation')}
+    ${modelBar('creation')}
     <div class="error" id="err" role="alert"></div>
     <button type="submit" class="btn primary wide">${icon('star',18)}生成游戏</button>
    </aside>
