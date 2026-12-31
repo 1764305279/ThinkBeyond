@@ -59,13 +59,24 @@ async fn upgrade(
     };
     ws.max_frame_size(1024)
         .max_message_size(1024)
-        .on_upgrade(move |socket| async move {
+        .on_upgrade(move |mut socket| async move {
             let _permit = permit;
             if friends {
-                social::serve(socket, server.social, server.lobby).await;
-            } else {
-                play(socket, server.lobby, server.social).await;
+                return social::serve(socket, server.social, server.lobby).await;
             }
+            play(&mut socket, server.lobby, server.social).await;
+            // Dropping TCP with an unread pong can reset the connection and
+            // discard the last error or room-closed notification on Windows.
+            let _ = timeout(Duration::from_secs(1), async {
+                if socket.send(Message::Close(None)).await.is_ok() {
+                    while let Some(Ok(message)) = socket.recv().await {
+                        if matches!(message, Message::Close(_)) {
+                            break;
+                        }
+                    }
+                }
+            })
+            .await;
         })
 }
 
@@ -81,7 +92,7 @@ async fn reject(socket: &mut WebSocket, reason: &str) {
     send(socket, Message::Text(body.into())).await;
 }
 
-async fn play(mut socket: WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<social::Hub>>) {
+async fn play(socket: &mut WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<social::Hub>>) {
     let Ok(Some(Ok(Message::Text(text)))) = timeout(Duration::from_secs(5), socket.recv()).await
     else {
         return;
@@ -99,7 +110,7 @@ async fn play(mut socket: WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<so
     };
     let who = match entry {
         Ok(who) => who,
-        Err(reason) => return reject(&mut socket, reason).await,
+        Err(reason) => return reject(socket, reason).await,
     };
     let mut heartbeat = interval(Duration::from_secs(3));
     let mut last_pong = Instant::now();
@@ -112,12 +123,12 @@ async fn play(mut socket: WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<so
                 // A full channel may have dropped the latest (even terminal)
                 // state. Force a clean resume instead of rendering stale data.
                 if rx.capacity() == 1 { break; }
-                if !send(&mut socket, Message::Text(body.into())).await { break; }
+                if !send(socket, Message::Text(body.into())).await { break; }
             }
             _ = heartbeat.tick() => {
                 if last_pong.elapsed() >= Duration::from_secs(9)
-                    || !send(&mut socket, Message::Ping(Default::default())).await
-                    || !send(&mut socket, Message::Text(r#"{"type":"heartbeat"}"#.into())).await { break; }
+                    || !send(socket, Message::Ping(Default::default())).await
+                    || !send(socket, Message::Text(r#"{"type":"heartbeat"}"#.into())).await { break; }
             }
             input = socket.recv() => {
                 if window.elapsed() >= Duration::from_secs(1) {
@@ -125,7 +136,7 @@ async fn play(mut socket: WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<so
                     window = Instant::now();
                 }
                 count += 1;
-                if count > 100 { reject(&mut socket, "rate").await; break; }
+                if count > 100 { reject(socket, "rate").await; break; }
                 match input {
                     Some(Ok(Message::Pong(_))) => last_pong = Instant::now(),
                     Some(Ok(Message::Ping(_))) => {}
@@ -133,7 +144,7 @@ async fn play(mut socket: WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<so
                         if let Ok(command) = serde_json::from_str::<Command>(&text) {
                             lobby.lock().unwrap().command(&who, command, Instant::now());
                         } else {
-                            reject(&mut socket, "invalid").await;
+                            reject(socket, "invalid").await;
                             break;
                         }
                     }
@@ -145,12 +156,35 @@ async fn play(mut socket: WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<so
     lobby.lock().unwrap().disconnect(&who, Instant::now());
 }
 
+const STEP: Duration = Duration::from_nanos(1_000_000_000 / room::HZ as u64);
+const MAX_STEPS: u32 = 8;
+
+// A timer wakeup is not a simulation frame. Carry fractional steps across
+// wakeups, but discard long stalls instead of flooding the socket queues.
+fn steps_due(last: &mut Instant, now: Instant) -> u32 {
+    let mut steps = 0;
+    while now.duration_since(*last) >= STEP {
+        if steps == MAX_STEPS {
+            *last = now;
+            break;
+        }
+        *last += STEP;
+        steps += 1;
+    }
+    steps
+}
+
 async fn clock(lobby: Arc<Mutex<Lobby>>) {
-    let mut timer = interval(Duration::from_secs(1) / room::HZ);
+    let mut timer = interval(STEP);
     timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut last = Instant::now();
     loop {
         timer.tick().await;
-        lobby.lock().unwrap().advance(Instant::now());
+        let now = Instant::now();
+        let mut lobby = lobby.lock().unwrap();
+        for _ in 0..steps_due(&mut last, now) {
+            lobby.advance(now);
+        }
     }
 }
 
@@ -191,4 +225,28 @@ async fn main() -> std::io::Result<()> {
         println!("请在可信局域网内用本机的局域网地址和端口 {port} 打开游戏，再分享邀请。");
     }
     axum::serve(listener, app).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delayed_wakeups_still_drive_three_seconds_of_countdown() {
+        let start = Instant::now();
+        let mut last = start;
+        let steps: u32 = (1..=75)
+            .map(|i| steps_due(&mut last, start + Duration::from_millis(i * 40)))
+            .sum();
+        assert_eq!(steps, 3 * room::HZ);
+    }
+
+    #[test]
+    fn long_stalls_cannot_build_up_a_backlog() {
+        let mut last = Instant::now();
+        let now = last + Duration::from_secs(10);
+        assert_eq!(steps_due(&mut last, now), MAX_STEPS);
+        assert_eq!(steps_due(&mut last, now), 0);
+        assert_eq!(steps_due(&mut last, now + STEP), 1);
+    }
 }

@@ -16,12 +16,14 @@ async function connect(t,origin,hello) {
   const send = data => socket.send(JSON.stringify(data))
   await once(socket,'open')
   send(hello)
-  function next(type, filter=()=>true) {
+  function next(type, filter=()=>true, expected=type) {
     return new Promise((resolve,reject)=>{
-      const timer = setTimeout(()=>reject(new Error('未收到预期消息 '+type)),6000)
+      let last = 'none'
+      const timer = setTimeout(()=>reject(new Error('未收到预期消息 '+expected+'，最后状态 '+last)),6000)
       check = () => {
         while (messages.length) {
           const m = messages.shift()
+          if (m.type==='state') last = m.phase+' countdown='+m.countdown+' tick='+m.tick
           if (m.type===type && filter(m)) {
             check = ()=>{}
             clearTimeout(timer)
@@ -33,7 +35,7 @@ async function connect(t,origin,hello) {
       check()
     })
   }
-  return {socket,send,next,phase:phase=>next('state', m=>m.phase===phase)}
+  return {socket,send,next,phase:phase=>next('state', m=>m.phase===phase, 'state '+phase)}
 }
 
 const create = {type:'create',cfg:{mode:'duel',time:10,hp:10}}
@@ -56,7 +58,7 @@ test('two sockets share one fixed release, pause, resume and settle once', async
   await a.phase('playing')
   a.send({type:'input',epoch:1,seq:4,input:{dx:1}})
   a.send({type:'input',epoch:1,seq:3,input:{dx:-1}})
-  const step = await b.next('state',m=>m.ack[0]===4)
+  const step = await b.next('state',m=>m.ack[0]===4,'state ack[0]=4')
   assert.ok(step.game.fighters[0].x > 242)
   b.socket.close()
   const paused = await a.phase('paused')
@@ -80,7 +82,7 @@ test('two sockets share one fixed release, pause, resume and settle once', async
   assert.equal((await late.next('error')).reason,'missing')
 })
 
-test('a room only accepts same-origin connections and validated duel rules',async t=>{
+test('a room only accepts same-origin connections and validated duel rules',{timeout:20000},async t=>{
   const origin = await start(t)
   const socket = new WebSocket(origin+'/ws',{headers:{Origin:'https://example.invalid'}})
   t.after(()=>socket.close())
@@ -89,8 +91,10 @@ test('a room only accepts same-origin connections and validated duel rules',asyn
   assert.equal((await bad.next('error')).reason,'rules')
   const client = await connect(t,origin,create)
   await client.next('welcome')
+  const closed = new Promise(resolve=>client.socket.addEventListener('close', resolve, {once:true}))
   client.send({type:'ready',epoch:1,outcome:'p1'})
   assert.equal((await client.next('error')).reason,'invalid')
+  assert.equal((await closed).wasClean,true)
 })
 
 test('two clients agree with 100 ms simulated RTT and 2% of input samples omitted',async t=>{
