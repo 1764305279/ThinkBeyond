@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url')
 const launch=require('../browser.cjs')
 const url=pathToFileURL(resolve(__dirname,'../../outputs/ThinkBeyond-Goose.html')).href
 
-test('offline village, touch construction, formation, raids, pause, defense and persistent rewards', {timeout:480000},async t=>{
+test('offline village, touch construction, formation, raids, pause, defense and persistent rewards', {timeout:660000},async t=>{
   const browser=await launch()
   t.after(()=>browser.close())
   const p=await browser.newPage({hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844},offline:true})
@@ -86,7 +86,8 @@ test('offline village, touch construction, formation, raids, pause, defense and 
   assert.equal(await p.evaluate(()=>state.battle.bases.length),7)
   await click('speed')
   await p.keyboard.press('r')
-  await by('quit').waitFor({timeout:150000})
+  // At 1280×720 software WebGL can take over 150s because simulation time is capped per frame.
+  await by('quit').waitFor({timeout:300000})
   assert.ok((await save()).stars[6]>0)
   const final=await save()
   await click('quit')
