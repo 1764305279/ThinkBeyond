@@ -66,11 +66,39 @@ function toast(message) {
   $('#toast').textContent = message
   timer = setTimeout(() => $('#toast').textContent = '', 3500)
 }
-async function api(path, body) {
-  const res = await fetch('/api/'+path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
+async function readUpdateStream(res,progress) {
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer=''
+  try {
+    for (;;) {
+      const {value,done}=await reader.read()
+      buffer+=value || ''
+      const lines=buffer.split('\n')
+      buffer=done?'':lines.pop()
+      for (const line of lines) {
+        if (!line.trim()) continue
+        const frame=JSON.parse(line)
+        if (frame.status || frame.error) return frame
+        if (Number.isInteger(frame.progress) && frame.progress>0 && frame.progress<100 && typeof frame.stage==='string') {
+          progress(frame.progress,frame.stage)
+        }
+      }
+      if (done) throw new Error()
+    }
+  } catch {
+    throw new Error('更新结果未确认，请刷新页面核对当前版本。')
+  } finally {
+    reader.releaseLock()
+  }
+}
+async function api(path, body, progress) {
+  const headers={'Content-Type':'application/json'}
+  if (progress && window.TextDecoderStream) headers.Accept='application/x-ndjson'
+  const res = await fetch('/api/'+path, body ? {method:'POST',headers,body:JSON.stringify(body)} : {})
     .catch(()=>{throw new Error('无法连接服务，请检查网络后重试。')})
-  const json = await res.json()
-  if (!res.ok) {
+  const stream=progress && res.headers.get('Content-Type')?.includes('application/x-ndjson')
+  const json=stream ? await readUpdateStream(res,progress) : await res.json()
+  if (!res.ok || (stream && json.error)) {
     if (res.status === 401 && page && path.startsWith('admin/')) {
       info.user = null
       gate()
@@ -166,6 +194,7 @@ async function load() {
     const draft = main.querySelector('#agentSettings[data-dirty]')
     main.innerHTML = title + ({overview, models, channels, settings, updates, agents, budgets, risk}[page] || records)()
     if (draft && page==='agents') $('#agentSettings').replaceWith(draft)
+    if (page==='updates' && updateTask) paintUpdate()
     if (chart) draw()
   } catch(e) {
     if (t === ticket && page) {
@@ -467,7 +496,17 @@ function updates() {
   return `<section class="settings panel release-card"><h2>当前版本 · r${build.revision}</h2>
     <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
+    <div class="update-progress" hidden>
+      <progress max="100" aria-label="后台升级进度" aria-describedby="update-status"></progress>
+      <span></span>
+    </div>
     <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
+    <details class="cli-help"${data.phpCliConfigured===false?' open':''}>
+      <summary>${data.phpCliConfigured===false?'未配置 PHP CLI 路径':'如何配置 PHP CLI 路径'}</summary>
+      <p>在站点使用的 PHP-FPM 配置中找到 <code>[www]</code> 或对应的进程池，加入下面一行。以宝塔 PHP 8.6 为例。</p>
+      <code>env[TB_PHP_CLI] = /www/server/php/86/bin/php</code>
+      <p>请使用实际的 PHP 可执行文件路径。运行 <code>/www/server/php/86/bin/php -v</code>，确认显示 <code>(cli)</code> 且版本与站点一致。保存并重载 PHP-FPM 后刷新本页。</p>
+    </details>
     </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
     <div class="proxy-endpoint">
     <label>代理协议${select('proxyType',{socks5:'SOCKS5',http:'HTTP'},data.proxyType,'代理协议')}</label>
@@ -488,14 +527,42 @@ function updates() {
     <p class="callout">启用前请备份数据库，并在服务器设置定时执行 php update.php。升级期间请勿关闭页面。</p>
     ${warn}<button class="btn primary">保存升级设置</button></form>`
 }
+let updateTask=null
+function paintUpdate() {
+  const box=$('.update-progress')
+  if (!box) return
+  box.hidden=!updateTask
+  for (const control of document.querySelectorAll('[data-do="checkUpdate"], #updates button, main [data-do="refresh"]')) {
+    control.disabled=!!updateTask
+  }
+  if (!updateTask) return
+  const {percent,stage}=updateTask
+  const status=$('#update-status')
+  if (status.textContent!==stage) status.textContent=stage
+  const bar=box.querySelector('progress')
+  if (percent==null) bar.removeAttribute('value')
+  else bar.value=percent
+  box.querySelector('span').textContent=percent==null?'':percent+'%'
+}
 async function requestUpdate(sha) {
-  const status=$('#update-status'), action=$('#update-action'), button=$('[data-do="checkUpdate"]')
-  button.disabled=true
-  action.replaceChildren()
-  status.textContent=sha?'正在下载、校验并安装…':'正在检查正式版…'
+  if (updateTask) return
+  $('#update-action').replaceChildren()
+  function report(percent,stage) {
+    updateTask={percent,stage}
+    paintUpdate()
+  }
+  report(null,sha?'正在准备安装，请勿关闭页面…':'正在检查正式版…')
   try {
-    const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{})
-    if (result.status==='installed') return location.reload()
+    const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{},sha?report:null)
+    if (result.status==='installed') {
+      report(100,'更新已完成，正在刷新…')
+      await new Promise(resolve=>setTimeout(resolve,650))
+      if ($('#update-status')) location.reload()
+      else toast('后台已更新，请刷新页面。')
+      return
+    }
+    const status=$('#update-status'), action=$('#update-action')
+    if (!status) return
     if (result.status!=='available' || result.available!==true) {
       status.textContent=result.message || '没有可用的新版本。'
       return
@@ -506,8 +573,14 @@ async function requestUpdate(sha) {
     install.textContent='安装更新'
     install.onclick=()=>{if(confirm('请确认已备份数据库。现在安装并切换至新版本？'))requestUpdate(result.sha)}
     action.append(install)
-  } catch (err) { status.textContent=err.message }
-  finally { button.disabled=false }
+  } catch (err) {
+    const status=$('#update-status')
+    if (status) status.textContent=err.message
+    else toast(err.message)
+  } finally {
+    updateTask=null
+    paintUpdate()
+  }
 }
 
 const roleKinds = {specialist:'专业职位', reviewer:'审核职位'}
@@ -955,6 +1028,7 @@ el.addEventListener('submit',e=>{
       query={...b,page:1}
       await load()
     } else if (form.id==='updates') {
+      if (updateTask) return
       await api('admin/updates',{revision:data.revision,host:b.host.trim(),port:Number(b.port),automatic:!!b.automatic,
         proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
         githubToken:b.githubToken,clearToken:!!b.clearToken})

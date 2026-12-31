@@ -2,7 +2,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
-const {spawn} = require('node:child_process')
+const {spawn,spawnSync} = require('node:child_process')
 const {once} = require('node:events')
 const {readFileSync,existsSync} = require('node:fs')
 const {join} = require('node:path')
@@ -20,6 +20,26 @@ async function listen(t,server) {
   t.after(()=>server.close())
   return server.address().port
 }
+
+test('PHP-FPM needs an explicit CLI and reports configuration failures before staging',()=>{
+  function probe(path) {
+    const source=String.raw`
+      namespace ThinkBeyond;
+      const PHP_SAPI='fpm-fcgi';
+      require 'server/php/core.php';
+      require 'server/php/updates.php';
+      if ($argv[1]==='valid') putenv('TB_PHP_CLI='.PHP_BINARY);
+      try { checkUpdateCli(); echo 'ready'; }
+      catch (Problem $error) { echo $error->status.' '.$error->getMessage(); }`
+    const result=spawnSync('php',['-r',source,'--',path],{
+      env:{...process.env,TB_PHP_CLI:path},windowsHide:true,encoding:'utf8',timeout:10000})
+    assert.equal(result.status,0,'PHP-FPM configuration probe')
+    return result.stdout
+  }
+  assert.match(probe(''),/^503 .*TB_PHP_CLI.*PHP-FPM/)
+  assert.match(probe('missing-example-php-cli'),/^503 .*TB_PHP_CLI/)
+  assert.equal(probe('valid'),'ready')
+})
 
 // The injected transport exists only in this test process. Production URLs are fixed.
 const exercise = String.raw`
@@ -45,8 +65,10 @@ if ($op==='locked') {
     $op='install';
 }
 try {
-    $result=updateService($op,$op==='scheduled'?null:1,$argv[2],$send);
-    echo encode($result);
+    $events=[];
+    $progress=static function(int $percent,string $stage) use (&$events) { $events[]=[$percent,$stage]; };
+    $result=updateService($op,$op==='scheduled'?null:1,$argv[2],$send,$op==='install'?$progress:null);
+    echo encode($result+['events'=>$events]);
 } catch (Problem $e) {
     echo encode(['status'=>'error-'.$e->status,'code'=>$e->tag,'message'=>$e->getMessage()]);
 }
@@ -71,6 +93,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await api('login',admin)
   const viewer=await serve(noDatabase,cwd,'public')
   await viewer.api('register',{name:'测试用户',password:'example-user-only'})
+  assert.equal((await api('admin/updates')).phpCliConfigured,true)
   await viewer.api('admin/updates',undefined,403)
   await viewer.api('admin/update-install',{},403)
   await viewer.api('admin/updates',{},403)
@@ -110,23 +133,88 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     await page.locator('#updates').waitFor()
     assert.ok(await page.getByText('当前版本 · r101').isVisible())
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await page.locator('.cli-help summary').isVisible())
+    assert.match(await page.locator('.cli-help').textContent(),/env\[TB_PHP_CLI\] = \/www\/server\/php\/86\/bin\/php/)
     const field=name=>page.locator('#updates [name='+name+']')
     const link=page.locator('#updates label:has([name=githubToken]) + p a')
     assert.equal(await link.getAttribute('href'),'https://github.com/settings/personal-access-tokens/new')
     assert.equal(await link.getAttribute('rel'),'noopener noreferrer')
     assert.equal(await field('proxyType').inputValue(),'socks5')
     assert.equal(await field('proxyPassword').getAttribute('type'),'password')
+    const blocked=await listen(t,net.createServer(socket=>socket.destroy()))
     await field('proxyType').selectOption('http')
-    for(const [name,value] of Object.entries({...auth,host:settings.host,port:'1081'})) await field(name).fill(value)
+    for(const [name,value] of Object.entries({...auth,host:settings.host,port:String(blocked)})) await field(name).fill(value)
     await page.locator('#updates button').click()
     await field('clearProxyAuth').waitFor()
     assert.equal(await field('proxyType').inputValue(),'http')
     for(const name of ['proxyUser','proxyPassword','githubToken']) assert.equal(await field(name).inputValue(),'')
+    // Exercise the actual PHP stream through a loopback proxy that refuses the download.
+    const stream=await page.request.post(origin+'/api/admin/update-install',{
+      headers:{Origin:origin,Accept:'application/x-ndjson'},data:{sha:'b'.repeat(40)}})
+    assert.match(stream.headers()['content-type'],/^application\/x-ndjson/)
+    assert.equal(stream.headers()['x-accel-buffering'],'no')
+    const frames=(await stream.text()).trim().split('\n').map(line=>JSON.parse(line))
+    assert.equal(frames[0].progress,5)
+    assert.ok(frames.at(-1).error)
+    assert.ok(!frames.some(frame=>frame.status==='installed'))
     // A second check must also remove any install button left by the first.
     const check=page.locator('[data-do="checkUpdate"]')
     const install=page.locator('#update-action button')
     let response={status:'available',available:true,revision:102,tag:'main-bbbbbbbbbbbb',sha:'b'.repeat(40)}
-    await page.route('**/api/admin/update-check',route=>route.fulfill({json:response}))
+    let resume
+    const pending=new Promise(resolve=>{resume=resolve})
+    await page.route('**/api/admin/update-check',async route=>{
+      await pending
+      await route.fulfill({json:response})
+    })
+    const progress=page.getByRole('progressbar')
+    assert.equal(await progress.count(),0)
+    await check.click()
+    await progress.waitFor()
+    assert.equal(await progress.getAttribute('value'),null)
+    assert.ok(await check.isDisabled())
+    resume()
+    await install.waitFor()
+    assert.equal(await progress.count(),0)
+    page.on('dialog',dialog=>dialog.accept())
+    // Simulate a slow PHP-FPM response, including split UTF-8 and batched frames.
+    await page.evaluate(()=>{
+      const original=window.fetch
+      window.fetch=async (url,options)=>{
+        if(!url.endsWith('/update-install'))return original(url,options)
+        if(options.headers.Accept!=='application/x-ndjson')throw new Error('stream not requested')
+        const body=new ReadableStream({start(controller){
+          window.sendUpdate=(text,end)=>{
+            const bytes=new TextEncoder().encode(text)
+            controller.enqueue(bytes.slice(0,24))
+            controller.enqueue(bytes.slice(24))
+            if(end)controller.close()
+          }
+        }})
+        return new Response(body,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8'}})
+      }
+    })
+    const send=(events,end=false)=>page.evaluate(([events,end])=>{
+      window.sendUpdate(events.map(event=>JSON.stringify(event)).join('\n')+'\n',end)
+    },[events,end])
+    await install.click()
+    await progress.waitFor()
+    await send([{progress:5,stage:'正在核对正式版'},{progress:48,stage:'正在下载更新包'}])
+    await page.getByText('48%',{exact:true}).waitFor()
+    assert.equal(await progress.getAttribute('value'),'48')
+    assert.ok(await page.getByText('正在下载更新包',{exact:true}).isVisible())
+    assert.ok(await page.locator('#updates button').isDisabled())
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await send([{error:'模拟校验失败'}],true)
+    await page.getByText('模拟校验失败',{exact:true}).waitFor()
+    assert.equal(await progress.count(),0)
+    assert.ok(await check.isEnabled())
+    assert.ok(await page.locator('#updates button').isEnabled())
+    await check.click()
+    await install.click()
+    await send([{progress:96,stage:'正在切换版本'}],true)
+    await page.locator('#update-status').filter({hasText:'未确认'}).waitFor()
+    assert.ok(await check.isEnabled())
     await check.click()
     await install.waitFor()
     for (const message of ['正式版 main-bbbbbbbbbbbb 未提供管理后台包。已保留当前版本，请等待兼容的正式版。',
@@ -139,6 +227,15 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     }
     await page.setViewportSize({width:1280,height:850})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    response={status:'available',available:true,revision:102,tag:'main-bbbbbbbbbbbb',sha:'b'.repeat(40)}
+    await check.click()
+    await install.click()
+    const reloaded=page.waitForEvent('load')
+    await send([{progress:96,stage:'正在切换版本'},{status:'installed'}],true)
+    await page.getByText('100%',{exact:true}).waitFor()
+    await reloaded
+    await check.waitFor()
+    assert.equal(await progress.count(),0)
   } finally {await browser.close()}
   const formSaved=await api('admin/updates')
   assert.equal(formSaved.proxyType,'http')
@@ -291,7 +388,12 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await run('install','error-502')
   assert.equal(existsSync(join(cwd,'current')),false)
   bytes=valid
-  await run('install','installed')
+  const {events}=await run('install','installed')
+  const percentages=events.map(([value])=>value)
+  assert.deepEqual(percentages,[...new Set(percentages)].sort((a,b)=>a-b))
+  assert.ok(percentages.every(value=>value>0 && value<100))
+  assert.ok(percentages.some(value=>value>25 && value<70),'received partial package bytes')
+  assert.match(events.map(([,stage])=>stage).join(' '),/正式版.*PHP CLI.*校验清单.*下载.*文件.*数据库.*切换/)
   await run('install','current')
   const first=readFileSync(join(cwd,'current'),'utf8')
   assert.equal((await api('admin/updates')).build.revision,102)
