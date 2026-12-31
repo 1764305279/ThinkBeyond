@@ -58,7 +58,9 @@ test('publish a complete verified installer set atomically and serve only those 
   await api('setup',{name:'虚构管理员',password:'test-only-password'})
   await api('admin/sync-downloads',{sha:'b'.repeat(40)},409)
   const visitor=await serve({},site,'public')
-  await visitor.api('register',{name:'测试游玩者',password:'test-player-only'})
+  const visitorAccount={name:'测试游玩者',password:'test-player-only'}
+  await api('admin/create-user',{...visitorAccount,gift:0})
+  await visitor.api('login',visitorAccount)
   await visitor.api('admin/sync-downloads',{sha},403)
   const {server}=createApp({env:{TB_DOWNLOAD_DIR:root}})
   server.listen(0,'127.0.0.1')

@@ -90,14 +90,14 @@ function adminGet(string $page): array
 function adminWrite(string $page, array $user, array $body): array
 {
     $id = $user['id'];
+    if ($page === 'sync-downloads') {
+        return syncDownloads($id,$body['sha'] ?? null);
+    }
     if ($page === 'mail') {
         return saveMailSettings($body, $id);
     }
     if ($page === 'mail-test') {
         return testMail($body, $id);
-    }
-    if ($page === 'sync-downloads') {
-        return syncDownloads($id,$body['sha'] ?? null);
     }
     if ($page === 'update-check' || $page === 'update-install') {
         $progress = null;

@@ -55,8 +55,10 @@ test('upgrade adds editable Agent profiles once and protects context, revisions 
   assert.equal((await get()).leadSkills[0].enabled,0)
   assert.equal((await context(k.role_id)).skills.length,1)
   assert.doesNotMatch(query('SELECT detail FROM audit'),/模拟专用验收说明|虚构测试内容|示例示例/)
+  const player={name:'虚构普通玩家乙',password:'fictional-test-account'}
+  await api('admin/create-user',{...player,gift:0})
   await api('logout',{})
-  await api('register',{name:'虚构普通玩家乙',password:'fictional-test-account'})
+  await api('login',player)
   await api('admin/agents/context?id=lead',undefined,403)
   await api('admin/agents/role',r,403)
 })
