@@ -25,10 +25,12 @@
     "test": "node work/desktop.cjs && cargo test --workspace --locked && node --test work/wasm.test.cjs",
     "test:browser": "node work/studio.test.cjs && node work/check.cjs && node work/edge.cjs && node work/layout.cjs && node --test --test-concurrency=1 work/startup.test.cjs work/offline-games.test.cjs work/production.test.cjs work/effects.test.cjs work/player.test.cjs work/playtest.test.cjs work/scene-editor.test.cjs work/platform.test.cjs work/fish.test.cjs work/model.test.cjs work/spatial.test.cjs work/client-roles.test.cjs work/mobile-controls.test.cjs work/portrait.test.cjs work/mobile.test.cjs work/mobile-versions.test.cjs work/mobile-lobby.test.cjs work/flight/browser.test.cjs work/overtime/browser.test.cjs work/capy/browser.test.cjs work/cloud/browser.test.cjs work/starfall/browser.test.cjs work/sausage/browser.test.cjs work/snack/browser.test.cjs work/heist/browser.test.cjs work/village/browser.test.cjs work/hotpot/browser.test.cjs work/dive/browser.test.cjs work/turtle/browser.test.cjs work/legday/browser.test.cjs work/chick/browser.test.cjs work/bubble.test.cjs work/rabbit/browser.test.cjs work/cowrun/browser.test.cjs work/ski/browser.test.cjs work/dorm/browser.test.cjs work/wardrobe/tests/store.test.cjs work/wardrobe/browser.test.cjs work/shrine/browser.test.cjs work/duel.test.cjs work/badminton.test.cjs && node work/arcade.test.cjs",
     "test:mobile": "node work/build.cjs && node --test --test-concurrency=1 work/mobile.test.cjs work/mobile-versions.test.cjs work/mobile-lobby.test.cjs",
-    "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
+    "test:desktop": "pnpm run test:mcp && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
     "package": "node work/build.cjs && node work/package.cjs",
     "package:admin": "pnpm run build:service && node server/php/package.cjs",
     "desktop:prepare": "node work/desktop.cjs",
+    "mcp:config": "node work/mcp-config.cjs",
+    "test:mcp": "pnpm run desktop:prepare && cargo build --locked -p thinkbeyond-desktop && node --test work/mcp.test.cjs",
     "desktop:dev": "pnpm run desktop:prepare && pnpm exec tauri dev --config desktop/src-tauri/tauri.conf.json",
     "desktop:build": "pnpm run desktop:prepare && pnpm exec tauri build --config desktop/src-tauri/tauri.conf.json"
   },

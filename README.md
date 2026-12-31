@@ -287,6 +287,8 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 在 Git 工作树开发游戏生成流程时，先看 `docs/GAME-PRODUCTION.md`。从 `$tb-production` 或阶段表里的单个岗位开始，按 `.agents/skills/` 下的说明核对样片、玩法、素材、试玩和离线分享。用 `node --test tools/game-production.test.cjs` 验证制作单检查工具。岗位技能和制作单工具仅供仓库开发使用，玩家打开 HTML 无需安装任何技能。
 
+Windows 开发者可通过 [MCP 调用思无界引擎](desktop/MCP.md)。客户端用 `--mcp` 启动桌面程序，即可在本机生成和验证规则、试玩 2D 与 3D 场景、读取快照，并将新作品带回创作台。
+
 | 目录 | 责任 |
 | --- | --- |
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |

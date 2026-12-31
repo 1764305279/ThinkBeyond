@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(any(windows, test))]
+mod mcp;
+#[cfg(any(windows, test))]
 mod project;
 #[cfg(any(windows, test))]
 mod publication;
@@ -81,6 +83,15 @@ mod files {
 }
 
 fn main() {
+    // A stdio client owns this process. Never start the GUI or its update check here.
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
+        if mcp::serve(std::io::stdin().lock(), std::io::stdout().lock()).is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let app = tauri::Builder::default();
     #[cfg(windows)]
     let app = app

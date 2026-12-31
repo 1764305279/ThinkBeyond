@@ -21,16 +21,20 @@ pub(crate) enum Revision {
 
 impl Revision {
     pub(crate) fn validate(&self) -> Result<()> {
-        let valid = match self {
-            Self::Legacy(spec) => weft_rules::validate(spec).is_ok(),
-            Self::Scene(spec) => weft_engine::scene::validate(spec).is_ok(),
-            Self::Duel(spec) => weft_rules::validate_duel(spec).is_ok(),
-            Self::Badminton(spec) => weft_rules::validate_badminton(spec).is_ok(),
-            Self::Water(spec) => spec.validate().is_ok(),
-            Self::Duo(spec) => weft_engine::duo::validate(spec).is_ok(),
-            Self::Spatial(spec) => weft_engine::spatial::validate(spec).is_ok(),
-        };
-        valid.then_some(()).ok_or("游戏规则、场景或资源版本无效。")
+        self.check_rules()
+            .map_err(|_| "游戏规则、场景或资源版本无效。")
+    }
+
+    pub(crate) fn check_rules(&self) -> std::result::Result<(), String> {
+        match self {
+            Self::Legacy(spec) => weft_rules::validate(spec),
+            Self::Scene(spec) => weft_engine::scene::validate(spec),
+            Self::Duel(spec) => weft_rules::validate_duel(spec),
+            Self::Badminton(spec) => weft_rules::validate_badminton(spec),
+            Self::Water(spec) => spec.validate(),
+            Self::Duo(spec) => weft_engine::duo::validate(spec),
+            Self::Spatial(spec) => weft_engine::spatial::validate(spec),
+        }
     }
 }
 
