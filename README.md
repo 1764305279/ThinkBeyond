@@ -10,6 +10,8 @@
 
 **[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟检查一次更新，需要已授权的 GitHub CLI 或 Git，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
+Windows 和安卓玩家均可点「检查更新」，从[思无界下载页](https://tb.jihutuku.cn/download)获取经校验的安装包。安卓测试版不能覆盖安装，卸载前请先在应用外备份作品。
+
 团队直接使用同一份主线发布包。网页版点首页顶部的版本按钮，桌面版点「检查更新」，核对 `main`、r 编号和提交号。构建期间或构建失败时，下载页仍提供上一次成功发布的版本。曾使用独立测试安装包的用户请先保存工程，再用上面的安装包安装并打开工程。
 
 管理员可在[AI 风控与分组](server/README.md#ai-风控与分组)中配置云端任务、模型授权和账号额度，查看冷却并复核解除。离线创作、试玩、导出和获准二创不受这些额度限制。

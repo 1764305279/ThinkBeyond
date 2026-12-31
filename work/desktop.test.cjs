@@ -452,7 +452,7 @@ test('only desktop subscribes, shows update details and preserves edits across b
   })
   await page.reload()
   const press=action=>page.locator(pick(action)).first().click()
-  const available={phase:'available',latest:'main-222222222222'}
+  const available={phase:'available',latest_version:'0.2.10',latest:'main-222222222222'}
   await page.fill('#idea','森林里找到 12 只萤火虫')
   await page.evaluate(change=>window.notify(change),available)
   assert.equal(await page.locator(pick('updates')).innerText(),'有新版本')
@@ -462,9 +462,11 @@ test('only desktop subscribes, shows update details and preserves edits across b
   const info=page.locator('#updateInfo')
   assert.match(await info.innerText(),/每 10 分钟/)
   assert.match(await info.innerText(),/main-222222222222/)
+  assert.match(await info.innerText(),/v0\.2\.10/)
+  assert.match(await info.innerText(),/tb\.jihutuku\.cn/)
   await press('refreshUpdate')
   assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
-  for(const [phase,pattern] of [['missingClient',/未找到/],['pending',/尚未就绪/],['unreachable',/网络/],['current',/已是最新/],['local',/本地构建/]]){
+  for(const [phase,pattern] of [['pending',/尚未就绪/],['unreachable',/网络/],['current',/已是最新/],['local',/本地构建/]]){
     await page.evaluate(phase=>window.notify({phase}),phase)
     assert.match(await info.innerText(),pattern)
   }

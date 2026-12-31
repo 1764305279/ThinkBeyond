@@ -11,6 +11,14 @@ const tools=process.env.ANDROID_BUILD_TOOLS||path.resolve(sdk||'.','build-tools'
 const api=process.env.ANDROID_PLATFORM_JAR||path.resolve(sdk||'.','platforms','android-35','android.jar')
 const tool=name=>path.join(tools,name+(process.platform==='win32'?'.exe':''))
 const run=(file,...args)=>execFileSync(file,args,{cwd:root,stdio:'inherit'})
+// The APK and the public manifest use the same workflow run as the build number.
+function versionManifest(xml,run,desktopVersion){
+ if(!run)return xml
+ if(!/^[1-9]\d{0,4}$/.test(run)||!/^\d{1,5}\.\d{1,5}\.0$/.test(desktopVersion))throw Error('无效的发布版本')
+ const version=desktopVersion.replace(/\.0$/,'.'+run)
+ return xml.replace(/android:versionCode="\d+"/,'android:versionCode="'+run+'"')
+   .replace(/android:versionName="[^"]+"/,'android:versionName="'+version+'"')
+}
 async function build(){
  if(!fs.existsSync(api)||!fs.existsSync(tool('aapt2')))throw Error('请安装 Android SDK Platform 35 和 Build Tools 35.0.0，并设置 ANDROID_HOME。')
  const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'thinkbeyond-apk-'))
@@ -23,7 +31,10 @@ async function build(){
   fs.copyFileSync(path.join(root,'android/dist/index.html'),tmp('assets/index.html'))
   await sharp(path.join(root,'work/art/ThinkBeyond.svg')).resize(192,192).png().toFile(tmp('res/drawable/icon.png'))
   run(tool('aapt2'),'compile','--dir',tmp('res'),'-o',tmp('res.zip'))
-  run(tool('aapt2'),'link','-I',api,'--manifest','android/AndroidManifest.xml','-A',tmp('assets'),'-o',tmp('player.apk'),tmp('res.zip'))
+  const xml=fs.readFileSync(path.join(root,'android/AndroidManifest.xml'),'utf8')
+  fs.writeFileSync(tmp('AndroidManifest.xml'),versionManifest(xml,process.env.GITHUB_RUN_NUMBER,
+    require('../desktop/src-tauri/tauri.conf.json').version))
+  run(tool('aapt2'),'link','-I',api,'--manifest',tmp('AndroidManifest.xml'),'-A',tmp('assets'),'-o',tmp('player.apk'),tmp('res.zip'))
   run('javac','--release','8','-encoding','UTF-8','-classpath',api,'-d',tmp('classes'),'android/MainActivity.java')
   run('jar','cf',tmp('code.jar'),'-C',tmp('classes'),'.')
   run('java','-cp',path.join(tools,'lib/d8.jar'),'com.android.tools.r8.D8','--lib',api,'--min-api','26','--output',temp,tmp('code.jar'))
@@ -43,4 +54,5 @@ async function build(){
   fs.rmSync(temp,{recursive:true,force:true})
  }
 }
-build().catch(error=>{console.error(error.message.split('\n')[0]);process.exitCode=1})
+module.exports={versionManifest}
+if(require.main===module)build().catch(error=>{console.error(error.message.split('\n')[0]);process.exitCode=1})

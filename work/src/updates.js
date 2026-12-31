@@ -10,13 +10,12 @@ const desktopUpdates=(()=>{
   return btn('updates',icon('download',16)+'<span>'+label()+'</span>','history updates'+(available()?' available':''),'',label())
  }
  const messages={
-  checking:'正在检查 GitHub 正式版…',
+  checking:'正在检查思无界下载站…',
   current:'已是最新正式版。',
-  available:'发现新版本。请先保存工程，再前往 GitHub 下载安装包。',
-  local:'这是本地构建，可在 GitHub 查看最新正式版。',
-  missingClient:'未找到 GitHub CLI 或 Git。请安装其中一个并登录有仓库权限的账号，或直接在浏览器中查看。',
-  pending:'主线对应的正式版尚未就绪，稍后会自动重试。',
-  unreachable:'暂时无法读取发布信息。请检查网络和 GitHub 仓库访问权限，稍后会自动重试。'
+  available:'发现新版本。请先保存工程，再前往思无界下载页 下载安装包。',
+  local:'这是本地构建，可在思无界下载页 查看最新正式版。',
+  pending:'安装包或校验信息尚未就绪，稍后会自动重试。',
+  unreachable:'暂时无法读取发布信息。请检查网络连接，稍后会自动重试。'
  }
  function paint(){
   const button=$('[data-a="updates"]')
@@ -31,7 +30,7 @@ const desktopUpdates=(()=>{
    panel.querySelector('strong').textContent=messages[status.phase]||messages.unreachable
    panel.querySelector('p').textContent=[
     status.version&&('当前版本 v'+status.version+(status.current?' · '+status.current:'')),
-    status.latest&&('最近确认的版本 '+status.latest)
+    status.latest&&('最近确认的版本 '+(status.latest_version?'v'+status.latest_version+' · ':'')+status.latest)
    ].filter(Boolean).join('\n')
    panel.querySelector('button').disabled=status.phase==='checking'
   }
@@ -57,8 +56,8 @@ const desktopUpdates=(()=>{
  api.event.listen('update-status',event=>receive(event.payload)).then(()=>read(false)).catch(()=>receive({phase:'unreachable'}))
  function updates(){
   modal('版本与开发进度',teamBuild.panel()+'<div id="updateInfo" class="details"><strong role="status"></strong><p></p>'+
-   '<div class="row">'+btn('refreshUpdate','立即检查','btn')+btn('releasePage','前往 GitHub 下载','btn primary')+'</div>'+
-   '<p class="disclaimer">启动时和运行期间每 10 分钟自动检查。使用有权限的 GitHub 账号下载 EXE 或 MSI 安装包。安装前请保存工程并关闭思无界。</p></div>')
+   '<div class="row">'+btn('refreshUpdate','立即检查','btn')+btn('releasePage','前往下载页','btn primary')+'</div>'+
+   '<p class="disclaimer">启动时和运行期间每 10 分钟自动检查。从 tb.jihutuku.cn 下载与原安装方式相同的 EXE 或 MSI 安装包，核对 SHA-256。安装前请保存工程并关闭思无界。</p></div>')
   paint()
  }
  function refreshUpdate(){
@@ -68,7 +67,7 @@ const desktopUpdates=(()=>{
  }
  async function releasePage(){
   try{await api.core.invoke('open_release_page')}
-  catch{$('#updateInfo strong').textContent='未能打开浏览器，请手动访问思无界的 GitHub Releases 页面。'}
+  catch{$('#updateInfo strong').textContent='未能打开浏览器，请手动访问https://tb.jihutuku.cn/download。'}
  }
  return {button,actions:{updates,refreshUpdate,releasePage}}
 })()

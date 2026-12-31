@@ -50,7 +50,7 @@
 
 ## 开发与复验
 
-在 Android 8.0 及以上设备上，可用有仓库读取权限的 GitHub 账号打开[最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)，在 Assets 中下载安卓测试版 `ThinkBeyond-Player-debug.apk` 和 `SHA256SUMS.txt`。比对文件的 SHA-256 后再安装。较早版本可能没有 APK。每次构建使用一次性测试签名，无法覆盖安装其他构建。卸载会清除本机数据，请先在应用外保留原作和竖屏稿文件。
+在 Android 8.0 及以上设备上，从[思无界下载页](https://tb.jihutuku.cn/download)获取安卓测试版 APK 和校验清单。比对文件的 SHA-256 后再安装。玩家启动时、前台每 10 分钟以及点「检查更新」时，由原生应用读取网站清单，核对 APK 大小和 SHA-256 信息。仅工作流编号更高时提示新版。本地测试构建只显示网站版本。检查不上传作品，不影响断网游玩。每次构建使用一次性测试签名，无法覆盖安装其他构建。卸载会清除本机数据，请先在应用外保留原作和竖屏稿文件。
 
 1. 按[构建说明](../README.md)安装依赖。运行 `pnpm run build`，生成网页、Windows 和安卓的独立资源。Windows 的操作步骤见[桌面说明](../desktop/README.md)。
 2. 构建安卓测试版需 JDK 21、Android SDK Platform 35 与 Build Tools 35.0.0。设置 `ANDROID_HOME` 指向 SDK，或通过 `ANDROID_PLATFORM_JAR` 和 `ANDROID_BUILD_TOOLS` 指定本地路径。运行 `pnpm run android:build`，得到 `outputs/ThinkBeyond-Player-debug.apk`。构建会验证签名和对齐。采用一次性测试签名，不能覆盖安装另一签名的版本。此 APK 仅供测试。

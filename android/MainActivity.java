@@ -11,9 +11,16 @@ import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.webkit.*;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String PLAYER = "https://appassets.androidplatform.net/index.html";
+    private static final String DOWNLOAD = "https://tb.jihutuku.cn/download";
+    private boolean checking;
     private static final int PICK = 31;
     private WebView view;
     private ValueCallback<Uri[]> selected;
@@ -75,6 +82,20 @@ public final class MainActivity extends Activity {
         });
         // Only the packaged player document is served by the WebViewClient.
         view.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void checkUpdate() {
+                view.post(MainActivity.this::checkUpdate);
+            }
+            @JavascriptInterface public void openDownloads() {
+                view.post(() -> {
+                    if (isDestroyed()) return;
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DOWNLOAD)));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        android.widget.Toast.makeText(MainActivity.this, "请在浏览器中打开 " + DOWNLOAD,
+                            android.widget.Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
             @JavascriptInterface public void setImmersive(boolean enabled) {
                 view.post(() -> {
                     if (isDestroyed() || immersive == enabled) return;
@@ -84,6 +105,47 @@ public final class MainActivity extends Activity {
             }
         }, "ThinkBeyondPlayer");
         view.loadUrl(PLAYER);
+    }
+
+    // Only this native request can reach the network. Keep the player WebView offline.
+    private String fetchIndex() throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection)new URL(DOWNLOAD + "/index.json").openConnection();
+        try {
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            if (connection.getResponseCode() != 200) throw new IOException();
+            try (InputStream input = connection.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] chunk = new byte[1024];
+                int n;
+                while ((n = input.read(chunk)) != -1) {
+                    if (out.size() + n > 16384) throw new IOException();
+                    out.write(chunk, 0, n);
+                }
+                return out.toString("UTF-8");
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private void checkUpdate() {
+        if (checking || isDestroyed()) return;
+        checking = true;
+        new Thread(() -> {
+            String args = "null,null";
+            try {
+                String current = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                args = JSONObject.quote(current) + "," + JSONObject.quote(fetchIndex());
+            } catch (IOException | android.content.pm.PackageManager.NameNotFoundException | SecurityException ignored) { }
+            final String callback = "window.playerUpdate(" + args + ")";
+            runOnUiThread(() -> {
+                checking = false;
+                if (!isDestroyed()) view.evaluateJavascript(callback, null);
+            });
+        }, "player-update").start();
     }
 
     private void applySystemBars() {

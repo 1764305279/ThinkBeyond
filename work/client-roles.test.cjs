@@ -125,3 +125,40 @@ test('invalid imports leave PC data untouched and HTML imports never execute scr
  await p.click('[data-a=leaveRelease]')
  assert.equal(await p.evaluate(()=>JSON.stringify(db)),original)
 })
+
+test('APK version matches the Windows release train and preserves local builds',()=>{
+ const {versionManifest}=require('./android.cjs')
+ const xml=readFileSync('android/AndroidManifest.xml','utf8')
+ assert.match(xml,/android\.permission\.INTERNET/)
+ assert.equal(versionManifest(xml,undefined,'0.3.0'),xml)
+ assert.match(versionManifest(xml,'32','0.3.0'),/versionCode="32" android:versionName="0\.3\.32"/)
+ for(const v of ['-1','0','01','1.2','100000'])assert.throws(()=>versionManifest(xml,v,'0.3.0'))
+})
+test('Android offers verified newer APKs only, with a data warning before user navigation',async t=>{
+ const {page}=await setup(t),p=await page(true)
+ await p.addInitScript(()=>{
+  window.calls=[]
+  window.ThinkBeyondPlayer={setImmersive(){},checkUpdate(){calls.push('check')},openDownloads(){calls.push('open')}}
+ })
+ await openAndroid(p)
+ const row=p.locator('#playerUpdate'),download=row.locator('[data-a=downloadUpdate]')
+ const report=(v,data)=>p.evaluate(([v,data])=>window.playerUpdate(v,data&&JSON.stringify(data)),[v,data])
+ const index=(version,fields={})=>({tag:'main-555555555555',version,
+  files:{'ThinkBeyond-Player-debug.apk':{size:1024,sha256:'e'.repeat(64),...fields}}})
+ assert.deepEqual(await p.evaluate(()=>window.calls),['check'])
+ for(const data of [null,{},index('0.3.9'),index('0.3.8'),index('0.3.1.10'),index('0.3.10',{sha256:'z'.repeat(64)}),
+                    index('0.3.10',{size:0}),{...index('0.3.10'),tag:'unknown'}]){
+  await report('0.3.9',data)
+  assert.ok(await download.isHidden())
+ }
+ await report('0.1.0',index('0.3.10'))
+ assert.match(await row.innerText(),/本地测试版/)
+ assert.ok(await download.isHidden())
+ await row.locator('[data-a=checkUpdate]').click()
+ await report('0.3.9',index('0.3.10'))
+ assert.match(await row.innerText(),/0\.3\.10.*不能覆盖安装.*清除本机数据/)
+ assert.equal(await p.evaluate(()=>document.body.scrollWidth>innerWidth),false)
+ assert.deepEqual(await p.evaluate(()=>window.calls),['check','check'])
+ await download.click()
+ assert.deepEqual(await p.evaluate(()=>window.calls),['check','check','open'])
+})
