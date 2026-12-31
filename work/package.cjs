@@ -44,7 +44,7 @@ async function buildArchive() {
   for (const file of files) add(file)
   for (const file of ['README.md','core.php','accounts.php','mail.php','mail.test.cjs','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
-    'agents.php','teams.php','mail.php','download.php','downloads.php',
+    'agents.php','teams.php','download.php','downloads.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
@@ -90,7 +90,7 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
-  addFiles('work/art', /^(hero|neon|sea|sky|wood|classic-(snake|bricks|memory|mole|fish))\.webp$/)
+  addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
