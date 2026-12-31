@@ -87,22 +87,83 @@ function captureContext() {
  return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
   draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
 }
+let nextCodeAt=0, codeTimer
+function updateCodeButton() {
+ clearTimeout(codeTimer)
+ const button=$('dialog[open] #sendCode')
+ if(!button)return
+ const wait=Math.max(0,Math.ceil((nextCodeAt-Date.now())/1000))
+ button.disabled=wait>0
+ button.textContent=wait?`${wait} 秒后重发`:nextCodeAt?'重新发送':'获取验证码'
+ if(wait)codeTimer=setTimeout(updateCodeButton,1000)
+}
+async function sendCode(_,button) {
+ const form=button.form, email=form.elements.email
+ if(!email.reportValidity()||button.disabled)return
+ const address=email.value.trim()
+ const state=form.querySelector('[role=status]')
+ state.textContent=''
+ form.querySelector('#err').textContent=''
+ button.disabled=true
+ button.textContent='发送中…'
+ email.readOnly=true
+ try{
+  const result=await service('register-code',{email:address})
+  nextCodeAt=Date.now()+result.retryAfter*1000
+  if(!form.isConnected)return
+  state.textContent='邮件已发送，验证码 10 分钟内有效。若邮箱已注册，请直接登录。'
+  form.elements.code.focus()
+ }catch(e){
+  if(form.isConnected)error(e.message)
+ }finally{
+  email.readOnly=false
+  updateCodeButton()
+ }
+}
 function login(register=false) {
- const setup=cloud.setup
- modal(register?'注册创作者':'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
+ const {setup,emailRegistration,mailReady}=cloud
+ const signup=cloud.registration&&!cloud.demo&&!setup&&(!emailRegistration||mailReady)
+ const previous=$('dialog[open] #accountForm')?.elements
+ const value=previous?.email?.value||previous?.namedItem('name')?.value||''
+ const emailSignup=register&&emailRegistration
+ const password=`<label for="accountPassword">${register?'设置密码':'密码'}</label>
+   <div class="credential"><input id="accountPassword" name="password" type="password" required minlength="10" maxlength="128"
+     autocomplete="${register?'new':'current'}-password" placeholder="${register?'10 至 128 个字符':'输入密码'}">
+     <button type="button" data-a="showPassword" aria-controls="accountPassword" aria-pressed="false">显示</button></div>`
+ modal(register?(emailSignup?'使用邮箱注册':'注册创作者'):'登录思无界',`<form id="accountForm" data-action="${register?'register':cloud.demo?'demo':'login'}">
  ${cloud.demo?'<p class="disclaimer">本机演示使用模拟模型和独立积分。重启后重置，不会调用付费服务。</p>':
  setup?'<p class="disclaimer">请先在本机后台初始化管理员账号。</p><a class="btn wide primary" href="/admin">进入管理后台</a>':
- `<label>账号<input name="name" required minlength="2" maxlength="24" autocomplete="username"></label>
- <label>密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="${register?'new':'current'}-password" placeholder="至少 10 个字符"></label>`}
- ${register&&cloud.gift?`<p>注册后赠送 ${cloud.gift} 积分。</p>`:''}
+ emailSignup?`<label>邮箱<input name="email" type="email" maxlength="254" required autocomplete="email" placeholder="you@example.com" autocapitalize="none" spellcheck="false"></label>
+ <label for="accountCode">邮箱验证码</label>
+ <div class="codeRow"><input id="accountCode" name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字">
+ <button type="button" class="btn" id="sendCode" data-a="sendCode">获取验证码</button></div>
+ <p role="status"></p>${password}
+ <label>确认密码<input name="confirm" type="password" required maxlength="128" autocomplete="new-password" placeholder="再次输入密码"></label>`:
+ `<label>${emailRegistration?'邮箱或原账号':'账号'}<input name="name" required minlength="2" maxlength="${emailRegistration?254:24}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${emailRegistration?'注册邮箱或已有账号名':'输入账号'}"></label>${password}`}
+ ${register&&cloud.gift?`<p class="accountGift">注册后赠送 ${cloud.gift} 积分。</p>`:''}
  ${loginContext?.draft?'<p class="disclaimer">登录后将当前访客草稿复制到此账号的本机作品，原草稿保留。</p>':''}
  <div class="error" id="err" role="alert"></div>
- ${setup?'':`<button class="btn wide primary">${cloud.demo?'使用演示账号进入':register?'创建账号':'登录'}</button>`}
- ${cloud.registration&&!cloud.demo&&!setup?btn(register?'login':'register',register?'已有账号，去登录':'注册创作者账号','btn wide'):''}</form>`)
+ ${setup?'':`<button class="btn wide primary" type="submit">${cloud.demo?'使用演示账号进入':register?'注册并登录':'登录'}</button>`}
+ ${signup?`<div class="authSwitch">${register?'已有账号？':'还没有账号？'}${btn(register?'login':'register',register?'去登录':emailRegistration?'邮箱注册':'注册创作者账号','textLink')}</div>`:
+ emailRegistration&&!setup?`<p class="authSwitch">${cloud.registration?'暂未配置发件邮箱，请联系管理员开通注册。':'暂未开放新用户注册。'}</p>`:''}</form>`,'accountSheet')
+ const form=$('#accountForm')
+ if(!cloud.demo&&!setup){
+  const identifier=form.elements.namedItem(emailSignup?'email':'name')
+  if(!emailSignup||value.includes('@'))identifier.value=value
+  identifier.focus()
+  if(emailSignup)updateCodeButton()
+ }
 }
 async function authenticate(f) {
  if(f.inert)return
  const body=Object.fromEntries(new FormData(f))
+ if('confirm' in body){
+  if(body.confirm!==body.password){error('两次输入的密码不一致，请重新确认。');f.elements.confirm.focus();return}
+  delete body.confirm
+ }
+ const submit=f.querySelector('button[type=submit]')
+ const label=submit.textContent
+ submit.textContent=f.dataset.action==='register'?'正在注册…':'正在登录…'
  f.inert=true
  try{
   const next=await service(f.dataset.action,body)
@@ -140,7 +201,7 @@ async function authenticate(f) {
   }
   toast('已登录，提交前请核对模型和价格。')
  }catch(e){error(e.message)}
- finally{f.inert=false}
+ finally{f.inert=false;submit.textContent=label}
 }
 
 const recordDate=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
@@ -160,7 +221,7 @@ async function accountPage(type='history',page=1) {
    return `<div class="ver"><div><b>${label}</b><p>${recordDate(r.created)} · ${detail}</p></div>
     ${history&&r.status==='success'&&r.kind!=='probe'?btn('recover','另存草稿','btn',r.id):''}</div>`
   }
-  modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
+  modal('账号与积分',`<div class="wallet"><b>${esc(cloud.user.email||cloud.user.name)}</b> · 可用 ${available()} 积分 · 预留 ${cloud.user.held}
    <p>积分由管理员发放。成功记录可免费另存为本机草稿。</p>${cloudLimits()}</div>
    <div class="filters">${btn('historyList','生成记录',history?'on':'','1')}${btn('ledgerList','积分流水',history?'':'on','1')}</div>
    <div class="listing">${rows.map(renderRow).join('')||'<p>暂无记录</p>'}</div>
@@ -312,6 +373,12 @@ const serviceActions={
  },
  review,reviews,report,withdraw,copyLink,
  modelsInfo,account(){accountPage()},login(){login()},register(){login(true)},
+ sendCode,showPassword(_,button){
+  const input=button.form.elements.password, show=input.type==='password'
+  input.type=show?'text':'password'
+  button.textContent=show?'隐藏':'显示'
+  button.setAttribute('aria-pressed',String(show))
+ },
  historyList(page){accountPage('history',+page)},ledgerList(page){accountPage('ledger',+page)},
  async logout(){
   try{useAccount(await service('logout',{}));selectedModel='';go('home')}

@@ -92,7 +92,9 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await api('admin/update-check',{},401)
   await api('login',admin)
   const viewer=await serve(noDatabase,cwd,'public')
-  await viewer.api('register',{name:'测试用户',password:'example-user-only'})
+  const creator={name:'测试用户',password:'example-user-only'}
+  await api('admin/create-user',{...creator,gift:0})
+  await viewer.api('login',creator)
   assert.equal((await api('admin/updates')).phpCliConfigured,true)
   await viewer.api('admin/updates',undefined,403)
   await viewer.api('admin/update-install',{},403)

@@ -119,6 +119,17 @@ label small{font-weight:400}
 label.check{display:flex;align-items:center;font-size:14px;gap:10px}
 input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--brand)}
 .settings{padding:var(--panel-pad)}
+main:has(>#mail){grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);align-items:start}
+main:has(>#mail)>.title{grid-column:1/-1}
+.mail-side{display:grid;gap:18px;min-width:0}
+.mail-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.mail-side p,#mail p{font-size:13px;line-height:1.75;margin:0 0 16px}
+.mail-side [role=status]:empty{display:none}
+.mail-side [role=status]{margin:12px 0 0;color:#16715f}
+#mail h2,.mail-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.account-email{display:block;margin-top:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1050px){main:has(>#mail){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.mail-row{grid-template-columns:minmax(0,1fr)}.mail-actions .btn,#mail-test .btn{width:100%}}
 .settings h2{padding-bottom:14px;margin:0 0 18px;border-bottom:1px solid var(--rule)}
 .agentPanel{margin-bottom:20px;overflow-wrap:anywhere}
 .agentPanel .head>div,.agentFields>*,.agentFields label,.agentRow>*{min-width:0}

@@ -43,7 +43,27 @@
 .reviewSheet .accountLinks .btn{min-height:36px;font-size:13px;padding:7px 12px}
 .receipt{display:block;margin:0 0 8px 30px;font-size:12px;overflow-wrap:anywhere}
 dialog a.btn{text-decoration:none}
-#accountForm .btn+.btn{margin-top:10px}
+.accountSheet{background:linear-gradient(135deg,#1d2439 0,transparent 42%),#141823;width:min(440px,94vw)}
+.accountSheet .modalHead{margin-bottom:22px}
+#accountForm label[for]{margin-bottom:7px}
+#accountForm input{font-size:16px;min-height:46px}
+#accountForm .credential{position:relative;margin-bottom:17px}
+#accountForm .credential input{padding-right:66px}
+#accountForm .credential button{position:absolute;inset:4px 4px 4px auto;width:54px;color:var(--accent);font-size:14px;border-radius:7px}
+#accountForm .codeRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:17px}
+#accountForm .codeRow .btn{min-width:112px;color:var(--accent);font-size:14px}
+#accountForm [role=status]:not(:empty),.accountGift{color:var(--green);font-size:13px;margin:-6px 0 16px;line-height:1.65}
+#accountForm .primary{min-height:46px;margin-top:4px}
+.authSwitch{text-align:center;margin-top:16px;color:#aeb8cd;font-size:14px}
+.authSwitch .textLink{color:var(--accent);min-height:32px;margin-left:4px}
+.wallet b{overflow-wrap:anywhere}
+@media(max-width:480px),(max-height:660px){
+ .accountSheet{padding:18px;max-height:94dvh}
+ .accountSheet .modalHead{margin-bottom:14px}
+ #accountForm label,#accountForm .codeRow,#accountForm .credential{margin-bottom:12px}
+ #accountForm .codeRow .btn{min-width:100px;padding:0 10px}
+ .authSwitch{margin-top:10px}
+}
 @media(max-width:1100px){.adminLink{display:none}}
 @media(max-width:760px){.accountBtn{font-size:12px;padding:5px 8px}.accountBtn .avatar{width:19px}.say .modelLine{flex-wrap:nowrap}.modelPick select{font-size:12px}}
 @media(max-width:540px){.accountBtn:has(svg) span{display:none}.accountBtn:has(svg){padding:2px}.accountBtn .avatar{width:25px}}

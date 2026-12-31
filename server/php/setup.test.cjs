@@ -134,8 +134,8 @@ test('first visit, protected browser install, restart, interrupted activation an
     assert.equal(existsSync(saved),false)
     assert.equal(existsSync(join(root,'pending/database.json')),false)
     await field('dbPassword').fill(data.dbPassword)
-    await button.click()
-    await page.waitForURL(site.origin+'/admin/')
+    // Creating the schema on a busy test host can take longer than a normal UI action.
+    await Promise.all([page.waitForURL(site.origin+'/admin/',{timeout:60000}),button.click()])
     await page.locator('a[href="#overview"]').waitFor({state:'attached'})
     assert.equal(await page.evaluate(async()=> (await (await fetch('/api/catalog')).json()).user.role),'admin')
   } finally {

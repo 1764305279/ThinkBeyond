@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','models','reports','jobs','reviews','updates','agents'] as $module) {
+foreach (['core','accounts','mail','models','reports','jobs','reviews','updates','agents'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -80,6 +80,7 @@ function adminGet(string $page): array
     return match ($page) {
         'agents'=>agentConfig(),
         'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
+        'mail'=>mailSettings(),
         'updates'=>updateSettings(),
         'settings'=>settings(), 'overview'=>overview(), 'costs'=>costs(), 'costs.csv'=>costs(true),
         default=>records($page),
@@ -91,6 +92,12 @@ function adminWrite(string $page, array $user, array $body): array
     $id = $user['id'];
     if ($page === 'sync-downloads') {
         return syncDownloads($id,$body['sha'] ?? null);
+    }
+    if ($page === 'mail') {
+        return saveMailSettings($body, $id);
+    }
+    if ($page === 'mail-test') {
+        return testMail($body, $id);
     }
     if ($page === 'update-check' || $page === 'update-install') {
         $progress = null;
@@ -188,6 +195,9 @@ function dispatch(): array
         }
         if ($route === 'demo' && demo()) {
             return sessionFor((int)scalar("SELECT id FROM accounts WHERE role='admin' ORDER BY id LIMIT 1"));
+        }
+        if ($route === 'register-code') {
+            return sendRegistrationCode($body);
         }
         if (in_array($route, ['setup','register','login'], true)) {
             return sessionFor(loginOrCreate($route, $body));
