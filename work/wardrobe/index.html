@@ -35,10 +35,10 @@
     <section id="scene" aria-label="试衣镜">
       <div id="garden"></div>
       <div class="caption"><span>LOOK</span><em id="look">01</em></div>
-      <div id="model"></div>
+      <div id="model" role="region" aria-label="试穿全身图"></div>
       <button id="lock-menu" aria-expanded="false" aria-controls="locks"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>锁定</span></button>
       <div id="locks" hidden></div>
-      <button id="zoom" aria-label="放大查看"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg></button>
+      <button id="zoom" aria-controls="model" aria-pressed="false" aria-label="放大查看"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg></button>
     </section>
     <section class="panel" aria-label="换装">
       <div id="closet"></div>

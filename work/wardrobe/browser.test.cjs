@@ -268,3 +268,28 @@ test('every catalog layer renders with local, unique SVG references', async t =>
   })
   assert.deepEqual(issues,[])
 })
+
+test('close-up can reach both shoes and a held bag changes the hand pose', async t => {
+  const page = await sourcePage(t,[360,740])
+  const grip = page.locator('#model [data-grip]')
+  assert.equal(await grip.count(),1)
+  await page.tap('#zoom')
+  const model = page.locator('#model')
+  assert.equal(await page.getAttribute('#zoom','aria-pressed'),'true')
+  assert.ok(await model.evaluate(el => el.scrollHeight > el.clientHeight * 1.5))
+  await model.evaluate(el => { el.scrollTop = el.scrollHeight })
+  const feet = await model.locator('[id$="shoes-red-leather"]').evaluate(def => {
+    const r = def.parentNode.nextElementSibling.getBoundingClientRect()
+    const frame = document.querySelector('#model').getBoundingClientRect()
+    return r.top >= frame.top && r.bottom <= frame.bottom
+  })
+  assert.ok(feet)
+  await page.keyboard.press('Escape')
+  assert.equal(await model.evaluate(el => el.scrollTop),0)
+  assert.equal(await page.getAttribute('#zoom','aria-pressed'),'false')
+  await page.tap('[data-tab="鞋包"]')
+  await page.tap('[data-wear="bag-sport"]')
+  assert.equal(await grip.count(),0)
+  await page.tap('[data-wear="bag-pearl"]')
+  assert.equal(await grip.count(),1)
+})

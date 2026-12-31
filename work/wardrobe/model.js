@@ -22,12 +22,25 @@
     <path d="M268 818Q269 857 269 872C282 928 256 1044 258 1070L262 1074C262 1021 287 941 278 875Q273 851 276 826Q302 653 298 578L283 612Z" fill="#d48772" stroke="none" opacity=".26"/>
     <ellipse cx="246" cy="834" rx="30" ry="40" fill="url(#model-blush)" stroke="none" opacity=".53"/>
   `);
-  const hands = mirror(`
+  const hand = `
     <path d="M128 600Q127 612 122 623Q117 636 119 651L122 669Q125 677 128 671L130 677Q134 683 137 676Q142 682 144 674Q151 676 150 665L147 639Q156 658 161 650Q163 646 157 634L155 605" fill="url(#model-skin)" stroke="#ae6d59" stroke-width="1.1"/>
     <path d="M128 671L125 643M137 676L133 644M144 674L141 643" stroke="#bc765c" fill="none"/>
-  `);
+    <path d="M127 631Q129 620 132 615M137 646L139 669M145 647L147 665" stroke="#fff0dd" stroke-width="1.3" fill="none" opacity=".8"/>
+    <path d="M148 629Q148 642 159 648L155 634Z" fill="#b66a58" opacity=".33"/>
+  `;
+  // The left fingers curl around a short handle. The right arm stays free.
+  const grip = `<g data-grip="true" stroke="#ad705d" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M128 600Q127 614 119 624Q115 630 115 642L121 653Q128 660 143 653L151 646Q158 638 155 626L155 605" fill="url(#model-skin)"/>
+    <path d="M116 637Q133 629 154 636L151 645Q135 640 119 646Z" fill="#985a48" opacity=".55" stroke="none"/>
+    <path d="M119 632Q115 651 124 653Q130 654 129 643Q129 657 135 656Q141 655 139 642Q140 656 146 653Q151 650 148 636" fill="url(#model-skin)"/>
+    <path d="M151 623Q153 630 147 633L135 637Q130 642 136 645Q142 646 153 641Q158 637 156 631" fill="url(#model-skin)"/>
+    <path d="M136 641L141 639M121 644L122 648M132 645L133 651M142 646L143 649" stroke="#fff1dd" stroke-linecap="round" stroke-width="2"/>
+    <path d="M125 626Q129 625 131 630M134 624Q139 624 140 628M127 609L139 611" opacity=".46" fill="none"/>
+  </g>`;
   const eyes = mirror(`
     <ellipse cx="268" cy="145" rx="24" ry="14" fill="url(#model-blush)"/>
+    <path d="M256 120Q266 101 286 115L290 123Q271 111 256 120" fill="#b3725d" opacity=".2"/>
+    <path d="M256 139Q261 164 285 179Q258 168 256 139" fill="#c56955" opacity=".17"/>
     <path d="M259 112Q268 103 285 109Q291 112 290 113Q271 108 259 112" fill="#4b2a26"/>
     <path d="M262 122Q273 112 287 125Q271 132 262 122" fill="#fff8ef"/>
     <ellipse cx="274.8" cy="122.9" rx="6.9" ry="6.1" fill="url(#model-eye)"/>
@@ -36,6 +49,8 @@
     <circle cx="278" cy="125" r=".9" fill="#ffdfb6"/>
     <path d="M257 117Q260 124 265 124Q273 115 288 125Q278 114 265 119Q261 121 257 117" fill="#321c21"/>
     <path d="M264 117Q274 110 286 121M263 123Q270 132 282 128" fill="none" stroke="#a46354" stroke-width=".8"/>
+    <path d="M264 122L258 116M266 120L261 114M269 119L266 113M272 118L270 113" stroke="#442021" stroke-width="1" fill="none"/>
+    <path d="M261 138Q271 133 277 137Q270 136 261 138" fill="#fff5df" opacity=".89"/>
   `);
   const face = `
     ${mirror('<path d="M249 130Q232 116 242 145Q250 163 256 152" fill="#f6b49c" stroke="#a75c4c"/>')}
@@ -57,8 +72,10 @@
       </g>
       <path d="M211 331Q300 374 389 331L371 470L393 572L387 617H213L207 572L229 470Z" fill="#fff6e9"/>
       ${face}`},
-    {z: 60, svg: hands},
+    {z: 60, svg: mirror(hand)},
   ];
+  const holding = [WD.body[0], {z:60, svg:grip + `<g transform="translate(600 0) scale(-1 1)">${hand}</g>`}];
+  WD.figure = outfit => ['bag-red','bag-pearl'].includes(outfit.bag) ? holding : WD.body;
 
   const items = WD.items ||= [];
   // Bundle loose pencil lines with a broad, tapered reflected light.

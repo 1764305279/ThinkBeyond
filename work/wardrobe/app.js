@@ -12,7 +12,8 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box.join(' ')}" role="img" aria-label="${label}">${markup}</svg>`;
   };
   WD.render = outfit => WD.svg([
-    ...(WD.body || []), ...Object.values(outfit).flatMap(id => byId.get(id)?.layers || [])
+    ...(WD.figure?.(outfit) || WD.body || []),
+    ...Object.values(outfit).flatMap(id => byId.get(id)?.layers || [])
   ], [0,0,600,1200], '试穿效果');
   let timer;
   WD.notify = msg => {
@@ -42,7 +43,15 @@
   $('#reset').onclick = () => store.dispatch('reset');
   $('#zoom').onclick = () => {
     const zoom = $('#scene').classList.toggle('closeup');
+    const model = $('#model');
+    model.scrollTop = 0;
+    model.tabIndex = zoom ? 0 : -1;
+    $('#zoom').setAttribute('aria-pressed', zoom);
     $('#zoom').setAttribute('aria-label', zoom ? '查看全身' : '放大查看');
+    if (zoom) {
+      model.focus({preventScroll:true});
+      WD.notify('上下滚动可查看裙摆和鞋子');
+    }
   };
   // Layered botanical plate. Its negative space keeps the silhouette readable.
   const leaf = (x,y,a,s) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">
@@ -100,6 +109,10 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !locks.hidden) { trigger.click(); trigger.focus(); }
+    else if (e.key === 'Escape' && $('#scene').classList.contains('closeup') && !document.querySelector('dialog[open]')) {
+      $('#zoom').click();
+      $('#zoom').focus();
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !document.querySelector('dialog[open]') && !e.target.matches('input,textarea')) {
       e.preventDefault();
       store.dispatch('undo');
