@@ -38,6 +38,8 @@ window.playerUpdate=(current,text)=>{
  }catch{updateText=text?'安装包信息尚未就绪':'网络不可用，稍后重试'}
  paintUpdate()
 }
+const libraryTabs={discover:'发现',favorites:'我的收藏',recent:'最近游玩'}
+let libraryTab='discover',lobbyScroll=0
 function lobby(){
  window.ThinkBeyondPlayer?.setImmersive(false)
  game?.destroy()
@@ -48,26 +50,54 @@ function lobby(){
   ${updates?.checkUpdate?'<div id="playerUpdate"><span role="status"></span><button class="btn" data-a="checkUpdate">检查更新</button><button class="btn" data-a="downloadUpdate" hidden>前往下载页</button></div>':''}
   ${phoneFeed.banner()}
   <h1>选一款游戏</h1>
-  <div class="pocketGames">${seeds.map(r=>`<button class="card" data-a="play" data-id="${r.id}">
+  <nav class="libraryTabs" aria-label="游戏列表">${Object.entries(libraryTabs).map(([id,label])=>
+   `<button data-a="library" data-id="${id}" aria-pressed="${libraryTab===id}">${label}</button>`).join('')}</nav>
+  ${phoneLibrary.warning()?`<p role="status">${phoneLibrary.warning()}</p>`:''}
+  <div class="pocketGames">${phoneLibrary.list(libraryTab).map(r=>`<button class="card" data-a="play" data-id="${r.id}">
   <span class="poster" style="background-image:url(${art[r.cfg.theme]})">${badgeArt(r.cfg)}
    <span class="playDot">${icon('play',22)}</span></span>
-  <strong>${esc(r.title)}</strong><small>${modeName(r.cfg)} · ${r.cfg.time} 秒</small>
+  <strong>${phoneLibrary.favorite(r)?icon('heart',15):''}${esc(r.title)}</strong>
+  <small>${libraryTab==='discover'?modeName(r.cfg)+' · '+r.cfg.time+' 秒':esc(r.author)+' · v'+r.v}</small>
   </button>`).join('')}</div>
  </main>`
+ const grid=$('.pocketGames')
+ if(!grid.childElementCount){
+  grid.insertAdjacentHTML('afterend',`<p class="libraryEmpty">${libraryTab==='favorites'?
+   '在作品详情点「收藏」，就能在这里找到这个版本。':'开始游戏后，这里会保留最近玩过的 20 个版本。'}</p>`)
+ }else if(libraryTab==='recent'){
+  grid.insertAdjacentHTML('afterend',btn('clearRecent','清空最近游玩','btn clearRecent'))
+ }
  paintUpdate()
+ window.scrollTo(0,lobbyScroll)
+}
+function showLibrary(id){
+ if(!Object.hasOwn(libraryTabs,id))return
+ libraryTab=id
+ lobbyScroll=0
+ lobby()
+}
+function paintFavorite(){
+ const button=$('[data-a=favorite]')
+ const active=phoneLibrary.favorite(currentRelease)
+ button.setAttribute('aria-pressed',String(active))
+ button.innerHTML=icon('heart',17)+(active?'已收藏':'收藏')
 }
 function openGame(r){
  if(!r)return
+ lobbyScroll=window.scrollY
  game?.destroy()
  currentRelease=r
  $('#app').innerHTML=`<main class="pocket wrap">
   <div class="row">${btn('lobby',icon('back')+'返回游戏列表','btn')}<div class="push"></div>${ib('full','full','全屏游玩')}</div>
-  <h1>${esc(r.title)}</h1><p>${esc(r.author)} · v${r.v}</p>
+  <h1>${esc(r.title)}</h1>
+  <div class="releaseCredit"><span>${esc(r.author)} · v${r.v}</span>${btn('favorite','收藏','btn')}</div>
   ${board(r.cfg)}
   <strong>${desc(r.cfg)}</strong><p>${guide(r.cfg)}</p>
   ${r.line.map(a=>`<p>源自《${esc(a.title)}》 v${a.v} · ${esc(a.author)}</p>`).join('')}
  </main>`
- mountGame(r.cfg,r.title,r.ui)
+ paintFavorite()
+ window.scrollTo(0,0)
+ mountGame(r.cfg,r.title,r.ui,()=>phoneLibrary.started(r))
  game.enter()
 }
 function androidBack(){
@@ -80,7 +110,12 @@ function androidBack(){
 const playerActions={
  ...phoneFeed.actions,
  checkUpdate,downloadUpdate:()=>{if(canDownload)updates.openDownloads()},
- lobby,play:id=>openGame(seeds.find(r=>r.id===id)),openRelease:()=>chooseRelease(openGame),
+ lobby,library:showLibrary,play:id=>openGame(phoneLibrary.list(libraryTab).find(r=>r.id===id)),
+ openRelease:()=>chooseRelease(openGame),
+ favorite:()=>{if(phoneLibrary.toggle(currentRelease))paintFavorite()},
+ clearRecent:()=>modal('清空最近游玩？','<p>清空后，未收藏的外部作品需要重新导入。收藏和竖屏游戏不受影响。</p>'+
+  btn('confirmClear','确认清空','btn primary')+btn('cancel','取消','btn')),
+ confirmClear:()=>{if(phoneLibrary.clear()){$('#dialog').close();showLibrary('recent')}},
  run:()=>game.start(),pause:()=>game.pause(),restart:()=>game.restart(),settings:()=>game.settings(),
  full:()=>game.expand(),exitGame:()=>game.exit(),cancel:()=>$('#dialog').close()
 }
