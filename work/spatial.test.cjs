@@ -19,16 +19,18 @@ async function page(t,browser,file=html,mobile=false){
  t.after(()=>assert.deepEqual(errors,[]))
  await p.addInitScript(()=>{
   const raf=requestAnimationFrame.bind(window)
-  let callback=null,now=0
+  let callback=null,now=null
   window.requestAnimationFrame=fn=>{
    if(fn.name!=='frame')return raf(fn)
+   // Start with the game's clock. Touch setup before the first input can
+   // otherwise push a 20-tick frame past the 500 ms auto-pause threshold.
+   now??=performance.now()
    callback=fn
    return -1
   }
   const cancel=cancelAnimationFrame.bind(window)
-  window.cancelAnimationFrame=id=>{if(id===-1){callback=null;now=0}else cancel(id)}
+  window.cancelAnimationFrame=id=>{if(id===-1){callback=null;now=null}else cancel(id)}
   window.advanceGame=ticks=>{
-   now||=performance.now()
    while(ticks>0&&callback){
     const n=Math.min(20,ticks)
     const f=callback;callback=null
@@ -64,6 +66,7 @@ async function route(p,coast=false,touch=false,target=coast?2:3){
   assert.equal(await p.textContent('#score'),n+' / '+target)
  }
  await walk('w',36)
+ assert.equal(await p.getAttribute('#board','data-state'),'run','first movement must not pause the game')
  await walk('a',57)
  if(coast)await walk('w',42)
  await use(1);await use(1)
