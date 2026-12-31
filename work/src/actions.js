@@ -23,7 +23,7 @@ function help(){
 <h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可可导出游玩文件，桌面版可分享 .tbgame 游戏包。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
-function makeProject(q,c,r=null,receipt=''){
+function makeProject(q,c,r=null,receipt='',report=''){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
@@ -31,17 +31,19 @@ function makeProject(q,c,r=null,receipt=''){
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
+ if(report)p.versions[0].note+=' '+report
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,receipt='',design=project().versions[0].ui){
+function change(q,c,note,receipt='',design=project().versions[0].ui,assistant=false){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const p=project(),old=newest(p)
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old),receipt})
+ if(assistant)p.versions[0].assistant=true
  db.projects=[p,...db.projects.filter(t=>t!==p)]
  save();render(false)
 }
@@ -111,6 +113,7 @@ function versions(){
  modal('版本记录',`<p>恢复会新增一个草稿版本，已发布的游戏保持不变。</p><div class="listing">${p.versions.map((v,i)=>`<div class="ver"><div><b>v${p.versions.length-i} · ${themes[v.cfg.theme]} · ${modeName(v.cfg)}</b><p>${esc(v.q)}</p></div>${!i?tag('当前版本'):btn('restore','恢复','btn',String(i))}</div>`).join('')}</div>`)
 }
 const actions={
+ undoAssistant,
  ...serviceActions,
  ...projectFiles.actions,
  ...desktopUpdates.actions,

@@ -5,6 +5,19 @@ use weft_spec::{GameSpec, Mode};
 fn describing_the_controls_does_not_override_the_game_or_goal() {
     let text = "创作一个剁鱼的游戏，用户屏幕上出现一个砧板，砧板上面有一条鱼，用户点击屏幕视为剁一次刀，砧板上的鱼通过翻滚、翘尾、翘头、蹦跳来躲避用户的刀";
     let cfg = decode(text, &GameSpec::default(), None).unwrap();
+    let (_, report) = weft_rules::analyze_intent(text, Some(&GameSpec::default()), None);
+    assert!(
+        report.ignored.is_empty() && report.unsupported.is_empty(),
+        "{report:?}"
+    );
+    let (_, report) = weft_rules::analyze_intent("剁鱼，翘尾，梦幻氛围", Some(&cfg), None);
+    assert_eq!(report.ignored, ["梦幻氛围"]);
+    let (_, report) = weft_rules::analyze_intent(
+        "剁鱼，鱼会翻滚和翘尾，玩家点击屏幕剁一刀，翘头和天气变化",
+        Some(&cfg),
+        None,
+    );
+    assert_eq!(report.ignored, ["翘头和天气变化"]);
     assert_eq!((cfg.mode, cfg.time, cfg.target), (Mode::Chop, 30, 12));
     for q in ["剁鱼，点一下剁一刀", "砧板上的鱼会跳跃躲刀", "切鱼游戏"] {
         assert_eq!(decode(q, &GameSpec::default(), None).unwrap(), cfg);

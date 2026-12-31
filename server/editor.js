@@ -278,27 +278,26 @@ async function submitIdea(prompt,kind,source=null) {
  if(generating)return
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
  const forced=kind==='create'?$('#mode').value:''
- const apply=(cfg,receipt)=>kind==='edit'?change(prompt,cfg,'',receipt):makeProject(prompt,cfg,source,receipt)
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&(isPlatform(base.mode)||isPlatform(forced)||isPlatform(decode(prompt,base).cfg?.mode)))
   return error('横版闯关使用本地规则，请先切换至本地规则。本次未提交任务。')
- if(!selectedModel){
-  const result=decode(prompt,base,forced)
-  if(result.error)return error(result.error)
-  return apply(result.cfg,'')
- }
+ if(!selectedModel)return localIdea(prompt,kind,source,base,forced)
  const model=activeModel()
  if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
  const payload={kind,prompt,base,forced,owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const origin=kind==='edit'?editOrigin(prompt):null
+ const analysis=weft.analyzeEdit(prompt,base,forced)
  pending(true)
  try{
   const result=await service('generate',payload)
   if(result.user.id!==cloud.user.id||result.status!=='success'||validate(result.cfg))
    throw new Error('请从生成记录中核对本次结果。')
   cloud.user=result.user
-  apply(result.cfg,receiptText(result))
+  const report='本地规则分析 · '+coverageText(analysis.coverage)
+  if(origin)previewAssistant(origin,result.cfg,report,receiptText(result))
+  else makeProject(prompt,result.cfg,source,receiptText(result),report)
  }catch(e){
   if(['stale','balance','paused','unavailable'].includes(e.code)){
    const fresh=await service('catalog').catch(()=>null)

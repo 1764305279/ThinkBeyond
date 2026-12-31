@@ -34,6 +34,13 @@ dialog.sceneEditorModal{width:min(1080px,96vw);padding:22px 24px 0;overscroll-be
 .sceneObjects button{font-size:13px;color:#bbc5da;background:#1c2130;min-height:34px;padding:4px 11px;border:1px solid var(--scene-line);border-radius:9px}
 .sceneObjects button:hover{background:#2a3044}
 .sceneObjects button[aria-pressed=true]{background:#283154;border-color:#8699ea;color:#e1e7ff}
+.sceneRequest{margin-top:14px;display:grid;gap:10px;align-items:end;grid-template-columns:minmax(120px,1fr) minmax(170px,2fr) auto}
+.sceneRequest :is(input,select){width:100%}
+#selectionPreview{grid-column:1/-1}
+@media(max-width:600px){
+ .sceneRequest{grid-template-columns:1fr auto}
+ .sceneRequest label:first-child{grid-column:1/-1}
+}
 .sceneInspector{border-left:1px solid var(--scene-line);padding-left:24px}
 .sceneFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 14px}
 #sceneEditor .sceneInspector>h3{border-top:1px solid var(--scene-line);padding-top:18px;margin-top:20px}

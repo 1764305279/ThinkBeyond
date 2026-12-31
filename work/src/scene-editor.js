@@ -19,6 +19,16 @@ function openSceneEditor(cfg,onApply){
      <button type="button" data-scene="add">${icon('plus',16)}添加对象</button>
     </div>
     <div class="sceneObjects" role="group" aria-label="选择对象"></div>
+    <div class="sceneRequest">
+     <label>助手选区<select id="assistantScope">
+      <option value="">当前对象</option><option value="topLeft">左上区域</option>
+      <option value="topRight">右上区域</option><option value="bottomLeft">左下区域</option>
+      <option value="bottomRight">右下区域</option><option value="all">整个场景</option>
+     </select></label>
+     <label>修改选区<input type="text" id="scenePrompt" maxlength="240" placeholder="把这个改成宝石，移到右上角"></label>
+     <button type="button" class="btn" data-scene="preview">预演</button>
+     <div id="selectionPreview" role="status" hidden></div>
+    </div>
    </div>
    <div class="sceneInspector">
     <div class="sceneTools">
@@ -52,6 +62,40 @@ function openSceneEditor(cfg,onApply){
  const undo=[],redo=[],original=JSON.stringify(cfg)
  let draft=copy(cfg),selected=draft.entities[0].id,editing=null,drag=null
  let serial=1,drawn=''
+ const scope=get('#assistantScope'),prompt=get('#scenePrompt'),preview=get('#selectionPreview')
+ let revision=1,proposal=null
+ function dismiss(){
+  if(proposal)weft.cancelEdit(proposal.requestId)
+  proposal=null
+  preview.hidden=true
+  preview.replaceChildren()
+ }
+ function context(){
+  return {baseRevision:revision,old:draft,selection:scope.value?{region:scope.value}:{id:selected}}
+ }
+ function propose(){
+  dismiss()
+  if(!check())return
+  if(!prompt.value.trim()){prompt.focus();return}
+  const result=weft.previewSelection(context(),prompt.value)
+  if(result.error){get('#sceneError').textContent=result.error;return}
+  proposal=result
+  preview.innerHTML=operationList(describeOperations(draft,result))+
+   '<button type="button" class="btn" data-scene="discard">取消预演</button> <button type="button" class="btn primary" data-scene="confirm">确认修改选区</button>'
+  preview.hidden=false
+  check()
+ }
+ function confirmSelection(){
+  if(!proposal)return
+  const result=weft.applyEdit(proposal.requestId,context())
+  dismiss()
+  if(result.error){check();get('#sceneError').textContent=result.error;return}
+  const before=snapshot()
+  draft=result.cfg
+  record(before)
+  refresh()
+ }
+ $('#dialog').addEventListener('close',dismiss,{once:true})
  const current=()=>draft.entities.find(e=>e.id===selected)
  const tap=id=>draft.rules.find(r=>r.event==='tap'&&r.source===id)
  const counter=()=>draft.rules.find(r=>r.event==='count')
@@ -88,13 +132,16 @@ function openSceneEditor(cfg,onApply){
  function check(){
   const error=issue()
   get('#sceneError').textContent=error
-  get('[type=submit]').disabled=!!error||!!drag||original===JSON.stringify(draft)
+  get('[type=submit]').disabled=!!error||!!drag||!!proposal||original===JSON.stringify(draft)
+  command('preview').disabled=!!error||!!drag
   command('undo').disabled=!undo.length||!!drag
   command('redo').disabled=!redo.length||!!drag
   return !error
  }
  // Keep the stage buttons mounted while dragging so pointer capture survives repaint.
  function refresh(){
+  revision++
+  dismiss()
   const items=draft.entities,e=current(),rule=counter(),focused=document.activeElement
   const win=items.find(p=>p.id===rule.target)
   const end=e.id===win.id,index=items.indexOf(e)
@@ -126,6 +173,7 @@ function openSceneEditor(cfg,onApply){
   fields.visibility.parentElement.hidden=!end
   get('#sceneTotal').textContent=`${items.length} / 12`
   get('#sceneSelection').textContent=`${end?'终点':'对象'} ${index+1} · ${kinds[e.kind]}`
+  scope.options[0].textContent='当前对象 '+(index+1)+' · '+kinds[e.kind]
   command('remove').disabled=end||items.length<=2
   command('remove').title=end?'需要保留终点':items.length<=2?'至少保留一个目标':'删除选中对象'
   command('add').disabled=items.length>=12
@@ -135,6 +183,7 @@ function openSceneEditor(cfg,onApply){
   if(focused?.disabled&&form.contains(focused))list.children[index].focus({preventScroll:true})
  }
  function select(id){
+  scope.value=''
   editing=null
   selected=id
   refresh()
@@ -165,6 +214,9 @@ function openSceneEditor(cfg,onApply){
   if(b.dataset.select)return select(b.dataset.select)
   if(b.dataset.entity)return select(b.dataset.entity)
   switch(b.dataset.scene){
+   case 'preview':return propose()
+   case 'discard':dismiss();return check()
+   case 'confirm':return confirmSelection()
    case 'cancel':return $('#dialog').close()
    case 'undo':return travel(undo,redo)
    case 'redo':return travel(redo,undo)
@@ -180,6 +232,7 @@ function openSceneEditor(cfg,onApply){
  })
  form.addEventListener('input',event=>{
   const input=event.target
+  if(input===prompt||input===scope){dismiss();check();return}
   if(drag)return refresh()
   const numeric=input.type==='number',before=snapshot()
   const value=numeric?(input.value===''?null:input.valueAsNumber):input.value
@@ -203,6 +256,10 @@ function openSceneEditor(cfg,onApply){
  form.addEventListener('keydown',event=>{
   if(event.isComposing||drag)return
   const key=event.key.toLowerCase()
+  if(event.target===prompt){
+   if(key==='enter'){event.preventDefault();propose()}
+   return
+  }
   if((event.ctrlKey||event.metaKey)&&['z','y'].includes(key)){
    event.preventDefault()
    return key==='y'||event.shiftKey?travel(redo,undo):travel(undo,redo)
@@ -250,7 +307,7 @@ function openSceneEditor(cfg,onApply){
  for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(name,finish)
  form.addEventListener('submit',event=>{
   event.preventDefault()
-  if(!drag&&check()&&original!==JSON.stringify(draft))onApply(copy(draft))
+  if(!drag&&!proposal&&check()&&original!==JSON.stringify(draft))onApply(copy(draft))
  })
  refresh()
 }

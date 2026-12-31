@@ -51,6 +51,34 @@ fn same(field: &str, a: GameSpec, b: GameSpec) -> bool {
     }
 }
 
+// These clauses describe the chopping template itself. Re-parsing "点击"
+// or "躲避" without that context would report a conflicting game mode.
+fn chop_description(mut part: &str) -> bool {
+    // Consume the whole clause. A familiar action followed by an unknown
+    // feature must still be reported to the editor.
+    let mut recognized = false;
+    while !part.is_empty() {
+        if let Some(rest) = ["砧板", "鱼", "剁", "翻滚", "翘尾", "翘头", "蹦跳", "躲刀"]
+            .iter()
+            .find_map(|term| part.strip_prefix(term))
+        {
+            recognized = true;
+            part = rest;
+        } else if let Some(rest) = [
+            "用户", "玩家", "屏幕", "上面", "上", "出现", "一个", "一条", "一次", "点击", "视为",
+            "一刀", "刀", "通过", "躲避", "来", "有", "的", "会", "和", "或",
+        ]
+        .iter()
+        .find_map(|term| part.strip_prefix(term))
+        {
+            part = rest;
+        } else {
+            return false;
+        }
+    }
+    recognized
+}
+
 /// Pass None for guided creation, Some for the legacy template editor.
 /// Diagnostics refer to the entire request, even if it failed atomically.
 pub fn analyze_intent(
@@ -108,6 +136,9 @@ pub fn analyze_intent(
                 &["每局", "每场", "每轮", "每次游戏", "每位玩家", "每关"],
             );
         let context = resolved.map(|c| c.mode).or(forced);
+        if context == Some(Mode::Chop) && chop_description(part) {
+            continue;
+        }
         let clause = parse(part, old, None).or_else(|e| {
             // A stage count or a strike count can depend on another clause.
             if context.is_some_and(|m| m.is_platform() || m == Mode::Chop) {

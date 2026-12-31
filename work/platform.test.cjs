@@ -41,8 +41,10 @@ test('home prompts, suggestions, explicit templates and discovery use the same m
   assert.deepEqual([two.theme, two.mode, two.target, two.time, two.lives], ['wood', 'duo', 2, 60, 5])
   await action(p, 'suggest', '0').click()
   await action(p, 'send').click()
+  await action(p, 'confirmAssistant').click()
   await action(p, 'suggest', '1').click()
   await action(p, 'send').click()
+  await action(p, 'confirmAssistant').click()
   assert.deepEqual(await draft(p), {...two, target: 1, lives: 7})
   await action(p, 'home').click()
   await p.selectOption('#mode', 'traps')
@@ -297,6 +299,7 @@ test('a shared co-op version remains playable after an offline one-stage remix a
   const privateEdit = '草稿备注甲，限时80秒'
   await p.fill('#say', privateEdit)
   await action(p, 'send').click()
+  await action(p, 'confirmAssistant').click()
   assert.equal((await draft(p)).time, 80)
   await action(p, 'run').click()
   await action(p, 'pause').click()

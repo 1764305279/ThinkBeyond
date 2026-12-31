@@ -91,6 +91,7 @@ test('a co-op remix keeps its credits, stage goals and designs across a desktop 
   for(const prompt of ['只玩一关','换成横版跳跃，闯两关','改成躲机关','集齐三把钥匙开门']){
     await page.fill('#say',prompt)
     await press('send')
+    await press('confirmAssistant')
   }
   await page.keyboard.press('Control+s')
   const saved=await page.evaluate(()=>window.saved)
@@ -132,6 +133,7 @@ test('mixed scene and classic revisions reopen as an editable independent deskto
   await press('create')
   await page.fill('#say','点亮两座灯塔后出现救援船')
   await press('send')
+  await press('confirmAssistant')
   await press('sceneEdit')
   await page.fill('#sceneEditor [name=x]','303')
   await page.click('#sceneEditor [type=submit]')
@@ -192,6 +194,7 @@ test('offline project picker, independent histories, cancellation and browser is
   const prompt = '把数量改成 8 只萤火虫。'
   await page.fill('#say', prompt)
   await press('send')
+  await press('confirmAssistant')
   await press('design')
   await page.locator('#design input[name="tone"][value="blue"]').evaluate(input => input.click())
   await page.locator('#design').evaluate(form => form.requestSubmit())
