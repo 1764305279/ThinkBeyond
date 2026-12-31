@@ -13,27 +13,98 @@ pub use duel::{decode_duel, validate_duel};
 pub use water::decode_water;
 use weft_spec::{GameSpec, Item, Mode, Theme};
 
+/// Where a field in a new creation candidate came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FieldSource {
+    Explicit,
+    #[default]
+    Recommended,
+}
+
+/// Session-only information, separate from the seven saved GameSpec fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FieldSources {
+    pub theme: FieldSource,
+    pub mode: FieldSource,
+    pub time: FieldSource,
+    pub target: FieldSource,
+    pub lives: FieldSource,
+    pub speed: FieldSource,
+    pub item: FieldSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreationAnalysis {
+    pub candidate: GameSpec,
+    pub sources: FieldSources,
+}
+
 const UNKNOWN: &str =
     "这条描述还无法用本地模板实现。试试“森林里点击 8 只萤火虫”或“改成霓虹城市，躲避 30 秒”。";
 const UNSUPPORTED: &str =
     "描述中含有当前演示还不支持的玩法、素材或限制。请使用下方示例或直接调节参数。";
 
+/// Analyze a new single-player template without creating or editing a draft.
+/// A manual selection is an explicit choice, never a silent override of text.
+pub fn analyze_creation(text: &str, selected: Option<Mode>) -> Result<CreationAnalysis, String> {
+    let mut result = parse(text, None, selected)?;
+    if selected.is_some() {
+        result.sources.mode = FieldSource::Explicit;
+    }
+    let candidate = &mut result.candidate;
+    match candidate.mode {
+        Mode::Avoid => {
+            if result.sources.target == FieldSource::Explicit {
+                return Err("极限躲避只需坚持到时间结束，请确认是否要改为收集或点选。".into());
+            }
+        }
+        Mode::Collect | Mode::Tap => {
+            // Only a suggested count can be reduced to fit a short timer.
+            if result.sources.target == FieldSource::Recommended {
+                candidate.target = candidate
+                    .target
+                    .min(collection_cap(candidate.mode, candidate.time));
+            }
+        }
+        _ => return Err("引导创作目前支持飞行收集、点选寻宝和极限躲避。".into()),
+    }
+    validate(candidate)?;
+    Ok(result)
+}
+
 /// Apply one description atomically to a copy of the current revision.
 /// A template selector can override the mode, but it cannot make an empty
 /// description count as a recognized edit.
 pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSpec, String> {
+    let next = parse(text, Some(old), forced)?.candidate;
+    validate(&next)?;
+    Ok(next)
+}
+
+// Record matches while parsing, even when a requested value equals the
+// starting value. Direct edits consume only the candidate and keep old fields.
+fn parse(
+    text: &str,
+    old: Option<&GameSpec>,
+    forced: Option<Mode>,
+) -> Result<CreationAnalysis, String> {
+    let creating = old.is_none();
+    let old = old.copied().unwrap_or_default();
     let folded = text::fold(text);
     let q = text::normalize(&folded);
-    let mut next = *old;
-    let mut recognized = false;
-    let scene = theme(&q);
+    let mut next = old;
+    let mut sources = FieldSources::default();
+    let scene = match_theme(&q, !creating);
     if let Some(theme) = scene {
         next.theme = theme;
-        recognized = true;
+        sources.theme = FieldSource::Explicit;
+    } else if creating && q.contains("萤火") {
+        // The item suggests a forest but is not an explicit choice of scenery.
+        next.theme = Theme::Wood;
     }
     if let Some(item) = items(&q).next() {
         next.item = item;
-        recognized = true;
+        sources.item = FieldSource::Explicit;
     }
     // In a chopping game it is the fish that jumps and dodges. "点击" in a
     // description of the controls must not turn it into a treasure hunt.
@@ -56,7 +127,15 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
             })
         })
     });
-    recognized |= requested.is_some();
+    if creating
+        && let (Some(selected), Some(written)) = (forced, requested)
+        && selected != written
+    {
+        return Err("手选玩法与描述不一致，请确认想用哪一种玩法。".into());
+    }
+    if requested.is_some() {
+        sources.mode = FieldSource::Explicit;
+    }
     next.mode = forced.or(requested).unwrap_or(old.mode);
     coverage::check(&folded, next.mode)?;
     if next.mode == Mode::Bubble {
@@ -124,17 +203,20 @@ pub fn decode(text: &str, old: &GameSpec, forced: Option<Mode>) -> Result<GameSp
     }
     if let Some(speed) = speed(&q, old.speed) {
         next.speed = speed;
-        recognized = true;
+        sources.speed = FieldSource::Explicit;
     }
-    recognized |= numbers::apply(&q, old.mode, &mut next)?;
-    if !recognized {
+    numbers::apply(&q, old.mode, &mut next, &mut sources)?;
+    let selector_only = creating && forced.is_some() && folded.is_empty();
+    if sources == FieldSources::default() && !selector_only {
         return Err(UNKNOWN.into());
     }
     if unsupported(&folded, next.mode) || (next.mode != Mode::Bubble && q.contains("对战")) {
         return Err(UNSUPPORTED.into());
     }
-    validate(&next)?;
-    Ok(next)
+    Ok(CreationAnalysis {
+        candidate: next,
+        sources,
+    })
 }
 
 // This limit is used both to validate explicit goals and to select a playable
@@ -194,6 +276,10 @@ fn contains(q: &str, words: &[&str]) -> bool {
 }
 
 fn theme(q: &str) -> Option<Theme> {
+    match_theme(q, true)
+}
+
+fn match_theme(q: &str, infer_forest: bool) -> Option<Theme> {
     if contains(
         q,
         &[
@@ -210,10 +296,9 @@ fn theme(q: &str) -> Option<Theme> {
         )
     {
         Some(Theme::Sea)
-    } else if contains(
-        q,
-        &["森林", "树林", "林间", "丛林", "草地", "萤火", "forest"],
-    ) {
+    } else if contains(q, &["森林", "树林", "林间", "丛林", "草地", "forest"])
+        || (infer_forest && q.contains("萤火"))
+    {
         Some(Theme::Wood)
     } else if contains(q, &["云", "天空", "天际", "飞岛", "白天", "sky"]) {
         Some(Theme::Sky)
