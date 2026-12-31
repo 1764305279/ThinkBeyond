@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#18b7ff">
+<title>牛马大逃班！ · 思无界 ThinkBeyond</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body data-mode="menu" data-zone="0">
+<svg class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="vol" viewBox="0 0 32 32"><path d="M3 12H9L16 6V26L9 20H3Z" fill="currentColor"/><path d="M21 11Q26 16 21 21M25 6Q34 16 25 26"/></symbol>
+  <symbol id="mute" viewBox="0 0 32 32"><path d="M3 12H9L16 6V26L9 20H3Z" fill="currentColor"/><path d="M21 12L29 20M29 12L21 20"/></symbol>
+  <symbol id="expand" viewBox="0 0 32 32"><path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/></symbol>
+  <symbol id="cup" viewBox="0 0 32 32"><path d="M6 4H26V11Q26 21 16 23Q6 21 6 11Z" fill="#ffca21"/><path d="M6 7H2Q1 17 9 17M26 7H30Q31 17 23 17M16 23V28M9 29H23"/><path d="M11 8V12" stroke="white"/></symbol>
+  <symbol id="pause" viewBox="0 0 32 32"><path d="M11 7V25M21 7V25" stroke-width="6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 32 32"><path d="M9 4L24 16L9 28V20H2V12H9Z" fill="currentColor" stroke-width="2"/></symbol>
+  <symbol id="next" viewBox="0 0 32 32"><path d="M12 6L23 16L12 26" stroke-width="6"/></symbol>
+  <symbol id="heart" viewBox="0 0 34 32"><path fill="#ff3856" d="M17 29Q-3 16 3 7Q9-1 17 7Q25-1 31 7Q37 16 17 29Z"/><path d="M8 12Q8 8 11 9" stroke="white"/></symbol>
+  <symbol id="coin" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#ffad12" stroke="#753713"/><circle cx="17" cy="17" r="11" stroke="#fff760"/><path d="M17 8L20 14L27 15L22 20L23 26L17 23L11 26L12 20L7 15L14 14Z" stroke="none" fill="#ffff93"/></symbol>
+  <symbol id="bolt" viewBox="0 0 32 36"><path d="M16 2H29L19 14H28L7 34L13 20H4Z" fill="#ffeb30" stroke-width="3" stroke="#331d46"/></symbol>
+</svg>
+<canvas id="world" aria-label="城市三车道跑酷赛道"></canvas>
+<div id="rush"></div><div id="damage"></div>
+<section id="menu" aria-label="选择造型并开始">
+  <div id="record"><svg><use href="#cup"/></svg><span>最远</span><b id="best">0</b> m</div>
+  <div id="poster">
+    <svg class="logo" viewBox="0 0 600 354" role="img" aria-label="牛马大逃班！">
+      <defs>
+        <linearGradient id="lemon" x2="0" y2="1">
+          <stop stop-color="#fffca0"/><stop offset=".42" stop-color="#ffec23"/>
+          <stop offset=".44" stop-color="#ffcf13"/><stop offset="1" stop-color="#ff9b12"/>
+        </linearGradient>
+        <linearGradient id="ice" x2="0" y2="1">
+          <stop stop-color="#fff"/><stop offset=".56" stop-color="#fff"/>
+          <stop offset=".57" stop-color="#e2faff"/><stop offset="1" stop-color="#91defe"/>
+        </linearGradient>
+        <!-- Custom lettering, including the clock with two bells. -->
+        <g id="niu">
+          <path d="M136 28H174L168 50H197V19H237V50H291V83H237V104H301V139H237V181H197V139H119V104H197V83H157L150 97H112Z"/>
+          <path d="M310 32H459L450 102H472L464 177H397L393 148H430L433 129H310L318 71H352L348 102H413L417 62H310Z"/>
+          <path d="M294 137H422L418 162H287Z"/>
+        </g>
+        <g id="run">
+          <path d="M23 208H76L78 178H113L111 208H160L156 240H116Q133 279 163 295L140 325Q112 308 93 267Q74 304 25 324L7 293Q52 277 67 240H18Z"/>
+          <path d="M179 183L211 196L201 219L169 207ZM167 224H205L199 279Q203 290 220 290H319L310 317H214Q198 317 185 305L167 319L155 293L173 277L176 249H163Z"/>
+          <path d="M230 180H254L248 247Q246 276 220 287L205 267Q222 260 224 247L208 255L205 231L226 224L227 215L211 221L205 194L222 188L228 206ZM261 180H285L283 204L296 185L315 199L294 224L282 215L281 222L311 232L303 253L280 243L279 258H288L290 250L311 258L307 282H268Q252 282 254 263Z"/>
+          <path d="M328 192H384L382 217H367L365 239H376L374 261H363L361 281L376 277L374 301L316 314L314 287L334 284L336 261H323L325 239H338L340 217H326ZM382 212L400 216L392 272L374 268ZM406 183H431L423 260Q420 296 391 320L373 305Q394 285 398 257ZM438 191H499L497 217H480L478 236H493L491 262H476L474 286H496L494 312H419L422 286H447L449 262H434L436 236H451L453 217H436Z"/>
+        </g>
+        <path id="bang" d="M528 177H575L542 269H511ZM508 279H545L535 313H498Z"/>
+        <g id="letters"><use href="#niu"/><use href="#run"/><use href="#bang"/></g>
+      </defs>
+      <g transform="translate(23 0) skewX(-6)" stroke-linejoin="round">
+        <use href="#letters" transform="translate(0 10)" fill="#241436" stroke="#fff" stroke-width="31"/>
+        <use href="#letters" stroke="#fff" stroke-width="31"/>
+        <use href="#letters" transform="translate(0 10)" stroke="#271631" stroke-width="22"/>
+        <use href="#letters" stroke="#271631" stroke-width="22"/>
+        <use href="#letters" fill="#ff4838" transform="translate(0 6)"/>
+        <use href="#niu" fill="url(#lemon)"/><use href="#run" fill="url(#ice)"/>
+        <use href="#bang" fill="url(#lemon)"/>
+        <path d="M139 32H168M202 24H231M317 38H452M81 183H108M531 183H566" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <g stroke="#281730" stroke-width="7" stroke-linejoin="round">
+        <path d="M60 152L19 99L59 108L34 44L102 103L70 100L100 150Z" fill="#ffe631"/>
+        <g transform="translate(527 108) rotate(13)">
+          <path d="M-31-36Q-54-40-44-59Q-29-76-13-53ZM31-36Q54-40 44-59Q29-76 13-53Z" fill="#ff5038"/>
+          <circle r="46" fill="#ff4b42"/><circle r="36" stroke-width="4" fill="#fffdf3"/>
+          <path d="M0-24V0L17 8" stroke-linecap="round" fill="none"/>
+          <circle r="5" fill="#ff4433" stroke-width="2"/>
+        </g>
+      </g>
+    </svg>
+    <button id="start" class="primary">准点开溜 <svg><use href="#next"/><use href="#next" x="13"/></svg></button>
+    <div class="desktop hint">按空格开始</div><div class="touch hint">左右滑换道 · 上滑跳跃 · 下滑滑铲</div>
+  </div>
+  <div id="closet"><button id="prev" aria-label="上一个造型"><svg class="left"><use href="#next"/></svg></button>
+    <strong id="skin"></strong>
+    <button id="nextLook" aria-label="下一个造型"><svg><use href="#next"/></svg></button>
+  </div>
+</section>
+<nav>
+  <button id="help" aria-label="玩法说明">?</button>
+  <button id="audio" aria-label="音效"><svg><use href="#vol"/></svg></button>
+  <button id="full" aria-label="切换全屏"><svg><use href="#expand"/></svg></button>
+  <button id="stop" aria-label="暂停"><svg><use href="#pause"/></svg></button>
+</nav>
+<div id="play">
+  <div id="leftHud">
+    <div id="life"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
+    <div id="bank"><svg><use href="#coin"/></svg><b id="coins"></b></div>
+    <strong id="combo"></strong>
+  </div>
+  <div id="middleHud">
+    <div><b id="meters">0</b> m</div>
+    <div id="power"><i></i><svg><use href="#bolt"/></svg></div>
+    <strong id="bonus"></strong>
+  </div>
+  <div id="prompt"></div>
+  <div id="controls">
+    <div>
+      <button data-action="left" aria-label="向左换道"><svg class="left"><use href="#arrow"/></svg><small>A</small></button>
+      <button data-action="right" aria-label="向右换道"><svg><use href="#arrow"/></svg><small>D</small></button>
+    </div>
+    <div>
+      <button data-action="slide" aria-label="滑铲"><svg class="down"><use href="#arrow"/></svg><span>滑铲</span></button>
+      <button data-action="jump" aria-label="跳跃"><svg class="up"><use href="#arrow"/></svg><span>跳跃</span></button>
+    </div>
+  </div>
+</div>
+<div id="overlay" hidden>
+  <section id="panel" role="dialog" aria-modal="true" aria-labelledby="headline">
+    <h2 id="headline"></h2>
+    <div id="guide">
+      <p><b>左右换道</b><span>← → 或 A / D，手机左右滑</span></p>
+      <p><b>二段跳</b><span>空格、↑ 或上滑，空中再跳一次</span></p>
+      <p><b>滑铲</b><span>↓、S 或下滑，空中可快速落地</span></p>
+      <p class="tips">跳红栏、钻蓝门，换道避开加班车。吃满 30 枚金币，坐火箭无敌冲刺！磁铁吸金币，蓝钻挡一次撞击。</p>
+    </div>
+    <div id="summary">
+      <strong><output id="distance"></output> m</strong>
+      <div id="quip"></div>
+      <div class="stats">
+        <span><b id="total"></b>得分</span><span><b id="cash"></b>金币</span><span><b id="far"></b>最远 / m</span>
+      </div>
+    </div>
+    <div id="paused">时间停住了，老板也追不上了。</div>
+    <button id="go" class="primary"></button>
+    <div id="options"><button id="home">回到首页</button><button id="retry">重新开跑</button></div>
+  </section>
+</div>
+<div id="fallback" hidden>这款游戏需要 WebGL 2 和 WebAssembly。请在支持硬件加速的浏览器中打开。</div>
+<script>
+/*__LICENSE__*/
+/*__SOURCE__*/
+</script>
+</body>
+</html>

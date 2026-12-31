@@ -56,9 +56,13 @@ if (require.main === module) {
   const beach = solo && capy.buildCapy(wasm)
   const starfall = require('./starfall/build.cjs')
   const journey = solo && starfall.buildStarfall(wasm)
+  const cow = require('./cowrun/build.cjs')
+  const sprint = solo && cow.buildCowRun(wasm)
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
   if (solo) {
+    fs.writeFileSync(path.join(root, 'outputs', cow.name), sprint)
+    console.log('Built', cow.name, Buffer.byteLength(sprint), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', starfall.name), journey)
     console.log('Built', starfall.name, Buffer.byteLength(journey), 'bytes')
     fs.writeFileSync(path.join(root, 'outputs', capy.name), beach)
