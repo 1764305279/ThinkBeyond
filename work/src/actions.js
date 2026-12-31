@@ -43,6 +43,7 @@ function makeProject(q,c,r=null,receipt=''){
  save();go('studio',p.id)
 }
 function change(q,c,note,receipt='',design=project().versions[0].ui){
+ if(editingLocked())return toast('请先停止试玩再编辑草稿。')
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const p=project(),old=newest(p)
@@ -75,6 +76,7 @@ function localGame({prompt,base,forced,guided},apply){
 }
 function applyPrompt(create){
  if(create&&screen==='creation')return $('#creation').requestSubmit()
+ if(!create&&editingLocked())return
  const t=$(create?'#idea':'#say')
  const q=t.value.trim()||(create&&$('#mode').value==='duel'?duelExample:'')
  if(create&&!q&&(isPlatform($('#mode').value)||['chop','bubble'].includes($('#mode').value)))return actions.template($('#mode').value)
@@ -91,6 +93,7 @@ function remix(r){
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
 }
 function publish(){
+ if(editingLocked())game.test.stop()
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
   return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
@@ -106,6 +109,7 @@ function publish(){
  </form>`)
 }
 function submitRelease(f,exportOnly=false){
+ if(editingLocked())return
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
@@ -185,6 +189,8 @@ const actions={
  random(){actions.inspire(dice++%hints.length)},create(){applyPrompt(true)},send(){applyPrompt(false)},
  play(id){go('player',id)},open(id){go('studio',id)},remix(id){remix(lookup(id))},
  forkHint(id,b){$('#forkidea').value=b.innerText;$('#forkidea').focus();$('#err').textContent=''},
+ stop(){game.test?.stop()},replay(){game.test?.replay()},
+ replayPause(){game.test?.toggle()},replayStep(){game.test?.step()},
  run(){game.start()},pause(){game.pause()},restart(){game.restart()},retry(){game.restart()},
  full(){game.expand()},exitGame(){game.exit()},settings(){game.settings()},
  design(){if(tab!=='design'){tab='design';render(false)}},
@@ -254,6 +260,7 @@ document.addEventListener('click',e=>{
   }
  }
  const b=e.target.closest('[data-a]')
+ if(b&&editingLocked()&&(b.closest('.assistant')||['history','rename','restore','sceneEdit','send'].includes(b.dataset.a)))return
  if(b&&Object.hasOwn(actions,b.dataset.a))actions[b.dataset.a](b.dataset.id,b)
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
@@ -264,6 +271,7 @@ document.addEventListener('input',e=>{
   positionModels()
  }
  if(e.target.id==='search'){search=e.target.value;$('#results').innerHTML=results()}
+ if(editingLocked()&&e.target.closest('.assistant'))return
  if(e.target.id==='say')game?.blur()
  if(e.target.form?.id==='design')previewDesign(e.target.form)
  const n=e.target.closest('form,#app')?.querySelector('#err');if(n)n.textContent=''
@@ -313,7 +321,9 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault()
  if(generating)return
- let f=e.target,o=new FormData(f)
+ let f=e.target
+ if(editingLocked()&&['params','design','rename','publishForm'].includes(f.id))return
+ const o=new FormData(f)
  if(f.id==='accountForm')return authenticate(f)
  if(f.id==='creation')return createSelection(f)
  if(f.id==='publishForm')submitRelease(f,e.submitter?.name==='exportOnly')

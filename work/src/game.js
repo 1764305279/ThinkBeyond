@@ -103,15 +103,15 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput){
+function mountGame(c,title,ui,onStart,onInput,test=null){
  if(c.mode==='bubble'){
-  const match=mountBubble(c,onStart,onInput)
+  const match=mountBubble(c,onStart,onInput,test)
   game={...match,enter(){},expand:match.toggleFull,exit:match.blur,settings:match.pause,
    setDesign(){},previewIntro:match.restart}
   return
  }
  if(c.mode==='chop'){
-  const fish=mountFish(c,onStart,onInput)
+  const fish=mountFish(c,onStart,onInput,test)
   game={...fish,enter(){},expand:fish.toggleFull,exit:fish.blur,settings:fish.pause,
    setDesign(){},previewIntro:fish.restart}
   return
@@ -166,6 +166,7 @@ function mountGame(c,title,ui,onStart,onInput){
  function loadScene(autoStart){
   if(status!=='new')return
   setStatus('loading')
+  if(autoStart)test?.begin()
   startWhenReady=autoStart
   const id=++loadingId
   curtain.className='curtain gameLoading'
@@ -187,6 +188,7 @@ function mountGame(c,title,ui,onStart,onInput){
   Promise.all([animation,decoded]).then(([,ok])=>{
    if(status!=='loading'||loadingId!==id)return
    clearTimeout(decodeTimer)
+   if(test?.locked()&&(!ok||!startWhenReady||document.hidden||$('#dialog').open))test.finish()
    if(!ok){
     setStatus('new')
     curtain.className='curtain dark'
@@ -216,6 +218,7 @@ function mountGame(c,title,ui,onStart,onInput){
   if(status==='new'&&!texture)loadScene(false)
  }
  function exit(){
+  if(test?.locked())return test.stop()
   if(!playWindow.open)return
   blur()
   if(status==='loading'){cancelLoading();ready()}
@@ -371,7 +374,7 @@ function mountGame(c,title,ui,onStart,onInput){
   const cleared=outcome==='cleared',won=outcome==='won'
   setStatus(cleared?'cleared':'over')
   if(cleared)clearInput()
-  else release()
+  else{test?.finish();release()}
   sound.play(cleared||won?'won':'lost')
   const title=won?'小水獭泡上温泉啦！':cleared?'第 '+level+' 关完成':drained?'水量不足':'时间到'
   const message='接到 '+count+' / '+target+' 滴水 · 用时 '+time.toFixed(1)+' 秒'
@@ -383,7 +386,7 @@ function mountGame(c,title,ui,onStart,onInput){
  function finish(){
   if(water)return finishWater()
   const {time:t,hp,count}=state,won=court?c.players===2||state.outcome==='p1':duel?state.outcome!=='draw':state.outcome==='won'
-  setStatus('over');release()
+  setStatus('over');test?.finish();release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
@@ -407,13 +410,17 @@ function mountGame(c,title,ui,onStart,onInput){
     measureFrom=now;drawn=0
    }
   }
-  if(spatial){
+  if(spatial&&!test){
    if(!Number.isFinite(elapsed)||elapsed>.5)return pause()
    const next=session.advance(Math.max(0,elapsed),spatial.input(keys))
    if(next.count>state.count){onInput?.();sound.play('pickup')}
    present(next,elapsed,false)
   }else if(!advance(elapsed,dt=>{
-   present(court?session.badminton(court.read()):duel?session.duel(duel.sample()):controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null),dt,false)
+   if(spatial){
+    const next=session.advance(dt,spatial.input(keys))
+    if(next.count>state.count){onInput?.();sound.play('pickup')}
+    present(next,dt,false)
+   }else present(court?session.badminton(court.read()):duel?session.duel(duel.sample()):controls?controls.step(session,dt):session.step(dt,dx,dy,drag?.target??null),dt,false)
    pressed.clear()
    return status==='run'
   }))return pause()
@@ -430,12 +437,18 @@ function mountGame(c,title,ui,onStart,onInput){
    release()
    particles=[];shake=0
    const problem=validate(c)
-   if(problem){toast(problem);return}
+   if(problem){test?.finish();toast(problem);return}
    advance=simulationClock()
    const retry=water&&status==='over'&&state.outcome!=='won'
    const cfg=retry?{...c,level:state.level}:c
-   try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,Math.floor(Math.random()*0x100000000))}
+   try{
+    const seed=Math.floor(Math.random()*0x100000000)
+    session=test?test.open(cfg,seed,spatial?spatialAssets():null):
+     spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed)
+    test?.begin()
+   }
    catch(err){
+    test?.finish()
     setStatus('new')
     curtain.className='curtain dark'
     curtain.innerHTML='<div class="result" role="alert">'+esc(err.message)+'</div>'
@@ -466,7 +479,7 @@ function mountGame(c,title,ui,onStart,onInput){
   curtain.className='curtain dark'
   curtain.innerHTML=`<div class="result"><h2>已暂停</h2><p>${desc(c)}</p></div><div class="row">
    ${btn('run',icon('play')+'继续游戏','btn playPrimary')}
-   ${btn('restart',icon('reset',17)+(water?'重试本关':'重开'),'btn playSecondary')}</div>`
+   ${btn('restart',icon('reset',17)+(water?'重试本关':'重开'),'btn playSecondary')}${studio&&playWindow.open?btn('stop','停止试玩','btn playSecondary'):''}</div>`
   canvas.focus({preventScroll:true})
  }
  function point(e){
@@ -592,9 +605,20 @@ function mountGame(c,title,ui,onStart,onInput){
  if(platform||boardPreview(c.mode))refresh()
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
+  showReplay(snapshot,viewer){
+   if(status!=='replay'){
+    cancelLoading();release();setStatus('replay')
+    board.inert=true
+    curtain.className='curtain hidden'
+    particles=[];shake=0
+    if(!texture){texture=court?badmintonCourt():new Image();if(!court)texture.src=art[duel?'neon':c.theme]}
+    if(spatial)session=viewer
+   }
+   state=snapshot;refresh();paint()
+  },
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
   restart(){
-   if(status==='destroyed'||status==='loading')return
+   if(['destroyed','loading','replay'].includes(status))return
    if(texture)setStatus('over')
    start()
   },

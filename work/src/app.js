@@ -101,6 +101,147 @@ function updateStorageStatus(){
 }
 // A revision object only lives in one loaded draft. Edits, restores and imports get fresh objects.
 const playtested=new WeakSet()
+// Only the latest take is kept in this studio. Neither handles nor inputs enter db.
+let lastPlaytest=null
+function discardPlaytest(){
+ lastPlaytest?.record.free()
+ lastPlaytest=null
+}
+function studioPlaytest(revision){
+ const root=$('.studio'),toolbar=root.querySelector('.boardBar'),heading=toolbar.querySelector('b')
+ const editor=root.querySelector('.assistant'),readout=$('#playtestInfo')
+ const button=name=>toolbar.querySelector('[data-a="'+name+'"]')
+ const badge=heading.innerHTML
+ let live=null,viewer=null,paused=false,done=false,frame,prev,advance,started=false
+ const locked=()=>started||!!viewer
+ const matches=()=>lastPlaytest?.revision===revision
+ function update(){
+  const lockedNow=locked(),watching=!!viewer
+  root.dataset.playtest=watching?(done?'done':paused?'paused':'replay'):started?'live':'edit'
+  editor.inert=lockedNow
+  for(const name of ['rename','history'])root.querySelector('[data-a="'+name+'"]').disabled=lockedNow
+  button('stop').hidden=!lockedNow
+  button('replay').hidden=started||!matches()||watching&&!done
+  button('replayPause').hidden=!watching||done
+  button('replayPause').textContent=paused?'继续':'暂停'
+  button('replayStep').hidden=!watching||done
+  button('restart').hidden=button('full').hidden=watching
+  heading.innerHTML=watching?(done?'回放结束':paused?'回放暂停':'回放中'):started?'试玩中':badge
+  if(!watching){
+   const log=matches()&&lastPlaytest.record
+   readout.hidden=!started&&!log
+   readout.textContent=started?'草稿已锁定，停止试玩后可编辑。':log?summary(log):''
+  }
+ }
+ function summary(log){
+  return '引擎 '+log.engine+(log.seed==null?'':' · 种子 '+log.seed)+' · '+log.steps+' 步 · '+log.inputs+' 次输入'
+ }
+ function begin(){
+  if(viewer)return
+  started=true
+  update()
+ }
+ function open(cfg,seed,assets){
+  live?.free()
+  live=weft.playtest(cfg,seed,assets)
+  return live
+ }
+ function finish(extra={}){
+  if(live&&started){
+   const record=live.seal()
+   discardPlaytest()
+   if(record)lastPlaytest={revision,record,...extra}
+   else toast('本局输入过多，未保留回放。')
+  }else live?.free()
+  live=null
+  started=false
+  update()
+ }
+ function stop(){
+  if(!locked())return
+  if(started)finish(game.playtestDetails?.())
+  // Remount only the board. Unapplied chat, parameter and design fields survive.
+  game.destroy()
+  $('.stageIn').firstElementChild.outerHTML=board(revision.cfg,true)
+  mountStudio(project())
+  if($('#design'))previewDesign($('#design'))
+ }
+ function draw(){
+  const frame=viewer.next()
+  game.showReplay(frame.state,viewer,lastPlaytest)
+  const s=frame.state
+  readout.textContent='第 '+frame.tick+' 步 / '+lastPlaytest.record.steps+
+   (s.count==null?'':' · 进度 '+s.count)+(s.hp==null?'':' · 生命 '+s.hp)+
+   (s.time==null?'':' · '+s.time.toFixed(2)+' 秒')+
+   (s.events?.length?' · '+s.events.map(hit=>hit.bad?'受伤':'命中').join('、'):'')+
+   (frame.done?' · '+({won:'成功',lost:'失败',draw:'平局',running:'停止时刻',cleared:'过关'}[s.outcome]||s.outcome):'')
+  done=frame.done
+  if(done)update()
+  return !done
+ }
+ function tick(now){
+  if(!viewer||paused||done)return
+  if(!advance((now-prev)/1000,draw))return pause()
+  prev=now
+  if(!done)frame=requestAnimationFrame(tick)
+ }
+ function replay(){
+  if(started||!matches()||viewer&&!done)return
+  if(viewer){stop();return game.test.replay()}
+  try{viewer=lastPlaytest.record.play()}catch(err){return toast(err.message)}
+  paused=done=false
+  advance=simulationClock()
+  update()
+  readout.hidden=false
+  if(draw()){
+   prev=performance.now()
+   frame=requestAnimationFrame(tick)
+  }
+ }
+ function pause(){
+  if(!viewer||paused||done)return
+  paused=true;cancelAnimationFrame(frame);update()
+ }
+ function toggle(){
+  if(!viewer||done)return
+  if(!paused)return pause()
+  paused=false;prev=performance.now();update()
+  frame=requestAnimationFrame(tick)
+ }
+ function step(){
+  if(!viewer||done)return
+  pause()
+  draw()
+ }
+ function destroy(){
+  cancelAnimationFrame(frame)
+  window.removeEventListener('blur',pause)
+  document.removeEventListener('visibilitychange',pause)
+  live?.free();viewer?.free()
+  viewer=live=null
+  started=false
+  editor.inert=false
+  heading.innerHTML=badge
+ }
+ window.addEventListener('blur',pause)
+ document.addEventListener('visibilitychange',pause)
+ const api={open,begin,finish,locked,stop,replay,pause,toggle,step,destroy}
+ update()
+ return api
+}
+function mountStudio(p){
+ const revision=p.versions[0]
+ if(lastPlaytest?.revision!==revision)discardPlaytest()
+ const test=studioPlaytest(revision)
+ mountGame(copy(revision.cfg),p.title,gameDesign(revision.ui),null,()=>{
+  if(project()===p&&p.versions[0]===revision&&test.locked())playtested.add(revision)
+ },test)
+ const destroy=game.destroy
+ game.test=test
+ game.destroy=()=>{test.destroy();destroy()}
+}
+function editingLocked(){return !!game?.test?.locked()}
+
 const project=()=>db.projects.find(p=>p.id===pid)
 const newest=p=>p.versions[0].cfg
 const allReleases=()=>[...db.releases,...(projectFiles.enabled?db.imports||[]:[]),...(gift?[gift]:[]),spring,fishEdition,bubbleEdition,...arcade,...seeds]
@@ -287,20 +428,19 @@ function studio(){
  <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
- <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div></div></div>
+ <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div><button data-a="replay" hidden>回放</button><button data-a="replayPause" hidden>暂停</button><button data-a="replayStep" hidden>单步</button><button data-a="stop" hidden>停止</button>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
+ <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div></div></div>
  <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){
  game?.destroy();game=null
+ if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,creation,discover,mine,player,studio})[screen]()
  if(screen==='creation')setupCreation()
  if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(screen==='studio'){
-  const p=project()
-  const revision=p.versions[0]
-  mountGame(revision.cfg,p.title,revision.ui,null,()=>playtested.add(revision))
+  mountStudio(project())
   const log=$('.chatlog')
   if(log)log.scrollTop=log.scrollHeight
  }else if(screen==='player'){
