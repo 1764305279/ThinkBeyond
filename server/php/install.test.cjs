@@ -26,7 +26,7 @@ test('install, resume, migrate SQLite once and authenticate a legacy user', asyn
   const legacy57 = JSON.parse(query('SELECT VERSION()'))[0][0].startsWith('5.7.')
   const collations = JSON.parse(query("SELECT DISTINCT table_collation FROM information_schema.tables WHERE table_schema=DATABASE()"))
   assert.deepEqual(collations,[[legacy57?'utf8mb4_bin':'utf8mb4_0900_as_cs']])
-  assert.equal(query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'"),'[[21]]')
+  assert.equal(query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'"),'[[23]]')
   php(install,{TB_DEMO:'1'},1)
   query('UPDATE service_meta SET schema_version=1')
   query('DROP TABLE update_policy')

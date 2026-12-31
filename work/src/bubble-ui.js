@@ -1,4 +1,3 @@
-const bubbleTitle='泡泡岛大作战'
 const bubbleBeaches={sky:'晴空沙滩',wood:'薄荷花园',sea:'珊瑚浅滩',neon:'霓虹礁湾'}
 const bubbleIcons={
   sound:'<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8q4 4 0 8 M19 5q7 7 0 14"/>',
