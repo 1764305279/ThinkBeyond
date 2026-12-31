@@ -79,6 +79,10 @@
 
 安装依赖后运行 `pnpm run models:export`。在 `outputs/models/` 里打开 `character.glb` 和 `scene.glb` 查看探险家与林间营地。`model.json` 保留可编辑参数，`manifest.json` 记录每份文件的版本、尺寸和校验值。修改参数后运行 `node work/models/export.mjs outputs/my-models outputs/models/model.json`，在新目录查看结果。[Three.js 造型源码](work/models/shapes.mjs)使用米为单位，Y 轴向上，人物面朝正 Z 轴。导出时自动用 Three.js 回读，再用 Rust 加载并绘制正面和背面。
 
+在「人物预设」选择「航海家」，切到「场景建模」选择「灯塔海岸」。更换场景会保留当前人物，点「撤销」可恢复上一次摆放。人物和宝箱移到木码头上会自动贴合甲板。海鸥、帆船、浮标和木码头也可单独添加。原有第 1 版营地工程可以继续打开。
+
+运行 `node work/models/export.mjs outputs/harbor --harbor`，可在 `outputs/harbor/` 获得这套预设的两个静态 GLB、工程和清单。船长帽和海面见[海岸造型](work/models/coast.mjs)，帆船与码头见[港口造型](work/models/harbor.mjs)。导出目录里原有的同名文件会被替换。
+
 ### 试玩 3D 密室和灯塔救援
 
 在首页选「3D 密室」或「3D 灯塔救援」，用本地规则和自动玩法开始创作。用方向键或 WASD 走到目标附近，按 E 交互。触屏可按住方向键移动，再点交互。密室需要集齐三把钥匙后开门，海岛需要点亮两座灯塔后走近救援船登船。

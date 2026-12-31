@@ -1,4 +1,4 @@
-import {defaultCharacter, defaultScene, groundRadius, hairStyles, hatStyles, propTypes} from './assets.mjs'
+import {defaultCharacter, defaultScene, groundRadius, hairStyles, hatStyles, propTypes, harborScene, sailor} from './assets.mjs'
 
 export const maxObjects = 32
 export const ranges = {
@@ -9,6 +9,10 @@ export const ranges = {
 
 export function newProject() {
   return structuredClone({format:'ThinkBeyondModel', version:1, character:defaultCharacter, scene:defaultScene})
+}
+
+export function harborProject() {
+  return structuredClone({format:'ThinkBeyondModel', version:1, character:sailor, scene:harborScene})
 }
 
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
@@ -31,7 +35,8 @@ export function validateProject(value) {
       !choice(hatStyles, character.hat) || typeof character.pack !== 'boolean' ||
       !inRange(character, ['height', 'head', 'build']) ||
       !['skin','hairColor','coat','scarf','pants'].every(key => color(character[key]))) return '人物外形或颜色无效。'
-  if (!fields(scene, ['ground','objects']) || !color(scene.ground) || !Array.isArray(scene.objects) ||
+  const keys = scene?.surface === 'sea' ? ['ground','objects','surface'] : ['ground','objects']
+  if (!fields(scene, keys) || !color(scene.ground) || !Array.isArray(scene.objects) ||
       scene.objects.length > maxObjects) return '请检查地面颜色，场景最多可放置 ' + maxObjects + ' 个物件。'
   const ids = new Set(['ground'])
   for (const [index, obj] of scene.objects.entries()) {
