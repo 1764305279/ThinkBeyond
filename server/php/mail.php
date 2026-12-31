@@ -75,26 +75,51 @@ function saveMailSettings(array $body, int $actor): array
     });
 }
 
-// Resolve once, then pin cURL to a public address. Never use an ambient HTTP proxy for SMTP.
-function smtpAddress(string $host): string
+// Pass all validated addresses in a single transfer. cURL can try a different
+// address during connection without replaying AUTH or DATA on a failed send.
+function smtpAddresses(string $host): string
 {
-    $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+    $records = function_exists('dns_get_record') ? @dns_get_record($host, DNS_A | DNS_AAAA) : false;
+    $addresses = [];
     foreach ($records ?: [] as $record) {
         $ip = $record['ip'] ?? $record['ipv6'] ?? '';
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE)) {
-            return str_contains($ip, ':') ? "[$ip]" : $ip;
+            $addresses[$ip] = str_contains($ip, ':') ? "[$ip]" : $ip;
         }
     }
-    throw new Problem(503, '无法解析 SMTP 公网地址，请检查服务器域名');
+    check($addresses, '无法解析 SMTP 公网地址，请检查站点的 DNS 和服务器域名', 503, 'mail');
+    return implode(',', $addresses);
+}
+
+// Only expose numeric status codes to administrators. Provider messages can contain private data.
+function smtpFailure(int $error, int $status): string
+{
+    $reason = match (true) {
+        $status === 535 || $error === 67 => 'SMTP 认证失败，请检查 SMTP 是否已开启、账号和客户端授权码是否有效',
+        $status === 530 || $status === 538 => '服务器要求认证或加密，请核对 SMTP 账号、端口和加密方式',
+        $status === 534 => '邮件服务商限制了登录方式，请检查客户端授权和账号安全设置',
+        $status >= 400 && $status < 500 => '邮件服务器暂时拒绝请求，请检查发送频率和服务商限额，稍后再试',
+        $status === 550 || $status === 551 || $status === 553 => '邮件服务器拒绝地址，请核对发件权限、收件地址和域名验证',
+        $status >= 500 && $status < 600 => '邮件服务器拒绝了请求，请检查发件权限、域名验证和服务商的投递限制',
+        $error === 6 => '无法解析 SMTP 服务器，请检查站点的 DNS 和服务器域名',
+        $error === 7 => '无法连接 SMTP 服务器，请检查站点的出站端口、防火墙和云主机发信限制',
+        $error === 28 => 'SMTP 通信超时，请检查服务器网络及端口，先确认邮件是否送达再重试',
+        in_array($error,[51,60,77,83],true) => 'SMTP 证书校验失败，请检查服务器域名、系统时间和站点 PHP 的 CA 证书链',
+        $error === 35 || $error === 64 => 'SMTP 加密协商失败，请按服务商要求选择 TLS（通常 465）或 STARTTLS（通常 587）',
+        default => '未能确认邮件服务器已接收，请检查站点网络、端口和加密方式，先确认收件情况再重试',
+    };
+    return $reason.($status >= 400 && $status < 600 ? "（SMTP {$status}）" : "（cURL {$error}）");
 }
 
 function deliverMail(array $config, string $recipient, string $subject, string $body): void
 {
     $protocol = $config['security'] === 'tls' ? 'smtps' : 'smtp';
-    check(in_array($protocol, curl_version()['protocols'], true), '请启用 cURL 的 SMTP 和 TLS 支持', 503);
+    $curlInfo = curl_version();
+    check(in_array($protocol, $curlInfo['protocols'], true) && ($curlInfo['features'] & CURL_VERSION_SSL),
+        '请启用 cURL 的 SMTP 和 TLS 支持', 503, 'mail');
     $host = $config['host'];
     $port = $config['port'];
-    $ip = smtpAddress($host);
+    $addresses = smtpAddresses($host);
     $from = $config['from'];
     $header = fn(string $value) => '=?UTF-8?B?'.base64_encode($value).'?=';
     $payload = implode("\r\n", [
@@ -111,7 +136,7 @@ function deliverMail(array $config, string $recipient, string $subject, string $
     $offset = 0;
     $curl = curl_init("$protocol://$host:$port");
     check(curl_setopt_array($curl, [
-        CURLOPT_PROXY=>'', CURLOPT_RESOLVE=>["$host:$port:$ip"],
+        CURLOPT_PROXY=>'', CURLOPT_RESOLVE=>["$host:$port:$addresses"],
         CURLOPT_USE_SSL=>CURLUSESSL_ALL, CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
         CURLOPT_CONNECTTIMEOUT=>6, CURLOPT_TIMEOUT=>15, CURLOPT_RETURNTRANSFER=>true,
         CURLOPT_USERNAME=>$config['username'], CURLOPT_PASSWORD=>$config['password'],
@@ -124,8 +149,10 @@ function deliverMail(array $config, string $recipient, string $subject, string $
         },
     ]), '无法配置 SMTP 连接，请检查 cURL 扩展', 503);
     $ok = curl_exec($curl) !== false;
-    check($ok && curl_getinfo($curl, CURLINFO_RESPONSE_CODE) === 250,
-        '发信失败，请核对 SMTP 服务器、加密方式、发件邮箱和授权码', 502, 'mail');
+    $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    if (!$ok || $status !== 250) {
+        throw new Problem(502, smtpFailure(curl_errno($curl), $status), 'mail');
+    }
 }
 
 function requireMailer(): array

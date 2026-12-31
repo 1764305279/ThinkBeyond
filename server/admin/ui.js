@@ -1153,6 +1153,11 @@ el.addEventListener('submit',e=>{
       if (form.isConnected) await load()
     } else if (form.id==='mail-test') {
       const state=form.querySelector('[role=status]')
+      state.textContent=''
+      const settings=new FormData($('#mail'))
+      if ([...settings].some(([name,value])=>value!==String(data[name]??''))) {
+        throw new Error('发件设置有未保存的修改，请先保存邮箱设置再测试。')
+      }
       state.textContent='正在发送…'
       try {
         await api('admin/mail-test',{email:b.email,revision:data.revision})

@@ -42,7 +42,7 @@ async function buildArchive() {
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
-  for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
+  for (const file of ['README.md','core.php','accounts.php','mail.php','mail.test.cjs','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'agents.php','teams.php','mail.php','download.php','downloads.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
