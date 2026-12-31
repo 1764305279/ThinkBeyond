@@ -8,6 +8,17 @@
 
 未提交的内容留在原工作树。同步不会自动拉取、合入主线、强推或发布标签。其他电脑需要自行获取更新。脚本会检查待推送历史中的文件名和常见凭据格式，提交前仍须核对差异。
 
+### 提交署名
+
+个人贡献者沿用自己的 Git 署名。使用项目开发身份的旧克隆需在仓库内更新一次，所有关联工作树共享该设置。
+
+```sh
+git config --local user.name "ThinkBeyond Development"
+git config --local user.email "dev@thinkbeyond.invalid"
+```
+
+仓库根目录的 `.mailmap` 将旧开发邮箱归到同一署名。用 `git shortlog -sne HEAD` 查看归并结果。原始提交和哈希保持不变，未使用该映射的历史页面仍可能显示旧署名。
+
 ### 安装与验证
 
 每份新克隆只需安装一次。使用 Git、Node.js 24 和已配置的 Git 凭据管理器，确认 `origin` 的唯一收发地址均为 `https://github.com/1764305279/ThinkBeyond.git`，并且账号有写权限。在包含脚本的分支根目录执行以下命令。

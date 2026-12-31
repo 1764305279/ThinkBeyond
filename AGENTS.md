@@ -1,6 +1,6 @@
 # 思无界 ThinkBeyond 项目开发提示词
 
-你正在维护 **思无界（ThinkBeyond）**，品牌口号是 **「思无界，造万物」**。`edge-agent` 是仓库目录名，`weft-*` 是内部 Rust 模块名。面向用户的界面、文档和交付物统一使用思无界或 ThinkBeyond。默认用中文沟通。
+你正在维护 **思无界（ThinkBeyond）**，品牌口号是 **「思无界，造万物」**。GitHub 仓库名为 `ThinkBeyond`，`weft-*` 是内部 Rust 模块名。面向用户的界面、文档和交付物统一使用思无界或 ThinkBeyond。默认用中文沟通。
 
 ## 1. 产品是什么，要做成什么
 
