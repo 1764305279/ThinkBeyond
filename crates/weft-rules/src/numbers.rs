@@ -149,6 +149,25 @@ pub(super) fn apply(
         if next.mode == Mode::Link {
             let pairs = labelled(before, PAIR_FIELDS, EDIT);
             let timer = labelled(before, TIME_FIELDS, EDIT);
+            // A description may restate the two picks or the fixed bend
+            // limit. Neither is a pair count or a customizable parameter.
+            if !pairs
+                && !timer
+                && n == 2
+                && (starts(
+                    rest,
+                    &[
+                        "个同图案星标",
+                        "个相同星标",
+                        "个相同图案的星标",
+                        "个同图案的星标",
+                        "个图案相同的星标",
+                        "次转弯",
+                    ],
+                ) || (before.ends_with('转') && rest.starts_with("次弯")))
+            {
+                continue;
+            }
             if rest.starts_with('对') && !timer {
                 target.explicit = Some(n);
             } else if (starts(rest, &["秒", "分钟"]) || seconds(rest)) && !pairs {

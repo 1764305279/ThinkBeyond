@@ -72,7 +72,7 @@ function board(c,studio=false){
  <div class="arena${water?' sceneArena waterArena':isScene(c)?' sceneArena':isShooting(c)?' shootingArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  ${isBadminton(c)?courtPad(c)+`<div class="hud">${courtScore(c)}${fps}</div>`:isDuel(c)?duelOverlay()+fps:`<div class="hud">
   ${water?'<span id="level">第 '+c.level+' 关</span>':''}
-  <span class="score">${water?icon('drop'):platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  <span class="score">${water?icon('drop'):platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):c.mode==='link'?icon('star',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)||water||!usesLives(c.mode)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
@@ -124,7 +124,7 @@ function mountGame(c,title,ui,onStart,onInput){
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const water=isWater(c)
  const platform=isPlatform(c.mode)
- const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden'].includes(c.mode),avoid=c.mode==='avoid'
+ const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode),avoid=c.mode==='avoid'
  const court=isBadminton(c)?mountCourt(board,c):null
  const target=scene?sceneGoal(c).value:c.target
  let advance
@@ -233,7 +233,7 @@ function mountGame(c,title,ui,onStart,onInput){
   release()
   cancelLoading()
   state=coverState
-  if(platform||pointGame(c.mode))refresh()
+  if(platform||boardPreview(c.mode))refresh()
   particles=[];shake=0
   setStatus('new')
   texture=null
@@ -260,7 +260,7 @@ function mountGame(c,title,ui,onStart,onInput){
   const preview=weft.newGame(c,0)
   try{return preview.snapshot()}finally{preview.free()}
  }
- const coverState=pointGame(c.mode)?arcadePreview():platform?platformPreview(c):{
+ const coverState=boardPreview(c.mode)?arcadePreview():platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
@@ -386,7 +386,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -502,6 +502,7 @@ function mountGame(c,title,ui,onStart,onInput){
     stroke={id:e.pointerId,point:point(e)}
     dig(e)
    }else if(tap){
+    if(c.mode==='link'&&(!e.isPrimary||e.button!==0))return
     const {x,y}=point(e)
     const next=session.tap(x,y)
     if(c.mode==='snake'||next.count>state.count){
@@ -588,7 +589,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform||pointGame(c.mode))refresh()
+ if(platform||boardPreview(c.mode))refresh()
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},

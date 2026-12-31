@@ -112,7 +112,8 @@ const inspirations=[
  {title:arcadeInfo.snake.title,prompt:'森林贪吃蛇，吃 3 颗星星，限时 60 秒'},
  {title:arcadeInfo.bricks.title,prompt:'霓虹打砖块，击碎 12 块砖，限时 50 秒，4 条命'},
  {title:arcadeInfo.salvage.title,prompt:'做一局云港打捞，45 秒内收够 60 分'},
- {title:arcadeInfo.garden.title,prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分'}
+ {title:arcadeInfo.garden.title,prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分'},
+ {title:arcadeInfo.link.title,prompt:'星图连线，45 秒内连成 12 对星标'}
 ]
 const hints=inspirations.map(example=>example.prompt)
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
@@ -131,7 +132,7 @@ function explain(c,old){
  if(isScene(old)||isWater(old)||isBadminton(old)||isDuel(old)!==isDuel(c))old=null
  let d=old?diff(old,c):[]
  if(!old||d.length>3||d.includes('mode'))return `${themes[c.theme]} · ${modeName(c)}，${desc(c)}。`
- return d.map(k=>(k==='lives'?lifeLabel(c.mode):k==='target'&&pointGame(c.mode)?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
+ return d.map(k=>(k==='lives'?lifeLabel(c.mode):k==='target'&&boardPreview(c.mode)?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
 }
 function duelIntent(text,old,forced){
  if(isDuel(old)||forced==='duel')return true
