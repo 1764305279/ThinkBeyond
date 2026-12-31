@@ -21,6 +21,15 @@ function createWeft(base64) {
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     validate: cfg => call({op: 'validate', cfg}).error,
     capyAim: (x, y) => checked({op: 'capyAim', x, y}),
+    newSki(level) {
+      const {id, course} = checked({op: 'newSki', level})
+      return {
+        course,
+        snapshot: () => checked({op: 'skiSnapshot', id}),
+        step: (dt, input = {}) => checked({op: 'skiStep', id, dt, input}),
+        free: () => checked({op: 'free', id})
+      }
+    },
     newStarfall(level) {
       const {id} = checked({op: 'newStarfall', level})
       return {

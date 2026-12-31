@@ -8,6 +8,7 @@ pub mod flight;
 mod levels;
 pub mod overtime;
 pub mod platform;
+pub mod ski;
 pub mod starfall;
 mod starfall_maps;
 

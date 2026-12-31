@@ -12,6 +12,22 @@ const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
 
+test('ski course metadata stays separate from fixed-step state and released handles', () => {
+  for (const level of [0, 4, 1.5]) assert.throws(() => weft.newSki(level))
+  const a = weft.newSki(1), b = weft.newSki(3)
+  const initial = b.snapshot()
+  assert.equal(a.course.features[0].kind, 'ring')
+  assert.equal(b.course.length, 1580)
+  assert.throws(() => a.step(0.05, {jump: 1}))
+  const moving = a.step(0.05, {turn: -1, jump: true})
+  assert.ok(moving.height > 0 && moving.x < 0 && moving.ticks === 6)
+  assert.deepEqual(b.snapshot(), initial)
+  a.free()
+  a.free()
+  assert.throws(() => a.snapshot())
+  b.free()
+})
+
 test('starfall validates stages, tracks independent inputs, and frees sessions', () => {
   for (const level of [0,6,1.5]) assert.throws(() => weft.newStarfall(level))
   const a = weft.newStarfall(1), b = weft.newStarfall(5)
