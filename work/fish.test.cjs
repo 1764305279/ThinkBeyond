@@ -162,6 +162,7 @@ test('responsive HUD stays visible, illustration and game surface cover the same
 
 test('create from the full prompt, change units, publish, export, remix and preserve credit', async t => {
   const p = await open(t, {file: studio})
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await action(p, 'play', 'chop').click()
   await action(p, 'template', 'chop').click()
   assert.equal((await draft(p)).target, 12)

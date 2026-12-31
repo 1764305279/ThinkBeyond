@@ -17,6 +17,7 @@ test('bundled games open offline and close without leaving the library', async (
     const root = path.resolve(__dirname,'../outputs')
     const home = pathToFileURL(path.join(root,'ThinkBeyond.html')).href
     await page.goto(home)
+    if(await page.locator('.pcCreate').count())await page.click('[data-a=catalog]')
     const links = page.locator('.offlineList a')
     await links.first().waitFor()
     assert.equal(await links.count(), games.length)

@@ -139,6 +139,47 @@ function simulationClock(){
   return true
  }
 }
+const effectRandom=(a,b)=>a+Math.random()*(b-a)
+function spritePainter(x){
+ return function drawSprite(k,a,b,s=3,r=0){
+   const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
+   x.save();x.translate(Math.round(a),Math.round(b));x.rotate(r)
+   if(!['plane','sub'].includes(k)){
+    const rad=w*s
+    let light=x.createRadialGradient(0,0,0,0,0,rad)
+    light.addColorStop(0,k==='trap'?'#ff3156bf':'#ffd85bd1');light.addColorStop(1,'#ffd66400')
+    x.fillStyle=light;x.fillRect(-rad,-rad,rad*2,rad*2)
+   }
+   x.translate(-Math.round(w*s/2),-Math.round(h*s/2))
+   for(let i=0;i<h;i++)for(let j=0;j<m[i].length;j++){const a=+m[i][j];if(!a)continue;x.fillStyle=palettes[k][a-1];x.fillRect(j*s,i*s,s,s)}
+   x.restore()
+ }
+}
+function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles){
+  const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode)
+  const water=isWater(c),duel=isDuel(c),platform=isPlatform(c.mode)
+  const {player:p,objects,time:t,inv}=state
+  if(texture)x.drawImage(texture,0,0,960,540)
+  else x.clearRect(0,0,960,540)
+  x.save()
+  if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
+  if(!reduce&&shake>0)x.translate(effectRandom(-5,5),effectRandom(-4,4))
+  x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
+  if(water&&state.grid)paintWater(x,c,state,reduce)
+  if(platform)drawPlatform(x,c,state,reduce,drawSprite)
+  if(scene)paintScene(x,c,state,reduce)
+  if(duel)paintDuel(x,state,reduce)
+  else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
+  else if(!water&&!tap&&!platform){
+   x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
+   x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
+   drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
+  }
+  if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  drawEffects(x,state.feedback)
+  for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
+  x.restore()
+}
 function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
@@ -170,8 +211,8 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  let origin=0,seq=0,lastReplay=null
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const drawSprite=spritePainter(x)
  const reef=c.mode==='fish'?reefPainter(x,c.theme,reduce):null
- const rand=(a,b)=>a+Math.random()*(b-a)
  const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,drag=null
  const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input):null
@@ -357,19 +398,6 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   session?.free()
   session=null
  }
- function drawSprite(k,a,b,s=3,r=0){
-   const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
-   x.save();x.translate(Math.round(a),Math.round(b));x.rotate(r)
-   if(!['plane','sub'].includes(k)){
-    const rad=w*s
-    let light=x.createRadialGradient(0,0,0,0,0,rad)
-    light.addColorStop(0,k==='trap'?'#ff3156bf':'#ffd85bd1');light.addColorStop(1,'#ffd66400')
-    x.fillStyle=light;x.fillRect(-rad,-rad,rad*2,rad*2)
-   }
-   x.translate(-Math.round(w*s/2),-Math.round(h*s/2))
-   for(let i=0;i<h;i++)for(let j=0;j<m[i].length;j++){const a=+m[i][j];if(!a)continue;x.fillStyle=palettes[k][a-1];x.fillRect(j*s,i*s,s,s)}
-   x.restore()
- }
  function paint(){
   if(court)return paintBadminton(x,state===coverState?null:state,reduce)
   if(spatial){
@@ -377,27 +405,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    else if(status!=='over')x.clearRect(0,0,960,540)
    return
   }
-  const {player:p,objects,time:t,inv}=state
-  if(texture)x.drawImage(texture,0,0,960,540)
-  else x.clearRect(0,0,960,540)
-  x.save()
-  if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
-  if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
-  x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
-  if(water&&state.grid)paintWater(x,c,state,reduce)
-  if(platform)drawPlatform(x,c,state,reduce,drawSprite)
-  if(scene)paintScene(x,c,state,reduce)
-  if(duel)paintDuel(x,state,reduce)
-  else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
-  else if(!water&&!tap&&!platform){
-   x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
-   x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
-   drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
-  }
-  if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
-  drawEffects(x,state.feedback)
-  for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
-  x.restore()
+  paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles)
  }
  function refresh(){
   if(court)return court.refresh(state)
@@ -432,7 +440,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    sound.play(o.bad?'hit':'pickup')
    if(reduce||hasEffects)continue
    if(o.bad)shake=.2
-   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
+   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:effectRandom(-130,130),vy:effectRandom(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
   }
   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
   particles=particles.filter(o=>o.tt>0)

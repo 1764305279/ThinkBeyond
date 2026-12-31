@@ -76,7 +76,9 @@ let b
       const rect=document.querySelector(selector)?.getBoundingClientRect()
       if(!rect||!rect.width||Math.abs(rect.left+rect.width/2-center)>1)findings.push(['off center',selector])
     }
-    for(const selector of ['.hero h1','.composer'])checkCenter(selector)
+    checkCenter('.composer')
+    if($('.pcCreate')){go('catalog');check('catalog');go('home')}
+    else checkCenter('.hero h1')
     if($('#mode,.modelTrigger,[data-model]'))findings.push(['unexpected offline picker'])
     actions.aiCreate();check('AI creation')
     $('#creation input[value=adventure]').click();check('AI scene preview')
