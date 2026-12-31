@@ -47,7 +47,8 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
       TextDecoder.prototype.decode=function(...args){
         const raw=decode.apply(this,args)
         if(raw.includes('"objects"')){
-          const frame=JSON.parse(raw)
+          const reply=JSON.parse(raw)
+          const frame=reply.state??reply
           if(frame.objects)window.frameForTest=frame
         }
         return raw
@@ -58,6 +59,7 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
     await p.waitForSelector('#playWindow [data-state=run]')
     const box=await p.locator('#surface').boundingBox()
     await p.touchscreen.tap(box.x+290*box.width/960,box.y+280*box.height/540)
+    await p.clock.runFor(40)
     assert.equal(await p.innerText('#score'),'1 / '+target)
     if(finish){
       for(let i=0;i<80;i++){
@@ -95,7 +97,8 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
     assert.ok(!html.includes(prompt),'private prompt leaked into exported page')
     assert.ok(!html.includes(privateMarker),'a private conversation marker leaked into an export')
     const snapshot=JSON.parse(html.match(/<script type="application\/json" id="gift">([^<]+)<\/script>/)[1])
-    assert.deepEqual(Object.keys(snapshot).sort(),['allow','author','avatar','cfg','forks','id','intro','line','pid','plays','rev','title','ui','v'])
+    assert.deepEqual(Object.keys(snapshot).sort(),['allow','author','avatar','cfg','effects','forks','id','intro','line','pid','plays','rev','title','ui','v'])
+    assert.deepEqual(snapshot.effects,await p.evaluate(()=>weft.normalizeEffects({schemaVersion:1},true)))
     assert.deepEqual(Object.keys(snapshot.cfg).sort(),['item','lives','mode','speed','target','theme','time'])
     assert.equal(html.includes(originalIntro),name==='original','only the selected release includes its introduction')
     if(guided&&allow){

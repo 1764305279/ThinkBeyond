@@ -560,7 +560,10 @@ test('editing the room into a rescue game preserves IDs, playability and the ori
   await p.click('[data-a=run]')
   await p.waitForSelector('#board[data-state=run]')
   const b=await p.locator('#surface').boundingBox()
-  const tap=({x,y})=>p.mouse.click(b.x+x*b.width/960,b.y+y*b.height/540)
+  const tap=async({x,y})=>{
+    await p.mouse.click(b.x+x*b.width/960,b.y+y*b.height/540)
+    await p.clock.runFor(40)
+  }
   const [first,second,exit]=rescue.entities
   await tap(exit)
   await tap(first)
