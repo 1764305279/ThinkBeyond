@@ -2,6 +2,8 @@
 mod coverage;
 mod duel;
 mod numbers;
+mod spatial;
+pub use spatial::decode_spatial;
 mod text;
 
 pub use duel::{decode_duel, validate_duel};

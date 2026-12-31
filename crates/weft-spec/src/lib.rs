@@ -1,6 +1,9 @@
 //! Stable wire format shared by the editor, game and published snapshots.
 use serde::{Deserialize, Serialize};
 
+mod spatial;
+pub use spatial::*;
+
 macro_rules! wire_enum {
     ($name:ident { $($variant:ident),+ }) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
