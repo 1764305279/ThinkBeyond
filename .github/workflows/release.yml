@@ -17,12 +17,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: cargo build --locked --release -p weft-wasm --bin thinkbeyond-rules --features php-service
+      - run: rustup target add x86_64-unknown-linux-musl
+      - name: Build and check standalone Linux x64 rules
+        shell: bash
+        run: |
+          cargo build --locked --release --target x86_64-unknown-linux-musl -p weft-wasm --bin thinkbeyond-rules --features php-service
+          rules=target/x86_64-unknown-linux-musl/release/thinkbeyond-rules
+          if readelf -l "$rules" | grep 'INTERP'; then
+            echo "Linux rules must run without a system loader"
+            exit 1
+          fi
+          echo '{"op":"decodeWater","text":"挖土引水，帮小水獭泡温泉","old":null,"forced":false}' | "$rules" | grep '"mode":"water"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: rules
         with:
           name: linux-rules-${{ github.run_attempt }}
-          path: target/release/thinkbeyond-rules
+          path: target/x86_64-unknown-linux-musl/release/thinkbeyond-rules
           if-no-files-found: error
           retention-days: 2
 
@@ -41,7 +51,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'

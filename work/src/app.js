@@ -3,8 +3,9 @@ const gift=JSON.parse($('#gift').textContent)
 const spring={id:'spring',pid:'spring',title:waterTitle,author:'思无界',avatar:1,plays:0,forks:0,
  intro:'山泉被岩石挡住了。挖一条水道，让小水獭泡上温泉。第三关有两处泉眼。',
  cfg:weft.decodeWater(waterIdea).cfg,allow:true,v:1,line:[]}
+// 沿用旧版存储键，让本机草稿和每份分享页的二创记录仍可读取。
 const guestKey='weftarc.ui.2'+(gift&&document.documentElement.dataset.service!=='yes'?'.guest.'+gift.id:'')
-let dbkey=guestKey,me=gift?'访客小梭':'星野'
+let dbkey=guestKey,me=gift?'思无界访客':'星野'
 const empty=()=>({projects:[],releases:[],stats:{}})
 let db=empty(),volatile=false,storedDrafts,storageIssue=''
 const unreadable='本机作品记录无法完整读取，原数据未覆盖。'

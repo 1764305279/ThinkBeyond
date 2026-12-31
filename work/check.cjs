@@ -122,8 +122,10 @@ await get('canvas').evaluate(e=>{let r=e.getBoundingClientRect();e.dispatchEvent
 assert.match(await get('.result').innerText(),/挑战成功/)
 await click('exitGame');await click('publish');await get('input[name="confirm"]').check();await get('#publishForm button[type=submit]').click()
 await click('play');assert.equal(await p.locator('[data-a="remix"]').count(),0)
-assert.equal((await db()).releases[0].line[0].title,'投递晚霞')
-assert.equal((await db()).releases[0].author,'访客小梭')
+const remix=(await db()).releases[0]
+assert.equal(remix.author,'思无界访客')
+assert.equal(remix.line[0].title,'投递晚霞')
+assert.equal(remix.line[0].author,'星野')
 await click('exitGame');await shot('child')
 assert.deepEqual(errors,[])
 console.log('PASS local creation / parameters / rollback / play / publish / privacy / browser reopen / fork / win / republish.',shots.length)

@@ -6,6 +6,24 @@ const {pathToFileURL}=require('node:url')
 const launch=require('../browser.cjs')
 const url=pathToFileURL(resolve(__dirname,'../../outputs/ThinkBeyond-Goose.html')).href
 
+async function expectBattleResult(p){
+  // Check a live frame after the controls, then let the same WASM engine finish
+  // without requiring hundreds of software WebGL repaints within a wall timeout.
+  const left=await p.evaluate(()=>state.battle.left)
+  await p.waitForFunction(before=>state.battle.left<before||state.battle.finished,left)
+  const result=await p.evaluate(()=>{
+    if(speed!==2||state.battle.pool.some(n=>n>0))throw Error('Expected double speed and all troops deployed')
+    // A battle lasts at most 60 seconds. Allow one extra step for rounding.
+    for(let i=0;i<=240&&!panel&&!state.battle.finished;i++){
+      if(!act('time',{dt:.25}))throw Error('Battle time step rejected')
+      updateBattle()
+    }
+    return {finished:state.battle.finished,panel}
+  })
+  assert.deepEqual(result,{finished:true,panel:'result'})
+  await p.getByRole('button',{name:'回村',exact:true}).waitFor()
+}
+
 test('offline village, touch construction, formation, raids, pause, defense and persistent rewards', {timeout:480000},async t=>{
   const browser=await launch()
   t.after(()=>browser.close())
@@ -74,7 +92,7 @@ test('offline village, touch construction, formation, raids, pause, defense and 
   await tap('rush')
   await tap('rage')
   assert.ok(await by('rage').isDisabled())
-  await by('quit').waitFor({timeout:120000})
+  await expectBattleResult(p)
   assert.ok((await save()).stars[0]>=1)
   await tap('next')
   assert.equal(await p.evaluate(()=>state.battle.stage),1)
@@ -86,7 +104,7 @@ test('offline village, touch construction, formation, raids, pause, defense and 
   assert.equal(await p.evaluate(()=>state.battle.bases.length),7)
   await click('speed')
   await p.keyboard.press('r')
-  await by('quit').waitFor({timeout:150000})
+  await expectBattleResult(p)
   assert.ok((await save()).stars[6]>0)
   const final=await save()
   await click('quit')

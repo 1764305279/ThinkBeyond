@@ -6,13 +6,11 @@ const Zip = require('jszip')
 const {lab,unpack} = require('./lab.cjs')
 const {bundle,sources} = require('./package.cjs')
 
-test('service catalog preserves the offline titles, credits and remix permissions',()=>{
-  const {seedData} = require('../../work/src/catalog.js')
-  const {seeds} = require('../../outputs/service-catalog.json')
-  assert.deepEqual(Object.keys(seeds).sort(),seedData.map(row=>row[0]).sort())
-  for(const [id, , title, author, ...fields] of seedData) {
-    assert.deepEqual(seeds[id],{id,title,author,allow:fields.at(-1),v:1,line:[]})
-  }
+test('PHP publishing uses the main Web catalog titles, authors and remix permissions',()=>{
+  const {seedData}=require('../../work/src/catalog.js')
+  const {seeds}=require('../../outputs/service-catalog.json')
+  assert.deepEqual(seeds,Object.fromEntries(seedData.map(([id,,title,author,...rest])=>
+    [id,{id,title,author,allow:rest.at(-1),v:1,line:[]}])))
 })
 
 test('install a self-contained admin archive with no local data',async t=>{

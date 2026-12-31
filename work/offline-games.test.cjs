@@ -31,7 +31,8 @@ test('bundled games open offline and close without leaving the library', async (
       await frame.locator('canvas:visible, button:visible, [role="button"]:visible').first().waitFor()
       assert.ok(await page.locator('.offlinePlayer iframe').isVisible(), game.name)
       assert.ok(page.frames().some(f => f.url().endsWith('/' + encodeURIComponent(game.name))))
-      await page.getByRole('button', {name:'返回游戏库'}).tap()
+      // A busy software-rendered iframe can delay dispatch even after the button is stable.
+      await page.getByRole('button', {name:'返回游戏库'}).tap({timeout:90000})
       await page.locator('.offlinePlayer').waitFor({state:'detached'})
       assert.equal(page.url(),home)
     }

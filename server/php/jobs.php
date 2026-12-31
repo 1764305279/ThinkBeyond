@@ -25,7 +25,8 @@ function validateGame(mixed $cfg, bool $published = false): void
 {
     check(is_array($cfg) && !array_is_list($cfg), '游戏规则有误', 422, 'rules');
     if (!$published) {
-        check(is_int($cfg['target'] ?? null) && $cfg['target'] >= 1 && $cfg['target'] <= 50
+        check(in_array($cfg['mode'] ?? null, ['collect','avoid','tap'], true)
+            && is_int($cfg['target'] ?? null) && $cfg['target'] >= 1 && $cfg['target'] <= 50
             && !array_diff(array_keys($cfg), ['theme','mode','time','target','lives','speed','item']),
             '生成结果不符合游戏规则', 422, 'rules');
     }
@@ -158,6 +159,8 @@ function reserve(int $owner, array $body, array $input, bool $probe): array
         check($fingerprint === $old['fingerprint'], '请求编号已使用', 409);
         return ['id'=>$old['id'], 'replay'=>true];
     }
+    check(rules(['op'=>'decodeWater','text'=>$input['prompt'],'old'=>null,'forced'=>false]) === null,
+        '挖土引水请使用本地规则。');
     $user = account($owner);
     check($user && $user['enabled'] && (!$probe || $user['role'] === 'admin'), '无权限', 403);
     $cfg = settings();
