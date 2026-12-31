@@ -1,0 +1,49 @@
+#closet .rack-head, #closet h2, #favorites, #closet nav { display:flex; align-items:center }
+#closet .rack-head { flex:none; gap:12px }
+#closet h2 { font:600 26px var(--serif); margin:0; letter-spacing:2px; gap:10px }
+#closet :is(.rack-head,.pin,.heart,.tick) svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; fill:none }
+#closet h2 svg { width:28px; height:28px; color:var(--wine); stroke-width:1.45 }
+#closet .quantity { color:#826f65; font-size:13px }
+#favorites { margin-left:auto; min-height:44px; gap:7px; font-size:14px; color:var(--wine) }
+#closet nav { flex:none; justify-content:space-between; margin:12px 0 22px; border-bottom:1px solid var(--line) }
+#closet nav button { min-height:46px; min-width:44px; padding:0 5px; font-size:15px; white-space:nowrap; position:relative; color:#746359 }
+#closet nav [aria-pressed=true] { color:var(--wine); font-weight:600 }
+#closet nav [aria-pressed=true]::after { position:absolute; content:""; height:3px; border-radius:3px; background:currentColor; inset:auto 8% -1px }
+#closet .rack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; min-height:0; flex:1; overflow:auto; overscroll-behavior:contain; align-content:start; grid-auto-rows:clamp(157px,calc(50% - 8px),340px); scrollbar-width:thin; scrollbar-color:#cfae99 transparent }
+#closet .garment { display:flex; position:relative; background:linear-gradient(135deg,#fffefa,#fbf5ed); border:1px solid #e9dbcf; border-radius:12px; color:#43332e; overflow:hidden }
+#closet .garment.worn { border-color:var(--wine); box-shadow:inset 0 0 0 .6px var(--wine); background:linear-gradient(145deg,#fffaf6,#f9ece7); color:var(--wine) }
+#closet .wear { flex:1; min-width:0; display:flex; align-items:center; flex-direction:column; padding:20px 12px 14px; gap:9px; font-size:14px; letter-spacing:.03em }
+#closet .sample { flex:1; width:85%; min-height:0; display:block; transition:transform .2s }
+#closet .sample>svg { width:100%; height:100%; display:block; filter:drop-shadow(0 4px 3px #8f5c4c20) }
+#closet .tick { position:absolute; top:12px; left:12px; border-radius:100%; background:var(--wine); color:#fff; display:grid; place-items:center; width:21px; height:21px; pointer-events:none }
+#closet .tick svg { width:15px; stroke-width:2.5 }
+#closet .heart,#closet .pin { position:absolute; display:grid; place-items:center; width:44px; height:44px; top:0; right:0; color:#987d72 }
+#closet .pin { top:auto; bottom:2px; color:var(--wine) }
+#closet .pin svg { width:17px }
+#closet .pin[aria-pressed=true] svg { fill:var(--wine); stroke:#fff; background:var(--wine); border-radius:50%; padding:4px; width:26px; height:26px }
+#closet .heart[aria-pressed=true] svg,#favorites[aria-pressed=true] svg { fill:var(--wine); stroke:var(--wine) }
+#closet .rack-empty { grid-column:1/-1; align-self:center; text-align:center; color:#846d61; font-size:14px }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  #closet .wear:hover .sample { transform:translateY(-3px) scale(1.025) }
+  #closet :is(.heart,.pin,nav button):hover { color:var(--wine) }
+}
+@media(max-width:760px),(max-aspect-ratio:4/5) {
+  #closet .rack-head { gap:7px }
+  #closet h2 { font-size:18px; gap:6px }
+  #closet h2 svg { width:22px; height:22px }
+  #closet .quantity,#favorites { font-size:12px }
+  #favorites { gap:5px }
+  #closet nav { margin:-4px 0 10px }
+  #closet nav button { font-size:14px; padding:0; min-height:44px }
+  #closet .rack { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; grid-auto-rows:clamp(130px,18dvh,180px) }
+  #closet .garment { border-radius:9px }
+  #closet .wear { padding:19px 3px 9px; font-size:11px; gap:5px; letter-spacing:0 }
+  #closet .tick { width:16px; height:16px; top:6px; left:5px }
+  #closet .tick svg { width:12px }
+  #closet .heart, #closet .pin { align-items:start; padding:6px; justify-items:end }
+  #closet .heart svg,#closet .pin svg { width:16px; height:16px }
+  #closet .pin { bottom:23px; align-items:end; padding:4px }
+  #closet .pin svg { background:#fff9f3f0; padding:3px; width:22px; height:22px; border-radius:50% }
+  #closet .pin[aria-pressed=true] svg { width:22px; height:22px; padding:3px }
+}
+@media(max-width:340px) { #closet nav button { min-width:38px; font-size:13px } }

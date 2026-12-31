@@ -60,8 +60,9 @@ async function buildArchive() {
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   add('work/standalone.cjs')
+  add('work/wardrobe/tests/store.test.cjs')
   for (const game of require('./standalone.cjs')) {
-    addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
+    addFiles('work/' + game.dir, /^(?!START\.md$)[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()
       const vendor = 'work/' + game.dir + '/vendor/'

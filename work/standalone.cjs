@@ -19,5 +19,9 @@ module.exports = [
   game('dive', '摸鱼还要打卡？', '潜水经营', 'buildDive'),
   game('legday', '鸡腿长脚了！', '街头跑酷', 'buildRun'),
   game('chick', '菜鸡起飞！', '街机射击', 'buildChick'),
+  game('cowrun', '牛马大逃班！', '城市跑酷', 'buildCowRun'),
+  game('ski', '雪脊回响', '高山滑雪', 'buildSki'),
+  game('dorm', '已读乱睡！', '宿舍塔防', 'build'),
+  game('wardrobe', '衣橱画报', '换装设计', 'build'),
   game('shrine', '众智神殿', '互动展厅', 'build'),
 ]

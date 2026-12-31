@@ -1,0 +1,105 @@
+:root {
+  --paper:#fcf8f1; --wine:#98283b; --ink:#322724; --line:#e4d6c9;
+  --serif:"Songti SC","STSong","SimSun",serif;
+  font: 15px/1.5 system-ui,"Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--paper);
+}
+* { box-sizing:border-box }
+body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column }
+button,input { font:inherit; color:inherit }
+button { border:0; padding:0; background:none; cursor:pointer; touch-action:manipulation }
+button:disabled { cursor:default; opacity:.48 }
+button:focus-visible { outline:2px solid var(--wine); outline-offset:-2px }
+.mast,.tools,.tools button,h1 { display:flex; align-items:center }
+.mast { padding:0 4vw; justify-content:space-between; border-bottom:1px solid var(--line); height:76px; flex:none }
+h1 { font:600 30px var(--serif); color:var(--wine); letter-spacing:4px; margin:0; gap:20px }
+h1 small { font:12px Georgia,serif; letter-spacing:.22em }
+.tools { gap:22px }
+.tools button { gap:7px; height:44px; font-size:14px }
+.tools svg,#zoom svg { width:21px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round }
+main { display:grid; flex:1; min-height:0; grid-template-columns:1fr minmax(420px,44%); }
+#scene { min-height:0; position:relative; overflow:hidden; background:radial-gradient(ellipse at 50% 40%,#fffef7 15%,#f9ecdf 70%,#efd9c8); isolation:isolate }
+#model { height:100%; transition:transform .38s ease; transform-origin:50% 5% }
+#model>svg { width:100%; height:100%; display:block }
+#scene::before { content:""; position:absolute; width:47%; height:3%; background:radial-gradient(ellipse,#a36a5444,transparent 70%); bottom:2.35%; left:27% }
+.caption { position:absolute; left:7%; top:6%; display:grid; text-align:center; color:var(--wine) }
+.caption span { font:12px Georgia; letter-spacing:3px }
+.caption em { font:italic 44px Georgia }
+#zoom { position:absolute; right:5%; bottom:5%; border:1px solid #d8bdae; color:var(--wine); border-radius:50%; width:44px; height:44px; background:#fff9f0bf; display:grid; place-items:center }
+.closeup #model { transform:scale(1.85) }
+.panel { min-height:0; min-width:0; border-left:1px solid var(--line); padding:clamp(14px,3vw,48px); display:flex; flex-direction:column }
+#closet { display:flex; flex-direction:column; min-height:0; flex:1 }
+#toast:not(:empty) { position:fixed; left:50%; top:18%; transform:translateX(-50%); border-radius:24px; padding:10px 18px; background:#42272aeb; color:white; z-index:50; width:max-content; max-width:90%; pointer-events:none }
+@media(max-width:760px),(max-aspect-ratio:4/5) {
+  .mast { height:56px }
+  h1 { font-size:23px; letter-spacing:2px }
+  h1 small { display:none }
+  .tools { gap:14px }
+  .tools button { font-size:13px; gap:4px }
+  main { grid-template-columns:100%; grid-template-rows:56% minmax(0,1fr) }
+  .panel { border:0; border-top:1px solid var(--line); padding:0 14px max(10px,env(safe-area-inset-bottom)) }
+  .caption em { font-size:31px }
+  .caption span { font-size:10px }
+}
+@media(prefers-reduced-motion:reduce) { #model { transition:none } }
+
+#garden { position:absolute; inset:0; z-index:-1; pointer-events:none }
+#scene::before { z-index:0 }
+.mast .cherries { width:46px; height:50px; margin-right:-11px; overflow:visible }
+.mast h1 small { padding-left:20px; border-left:1px solid #d9b9a9; line-height:20px }
+.mast button:hover { color:var(--wine) }
+.caption::after { content:""; height:1px; width:74%; background:var(--wine); margin:9px auto; opacity:.48 }
+#zoom,#lock-menu { box-shadow:0 3px 12px #9858450a; background:#fffaf3d9; border-color:#d7b99e; color:#803641 }
+.closeup #zoom path { d:path("M15 15l6 6M7 10h6") }
+#lock-menu { display:flex; align-items:center; justify-content:center; gap:7px; padding:0 15px; height:44px; position:absolute; right:5%; top:5%; border:1px solid #dabbb0; border-radius:30px; font-size:14px }
+#lock-menu.active,#lock-menu[aria-expanded=true] { color:white; background:var(--wine); border-color:var(--wine) }
+#lock-menu svg,footer svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linecap:round; stroke-linejoin:round }
+#locks { position:absolute; top:calc(5% + 50px); right:5%; z-index:3; background:#fffdf7; padding:12px 17px; border:1px solid #dec7b8; border-radius:15px; box-shadow:0 12px 30px #5d261427; width:min(254px,90%); max-height:calc(95% - 62px); overflow:auto }
+#locks div { font:600 17px var(--serif); margin:4px 0 6px }
+#locks button { display:flex; font-size:13px; align-items:center; gap:9px; width:100%; min-height:44px; border-top:1px solid #f0e7d9 }
+#locks i { width:13px; height:13px; border-radius:50%; border:1px solid #65321220 }
+#locks b { margin-left:auto; font-size:12px; color:var(--wine); font-weight:500; padding:4px 9px; border-radius:14px }
+#locks [aria-pressed=true] b { background:var(--wine); color:white }
+footer:not([hidden]) { display:flex; flex:none; gap:14px; padding-top:22px }
+footer button { flex:1; height:54px; border:1px solid var(--wine); border-radius:9px; display:flex; align-items:center; justify-content:center; gap:10px; font-weight:500; font-size:16px; letter-spacing:.13em; color:var(--wine); transition:background .2s }
+#shoot { color:#fffdf9; background:var(--wine) }
+#shoot:hover { background:#812337 }
+#suggest:hover { background:#f7eae6 }
+@media(min-width:761px) and (min-aspect-ratio:4/5) and (max-height:720px) {
+  .mast { height:58px }
+  .panel { padding:14px 24px 18px }
+  #closet nav { margin:2px 0 10px }
+  footer:not([hidden]) { padding-top:14px }
+  footer button { height:46px }
+}
+@media(max-width:760px),(max-aspect-ratio:4/5) {
+  h1 { gap:8px }
+  .mast .cherries { width:32px; height:36px; margin:0 }
+  .caption::after { margin-top:5px }
+  #lock-menu { padding:0 10px; height:44px; gap:4px; font-size:12px; right:3.5% }
+  #lock-menu svg { width:17px }
+  footer:not([hidden]) { gap:10px; padding-top:10px }
+  footer button { height:46px; font-size:15px; gap:8px }
+  .panel { box-shadow:0 -4px 13px #80523609; z-index:1 }
+  #zoom { right:4%; bottom:4% }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .mast { height:44px }
+  .mast h1 { font-size:21px }
+  .mast h1 small, .mast .cherries, #closet .rack-head h2, #closet .quantity { display:none }
+  main { grid-template-columns:42% 58%; grid-template-rows:100% }
+  #closet .rack-head { position:absolute; top:0; right:230px }
+  #closet nav { margin:0 0 6px }
+  .panel { padding:0 10px 6px }
+  footer:not([hidden]) { padding-top:6px }
+  footer button { height:44px }
+  #closet .rack { gap:7px; grid-auto-rows:145px }
+  .caption em { font-size:26px }
+  #lock-menu { padding:0 8px; gap:3px; font-size:12px }
+}
+@media(max-width:590px) and (orientation:landscape) {
+  .mast h1 { font-size:15px; letter-spacing:1px }
+  #closet .rack-head { right:170px }
+  #closet nav button { font-size:12px; min-width:35px }
+  #closet .rack { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
