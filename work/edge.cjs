@@ -29,9 +29,10 @@ let b
        {theme:'sky',mode:'mole',target:16,time:25},
        {theme:'sea',mode:'memory',target:6,lives:6,speed:1},
        {theme:'sky',mode:'salvage',target:60,time:45},
-       {theme:'wood',mode:'garden',target:120,lives:4,time:45}
+       {theme:'wood',mode:'garden',target:120,lives:4,time:45},
+       {theme:'neon',mode:'link',target:12,time:45}
      ][i]]),
-     ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机','云港打捞，限时45秒，收够','打捞91分','花圃7色','花圃连片，颜色数改为，目标分60'].map(s=>[s,null])
+     ...['联网赛车','10秒收集50颗星','0秒收集1个','2分钟收集 0 颗星','给我10条命','点亮60个萤火虫','时间改为130秒','限时-5秒','上帝视角3D探索','两人联机','云港打捞，限时45秒，收够','打捞91分','花圃7色','花圃连片，颜色数改为，目标分60','星图连线，17 对','连连看，对数改为，限时30秒'].map(s=>[s,null])
     ]
     for(const [q,r] of cases){
       const {cfg,error}=decode(q)

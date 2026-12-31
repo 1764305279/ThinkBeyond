@@ -7,8 +7,8 @@ const launch=require('./browser.cjs')
 const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
-const modes=['snake','bricks','memory','mole','fish','salvage','garden']
-const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼','云港打捞','花圃连片']
+const modes=['snake','bricks','memory','mole','fish','salvage','garden','link']
+const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼','云港打捞','花圃连片','星图连线']
 const errors=[]
 const touchPages=new WeakSet()
 const pageFor=async(browser,mobile=false,file=release)=>{
@@ -75,6 +75,8 @@ async function mobileGames(browser){
         document.querySelector(selector).getBoundingClientRect().right
           <document.querySelector('.time').getBoundingClientRect().left))
       assert.ok(hud,'phone score and timer do not overlap')
+    }else if(mode==='link'){
+      await playLink(p,{target:12},true)
     }else if(mode==='garden'){
       await playGarden(p,{target:120,lives:4},true)
     }else if(mode==='salvage'){
@@ -188,6 +190,21 @@ async function desktopGames(browser){
     await button(p,'params').click()
     assert.equal(await p.locator('[name="mode"]').inputValue(),mode)
     assert.equal(await p.locator('[name="item"]').isDisabled(),mode!=='snake')
+    if(mode==='link'){
+      assert.equal(await p.innerText('[data-label=target]'),'对数')
+      assert.equal(await p.getAttribute('[name=target]','max'),'16')
+      for(const key of ['speed','lives','item'])assert.ok(await p.isDisabled('[name='+key+']'))
+      await p.fill('[name=target]','2')
+      await p.fill('[name=time]','10')
+      await p.selectOption('[name=mode]','tap')
+      // The legacy tap template caps its initial goal at 9 for a 10-second game.
+      assert.equal(await p.inputValue('[name=target]'),'9')
+      assert.ok(await p.isEnabled('[name=speed]'))
+      await p.selectOption('[name=mode]','link')
+      assert.equal(await p.inputValue('[name=target]'),'2')
+      assert.ok(await p.isVisible('#linkNote'))
+      await p.click('#params [type=submit]')
+    }
     if(mode==='garden'){
       assert.equal(await p.innerText('[data-label=lives]'),'颜色数')
       assert.equal(await p.inputValue('[name=lives]'),'4')
@@ -208,6 +225,12 @@ async function desktopGames(browser){
       const f=(await board(p)).school.find(f=>!f.danger)
       await p.mouse.click(...await point(p,f.x,f.y))
       await p.clock.runFor(650)
+    }else if(mode==='link'){
+      assert.equal(await score(p),'0 / 2')
+      await p.clock.runFor(10500)
+      assert.match(await p.innerText('.result'),/时间到/)
+      await start(p)
+      await playLink(p,{target:2},false)
     }else if(mode==='garden'){
       await playGarden(p,{target:1,lives:6},false)
     }else if(mode==='salvage'){
@@ -398,7 +421,56 @@ async function playGarden(p,cfg,trial){
   }
   assert.fail('no harvest result')
 }
+async function playLink(p,cfg,trial){
+  const initial=await board(p)
+  const live=stars=>stars.filter(s=>s.pattern!==null)
+  assert.equal(initial.version,1)
+  assert.equal(live(initial.stars).length,2*cfg.target)
+  const [first,...rest]=live(initial.stars)
+  await hit(p,first)
+  assert.equal((await board(p)).selected,initial.stars.indexOf(first))
+  await hit(p,first)
+  assert.equal((await board(p)).selected,null)
+  const other=rest.find(s=>s.pattern!==first.pattern)
+  if(other){
+    await hit(p,first)
+    await hit(p,other)
+    assert.equal((await board(p)).notice,'mismatch')
+    assert.equal(await score(p),'0 / '+cfg.target)
+  }
+  for(let count=1;count<=cfg.target;count++){
+    // Try visible matches through the actual controls. Only Rust decides
+    // reachability, chooses the path and rearranges stranded stars.
+    const visible=live((await board(p)).stars)
+    let linked=false
+    for(const [i,a] of visible.entries()){
+      for(const b of visible.slice(i+1)){
+        if(a.pattern!==b.pattern)continue
+        await hit(p,a)
+        await hit(p,b)
+        const next=await board(p)
+        if(next.notice==='blocked'){
+          assert.equal(await score(p),(count-1)+' / '+cfg.target)
+          continue
+        }
+        assert.ok(next.path.length>=2&&next.path.length<=4)
+        assert.equal(next.selected,null)
+        assert.equal(live(next.stars).length,2*(cfg.target-count))
+        assert.equal(await score(p),count+' / '+cfg.target)
+        assert.equal(await p.getAttribute('#board','data-state'),count===cfg.target?'over':'run')
+        linked=true
+        break
+      }
+      if(linked)break
+    }
+    assert.ok(linked,'no playable pair')
+    if(trial)return
+  }
+}
 const recipes=[
+  {title:'星图连线',prompt:'星图连线，45 秒内连成 12 对星标',play:playLink,
+    cfg:{mode:'link',theme:'neon',target:12,time:45,speed:2,lives:3,item:'star'},
+    edit:'对数改为六，时限改成三十秒',patch:{target:6,time:30}},
   {title:'花圃连片',prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分',play:playGarden,
     cfg:{mode:'garden',theme:'wood',target:120,time:45,speed:2,lives:4,item:'star'},
     edit:'颜色数改为三，目标改为六十分',patch:{lives:3,target:60}},
@@ -444,6 +516,12 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
     assert.ok(await author.innerText('#err'))
     assert.equal(await author.evaluate(()=>project().versions.length),1)
   }
+  if(cfg.mode==='link'){
+    await author.fill('#say','时限 60 秒，对数改为 17')
+    await button(author,'send').click()
+    assert.match(await author.innerText('#err'),/16 对/)
+    assert.equal(await author.evaluate(()=>project().versions.length),1)
+  }
   const original=await exportRevision(author,cfg,play,true)
   const source=await author.evaluate(()=>db.releases[0])
   assert.equal(source.title,title)
@@ -482,7 +560,7 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
     assert.deepEqual(await board(p),frozen)
     await p.locator('#board .curtain [data-a=restart]').click()
     assert.equal(await score(p),'0 / '+rules.target)
-    if(['salvage','garden'].includes(rules.mode))assert.equal(await p.locator('#life').count(),0)
+    if(['salvage','garden','link'].includes(rules.mode))assert.equal(await p.locator('#life').count(),0)
     else assert.equal(await p.innerText('#life'),String(rules.lives))
     const preview=(await board(p)).preview
     assert.equal(await p.innerText('#time'),preview?'记牌 '+Math.ceil(preview)+'s':rules.time+'s')

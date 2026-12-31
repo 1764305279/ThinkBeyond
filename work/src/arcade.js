@@ -48,6 +48,14 @@ const arcadeInfo={
     hints:['目标改成 40 分','限时 60 秒','摆动慢一点'],
     cfg:{theme:'sky',time:45,target:60,lives:3,speed:2,item:'mail'}
   },
+  link:{
+    title:'星图连线',label:'星图连线',keywords:'连连看 配对 消除 星标 益智 link',
+    intro:'在星图中找出相同的图案。连线可经过空格或绕行棋盘外沿，最多转两次弯。清空星图就过关，没有可连的星标时会自动重排。',
+    guide:'点两个相同星标，沿空格或外沿连线，最多转两次弯',
+    progress:'连成',unit:'对',maxPairs:16,
+    hints:['对数改为 8','限时 60 秒','换成深海，6 对，限时 30 秒'],
+    cfg:{theme:'neon',time:45,target:12,lives:3,speed:2,item:'star'}
+  },
   garden:{
     title:'花圃连片',label:'花圃连片',keywords:'花园 摘花 消除 同色 四向 garden',
     intro:'点一朵花，摘下整片相连的同色花。每朵 10 分，上方的花会落下，空位长出新花。斜角不相连，补位后没有可摘的花就结束。',
@@ -61,17 +69,18 @@ const arcadeInfo={
 const arcadeModes=Object.fromEntries(Object.entries(arcadeInfo).map(([mode,entry])=>[mode,entry.label]))
 const arcadeSeeds=Object.entries(arcadeInfo).map(([mode,entry],index)=>{
   const id='classic-'+mode
-  return {id,pid:id,title:entry.title,author:'思无界',avatar:[1,4,2,3,1,2,4][index],
+  return {id,pid:id,title:entry.title,author:'思无界',avatar:[1,4,2,3,1,2,3,4][index],
     plays:0,forks:0,intro:entry.intro,allow:true,cfg:{mode,...entry.cfg},v:1,line:[]}
 })
 const pointGame=mode=>Boolean(arcadeInfo[mode]?.maxPoints)
-const targetMax=mode=>isPlatform(mode)?3:arcadeInfo[mode]?.maxPoints||50
-const usesLives=mode=>mode!=='chop'&&!pointGame(mode)
+const boardPreview=mode=>pointGame(mode)||mode==='link'
+const targetMax=mode=>isPlatform(mode)?3:arcadeInfo[mode]?.maxPoints||arcadeInfo[mode]?.maxPairs||50
+const usesLives=mode=>mode!=='chop'&&mode!=='link'&&!pointGame(mode)
 const lifeLabel=mode=>mode==='garden'?'颜色数':'生命'
 const arcadePosters=new Map()
 // Reuse the original canvas artwork and the real starting layout for the catalog.
 function posterFor(c){
-  if(!pointGame(c.mode))return art[arcadeInfo[c.mode]?'classic-'+c.mode:c.theme]
+  if(!boardPreview(c.mode))return art[arcadeInfo[c.mode]?'classic-'+c.mode:c.theme]
   if(!arcadePosters.has(c.mode)){
     const poster=document.createElement('canvas')
     poster.width=640;poster.height=360
@@ -79,7 +88,7 @@ function posterFor(c){
     ctx.scale(2/3,2/3)
     const game=weft.newGame({mode:c.mode,...arcadeInfo[c.mode].cfg},0)
     try{
-      ctx.fillStyle=c.mode==='salvage'?'#7ac8ee':'#73b582'
+      ctx.fillStyle=c.mode==='link'?'#221844':c.mode==='salvage'?'#7ac8ee':'#73b582'
       ctx.fillRect(0,0,960,540)
       drawArcade(ctx,game.snapshot().arcade,c)
       arcadePosters.set(c.mode,poster.toDataURL('image/webp',.9))
@@ -89,5 +98,5 @@ function posterFor(c){
 }
 const targetUnit=c=>arcadeInfo[c.mode]?.unit||(c.item==='light'?'只':c.item==='mail'?'封':'颗')+items[c.item]
 const actionVerb=mode=>arcadeInfo[mode]?.progress||(mode==='tap'?'点亮':'收集')
-const targetLabel=mode=>pointGame(mode)?'目标分':({fish:'吃鱼数量',bricks:'砖块数',memory:'配对数',mole:'鼹鼠数'})[mode]||'数量'
+const targetLabel=mode=>pointGame(mode)?'目标分':({fish:'吃鱼数量',bricks:'砖块数',memory:'配对数',link:'对数',mole:'鼹鼠数'})[mode]||'数量'
 const speedLabel=mode=>({fish:'鱼群速度',bricks:'球速',memory:'翻牌速度',mole:'出洞速度',salvage:'摆动速度'})[mode]||'速度'

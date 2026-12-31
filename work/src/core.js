@@ -74,7 +74,8 @@ const inspirations=[
  {title:arcadeInfo.mole.title,prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠'},
  {title:arcadeInfo.memory.title,prompt:'深海翻牌配对，配成 6 对，6 条命，速度慢一点'},
  {title:arcadeInfo.salvage.title,prompt:'做一局云港打捞，45 秒内收够 60 分'},
- {title:arcadeInfo.garden.title,prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分'}
+ {title:arcadeInfo.garden.title,prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分'},
+ {title:arcadeInfo.link.title,prompt:'星图连线，45 秒内连成 12 对星标'}
 ]
 const hints=inspirations.map(example=>example.prompt)
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
@@ -89,7 +90,7 @@ function explain(c,old){
  if(isScene(old))old=null
  let d=old?diff(old,c):[]
  if(!old||d.length>3||d.includes('mode'))return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
- return d.map(k=>(k==='lives'?lifeLabel(c.mode):k==='target'&&pointGame(c.mode)?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
+ return d.map(k=>(k==='lives'?lifeLabel(c.mode):k==='target'&&(pointGame(c.mode)||c.mode==='link')?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
 }
 function decode(text,old=defaults,forced=''){
  if(isSpatial(old)||/3d|三维/i.test(text.normalize('NFKC'))){

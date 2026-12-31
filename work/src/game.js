@@ -53,7 +53,7 @@ function board(c,studio=false){
  return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
-  <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  <span class="score">${platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):c.mode==='link'?icon('star',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)||!usesLives(c.mode)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
@@ -96,7 +96,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const platform=isPlatform(c.mode)
- const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden'].includes(c.mode),avoid=c.mode==='avoid'
+ const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode),avoid=c.mode==='avoid'
  const target=scene?sceneGoal(c).value:c.target
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -201,7 +201,7 @@ function mountGame(c,title,ui,onStart,onInput){
   release()
   cancelLoading()
   state=coverState
-  if(platform||pointGame(c.mode))refresh()
+  if(platform||boardPreview(c.mode))refresh()
   particles=[];shake=0
   setStatus('new')
   texture=null
@@ -228,7 +228,7 @@ function mountGame(c,title,ui,onStart,onInput){
   const preview=weft.newGame(c,0)
   try{return preview.snapshot()}finally{preview.free()}
  }
- const coverState=pointGame(c.mode)?arcadePreview():platform?platformPreview(c):{
+ const coverState=boardPreview(c.mode)?arcadePreview():platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
@@ -318,7 +318,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){
@@ -413,6 +413,7 @@ function mountGame(c,title,ui,onStart,onInput){
    if(platform){focus();return}
    if(spatial){spatial.act();return}
    if(tap){
+    if(c.mode==='link'&&(!e.isPrimary||e.button!==0))return
     const {x,y}=point(e)
     const next=session.tap(x,y)
     if(next.count>state.count){
@@ -489,7 +490,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform||pointGame(c.mode))refresh()
+ if(platform||boardPreview(c.mode))refresh()
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},
