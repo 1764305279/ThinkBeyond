@@ -8,9 +8,14 @@ function build(shared = false) {
   const data = JSON.stringify(JSON.parse(read('eci.json'))).replaceAll('<','\\u003c')
   const scripts = ['standings.js','landscape.js','monument.js','scene.js','game.js'].map(read).join('\n')
   new Function('data', scripts)
-  return read('index.html')
+  // The separate camera demo in this directory owns index.html and style.css.
+  const template = read('pantheon.html')
+  for (const marker of ['const shared = false','/*STYLE*/','/*DATA*/','/*SCRIPTS*/']) {
+    if (!template.includes(marker)) throw new Error('Missing shrine template marker: '+marker)
+  }
+  return template
     .replace('const shared = false', () => 'const shared = '+shared)
-    .replace('/*STYLE*/', () => read('style.css'))
+    .replace('/*STYLE*/', () => read('pantheon.css'))
     .replace('/*DATA*/', () => data)
     .replace('/*SCRIPTS*/', () => scripts)
 }
