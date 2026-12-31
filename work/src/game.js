@@ -240,7 +240,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   setStatus('new')
   curtain.className='curtain intro'
   curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
-   <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
+   <h2>${esc(studio?project().title:title)}</h2><p>${studio||rehearsal?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
    ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
   if(playWindow.open)curtain.querySelector('button').focus({preventScroll:true})

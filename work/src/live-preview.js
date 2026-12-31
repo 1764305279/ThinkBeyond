@@ -168,7 +168,9 @@ function endPreview(s){
 function failPreview(s,message){
  if(!previewCurrent(s))return
  s.busy=false
- if(s.kind!=='edit'&&!s.receipt){
+ // Failed cloud edits can still have a usable local sample. Only close an empty preview.
+ const emptyEdit=s.kind==='edit'&&s.remote&&!previewChanged(s,s.candidate)&&!previewChanged(s,s.visible)&&!s.queued
+ if(!s.receipt&&(s.kind!=='edit'||emptyEdit)){
   endPreview(s)
   return error(message)
  }

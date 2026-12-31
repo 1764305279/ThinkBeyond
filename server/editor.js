@@ -84,7 +84,7 @@ function modelsInfo() {
 }
 function captureContext() {
  const fork=$('#fork')
- return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
+ return {idea:$('#idea')?.value,say:$('#say')?.value,
   draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
 }
 let nextCodeAt=0, codeTimer
@@ -193,7 +193,6 @@ async function authenticate(f) {
   }else{
    go('home')
    $('#idea').value=ctx?.idea||''
-   $('#mode').value=ctx?.mode||''
    if(ctx?.fork && lookup(ctx.fork.id)?.allow){
     remix(lookup(ctx.fork.id))
     $('#forkidea').value=ctx.text
@@ -475,9 +474,12 @@ function usageFeedback(decision,base,apply) {
   box.append(' ',button)
  }
  if(reason==='choose_mode'){
-  for(const [value,label] of Object.entries(modes)){
+  for(const value of ['tap','collect','avoid']){
+   const label=modes[value]
    choice(value,label,()=>{
-    $('#mode').value=value
+    const idea=$('#idea'),text=idea.value.trimEnd()+'，'+label
+    if(text.length>idea.maxLength)return error('请缩短描述后再选择玩法，原文已保留。')
+    idea.value=text
     box.textContent='已选择'+label+'，点击「开始创作」继续。'
     $('#idea').focus()
    })
@@ -493,6 +495,7 @@ function usageFeedback(decision,base,apply) {
 async function requestGame(input,apply) {
  if(generating||live?.remote&&live.busy)return
  const {kind,prompt,base,forced,guided}=input
+ if(kind==='edit'&&live?.kind==='edit'&&live.remote)return error('请先应用或放弃这轮预览，再提交修改。')
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')

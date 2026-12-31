@@ -80,8 +80,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   }
   function catalog(user) {
     const settings = store.config()
-    const {registration,online,daily,gift} = settings
-    return {user, ...risk.catalog(store,user,settings), models: store.catalog(), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, daily, gift}
+    const {registration,online,gift} = settings
+    return {user, ...risk.catalog(store,user,settings), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port

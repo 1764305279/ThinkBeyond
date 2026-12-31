@@ -587,9 +587,9 @@ function toggleModels(open,restore=false){
  if(open){
   const search=popup.querySelector('input')
   if(search)search.value=''
-  for(const item of $$('[data-team]'))item.hidden=false
+  for(const item of $$('#homeModels [data-model]'))item.hidden=false
   positionModels()
-  const initial=search||popup.querySelector('[aria-checked=true]')||popup.querySelector('[data-team]')
+  const initial=search||popup.querySelector('[aria-checked=true]')||popup.querySelector('[data-model]')
   initial.focus()
  }else if(restore)trigger.focus()
 }
@@ -605,7 +605,7 @@ document.addEventListener('keydown',e=>{
  if(!['ArrowDown','ArrowUp'].includes(e.key)&&(input||!open||!['Home','End'].includes(e.key)))return
  e.preventDefault()
  if(!open){toggleModels(true);return}
- const items=$$('#homeTeams button:not(:disabled):not([hidden])')
+ const items=$$('#homeModels button:not(:disabled):not([hidden])')
  const i=items.indexOf(e.target)
  if(i===0&&e.key==='ArrowUp'&&$('.modelPopup input'))return $('.modelPopup input').focus()
  const next={Home:0,End:-1,ArrowUp:i<1?-1:i-1,ArrowDown:(i+1)%items.length}
@@ -615,11 +615,11 @@ document.addEventListener('click',e=>{
  if(generating)return
  if(e.target.closest('.modelGuide'))toggleModels(false,true)
  if(e.target.closest('.modelTrigger'))return toggleModels($('.modelPopup').hidden)
- const item=e.target.closest('#homeTeams button')
+ const item=e.target.closest('#homeModels button')
  if(item){
   toggleModels(false,true)
-  if(item.hasAttribute('data-team')){
-   serviceActions.chooseTeam?.(item.dataset.team)
+  if(item.hasAttribute('data-model')){
+   serviceActions.chooseModel?.(item.dataset.model)
    $('.modelTrigger').focus()
    return
   }
@@ -643,7 +643,7 @@ document.addEventListener('focusin',e=>{if(e.target.closest('.assistant'))game?.
 document.addEventListener('input',e=>{
  if(e.target.matches('.modelPopup input')){
   const q=e.target.value.trim().toLowerCase()
-  for(const item of $$('[data-team]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
+  for(const item of $$('#homeModels [data-model]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
   positionModels()
  }
  if(e.target.id==='forkidea')reviewFork()
