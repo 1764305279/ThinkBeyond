@@ -38,8 +38,8 @@ const themes={sky:'云海',neon:'霓虹',wood:'森林',sea:'深海'}
 const classicModes={collect:'飞行收集',avoid:'极限躲避',tap:'点选寻宝'}
 const modes={...classicModes,duel:'双人对战'}
 const isDuel=c=>c?.mode==='duel'
-const themeName=c=>isDuel(c)?'霓虹擂台':themes[c.theme]
-const modeName=c=>isScene(c)?'互动场景':modes[c.mode]
+const themeName=c=>isSpatial(c)?place(c).name:isDuel(c)?'霓虹擂台':themes[c.theme]
+const modeName=c=>isSpatial(c)?'3D 冒险':isScene(c)?'互动场景':modes[c.mode]
 const items={star:'星星',gem:'宝石',light:'萤火虫',mail:'信封'}
 const names={sky:'云端信使',neon:'霓虹疾驰',wood:'萤火小径',sea:'深蓝回声'}
 const speeds=['','舒缓','标准','快速']
@@ -47,12 +47,14 @@ const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
 function desc(c){
+ if(isSpatial(c))return spatialGoal(c)
  if(isDuel(c))return `${c.time} 秒内击倒对手，超时血量高者胜`
  if(isScene(c))return sceneDescription(c)
  if(c.mode==='avoid')return `躲开红色尖刺，坚持 ${c.time} 秒`
  return `${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
 }
 function guide(c){
+ if(isSpatial(c))return 'WASD 移动 · 拖动或 ← → 转向 · E 交互 · 空格跳跃 · Shift 冲刺 · P 暂停 · 触屏用摇杆和按键'
  if(isDuel(c))return '1P  A/D 移动 W 跳 S 防 J 攻 K 技 · 2P  ←/→ 移动 ↑ 跳 ↓ 防 1 攻 2 技 · 触屏用双人按键'
  if(isScene(c))return '点击光圈中的目标，达标后点击终点'
  return c.mode==='tap'?'点击发光的目标，避开红色尖刺':'拖动或按方向键移动，避开红色尖刺'
@@ -64,10 +66,12 @@ const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条
 const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+' 个',time:c.time+' 秒',speed:speeds[c.speed],hp:c.hp+' 点'})[t]
 const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度',hp:'每人生命值'}
 function diff(a,b){
-  if(isScene(a)||isScene(b))return JSON.stringify(a)===JSON.stringify(b)?[]:['mode']
+  if(isSpatial(a)||isSpatial(b)||isScene(a)||isScene(b))return JSON.stringify(a)===JSON.stringify(b)?[]:['mode']
   return Object.keys(labels).filter(k=>a[k]!==b[k]&&(b.mode!=='avoid'||!['item','target'].includes(k)))
 }
 function explain(c,old){
+ if(isSpatial(c))return place(c).name+' · '+desc(c)+'。点“编辑关卡”移动物件、围墙和出生点。绕开围墙，踩亮圆盘可保存复位点。'
+ if(isSpatial(old))old=null
  if(isScene(c))return themes[c.theme]+' · 互动场景，'+desc(c)+'。点击“编辑场景”移动对象或修改规则。'
  if(isDuel(c)&&!isDuel(old))return `本局由原创角色赤焰与霜影同屏对战，每人 ${c.hp} 点生命值。${desc(c)}，血量相同则平局。按住攻击可打出三连击，技能冷却 2 秒。`
  if(isScene(old)||isDuel(old)!==isDuel(c))old=null
@@ -79,6 +83,12 @@ function duelIntent(text,old,forced){
  return isDuel(old)||forced==='duel'||/双人|两人|二人|2人|1v1|格斗|对战|对打|对决|打斗|死神vs火影/i.test(text.normalize('NFKC').replace(/\s/g,''))
 }
 function decode(text,old=defaults,forced=''){
+ if(spatialIntent(text,old,forced)){
+  if(forced&&forced!=='scene3d')return {error:'请先选择 3D 游戏开发。'}
+  if(old!==defaults&&!isSpatial(old))return {error:'请从首页新建 3D 游戏，当前作品保持不变。'}
+  const result=weft.decodeSpatial(text.normalize('NFKC'),isSpatial(old)?old:null)
+  return result
+ }
  if(duelIntent(text,old,forced)){
   if(forced&&forced!=='duel')return {error:'请切换到“双人对战”或“自动玩法”。'}
   if(sceneIntent(text,old))return {error:'双人对战和互动场景需分别创建。'}

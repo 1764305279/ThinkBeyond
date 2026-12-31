@@ -22,21 +22,22 @@ function sprite(k){
  return `<svg viewBox="0 0 ${w} ${a.length}" shape-rendering="crispEdges" class="sprite ${k}" aria-hidden="true">${palettes[k].map((color,i)=>`<path fill="${color}" d="${a.map((row,y)=>[...row].map((c,x)=>+c===i+1?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/>`).join('')}</svg>`
 }
 function ship(c){return c.theme==='sea'?'sub':'plane'}
-function gameArt(c){return art[isDuel(c)?'neon':c.theme]}
+function gameArt(c){return isSpatial(c)?packNode(c.pack)?.dataset.cover||art.sky:art[isDuel(c)?'neon':c.theme]}
 function badgeArt(c){
+ if(isSpatial(c))return ''
  if(isDuel(c))return duelPoster()
  if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
 function board(c,studio=false){
  const duel=isDuel(c)
- return `<div class="gameSlot"><div class="board${duel?' duelBoard':''}" id="board" data-state="new" style="--scene:url(${gameArt(c)})">
+ return `<div class="gameSlot"><div class="board${duel?' duelBoard':isSpatial(c)?' spatialBoard':''}" id="board" data-state="new" style="--scene:url(${gameArt(c)})">
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
- ${duel?duelOverlay():''}
+ ${duel?duelOverlay():isSpatial(c)?spatialOverlay():''}
  <div class="hud">
   ${duel?'':`
-  <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
-  ${isScene(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
+  <span class="score">${isSpatial(c)?place(c).item:isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  ${isScene(c)||isSpatial(c)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>`}
   <span id="fps" hidden></span>
  </div>
@@ -67,6 +68,8 @@ function mountGame(c,title,ui,onStart,onInput){
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
+ const spatial=isSpatial(c)
+ let controls
  const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
  const duel=isDuel(c)?duelController(board,onInput):null
  const target=scene?sceneGoal(c).value:c.target
@@ -82,6 +85,12 @@ function mountGame(c,title,ui,onStart,onInput){
   status=board.dataset.state=value
   pauseButton.hidden=value!=='run'
   fps.hidden=!prefs.showFps||value!=='run'
+ }
+ function levelError(err){
+  release()
+  setStatus('new')
+  curtain.className='curtain dark'
+  curtain.innerHTML=`<div class="result" role="alert">${esc(err.message)}</div>`
  }
  function ready(){
   setStatus('new')
@@ -172,7 +181,8 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function resize(){
   const cssWidth=canvas.getBoundingClientRect().width
-  const width=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/16)))
+  const automatic=Math.max(640,Math.min(spatial?960:1920,16*Math.round(cssWidth*devicePixelRatio/16)))
+  const width=Math.min(spatial?1280:1920,prefs.resolution||automatic)
   if(canvas.width!==width){
    canvas.width=width;canvas.height=width*9/16
    x.setTransform(width/960,0,0,width/960,0,0)
@@ -190,7 +200,7 @@ function mountGame(c,title,ui,onStart,onInput){
  let state=coverState
  function clearInput(){
   keys.clear();touch=null
-  duel?.clear()
+  duel?.clear();controls?.clear()
  }
  function release(){
   cancelAnimationFrame(raf)
@@ -212,6 +222,12 @@ function mountGame(c,title,ui,onStart,onInput){
    x.restore()
  }
  function paint(){
+  if(spatial){
+   if(session)blitSpatial(x,session,status==='new'||status==='loading')
+   else if(texture)x.drawImage(texture,0,0,960,540)
+   else x.clearRect(0,0,960,540)
+   return
+  }
   const {player:p,objects,time:t,inv}=state
   if(texture)x.drawImage(texture,0,0,960,540)
   else x.clearRect(0,0,960,540)
@@ -233,11 +249,17 @@ function mountGame(c,title,ui,onStart,onInput){
   const {time:t,count,hp}=state
   const remaining=Math.max(0,Math.ceil(c.time-t))
   time.textContent=duel?remaining:remaining+'s'
+  if(spatial)controls.refresh(state)
   if(duel)return duel.refresh(state.fighters,c.hp)
   score.textContent=avoid?Math.floor(t)+'s':scene&&count>=target?'点击'+sceneNames[sceneExit(c).kind]:`${count} / ${target}`
   if(life)life.textContent=hp
  }
  function present(snapshot,dt=0,draw=true){
+  if(spatial&&state.position){
+   if(state.position.x!==snapshot.position.x||state.position.z!==snapshot.position.z)onInput?.()
+   if(snapshot.count>state.count||(!state.checkpoint&&snapshot.checkpoint))sound.play('pickup')
+   if(snapshot.resets>state.resets)sound.play('hit')
+  }
   state=snapshot
   shake=Math.max(0,shake-dt)
   for(const o of state.events||[]){
@@ -257,7 +279,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  const result=duel?duelResult(state):`<h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`
+  const result=duel?duelResult(state):`<h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene||spatial?'完成':tap?'点亮':'收集'} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`
   curtain.innerHTML=`<div class="result" role="status">${result}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)
@@ -279,7 +301,10 @@ function mountGame(c,title,ui,onStart,onInput){
     measureFrom=now;drawn=0
    }
   }
-  if(!advance(elapsed,dt=>{
+  if(spatial){
+   if(!Number.isFinite(elapsed)||elapsed>.5)return pause()
+   if(elapsed>0)present(session.spatial(elapsed,controls.sample()),elapsed,false)
+  }else if(!advance(elapsed,dt=>{
    const next=duel?session.duel(duel.sample()):session.step(dt,dx,dy,touch)
    present(next,dt,false)
    return status==='run'
@@ -295,7 +320,9 @@ function mountGame(c,title,ui,onStart,onInput){
    const problem=validate(c)
    if(problem){toast(problem);return}
    advance=simulationClock()
-   session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
+   try{session=spatial?openLevel(c):weft.newGame(c,Math.floor(Math.random()*0x100000000))}
+   catch(err){levelError(err);return}
+   state=coverState
    present(session.snapshot())
    if(!session)return
    sound.play('start')
@@ -346,18 +373,19 @@ function mountGame(c,title,ui,onStart,onInput){
   if($('#dialog').open)return
   if(e.key==='Escape'&&playWindow.open)return // handled by the modal's cancel event
   if(e.target.matches('input,textarea,select,button')&&!e.target.closest('.duelPads'))return
-  if((e.code==='Space'||e.key==='Escape')&&['run','pause'].includes(status)){
+  if(((spatial?e.code==='KeyP':e.code==='Space')||e.key==='Escape')&&['run','pause'].includes(status)){
    e.preventDefault()
    if(!e.repeat)status==='run'?pause():start()
    return
   }
+  if(status==='run'&&spatial)return controls.down(e)
   if(status==='run'&&duel)return duel.down(e)
   if(status==='run'&&['w','a','s','d','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault();keys.add(e.key);touch=null
    if(!tap)onInput?.()
   }
  }
- const up=e=>duel?duel.up(e):keys.delete(e.key)
+ const up=e=>spatial?controls.up(e):duel?duel.up(e):keys.delete(e.key)
  const blur=()=>{
   startWhenReady=false
   if(status==='run')pause()
@@ -371,12 +399,18 @@ function mountGame(c,title,ui,onStart,onInput){
  window.addEventListener('blur',blur)
  window.addEventListener('resize',resize)
  document.addEventListener('visibilitychange',blur)
+ if(spatial)controls=spatialController(board,c)
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- ready();resize();paint()
+ ready()
+ if(spatial){
+  try{session=openLevel(c)}
+  catch(err){levelError(err)}
+ }
+ resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
-  settings(){showPlayerSettings(design,sound,resize)},
+  settings(){showPlayerSettings(design,sound,resize,spatial)},
   restart(){
    if(status==='destroyed'||status==='loading')return
    if(texture)setStatus('over')

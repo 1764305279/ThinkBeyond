@@ -1,0 +1,72 @@
+.dimension{display:inline-flex;gap:3px;padding:4px;margin-bottom:14px;border:1px solid #d9e4ff36;background:#0f142aad;backdrop-filter:blur(14px);border-radius:14px}
+.dimension button{padding:9px 18px;border-radius:10px;font-weight:600;font-size:14px;color:#cfdaff}
+.dimension button[aria-pressed=true]{background:#e2e7ff;color:#1a2349;box-shadow:0 4px 10px #0002}
+.dimension button[aria-pressed=false]:hover{background:#98abff33;color:#fff}
+.quests{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 14px}
+.quests[hidden],.composeArea [hidden]{display:none}
+.quests button{position:relative;overflow:hidden;border-radius:15px;border:1px solid #bcd8ff59;box-shadow:0 6px 24px #08102660;background:#17233e;isolation:isolate}
+.quests img{width:100%;aspect-ratio:16/9;transition:transform .3s}
+.quests span{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;padding:30px 16px 12px;background:linear-gradient(transparent,#050921e8);font-size:16px}
+.quests button:hover{border-color:#d6edff}
+.quests button:hover img{transform:scale(1.055)}
+.quests button:focus-visible{outline-color:white}
+.spatialBoard[data-state=run] canvas{cursor:grab;touch-action:none}
+.spatialBoard[data-state=run] canvas:active{cursor:grabbing}
+.spatialBoard:not([data-state=run]) .spatialPads{display:none}
+.spatialPads{position:absolute;inset:0;z-index:1;pointer-events:none;--bottom:max(env(safe-area-inset-bottom),var(--edge))}
+.mission{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);padding:7px 17px;background:#0c1939d9;border:1px solid #d6e8ff50;backdrop-filter:blur(10px);border-radius:var(--chip);font-size:clamp(12px,1.75cqw,17px);white-space:nowrap;box-shadow:0 3px 10px #11284824}
+.mission.available,.questKeys .available{background:var(--ink);color:#12182d;font-weight:700}
+.joystick,.questKeys{position:absolute;bottom:var(--bottom);display:none;pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+.joystick{width:clamp(78px,min(22cqw,29cqh),146px);aspect-ratio:1;left:max(var(--edge),env(safe-area-inset-left));border:2px solid #fffa;border-radius:100%;background:radial-gradient(#12224799 55%,#fff3 56%,#0a173644 66%);align-items:center;justify-content:center}
+.joystick i{width:40%;aspect-ratio:1;border-radius:50%;background:#f4f8ffdb;box-shadow:0 3px 10px #051b4880}
+.questKeys{right:max(var(--edge),env(safe-area-inset-right));display:none;gap:6px;align-items:end}
+.questKeys button{width:clamp(44px,min(11cqw,15cqh),70px);aspect-ratio:1;border:1px solid #fff9;background:#0d2043bc;color:white;font-size:clamp(12px,2cqw,16px);border-radius:50%;touch-action:none}
+.questKeys button:last-child{width:clamp(55px,min(14cqw,19cqh),88px)}
+.questKeys button:active{border-color:var(--ink);transform:scale(.92)}
+@media(any-pointer:coarse){
+ .joystick,.questKeys{display:flex}
+ .spatialBoard[data-dock^=b] .gameControls{bottom:auto;top:max(env(safe-area-inset-top),var(--edge))}
+}
+@container (max-width:860px){
+ .mission{top:calc(var(--edge) + 49px);padding:5px 11px}
+}
+@container (max-height:260px){
+ .mission{top:calc(var(--edge) + 34px);padding:3px 10px;font-size:11px}
+ .questKeys button[data-move=sprint]{display:none}
+}
+@media(max-width:560px){
+ .dimension{display:flex;margin-bottom:11px}
+ .dimension button{padding:7px 5px;flex:1;font-size:13px}
+ .quests{gap:9px;margin-bottom:10px}
+ .quests span{padding:22px 10px 6px;font-size:13px}
+}
+dialog.levelEditor{width:min(998px,96vw);padding:22px 24px 0;overscroll-behavior:contain}
+#spatialEdit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 26px}
+#spatialEdit section{min-width:0}
+#spatialEdit .row button:disabled{opacity:.42;cursor:default}
+#spatialEdit [data-command]{min-height:34px;color:var(--accent);font-size:14px}
+#spatialEdit [data-command=redo] svg{transform:scaleX(-1)}
+#spatialEdit .floorPlan{position:relative;aspect-ratio:1;border-radius:12px;margin:8px 0;background:linear-gradient(#8cb4e51e 1px,transparent 1px),linear-gradient(90deg,#8cb4e51e 1px,transparent 1px),radial-gradient(ellipse at 50% 40%,#283959,#15243e);background-size:calc(100% / 14) calc(100% / 14),calc(100% / 14) calc(100% / 14),cover;box-shadow:inset 0 0 0 1px #a7ceff42}
+.floorPlan button{position:absolute;transform:translate(-50%,-50%);width:8.3%;aspect-ratio:1;border-radius:50%;font-size:clamp(12px,1.5vw,15px);font-weight:bold;color:#182141;background:#ffd687;border:2px solid #fff8;touch-action:none;user-select:none;cursor:grab}
+.floorPlan button:active{cursor:grabbing}
+.floorPlan .wall{width:26.4%;aspect-ratio:5.8;border-radius:5px;background:#71809f;color:white;border-color:#b0bbd1;font-size:11px}
+.floorPlan .exit{background:#c7afff;border-radius:8px}
+.floorPlan .secret{background:transparent;border:2px dashed #beabfa;color:#dcccff}
+.floorPlan .spawn{background:#92d5ff}
+.floorPlan .checkpoint{background:#6fe3ba}
+.floorPlan [aria-pressed=true]{z-index:1;box-shadow:0 0 0 3px #151a31,0 0 0 5px #f6fbff}
+#spatialEdit canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;margin-bottom:10px}
+#spatialEdit canvas.outdated{opacity:.36}
+#spatialEdit label{margin:0;font-size:13px;min-width:0}
+#spatialEdit :is(select,input){height:36px;padding:6px 10px;margin:5px 0 9px}
+#spatialEdit input:invalid{border-color:#f6929d}
+#spatialEdit .inspector{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+#spatialEdit>.row{grid-column:1/-1;position:sticky;bottom:0;z-index:2;background:#141823;padding:14px 0;border-top:1px solid var(--bd);flex-wrap:wrap}
+#spatialEdit #err{color:#ffafb6;font-size:13px}
+@media(max-width:720px){
+ dialog.levelEditor{padding:14px 14px 0}
+ #spatialEdit{display:block}
+ #spatialEdit canvas{margin:16px 0 8px}
+ #spatialEdit #err:not(:empty){flex-basis:100%}
+ #spatialEdit>.row{padding:9px 0;gap:7px}
+}

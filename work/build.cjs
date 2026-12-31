@@ -51,12 +51,12 @@ async function build(wasm) {
   const engine = new Function(bridge + '\nreturn weft')()
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const packs = await quests(engine)
-  const src = [bridge, ...['core.js', 'scenes.js', 'scene-editor.js', 'experience.js', 'duel-art.js', 'duel.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['core.js', 'scenes.js', 'scene-editor.js', 'experience.js', 'duel-art.js', 'duel.js', 'spatial.js', 'spatial-editor.js', 'game.js', 'app.js', 'service.js', 'desktop.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('<!--__QUESTS__-->', () => packs)
     .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('duel.css') + read('service.css') + read('scene-editor.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('duel.css') + read('service.css') + read('scene-editor.css') + read('spatial.css'))
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }

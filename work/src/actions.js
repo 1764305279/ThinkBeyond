@@ -17,13 +17,16 @@ function modal(title,body,cls=''){
  if(!d.open)d.showModal()
 }
 function help(){
- modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>双人对战</h3><p>在首页点《霓虹对决》开始同屏对战。要调整规则，可选择本地规则，输入“${duelExample}”。时长可设为 10 至 120 秒，每人生命值可设为 10 至 300 点。</p><h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
+ modal('原型体验指南',`<div class="details"><h3>从一句话开始</h3><p>选一个灵感示例，或描述场景、操作、时长和数量。创作台可继续用自然语言修改，也可直接调整参数。</p><h3>可识别的规则</h3><p>云海、森林、霓虹城市、深海。飞行收集、极限躲避或点选寻宝。目标物包括星星、宝石、萤火虫和信封。</p><p>经典玩法支持 10 至 120 秒、1 至 9 条生命，收集和寻宝目标为 1 至 50 个。示例“森林里点击 8 只萤火虫，限时 30 秒”。</p><h3>双人对战</h3><p>在首页点《霓虹对决》开始同屏对战。要调整规则，可选择本地规则，输入“${duelExample}”。时长可设为 10 至 120 秒，每人生命值可设为 10 至 300 点。</p><h3>互动场景</h3><p>选择本地规则和自动玩法，试试“钥匙密室”或“灯塔救援”。在“编辑场景”里摆放 1 至 11 个目标和 1 个终点，设置点击行为、达标数量和限时。</p><h3>3D 游戏开发</h3><p>在首页选择 3D 游戏开发，点钥匙密室或灯塔救援。进入“编辑关卡”可移动对象、修改目标、撤销操作。试玩时用 WASD 移动，拖动画面转向，面向物件按 E 交互。触屏使用左侧摇杆和右侧按键。</p><h3>发布与二创</h3><p>先试玩当前版本，点中一个目标或操作角色移动。发布到本机发现页后，可导出游玩文件供他人打开。允许二创时，接收者能从发布快照建立副本。编辑不会覆盖原作。</p><p class="disclaimer">${cloud?'本地规则免费。选择服务端模型后发送本次描述和当前规则，成功生成按所选单价扣积分。失败、修改无变化和直接复制不收费。':'当前为离线模式，仅匹配部分中文关键词。通过服务版可登录并选择云端模型。'} ${projectFiles.enabled?'草稿自动保存在本机。用 Ctrl+S 将标题、版本参数和来源署名另存为 .thinkbeyond 工程，对话不会写入文件。用 Ctrl+O 打开为独立草稿，编辑后请重新保存工程。':'草稿仅保存在当前浏览器，清除数据可能导致丢失。'}</p></div>`)
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null,receipt=''){
+ const problem=spatialProblem(c)
+ if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
  let title=names[c.theme]
  if(r)title=r.title.slice(0,16)+' · 新篇'
+ else if(isSpatial(c))title=place(c).title
  else if(isDuel(c))title=duelSeed.title
  else if(isScene(c))title=sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
@@ -34,6 +37,8 @@ function makeProject(q,c,r=null,receipt=''){
  save();go('studio',p.id)
 }
 function change(q,c,note,receipt='',design=project().versions[0].ui){
+ const problem=spatialProblem(c)
+ if(problem)return error(problem)
  const p=project(),old=newest(p)
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
@@ -42,6 +47,7 @@ function change(q,c,note,receipt='',design=project().versions[0].ui){
  save();render(false)
 }
 function fillIdea(text){
+ chooseDimension(false)
  $('#idea').value=text
  $('#mode').value=''
  $('#err').textContent=''
@@ -55,7 +61,7 @@ function applyPrompt(create){
 }
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
- const hints=isDuel(r.cfg)?duelEdits:isScene(r.cfg)?sceneEdits:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
+ const hints=isSpatial(r.cfg)?spatialEdits(r.cfg):isDuel(r.cfg)?duelEdits:isScene(r.cfg)?sceneEdits:['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${r.id}"><div class="sourceCard"><div class="mini" style="background-image:url(${gameArt(r.cfg)})"></div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${hints[0]}。留空可直接复制。"></textarea></label>
  <div class="suggest">${chips(hints,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
@@ -64,7 +70,7 @@ function remix(r){
 function publish(){
  const p=project(),r=current(p),c=newest(p)
  if(!playtested.has(p.versions[0])){
-  const instruction=isDuel(c)?'用键盘或触屏按键操作任一角色':isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'
+  const instruction=isSpatial(c)?'用 WASD 或触屏摇杆移动角色':isDuel(c)?'用键盘或触屏按键操作任一角色':isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'
   return modal('先试玩当前版本',`<p>发布前请先${instruction}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
@@ -81,7 +87,7 @@ function submitRelease(f){
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
- const problem=validate(cfg)
+ const problem=validate(cfg)||spatialProblem(cfg)
  if(problem)return error(problem)
  const v=(current(p)?.v||0)+1
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
@@ -112,9 +118,26 @@ const actions={
  home(){go('home')},discover(){go('discover')},mine(){go('mine')},help,
  back(){if(!historyStack.length)return go('discover');const [dest,id,p]=historyStack.pop();go(dest,dest==='studio'?p:id,true)},
  filter(id){filter=id;render(false)},library(id){library=id;render(false)},clear(){go('discover')},
+ dimension(id){chooseDimension(id==='space')},
+ quest(id){
+  if(!packNode(id))return
+  const q=places[id].prompt
+  const {cfg,error:msg}=weft.decodeSpatial(q)
+  if(msg)return error(msg)
+  makeProject(q,cfg)
+ },
  inspire(i){fillIdea(hints[i])},
  sceneHint(i){fillIdea(sceneExamples[i])},
  duelHint(){fillIdea(duelExample)},
+ spatialEdit(){
+  const p=project(),revision=p.versions[0]
+  if(!isSpatial(revision.cfg))return
+  openSpatialEditor(revision.cfg,cfg=>{
+   if(project()!==p||p.versions[0]!==revision)return error('草稿已更新，请重新打开关卡。')
+   if(!diff(revision.cfg,cfg).length){$('#dialog').close();return}
+   change('编辑 3D 关卡布局与通关规则',cfg)
+  })
+ },
  sceneEdit(){
   const p=project(),revision=p.versions[0]
   if(!isScene(revision.cfg))return
@@ -151,6 +174,11 @@ document.addEventListener('click',e=>{
  if(e.target===$('#dialog')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}
 })
 document.addEventListener('input',e=>{
+ if(e.target.id==='mode'){
+  const value=e.target.value
+  chooseDimension(value==='scene3d')
+  e.target.value=value
+ }
  if(e.target.id==='search'){search=e.target.value;$('#results').innerHTML=results()}
  if(e.target.id==='say')game?.blur()
  if(e.target.form?.id==='design')previewDesign(e.target.form)

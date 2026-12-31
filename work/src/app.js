@@ -48,9 +48,9 @@ function home(){
  <main class="wrap hero"><div class="composeArea">
  <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
  <h1>思无界，造万物</h1>
- <div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
+ ${spatialTabs()}<div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  ${modelBar('home')}
- <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
+ <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}${$('script[data-spatial]')?opt('scene3d','3D 冒险',''):''}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
  <div class="samples">${btn('duelHint',modes.duel,'chip')}${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${chips(['钥匙密室','灯塔救援'],'sceneHint')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(featured)}</section>${minor()}`
@@ -62,7 +62,7 @@ function results(){
 function blank(t,s,a,l){return `<div class="blank">${icon('folder',38)}<h3>${t}</h3><p>${s}</p>${btn(a,l,'btn primary')}</div>`}
 function discover(){
  return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>发现游戏</h1><label class="finder">${icon('search',17)}<input type="search" value="${esc(search)}" id="search" aria-label="搜索游戏或作者" placeholder="搜索游戏或作者"></label></div>
- <div class="filters">${Object.entries({all:'全部',remix:'可二创',...modes,scene:'互动场景',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
+ <div class="filters">${Object.entries({all:'全部',remix:'可二创',...modes,scene:'互动场景',scene3d:'3D 冒险',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
  <div id="results">${results()}</div></main>${minor()}`
 }
 function mine(){
@@ -77,7 +77,7 @@ function lineage(r){
  return `<div class="lineage"><small>${icon('branch',15)}创作来源</small>${r.line.map(a=>`<div>${lookup(a.id)?btn('play',esc(a.title)+' · v'+a.v,'textLink',a.id):`<b>${esc(a.title)} · v${a.v}</b>`}<span>${esc(a.author)}</span></div>`).join('')}</div>`
 }
 function configTable(c){
- const detail=isScene(c)?tag(c.entities.length+' 个对象','star'):tag(isDuel(c)?'每人 '+c.hp+' 点生命':c.lives+' 条生命','heart')
+ const detail=isSpatial(c)?tag(c.target+' '+place(c).unit,'star'):isScene(c)?tag(c.entities.length+' 个对象','star'):tag(isDuel(c)?'每人 '+c.hp+' 点生命':c.lives+' 条生命','heart')
  return `<div class="summary">${tag(modeName(c),'game')}${tag(c.time+' 秒','clock')}${detail}</div>`
 }
 function player(){
@@ -108,7 +108,7 @@ function params(c){
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
- const suggestions=isDuel(c)?duelEdits:isScene(c)?sceneEdits:examples.filter(text=>!text.includes(themeName(c)))
+ const suggestions=isSpatial(c)?spatialEdits(c):isDuel(c)?duelEdits:isScene(c)?sceneEdits:examples.filter(text=>!text.includes(themeName(c)))
  return `<div class="chatlog">${msgs}</div>
  <div class="chatBox"><div class="suggest">${chips(suggestions.slice(0,2),'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
@@ -116,16 +116,16 @@ function chat(p){
 }
 function studio(){
  const p=project(),c=newest(p),n=p.versions.length
- const detail=isDuel(c)?'每人 '+c.hp+' 点生命':isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
+ const detail=isSpatial(c)?'第三人称':isDuel(c)?'每人 '+c.hp+' 点生命':isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
  <div class="push"></div>${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
  <div class="workbench"><aside class="assistant">
- <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
+ <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isSpatial(c)?btn('spatialEdit',icon('sliders',16)+'编辑关卡','sceneEdit'):isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
  <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
+ <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)}${isSpatial(c)?'':' · 空格暂停'}</p></div></div></div>
  <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){
