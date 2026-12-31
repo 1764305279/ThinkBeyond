@@ -220,7 +220,11 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         }
         $policy['proxy'] = updateProxy($policy);
         $release = latestRelease($current,$policy,$send);
-        $assets = $release['assets'];
+        if (isset($release['reason'])) {
+            check($action !== 'install',$release['message'],409,$release['reason']);
+            return $release+['status'=>'unavailable'];
+        }
+        $assets = $release['assets'] ?? [];
         unset($release['assets']);
         if (!$release['available'] || $action === 'check') {
             return $release+['status'=>$release['available']?'available':'current'];

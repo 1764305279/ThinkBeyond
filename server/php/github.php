@@ -128,7 +128,7 @@ function updateRequest(string $url, array $headers, array $policy, int $limit): 
         }
     }
     check(curl_setopt_array($curl,$options), '无法设置升级网络参数', 503);
-    check(curl_exec($curl) !== false, '访问 GitHub 失败，请检查网络、代理和下载大小', 502);
+    check(curl_exec($curl) !== false, '访问 GitHub 失败，请检查网络、代理和下载大小', 502, 'github_network');
     return [curl_getinfo($curl,CURLINFO_RESPONSE_CODE),$data,curl_getinfo($curl,CURLINFO_REDIRECT_URL)];
 }
 
@@ -146,8 +146,16 @@ function github(string $path, array $policy, callable $send, ?array $asset=null)
             '升级包下载地址不受信任',502);
         [$status,$bytes] = $send($redirect, [], $policy, $limit);
     }
-    check($status === 200, in_array($status,[401,403,404],true)
-        ? '请检查 GitHub 私仓读取权限、访问限额和正式版本' : 'GitHub 下载失败', 502);
+    if ($status !== 200) {
+        [$message,$code] = match ($status) {
+            401 => ['GitHub 授权失败，请检查令牌是否有效。','github_auth'],
+            403 => ['GitHub 拒绝访问，请检查私仓读取权限和访问限额。','github_access'],
+            404 => ['无法读取 GitHub 资源，请确认私仓读取权限和正式版是否可用。','github_access'],
+            429 => ['已达到 GitHub 访问限额，请稍后重试。','github_limit'],
+            default => ['GitHub 请求失败，请稍后重试。','github_http'],
+        };
+        throw new Problem(502,$message,$code);
+    }
     if (!$asset) {
         $result = json_decode($bytes,true,64);
         check(is_array($result), 'GitHub 返回的数据无效',502);
@@ -168,30 +176,49 @@ function latestRelease(array $current, array $policy, callable $send): array
         '未找到有效正式版',502);
     $ref = github('/git/ref/tags/'.$tag,$policy,$send);
     check(($ref['object']['sha'] ?? null) === $sha, '正式版标签与提交不符',502);
-    $revision = $current['revision'];
-    $available = false;
-    $assets = [];
-    if ($sha !== $current['sha']) {
-        $comparison = github('/compare/'.$current['sha'].'...'.$sha.'?per_page=1',$policy,$send);
-        check(in_array($comparison['status'] ?? '', ['ahead','behind'],true), '版本历史不一致，无法自动升级',409);
-        if ($comparison['status'] === 'ahead') {
-            $revision += number($comparison['ahead_by'] ?? null,1);
-            $available = true;
-            foreach ($release['assets'] ?? [] as $asset) {
-                $name = $asset['name'] ?? '';
-                if (!in_array($name,[ADMIN_ASSET,CHECKSUMS],true)) {
-                    continue;
-                }
-                check(!isset($assets[$name]) && ($asset['state'] ?? '') === 'uploaded'
-                    && is_int($asset['id'] ?? null) && $asset['id']>0 && is_int($asset['size'] ?? null)
-                    && $asset['size']>0 && $asset['size']<=($name===CHECKSUMS ? 16384 : 33554432)
-                    && preg_match('/^sha256:[0-9a-f]{64}$/D',$asset['digest'] ?? ''), '发布文件信息无效',502);
-                $assets[$name] = $asset;
-            }
-            check(count($assets) === 2,'正式版尚未提供管理后台和校验清单',502);
-        }
+    $result = ['available'=>false,'revision'=>$current['revision'],'sha'=>$sha,'tag'=>$tag];
+    if ($sha === $current['sha']) {
+        return $result;
     }
-    return compact('available','revision','sha','tag','assets');
+
+    // Older desktop releases may have a checksums file but no admin package.
+    check(is_array($release['assets'] ?? null) && array_is_list($release['assets']), '发布文件列表无效',502);
+    $assets = [];
+    foreach ($release['assets'] as $asset) {
+        $name = $asset['name'] ?? null;
+        check(is_string($name) && $name !== '', '发布文件名无效',502);
+        if (!in_array($name,[ADMIN_ASSET,CHECKSUMS],true)) {
+            continue;
+        }
+        check(!isset($assets[$name]), '发布文件重复',502);
+        $assets[$name] = $asset;
+    }
+    if (!isset($assets[ADMIN_ASSET])) {
+        return $result + ['reason'=>'missing_package',
+            'message'=>"正式版 $tag 未提供管理后台包。已保留当前版本，请等待兼容的正式版。"];
+    }
+    check(isset($assets[CHECKSUMS]), '正式版缺少后台包的校验清单，无法安全升级。',502);
+    foreach ($assets as $name=>$asset) {
+        check(($asset['state'] ?? '') === 'uploaded'
+            && is_int($asset['id'] ?? null) && $asset['id']>0 && is_int($asset['size'] ?? null)
+            && $asset['size']>0 && $asset['size']<=($name===CHECKSUMS ? 16384 : 33554432)
+            && is_string($asset['digest'] ?? null) && preg_match('/^sha256:[0-9a-f]{64}$/D',$asset['digest']),
+            '发布文件信息无效',502);
+    }
+
+    $comparison = github('/compare/'.$current['sha'].'...'.$sha.'?per_page=1',$policy,$send);
+    $status = $comparison['status'] ?? null;
+    if ($status === 'behind') {
+        return $result;
+    }
+    if ($status === 'diverged') {
+        return $result + ['reason'=>'diverged',
+            'message'=>"正式版 $tag 与当前后台的版本历史已分叉。已保留当前版本，请等待包含当前提交的正式版。"];
+    }
+    $ahead = $comparison['ahead_by'] ?? null;
+    check($status === 'ahead' && is_int($ahead) && $ahead>0 && $ahead<=1000000,
+        '无法确认正式版的提交历史，已停止升级。',502);
+    return [...$result,'available'=>true,'revision'=>$current['revision']+$ahead,'assets'=>$assets];
 }
 
 function fetchPackage(array $assets, array $policy, callable $send): string

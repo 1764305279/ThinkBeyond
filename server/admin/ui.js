@@ -496,8 +496,8 @@ async function requestUpdate(sha) {
   try {
     const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{})
     if (result.status==='installed') return location.reload()
-    if (!result.available) {
-      status.textContent='没有可用的新版本。'
+    if (result.status!=='available' || result.available!==true) {
+      status.textContent=result.message || '没有可用的新版本。'
       return
     }
     status.textContent='可升级至 r'+result.revision+' · '+result.tag
@@ -956,6 +956,7 @@ el.addEventListener('submit',e=>{
         proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
         githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
+      await load()
     } else if (form.id==='agentSettings') {
       await api('admin/agents/settings',{...b,mainRole:data.settings.main_role,revision:+form.dataset.revision,
         maxParallel:+b.maxParallel,maxAttempts:+b.maxAttempts})
