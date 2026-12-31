@@ -216,6 +216,32 @@ fn meet(game: &mut Game, x: i32) {
 }
 
 #[test]
+fn twin_lights_wait_for_both_players_in_either_order() {
+    for first in 0..2 {
+        let mut g = game(Mode::Duo, 2, 1);
+        let pads = [232, 728];
+        let second = 1 - first;
+        move_to(&mut g, first, pads[first], true);
+        let stage = g.snapshot().stage.unwrap();
+        assert!(stage.pads[first].active);
+        assert!(!stage.pads[second].active);
+        assert!(!stage.exit.open);
+        assert!(!stage.platforms.iter().find(|p| p.bridge).unwrap().active);
+        move_to(&mut g, second, pads[second], true);
+        assert!(g.snapshot().stage.unwrap().exit.open);
+        move_to(&mut g, first, 480, false);
+        move_to(&mut g, first, 480, true);
+        for _ in 0..60 {
+            g.step_platform(1. / 60., 0, false, 0, false);
+        }
+        assert_eq!(g.snapshot().count, 0);
+        move_to(&mut g, second, 480, false);
+        move_to(&mut g, second, 480, true);
+        assert_eq!(g.snapshot().outcome, Outcome::Won);
+    }
+}
+
+#[test]
 fn both_players_must_light_their_own_pads_and_meet() {
     for speed in 1..=3 {
         let mut g = game(Mode::Duo, speed, 3);
