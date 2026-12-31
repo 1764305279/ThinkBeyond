@@ -191,9 +191,11 @@ function review(id){
   <div><b>${esc(title)} · v${v}</b><p>${esc(desc(cfg))} · ${allow?'允许二创':'仅游玩'}</p></div></div>
   <p>${esc(intro)}</p>${lineage(r)}
   <label>公开署名<input name="author" maxlength="24" required value="${esc(r.author)}"></label>
-  <p class="disclaimer">只上传这一版的名称、简介、署名、规则、界面、二创许可和来源。审核通过后，任何拿到链接的人都能打开。草稿和对话保留在本机。</p>
-  ${btn('reviews','查看审核记录','textLink')}`,'确认送审',async({author})=>{
-   await service('reviews',{owner,release:{id,v,title,intro,author,allow,cfg,ui,source:r.line.at(-1)?.id}})
+  <label class="listingChoice"><input type="checkbox" name="listed">公开上架到思无界</label>
+  <p class="disclaimer">勾选后，审核通过即展示在平台首页和发现游戏。不勾选则仅通过链接分享，拿到链接的人都能玩。更改范围需另发版本。</p>
+  <p class="disclaimer">只上传这一版的名称、简介、署名、规则、界面、二创许可、展示范围和来源。草稿和对话保留在本机。</p>
+  ${btn('reviews','查看审核记录','textLink')}`,'确认送审',async({author,listed})=>{
+   await service('reviews',{owner,release:{id,v,title,intro,author,allow,cfg,ui,listed:listed==='on',source:r.line.at(-1)?.id}})
   })
 }
 let reviewRequest=0
@@ -209,7 +211,7 @@ async function reviews(page=1){
    const local=db.releases.find(item=>item.id===r.release)
    const edit=local&&['rejected','removed','withdrawn'].includes(r.status)
    return `<section class="reviewRow"><div class="row"><b>${esc(r.title)} · v${r.v}</b><span class="reviewState ${r.status}">${reviewNames[r.status]}</span></div>
-    <small>#${r.id} · ${recordDate(r.created)} 送审</small>
+    <small>#${r.id} · ${recordDate(r.created)} 送审 · ${r.listed?'公开上架':'仅链接分享'}</small>
     ${r.reason?'<p class="reason">'+esc(r.reason)+'</p>':''}
     ${edit?'<p>修改草稿后请重新试玩、发布并送审新版本。</p>':''}
     <div class="accountLinks">
@@ -244,6 +246,54 @@ function report(id){
    const result=await service('reviews/report',{owner,id,reason})
    return result.duplicate?'你已举报过此版本。':'已提交举报，感谢反馈。'
   })
+}
+function platformShelf(homePage){
+ const action=homePage?btn('discover','查看全部'+icon('right',17),'more'):'<button type="button" class="more" data-refresh>刷新</button>'
+ return `<section class="platformShelf ${homePage?'wrap featured':''}" aria-labelledby="platformHeading">
+  <div class="sectionHead"><h2 id="platformHeading">${homePage?'最新上架':'平台游戏'}</h2>${action}</div>
+  <div class="cards"></div><div class="shelfNotice" role="status">正在加载平台游戏…</div></section>`
+}
+function platformCard(item){
+ const {releaseId,title,author,intro,v,allow,mode}=item
+ if(!/^shared-[a-f0-9-]{36}$/.test(releaseId))throw new Error('无效的分享编号')
+ const label=mode==='scene'?'互动场景':mode==='scene3d'?'3D 场景':Object.hasOwn(modes,mode)?modes[mode]:'游戏'
+ const theme=mode==='tap'?'wood':mode==='dodge'?'neon':mode==='water'?'sea':'sky'
+ return `<a class="card" href="/play/${releaseId}" aria-label="游玩《${esc(title)}》 · v${v}">
+  <span class="poster" style="background-image:url(${posterFor({theme,mode})})">
+   <span class="stamp">${allow?'可二创':'仅游玩'} · v${v}</span><span class="playDot">${icon('play',22)}</span></span>
+  <span class="titleRow"><strong>${esc(title)}</strong><small>${esc(label)}</small></span>
+  <span class="by">${avatar(0)}${esc(author)}</span><span class="shelfIntro">${esc(intro)}</span></a>`
+}
+function loadPlatformShelf(root,homePage){
+ const cards=root.querySelector('.cards'),notice=root.querySelector('.shelfNotice')
+ let busy=false
+ function action(label,cursor){
+  const button=document.createElement('button')
+  button.type='button';button.className='btn';button.textContent=label
+  button.onclick=()=>load(cursor)
+  notice.append(button)
+ }
+ async function load(cursor=''){
+  if(busy)return
+  busy=true
+  notice.textContent='正在加载平台游戏…'
+  try{
+   const page=await service('v1/catalog?limit='+(homePage?4:12)+(cursor?'&cursor='+encodeURIComponent(cursor):''))
+   if(!root.isConnected)return
+   const html=page.items.map(platformCard).join('')
+   if(!cursor)cards.replaceChildren()
+   cards.insertAdjacentHTML('beforeend',html)
+   notice.textContent=cards.childElementCount?'':'还没有公开上架的作品。'
+   if(!homePage&&page.nextCursor)action('加载更多',page.nextCursor)
+  }catch{
+   if(!cursor)cards.replaceChildren()
+   notice.textContent='平台游戏暂时无法加载，本机作品仍可玩。'
+   action('重试',cursor)
+  }finally{busy=false}
+ }
+ const refresh=root.querySelector('[data-refresh]')
+ if(refresh)refresh.onclick=()=>load()
+ load()
 }
 const serviceActions={
  chooseModel(id){
