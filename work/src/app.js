@@ -316,6 +316,7 @@ function home(){
  <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="composeTools">
+ ${cloud&&serviceActions.chooseModel?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
  ${modelBar('home')}
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
@@ -329,7 +330,7 @@ function home(){
  <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,spring,badmintonSeed,...featuredSeeds])}</section>${minor()}`
 }
-// The service supplies only ready teams. Offline snapshots have no picker.
+// Only the model service supplies a catalog. Offline snapshots have no picker.
 function homeModelPicker(infoAction,current,balance){
  const local={id:'',name:'本地规则',description:'免费离线创作，无需登录'}
  const selected=current||local
