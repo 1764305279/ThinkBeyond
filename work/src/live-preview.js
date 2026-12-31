@@ -95,7 +95,7 @@ function updatePreviewPanel(s){
  const isEdit=s.kind==='edit',isFork=s.kind==='remix'
  const running=!isFork&&playingPreview()
  const rows=isEdit?previewGroups(s):[]
- const changed=isEdit?previewChanged(s,s.visible):!!s.receipt
+ const changed=isEdit?previewChanged(s,s.visible):!!s.visible.receipt
  const canApply=changed&&!s.busy&&!s.paused&&!s.queued&&!running&&!s.original&&!s.invalid&&!s.stale
  const focus=document.activeElement
  const key=focus?.dataset?.live||focus?.dataset?.field
@@ -184,19 +184,19 @@ function applyPreview(s){
   s.stale='本机草稿已更新，请刷新后重新对比。'
   return updatePreviewPanel(s)
  }
- const {cfg,ui}=s.visible
+ const {cfg,ui,receipt}=s.visible
  const problem=previewValid(s,s.visible)
  if(problem)return failPreview(s,problem)
  if(s.kind==='create'){
-  if(!s.receipt)return
+  if(!receipt)return
   if($('#idea').value.trim()!==s.prompt)return failPreview(s,'想法已变化，请重新提交或恢复原来的描述。')
-  return makeProject(s.prompt,cfg,null,s.receipt,s)
+  return makeProject(s.prompt,cfg,null,receipt,s)
  }
  if(!previewChanged(s,s.visible))return
  const nextText=$('#say').value
  const note=(!sameRules(s.old.cfg,cfg)?explain(cfg,s.old.cfg):'')+
   (s.old.ui.tone!==ui.tone?'开场配色改为'+designOptions.tone[ui.tone]+'。':'')
- change(s.prompt,cfg,note,s.receipt,ui,s)
+ change(s.prompt,cfg,note,receipt,ui,s)
  if(!live&&nextText)$('#say').value=nextText
 }
 // Save a single revision atomically, so quota errors leave the draft and preview intact.
@@ -237,9 +237,10 @@ async function startPreview({kind,prompt,base,plan,local,remote,source}){
  const panel=document.createElement('section')
  panel.className='livePanel'
  panel.setAttribute('aria-label','制作进度')
+ const initial=edit&&prior?prior.visible:old
  const s=live={kind,prompt,plan,base,old,remote,project:p,revision,version:p?.versions.length,
   key:dbkey,saved:prior?.saved??storageSnapshot(),controller:new AbortController(),seed:prior?.seed??Math.floor(Math.random()*0x100000000),
-  title:p?.title||'新游戏',panel,visible:prior?.visible||old,candidate:prior?.visible||old,omit:new Set(),
+  title:p?.title||'新游戏',panel,visible:initial,candidate:initial,omit:new Set(),
   busy:true,original:false,paused:false,status:remote?'正在提交生成请求…':'正在核对规则…',receipt:''}
  if(edit){
   $('.assistant').insertBefore(panel,$('.chatBox'))
@@ -302,6 +303,8 @@ async function startPreview({kind,prompt,base,plan,local,remote,source}){
   }
   if(!previewCurrent(s)||signal.aborted)return
   s.busy=false
+  // Billing can finish before rendering. Only the checked result carries its receipt into a draft.
+  next.receipt=s.receipt
   s.candidate=next
   s.status=home?'规则已校验，可以试玩后创建草稿。':previewChanged(s,next)?'已通过校验，勾选想保留的改动。':'与原稿一致，没有需要保存的改动。'
   if((edit||!s.surface.hidden)&&sameRules(s.visible.cfg,cfg)&&s.visible.ui.tone===ui.tone&&!s.queued&&!s.original){

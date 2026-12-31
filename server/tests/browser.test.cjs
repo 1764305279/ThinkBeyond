@@ -276,6 +276,54 @@ test('generation progress keeps the local sample playable and ignores a stopped 
   }finally{pending.resolve()}
 })
 
+test('a paid result must reach the preview before its receipt can be saved',async t=>{
+  const {ctx,url}=await setup(t,{demo:true})
+  const p=await ctx.newPage()
+  await p.goto(url)
+  await press(p,'account')
+  await p.click('#accountForm button')
+  await p.waitForSelector('.accountBtn span')
+  await p.click('.modelTrigger')
+  await p.click('#homeModels [data-model="1"]')
+  await p.fill('#idea','森林寻宝，点击 12 只萤火虫')
+  await p.evaluate(()=>{
+    window.originalDecode=Image.prototype.decode
+    Image.prototype.decode=async()=>{throw new Error('simulated image failure')}
+  })
+  await press(p,'create')
+  await p.waitForSelector('.liveStatus:has-text("未能载入")')
+  assert.match(await p.innerText('.liveCost'),/已结算/)
+  assert.ok(await p.isDisabled('[data-live=apply]'))
+  await p.dispatchEvent('[data-live=apply]','click')
+  assert.equal(await p.evaluate(()=>db.projects.length),0)
+  await p.click('[data-live=discard]')
+  await p.evaluate(()=>{Image.prototype.decode=window.originalDecode})
+  await press(p,'create')
+  await p.click('[data-live=apply]')
+  await p.waitForSelector('.receipt')
+
+  // Hold the final image until after Stop. The local sample can still be kept.
+  await p.route('**/api/generate',async route=>{
+    const response=await route.fetch()
+    const result=await response.json()
+    result.cfg.theme='sea'
+    result.cfg.target=8
+    await route.fulfill({response,json:result})
+  })
+  await p.evaluate(()=>{
+    Image.prototype.decode=()=>new Promise(resolve=>{window.finishDecode=resolve})
+  })
+  await p.selectOption('.modelSelector','1')
+  await p.fill('#say','目标改为 10 只萤火虫')
+  await press(p,'send')
+  await p.waitForFunction(()=>!!window.finishDecode)
+  await p.click('[data-live=stop]')
+  await p.evaluate(()=>window.finishDecode())
+  await p.click('[data-live=apply]')
+  assert.equal(await p.evaluate(()=>newest(project()).target),10)
+  assert.equal(await p.evaluate(()=>project().versions[0].receipt),'')
+})
+
 test('creator chooses model through login, updates and remixes with server prices, gets a clean export',async t=>{
   const {ctx,url,store}=await setup(t,{demo:true})
   const p=await ctx.newPage()
