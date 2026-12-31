@@ -53,3 +53,5 @@ const targetUnit=c=>arcadeInfo[c.mode]?.unit||(c.item==='light'?'只':c.item==='
 const actionVerb=mode=>arcadeInfo[mode]?.progress||(mode==='tap'?'点亮':'收集')
 const targetLabel=mode=>({fish:'吃鱼数量',bricks:'砖块数',memory:'配对数',mole:'鼹鼠数'})[mode]||'数量'
 const speedLabel=mode=>({fish:'鱼群速度',bricks:'球速',memory:'翻牌速度',mole:'出洞速度'})[mode]||'速度'
+
+if(typeof module!=='undefined' && module.exports)module.exports={arcadeSeeds}

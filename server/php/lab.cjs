@@ -31,7 +31,7 @@ async function lab(t) {
   const base = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     /^(path|systemroot|windir|tmp|temp|tmpdir|php_ini_scan_dir|phprc|lang|home)$/i.test(key)))
   const secret = randomBytes(24).toString('hex')
-  const env = {...base, TB_DB_PORT:String(await port()), TB_DB_USER:'fixture', TB_DB_PASSWORD:secret,
+  const env = {...base, TB_GAME_GIT:join(dir,'games.git'), TB_DB_PORT:String(await port()), TB_DB_USER:'fixture', TB_DB_PASSWORD:secret,
     TB_DB_NAME:'tb_live_test', TB_DEMO:'0'}
   const opts = {env:base, windowsHide:true, stdio:'ignore', cwd:dir}
   const version = spawnSync('mysqld',['--no-defaults','--version'],{...opts,stdio:'pipe',encoding:'utf8'})

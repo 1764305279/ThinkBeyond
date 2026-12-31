@@ -24,7 +24,7 @@ function build(wasm, solo = '') {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   if (solo) {
     const scripts = solo === 'bubble' ? bubbleScripts : fishScripts
-    const source = [bridge, ...scripts.map(read)].join('\n')
+    const source = [bridge, read('catalog.js'), ...scripts.map(read)].join('\n')
     new Function(source)
     return read(solo + '.html')
       .replace('/*__STYLE__*/', () => read(solo + '.css'))

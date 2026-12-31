@@ -1,12 +1,5 @@
 // The ready-to-play editions use the same parser as creators. A template edit
 // starts a fresh project, while a remix retains the edition and its attribution.
-const platformDesign={display:'inline',skin:'pixel',loader:'off'}
-const arcade=Object.entries(adventures).map(([mode,{title,prompt,intro}],i)=>{
- const {cfg,error}=decode(prompt)
- if(error||cfg.mode!==mode)throw new Error('闯关模板无效，'+title)
- return {id:mode,pid:mode,title,author:'思无界',avatar:[3,2,1][i],intro,allow:true,cfg,ui:platformDesign,v:1,line:[]}
-})
-
 // The platform renderer and controls share the same Rust snapshot on the cover,
 // in play, in the editor and in exported games.
 function platformDeck(c){

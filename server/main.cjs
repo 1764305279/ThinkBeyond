@@ -2,7 +2,7 @@
 
 const {createServer} = require('node:http')
 const {join} = require('node:path')
-const {mkdirSync, readFileSync} = require('node:fs')
+const {mkdirSync, readFileSync, mkdtempSync, rmSync} = require('node:fs')
 const {check, Problem, integer} = require('./common.cjs')
 const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter, directory} = require('./providers.cjs')
@@ -15,11 +15,7 @@ const {moderation} = require('./moderation.cjs')
 
 const root = join(__dirname, '..')
 const read = file => readFileSync(join(root, file), 'utf8')
-function loadEngine(html) {
-  const wasm = html.match(/const weft = createWeft\('([A-Za-z0-9+/=]+)'\)/)?.[1]
-  check(wasm, '请先构建创作台。')
-  return new Function(read('work/src/bridge.js').replace('/*__WASM__*/', () => wasm) + '\nreturn weft')()
-}
+const {loadEngine} = require('./library.cjs')
 
 async function bodyOf(req) {
   check(req.headers['content-type']?.split(';')[0] === 'application/json', '需要 JSON 请求。', 415)
@@ -50,7 +46,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-service="yes">')
   const channels = routes(env, demo)
   const store = openStore(file, channels, demo)
-  const reviews = moderation(store, engine, demo)
+  const temporary = file === ':memory:'
+  const gameRepo = temporary ? mkdtempSync(join(require('node:os').tmpdir(),'tb-games-')) : file+'.games.git'
+  const reviews = moderation(store, engine, demo, gameRepo)
   const demoId = demo && require('./demo.cjs').seed(store)
   check(!publicOrigin || !store.needsAdmin(), '请先在本机完成管理员初始化。')
   const jobs = jobService(store, channels, engine, makeAdapter(channels, engine, send, timeout))
@@ -118,6 +116,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         (id ? ttl : 0) + (publicOrigin ? '; Secure' : ''))
       return catalog(id ? store.account(id) : null)
     }
+    if (get && ['/api/v1/forks','/api/v1/comments'].includes(path))
+      return reviews.community.list(url.searchParams,path.endsWith('/comments'),user)
     if (get && path === '/api/catalog') return catalog(user)
     if (get && path === '/api/v1/catalog') return reviews.gameCatalog(url.searchParams)
     if (!get && path === '/api/logout') return session(null)
@@ -129,6 +129,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     }
     check(user, '请先登录账号。', 401, 'login')
     const actor = user.id
+    if (!get && path === '/api/v1/comments') return reviews.community.comment(user,body)
     if (get && path === '/api/reviews') return list(store, 'reviews', url.searchParams, actor)
     if (!get && path === '/api/reviews') return reviews.creator(user, 'submit', body)
     if (!get && path === '/api/reviews/withdraw') return reviews.creator(user, 'withdraw', body)
@@ -209,7 +210,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     for (const [key, times] of attempts) if (times.at(-1) < Date.now() - 60000) attempts.delete(key)
   }, 15000).unref()
   server.on('close', () => { clearInterval(cleanup); store.db.close() })
-  return {server, store}
+  if (temporary) server.on('close',()=>rmSync(gameRepo,{recursive:true,force:true}))
+  return {server, store, gameRepo}
 }
 
 if (require.main === module) {

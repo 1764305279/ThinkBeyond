@@ -2,12 +2,9 @@
 
 const {randomUUID} = require('node:crypto')
 const {check, string, integer, flag} = require('./common.cjs')
-const {seedData, designOptions} = require('../work/src/catalog.js')
+const {designOptions} = require('../work/src/catalog.js')
 
-const seeds = seedData.map(row => {
-  const [id,,title,author] = row
-  return {id,title,author,v:1,allow:row.at(-1),line:[]}
-})
+const {editions} = require('./library.cjs')
 const publicId = /^shared-[0-9a-f-]{36}$/
 function fields(value, allowed) {
   check(value && typeof value === 'object' && !Array.isArray(value) &&
@@ -24,8 +21,9 @@ function design(ui) {
   return result
 }
 
-function moderation(store, engine, demo) {
+function moderation(store, engine, demo, gameRepo) {
   const {one, all, run, audit, transaction} = store
+  const seeds = Object.values(editions(engine))
   const published = id => one(`SELECT r.id,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner
     WHERE r.public_id=? AND r.status='approved' AND u.enabled=1`, id)
   function snapshotFor(id, preview = false) {
@@ -35,6 +33,7 @@ function moderation(store, engine, demo) {
     delete game.listed
     return game
   }
+  const community = require('./community.cjs').community(store,gameRepo,seeds,snapshotFor)
   function gameCatalog(params) {
     const size = params.get('limit') ?? '12'
     check(/^\d+$/.test(size), '分页大小无效。')
@@ -100,6 +99,8 @@ function moderation(store, engine, demo) {
     }
     const review = run('INSERT INTO reviews(owner,release,public_id,snapshot,created) VALUES(?,?,?,?,?)',
       owner, key, id, snapshot, Date.now()).lastInsertRowid
+    const parent = JSON.parse(snapshot).line.at(-1)
+    if (parent) run('INSERT INTO game_forks(review,parent_id) VALUES(?,?)',review,parent.id)
     audit(owner, '提交审核', '#' + review)
     return {id:review, status:'pending'}
   }
@@ -153,6 +154,7 @@ function moderation(store, engine, demo) {
       check(store.account(row.owner)?.enabled, '作者账号已停用。', 409)
       check(engine.validate(snap.cfg) === '', '此版本的游戏规则已失效。', 409)
       for (const source of snap.line) sourceFor(source.id, row.owner)
+      community.record(snap)
       return transition(actor, id, 'pending', 'approved', '', '审核通过')
     }
     check(['reject','remove'].includes(body.action), '审核操作无效。')
@@ -160,7 +162,7 @@ function moderation(store, engine, demo) {
     return body.action === 'reject' ? transition(actor, id, 'pending', 'rejected', reason, '审核退回') :
       transition(actor, id, 'approved', 'removed', reason, '作品下架')
   }
-  return {creator, decide, reports, snapshotFor, gameCatalog}
+  return {creator, decide, reports, snapshotFor, gameCatalog, community}
 }
 
 module.exports = {moderation}

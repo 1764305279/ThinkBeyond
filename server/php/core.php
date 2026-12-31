@@ -83,7 +83,7 @@ function demo(): bool
     return getenv('TB_DEMO') === '1';
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 function privateDirectory(): string
 {

@@ -19,7 +19,6 @@ const fishIcons={
  tap:'<path d="M4 17H1M10 9L6 5M19 6V1M28 9L34 4M32 17H38"/><path d="M15 32V16C15 10 23 10 23 16V25Q28 20 31 26Q37 22 39 29Q46 27 46 36L43 48H19L6 32Q3 23 15 32Z" fill="white" stroke="#902b16" stroke-width="2.6"/>'
 }
 const fishIcon=key=>`<svg aria-hidden="true" viewBox="0 0 52 52" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" fill="none">${fishIcons[key]}</svg>`
-const fishTitle='这鱼会躲！'
 function fishBoard(c){
  const control=(key,title)=>`<button type="button" data-fish="${key}" aria-label="${title}" title="${title}">${fishIcon(key)}</button>`
  return `<div class="board fishBoard" id="board">

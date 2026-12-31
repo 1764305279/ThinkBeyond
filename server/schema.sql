@@ -107,3 +107,16 @@ CREATE TABLE IF NOT EXISTS reports (
   UNIQUE(review,reporter)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS open_reports ON reports(review,id) WHERE resolved IS NULL;
+
+CREATE TABLE IF NOT EXISTS game_forks (
+  review INTEGER PRIMARY KEY REFERENCES reviews(id), parent_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS game_forks_parent ON game_forks(parent_id,review);
+INSERT OR IGNORE INTO game_forks(review,parent_id)
+SELECT id,json_extract(snapshot,'$.line[#-1].id') FROM reviews
+WHERE json_array_length(snapshot,'$.line')>0 AND id NOT IN (SELECT review FROM game_forks);
+CREATE TABLE IF NOT EXISTS game_comments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, owner INTEGER NOT NULL REFERENCES accounts(id),
+  byline TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, request_id TEXT NOT NULL, UNIQUE(owner,request_id)
+);
+CREATE INDEX IF NOT EXISTS game_comments_game ON game_comments(game,id);

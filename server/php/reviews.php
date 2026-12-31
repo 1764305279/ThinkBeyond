@@ -121,6 +121,9 @@ function submitReview(array $user, array $body): array
     }
     sql('INSERT INTO reviews(owner,`release`,public_id,snapshot,created) VALUES(?,?,?,?,?)', [$owner,$key,$id,encode($snap),now()]);
     $id = (int)db()->lastInsertId();
+    if ($snap['line']) {
+        sql('INSERT INTO game_forks(review,parent_id) VALUES(?,?)',[$id,end($snap['line'])['id']]);
+    }
     audit($owner, '提交作品', "#$id");
     return ['id'=>$id,'status'=>'pending'];
 }
@@ -172,6 +175,7 @@ function reviewAction(array $user, string $action, array $body, bool $admin): ar
             foreach ($snap['line'] as $entry) {
                 lineage($entry['id'], $row['owner']);
             }
+            gameVersions([$snap]);
         } else {
             $reason = text($body['reason'] ?? null, 240, 2);
         }

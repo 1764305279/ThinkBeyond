@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','models','reports','jobs','reviews','updates'] as $module) {
+foreach (['core','accounts','models','reports','jobs','reviews','community','updates'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -151,6 +151,9 @@ function dispatch(): array
     }
     $user = current();
     $route = substr($path, 5);
+    if ($get && in_array($route,['v1/forks','v1/comments'],true)) {
+        return gameCommunity(text($_GET['id'] ?? null,80),$route === 'v1/comments',$user);
+    }
     if ($get && $route === 'catalog') {
         return catalog($user);
     }
@@ -177,6 +180,9 @@ function dispatch(): array
             'history'=>records('jobs',$actor), 'ledger','reviews'=>records($route,$actor),
             'result'=>receipt($actor,param('id')), default=>throw new Problem(404, '找不到接口'),
         };
+    }
+    if ($route === 'v1/comments') {
+        return transaction(fn()=>gameComment($user,$body));
     }
     if ($route === 'generate') {
         return executeJob($actor,$body);

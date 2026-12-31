@@ -38,3 +38,5 @@ coverage/
 /work/review.html
 /work/ui.html
 /server/php/private/
+/server/php/private/
+*.games.git/

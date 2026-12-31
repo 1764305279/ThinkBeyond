@@ -247,6 +247,25 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
             sql('UPDATE service_meta SET schema_version=2 WHERE id=1');
         });
     }
+    if ($version <= 2) {
+        $engine = "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}";
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS game_forks (
+            review INT PRIMARY KEY, parent_id VARCHAR(80) NOT NULL,
+            INDEX(parent_id,review), FOREIGN KEY(review) REFERENCES reviews(id)
+        ) $engine"));
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS game_comments (
+            id INT AUTO_INCREMENT PRIMARY KEY, game VARCHAR(80) NOT NULL, owner INT NOT NULL,
+            byline VARCHAR(24) NOT NULL, body VARCHAR(500) NOT NULL, created BIGINT NOT NULL,
+            request_id VARCHAR(80) NOT NULL, UNIQUE(owner,request_id), INDEX(game,id),
+            FOREIGN KEY(owner) REFERENCES accounts(id)
+        ) $engine"));
+        transaction(function () {
+            sql("INSERT IGNORE INTO game_forks(review,parent_id)
+                SELECT id, JSON_UNQUOTE(JSON_EXTRACT(snapshot,CONCAT('$.line[',JSON_LENGTH(snapshot,'$.line')-1,'].id')))
+                FROM reviews WHERE JSON_LENGTH(snapshot,'$.line')>0");
+            sql('UPDATE service_meta SET schema_version=3 WHERE id=1');
+        });
+    }
     ready($mode);
     check(one('SELECT revision FROM update_policy WHERE id=1'), '升级设置表不完整');
 }
