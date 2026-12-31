@@ -71,7 +71,7 @@ function sameAttribute(expected, actual) {
   return true
 }
 
-function verify(source, loaded) {
+export function verify(source, loaded) {
   const {scene, parser: {json}} = loaded
   if (json.buffers.length !== 1 || json.buffers[0].uri || json.images || json.textures ||
       json.skins || json.animations || json.extensionsUsed || loaded.scenes.length !== 1 ||
