@@ -1,5 +1,6 @@
 //! Private, invitation-only duel server. Run with --lan for a trusted network.
 mod lobby;
+mod pages;
 mod room;
 
 use axum::{
@@ -158,7 +159,10 @@ async fn main() -> std::io::Result<()> {
         lobby,
         slots: Arc::new(Semaphore::new(160)),
     };
-    let app = Router::new().route("/ws", get(upgrade)).with_state(server);
+    let app = Router::new()
+        .route("/ws", get(upgrade))
+        .with_state(server)
+        .merge(pages::pages());
     println!("思无界 · 霓虹对决  http://127.0.0.1:{port}/  Ctrl+C 关闭");
     if host.is_unspecified() {
         println!("请在可信局域网内用本机的局域网地址和端口 {port} 打开游戏，再分享邀请。");

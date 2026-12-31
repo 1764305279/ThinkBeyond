@@ -92,3 +92,29 @@ test('a room only accepts same-origin connections and validated duel rules',asyn
   client.send({type:'ready',epoch:1,outcome:'p1'})
   assert.equal((await client.next('error')).reason,'invalid')
 })
+
+test('two clients agree with 100 ms simulated RTT and 2% of input samples omitted',async t=>{
+  const origin = await start(t)
+  const host = await connect(t,origin,create)
+  const {code} = await host.next('welcome')
+  const guest = await connect(t,origin,{type:'join',code})
+  const {epoch} = await guest.phase('waiting')
+  for (const peer of [host,guest]) peer.send({type:'ready',epoch})
+  await host.phase('playing')
+  // Model application samples lost before transmission. WebSocket itself is
+  // reliable. A 50 ms delay each way is independent of server clock time.
+  const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms))
+  await sleep(50)
+  for (let seq=1;seq<=50;seq++) {
+    if (seq!==25) {
+      const input = {type:'input',epoch,seq,input:{skill:seq===50}}
+      setTimeout(()=>host.send(input),50)
+    }
+    await sleep(17)
+  }
+  const [a,b] = await Promise.all([host.phase('finished'),guest.phase('finished')])
+  await sleep(50)
+  assert.deepEqual(a,b)
+  assert.equal(b.game.outcome,'p1')
+  assert.deepEqual(b.ack,[50,0])
+})
