@@ -1626,3 +1626,76 @@ test('forest revisions replay complete winning and losing routes without changin
     play(cfg, 42, false)
   }
 })
+
+test('mobile controls reach Rust, replay in both orientations and preserve old step requests',()=>{
+  for(const portrait of [false,true]){
+    const spawn=()=>weft.newGame({...weft.defaults(),mode:'collect'},73,portrait)
+    const original=spawn(), game=spawn(), replay=spawn()
+    try{
+      const {x,y}=game.snapshot().player
+      const move=(pad,dx=0,dy=0,touch=null)=>{
+        const args=[.05,dx,dy,touch,pad]
+        const state=game.step(...args)
+        assert.deepEqual(state,replay.step(...args))
+        return state.player
+      }
+      assert.deepEqual(move({right:true,up:true}),original.step(.05,1,-1,null).player)
+      assert.deepEqual(move({left:true,right:true,down:true,boost:true}),{x:x+22,y:y+11})
+      assert.deepEqual(move({precision:true,boost:true,left:true},0,-1),{x:x+11,y})
+      assert.deepEqual(move({left:true},1),{x:x+11,y})
+      assert.deepEqual(move(),{x:x+11,y})
+      const drag=move({precision:true},0,0,{x:x+111,y})
+      assert.ok(drag.x>x+11&&drag.x<x+50)
+      assert.throws(()=>game.step(.05,0,0,null,{up:1}))
+      assert.throws(()=>game.step(.05,0,0,null,{speed:99}))
+      assert.deepEqual(game.snapshot(),replay.snapshot())
+    }finally{original.free();game.free();replay.free()}
+  }
+})
+
+test('portrait games use upright coordinates for spawns, collisions, taps, movement and replay',()=>{
+  for (const mode of ['tap','avoid','collect']) {
+    const cfg={...weft.defaults(),mode,lives:9,target:8,time:15}
+    const wide=weft.newGame(cfg,17), phone=weft.newGame(cfg,17,true)
+    const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7)
+    function compare(a,b) {
+      assert.deepEqual([b.count,b.hp,b.time,b.outcome],[a.count,a.hp,a.time,a.outcome])
+      for (const key of ['objects','events','player']) {
+        const list=[a[key]].flat(), rotated=[b[key]].flat()
+        assert.equal(rotated.length,list.length)
+        list.forEach(({x,y,bad},i)=>{
+          near(rotated[i].x,y)
+          near(rotated[i].y,960-x)
+          assert.equal(rotated[i].bad,bad)
+        })
+      }
+    }
+    try {
+      compare(wide.snapshot(),phone.snapshot())
+      if(mode==='tap'){
+        compare(wide.tap(290,280),phone.tap(280,670))
+        assert.equal(phone.snapshot().count,1)
+        assert.equal(phone.tap(280,670).count,1)
+      }
+      for(let i=0;i<930;i++){
+        const drag=i%120<60
+        compare(wide.step(1/60,-1,1,drag?{x:500,y:260}:null),
+          phone.step(1/60,1,1,drag?{x:260,y:460}:null))
+      }
+      assert.notEqual(phone.snapshot().outcome,'running')
+    } finally {wide.free();phone.free()}
+  }
+})
+
+test("portrait timed input replays independently of landscape and accepts effect options",()=>{
+  const cfg={...weft.defaults(),mode:"tap"}
+  const phone=weft.newGame(cfg,31,{portrait:true,reducedMotion:true}),wide=weft.newGame(cfg,31)
+  try {
+    phone.input({ms:1,seq:1,player:1,device:{kind:"pointer",phase:"down",x:280,y:670}})
+    assert.equal(phone.frame(50).state.count,1)
+    assert.equal(phone.verifyReplay(),null)
+    assert.notEqual(phone.replay().header.revision,wide.replay().header.revision)
+    assert.equal(wide.snapshot().count,0)
+    assert.throws(()=>weft.newGame({...cfg,mode:"garden"},31,true),/竖屏/)
+  } finally {phone.free();wide.free()}
+})

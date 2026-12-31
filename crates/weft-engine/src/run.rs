@@ -20,6 +20,7 @@ pub use replay::{Divergence, Replay};
 #[serde(untagged)]
 pub enum Project {
     Classic(GameSpec),
+    Portrait { portrait: GameSpec },
     Scene(SceneSpec),
     Spatial(Scene3dSpec),
 }
@@ -205,12 +206,13 @@ impl Run {
         reduced_motion: bool,
     ) -> Result<Self, String> {
         let (world, seconds) = match &project {
-            Project::Classic(cfg) => (
-                World::Classic(Box::new(Game::with_effects(
+            Project::Classic(cfg) | Project::Portrait { portrait: cfg } => (
+                World::Classic(Box::new(Game::with_layout(
                     *cfg,
                     seed,
                     effects,
                     reduced_motion,
+                    matches!(project, Project::Portrait { .. }),
                 )?)),
                 cfg.time.clamp(10, 120),
             ),

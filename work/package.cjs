@@ -82,6 +82,8 @@ async function buildArchive() {
   add('work/shrine/eci.json')
   addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
+  addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
+  for (const file of ['android/AndroidManifest.xml','android/MainActivity.java','docs/CLIENTS.md','work/build-clients.cjs','work/android.cjs','work/test-clients.cjs','work/client-roles.test.cjs']) add(file)
   add('work/player.test.cjs')
   add('work/playtest.test.cjs')
   add('work/badminton.test.cjs')

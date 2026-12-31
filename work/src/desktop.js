@@ -6,7 +6,7 @@ const projectFiles=(()=>{
  let busy=false
  function tools(studio=false){
   const open=btn('openProject',icon('folder',17)+'<span>打开工程</span>','history openFile','','打开工程 (Ctrl+O)')
-  if(!studio)return btn('openGame',icon('game',17)+'<span>导入游戏</span>','history openFile','','导入 .tbgame 游戏包')+open
+  if(!studio)return '<a class="history" href="mobile.html">手机创作台</a>'+btn('openGame',icon('game',17)+'<span>导入游戏</span>','history openFile','','导入 .tbgame 游戏包')+open
   return open+btn('saveProject',icon('download',17)+'<span>保存工程</span>','history saveFile','','保存工程 (Ctrl+S)')
  }
  async function choose(action,fromPublish=false){

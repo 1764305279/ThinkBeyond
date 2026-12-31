@@ -62,6 +62,7 @@ if (require.main === module) {
   const out = process.argv[2] || standard
   const wasm = compile()
   const html = build(wasm)
+  require('./build-clients.cjs')(wasm)
   const solo = path.relative(standard, path.resolve(out)) === '' && build(wasm, 'fish')
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)

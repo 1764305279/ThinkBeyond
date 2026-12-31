@@ -59,7 +59,7 @@ function createWeft(base64) {
     return {
       ...timed(id),
       settle: dt => checked({op: 'settle', id, dt}),
-      step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
+      step: (dt, dx, dy, touch, pad) => checked({op: 'step', id, dt, dx, dy, touch, pad}),
       bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
       duel: inputs => checked({op: 'duel', id, inputs}),
       platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
@@ -263,9 +263,11 @@ function createWeft(base64) {
         free: () => checked({op:'free', id})
       }
     },
-    newGame(cfg, seed, {effects, reducedMotion = false} = {}) {
+    newGame(cfg, seed, options = {}) {
+      const {effects,reducedMotion=false,portrait=false}=typeof options==='boolean'?{portrait:options}:options
+      if(portrait&&!['collect','avoid','tap'].includes(cfg?.mode))throw new Error('这种玩法暂不支持竖屏。')
       const request=specRequest('new',cfg,seed)
-      if(request.op==='newGame')Object.assign(request,{effects,reducedMotion})
+      if(request.op==='newGame')Object.assign(request,{effects,reducedMotion,portrait})
       const {id}=checked(request)
       return controls(id)
     }

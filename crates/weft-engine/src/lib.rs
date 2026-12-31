@@ -1,4 +1,4 @@
-//! Headless simulation in a 960 x 540 world. Time and player input come only
+//! Headless simulation in a 960 x 540 or 540 x 960 world. Time and player input come only
 //! from the host. Replaying the same seed and sequence of calls reproduces a run.
 
 pub mod badminton;
@@ -35,7 +35,7 @@ pub mod overtime;
 pub mod platform;
 
 use platform::Stage;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use weft_spec::{GameSpec, MAX_STAGES, Mode};
 
 mod arcade;
@@ -149,6 +149,7 @@ impl Random {
 }
 
 pub struct Game {
+    portrait: bool,
     spec: GameSpec,
     arcade: Option<Arcade>,
     rng: Random,
@@ -168,6 +169,35 @@ pub struct Game {
     arena: Option<bubble::Arena>,
 }
 
+/// Digital controls sampled for this simulation tick. An empty pad reproduces
+/// legacy keyboard and drag input exactly. The host never supplies a speed.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PadInput {
+    pub left: bool,
+    pub right: bool,
+    pub up: bool,
+    pub down: bool,
+    pub boost: bool,
+    pub precision: bool,
+}
+
+impl PadInput {
+    fn axis(key: i32, negative: bool, positive: bool) -> f64 {
+        f64::from(i32::from(positive || key > 0) - i32::from(negative || key < 0))
+    }
+
+    fn rate(self) -> f64 {
+        if self.precision {
+            0.5
+        } else if self.boost {
+            1.5
+        } else {
+            1.0
+        }
+    }
+}
+
 impl Game {
     /// Starts immediately. Hosts should validate drafts before constructing a game.
     pub fn new(spec: GameSpec, seed: u32) -> Self {
@@ -176,11 +206,25 @@ impl Game {
     }
 
     pub fn with_effects(
-        mut spec: GameSpec,
+        spec: GameSpec,
         seed: u32,
         effects: Effects,
         reduced_motion: bool,
     ) -> Result<Self, String> {
+        Self::with_layout(spec, seed, effects, reduced_motion, false)
+    }
+    pub fn new_portrait(spec: GameSpec, seed: u32) -> Self {
+        Self::with_layout(spec, seed, Effects::default(), false, true)
+            .expect("built-in feedback is valid")
+    }
+    fn with_layout(
+        mut spec: GameSpec,
+        seed: u32,
+        effects: Effects,
+        reduced_motion: bool,
+        portrait: bool,
+    ) -> Result<Self, String> {
+        let portrait = portrait && matches!(spec.mode, Mode::Collect | Mode::Avoid | Mode::Tap);
         // Keep the low-level simulation bounded even for direct Rust callers.
         spec.speed = spec.speed.clamp(1, 3);
         spec.time = spec.time.clamp(10, 120);
@@ -211,7 +255,12 @@ impl Game {
             arcade: None,
             rng: Random(seed.into()),
             effects: EffectPlayer::new(seed, effects, reduced_motion)?,
-            player: Point { x: 200.0, y: 267.0 },
+            portrait,
+            player: if portrait {
+                Point { x: 267.0, y: 760.0 }
+            } else {
+                Point { x: 200.0, y: 267.0 }
+            },
             objects: Vec::with_capacity(16),
             next_good: 0.1,
             next_bad: 1.3,
@@ -289,6 +338,18 @@ impl Game {
     /// Legacy bounded single step. Timed hosts use Run::frame. Delta is in seconds, direction components
     /// are in -1..=1, and the optional drag target is in world coordinates.
     pub fn step(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
+        self.step_with_pad(dt, dx, dy, touch, PadInput::default());
+    }
+
+    /// The modifiers affect steering only, never the game clock or object motion.
+    pub fn step_with_pad(
+        &mut self,
+        dt: f64,
+        dx: i32,
+        dy: i32,
+        touch: Option<(f64, f64)>,
+        pad: PadInput,
+    ) {
         if self.arena.is_some() {
             let dir = match (dx.signum(), dy.signum()) {
                 (1, _) => 1,
@@ -320,7 +381,12 @@ impl Game {
             self.advance_arcade(dt, dx, dy, touch);
         } else {
             if self.spec.mode != Mode::Tap {
-                self.move_player(dt, dx, dy, touch);
+                self.move_player(
+                    dt * pad.rate(),
+                    PadInput::axis(dx, pad.left, pad.right),
+                    PadInput::axis(dy, pad.up, pad.down),
+                    touch,
+                );
             }
             self.spawn_due();
             self.advance_objects(dt);
@@ -385,21 +451,26 @@ impl Game {
         }
     }
 
-    fn move_player(&mut self, dt: f64, dx: i32, dy: i32, touch: Option<(f64, f64)>) {
+    fn move_player(&mut self, dt: f64, dx: f64, dy: f64, touch: Option<(f64, f64)>) {
         let p = &mut self.player;
         if let Some((x, y)) = touch.filter(|(x, y)| x.is_finite() && y.is_finite()) {
             let follow = 1.0 - (-14.0 * dt).exp();
             p.x += (x - p.x) * follow;
             p.y += (y - p.y) * follow;
         }
-        p.x = (p.x + 440.0 * dt * f64::from(dx.clamp(-1, 1))).clamp(45.0, 915.0);
-        p.y = (p.y + 440.0 * dt * f64::from(dy.clamp(-1, 1))).clamp(57.0, 505.0);
+        let ((left, right), (top, bottom)) = if self.portrait {
+            ((57., 505.), (45., 915.))
+        } else {
+            ((45., 915.), (57., 505.))
+        };
+        p.x = (p.x + 440.0 * dt * dx).clamp(left, right);
+        p.y = (p.y + 440.0 * dt * dy).clamp(top, bottom);
     }
 
     fn object(&mut self, x: f64, y: f64, bad: bool) -> Object {
         Object {
-            x,
-            y,
+            x: if self.portrait { y } else { x },
+            y: if self.portrait { 960. - x } else { y },
             bad,
             base: y,
             seed: self.rng.range(0., 6.),
@@ -452,7 +523,11 @@ impl Game {
             let candidate = self.object(x, y, bad);
             // Only relax the spacing on the final attempt.
             let spacing = if attempt == 14 { minimum } else { preferred };
-            if !self.objects.iter().any(|obj| obj.within(x, y, spacing)) {
+            if !self
+                .objects
+                .iter()
+                .any(|obj| obj.within(candidate.x, candidate.y, spacing))
+            {
                 self.objects.push(candidate);
                 break;
             }
@@ -463,12 +538,22 @@ impl Game {
         let speed = [150., 205., 270.][(self.spec.speed - 1) as usize];
         for i in 0..self.objects.len() {
             let obj = &mut self.objects[i];
+            let (across, along) = if self.portrait {
+                (&mut obj.x, &mut obj.y)
+            } else {
+                (&mut obj.y, &mut obj.x)
+            };
             if self.spec.mode == Mode::Tap {
-                obj.y = obj.base + (obj.seed + self.time * f64::from(self.spec.speed)).sin() * 19.;
+                *across =
+                    obj.base + (obj.seed + self.time * f64::from(self.spec.speed)).sin() * 19.;
                 obj.ttl -= dt;
             } else {
-                obj.x -= speed * dt;
-                obj.y = obj.base + (obj.seed + self.time * 2.).sin() * 16.;
+                *along += if self.portrait {
+                    speed * dt
+                } else {
+                    -speed * dt
+                };
+                *across = obj.base + (obj.seed + self.time * 2.).sin() * 16.;
                 let radius = if obj.bad { 31. } else { 44. };
                 if obj.within(self.player.x, self.player.y, radius) {
                     self.hit(i);
@@ -478,7 +563,14 @@ impl Game {
                 }
             }
         }
-        self.objects.retain(|obj| obj.ttl > EPS && obj.x > -40.);
+        self.objects.retain(|obj| {
+            obj.ttl > EPS
+                && if self.portrait {
+                    obj.y < 1000.
+                } else {
+                    obj.x > -40.
+                }
+        });
     }
 
     fn finish(&mut self, won: bool) {

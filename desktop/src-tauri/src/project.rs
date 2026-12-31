@@ -60,6 +60,8 @@ impl Credit {
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Design {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pad: Option<String>,
     skin: String,
     tone: String,
     dock: String,
@@ -70,7 +72,10 @@ pub(crate) struct Design {
 
 impl Design {
     pub(crate) fn is_valid(&self) -> bool {
-        matches!(self.skin.as_str(), "glass" | "pixel" | "clean")
+        matches!(
+            self.pad.as_deref(),
+            None | Some("arcade" | "glass" | "pixel")
+        ) && matches!(self.skin.as_str(), "glass" | "pixel" | "clean")
             && matches!(
                 self.tone.as_str(),
                 "mint" | "blue" | "lilac" | "peach" | "gold"
@@ -384,6 +389,12 @@ mod tests {
         data["designs"][1]["tone"] = json!("mint");
         let doc = decode(&data).unwrap();
         assert_eq!(serde_json::to_value(&doc).unwrap(), data);
+        data["designs"][0]["pad"] = json!("glass");
+        let styled = decode(&data).unwrap();
+        assert_eq!(serde_json::to_value(styled).unwrap(), data);
+        data["designs"][0]["pad"] = json!("unsupported");
+        assert!(decode(&data).is_err());
+        data["designs"][0] = design.clone();
         data["designs"][1]["tone"] = json!("invalid");
         assert!(decode(&data).is_err());
         data["designs"][1] = design;

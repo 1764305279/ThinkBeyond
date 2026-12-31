@@ -20,7 +20,7 @@ use weft_engine::starfall::{Keys, Starfall};
 use weft_engine::turtle::{Action as TurtleAction, Race};
 use weft_engine::village::{Action, Save, Village};
 use weft_engine::water::WaterGame;
-use weft_engine::{Feedback, Game, Preview, Snapshot};
+use weft_engine::{Feedback, Game, PadInput, Preview, Snapshot};
 use weft_engine::{
     capy::{Capy, aim},
     chick::{Chick, Pilot},
@@ -209,6 +209,8 @@ enum Request {
     NewGame {
         cfg: GameSpec,
         seed: u32,
+        #[serde(default)]
+        portrait: bool,
         effects: Option<Effects>,
         #[serde(default, rename = "reducedMotion")]
         reduced_motion: bool,
@@ -423,6 +425,8 @@ enum Request {
         dx: i32,
         dy: i32,
         touch: Option<Point>,
+        #[serde(default)]
+        pad: PadInput,
     },
     BubbleStep {
         id: u32,
@@ -841,6 +845,7 @@ impl Bridge {
                 encode(feedback.active().then_some(feedback))
             }
             Request::NewGame {
+                portrait,
                 cfg,
                 seed,
                 effects,
@@ -848,7 +853,19 @@ impl Bridge {
             } => {
                 weft_rules::validate(&cfg)?;
                 let run = Run::with_effects(
-                    Project::Classic(cfg),
+                    if portrait {
+                        if !matches!(
+                            cfg.mode,
+                            weft_spec::Mode::Collect
+                                | weft_spec::Mode::Avoid
+                                | weft_spec::Mode::Tap
+                        ) {
+                            return Err(INVALID_INPUT.into());
+                        }
+                        Project::Portrait { portrait: cfg }
+                    } else {
+                        Project::Classic(cfg)
+                    },
                     seed,
                     effects.unwrap_or_default(),
                     reduced_motion,
@@ -1119,6 +1136,7 @@ impl Bridge {
                 dx,
                 dy,
                 touch,
+                pad,
             } => {
                 let session = self.game(id)?;
                 if let Session::Water(g) = session {
@@ -1127,7 +1145,9 @@ impl Bridge {
                 }
                 let game = session.play()?.legacy()?;
                 match game {
-                    World::Classic(g) => g.step(dt, dx, dy, touch.map(|p| (p.x, p.y))),
+                    World::Classic(g) => {
+                        g.step_with_pad(dt, dx, dy, touch.map(|p| (p.x, p.y)), pad)
+                    }
                     World::Scene(g) => g.step(dt),
                     _ => return Err(INVALID_INPUT.into()),
                 }

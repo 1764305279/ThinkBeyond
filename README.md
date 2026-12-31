@@ -316,3 +316,7 @@ pnpm run package
 参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持飞行收集、极限躲避和点选寻宝，其他玩法请选本地规则。审核流程见[服务说明](server/README.md)。
 
 源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)、[3D 实施计划](docs/3D-ENGINE-PLAN.md)和[平台化与游戏社区规划](docs/PLATFORM-COMMUNITY-PLAN.md)。评估记录对应文中注明的历史版本。当前实现仍以离线创作、单文件导出和本机服务演示为主。
+
+## 手机创作和只读展示
+
+构建后，完整离线创作和游玩仍在 `outputs/ThinkBeyond.html`。用 `outputs/ThinkBeyond-Gallery.html` 搜索并下载公开作品。Windows 版首页可进入独立的「手机创作台」，草稿单独保存。安卓播放器的安装和触屏操作见[客户端说明](docs/CLIENTS.md)。
