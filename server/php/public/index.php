@@ -185,6 +185,7 @@ function dispatch(): array
     $route = substr($path, 5);
     if ($get && $route === 'agent') {
         return publicAgent();
+    }
     if ($get && in_array($route,['v1/forks','v1/comments'],true)) {
         return gameCommunity(text($_GET['id'] ?? null,80),$route === 'v1/comments',$user);
     }
