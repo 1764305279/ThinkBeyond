@@ -8,6 +8,9 @@ pub struct Frame {
     height: usize,
     pixels: Vec<u8>,
     depth: Vec<f32>,
+    // Only editor frames carry an ID plane. Zero denotes scenery or the player.
+    selection: Vec<u8>,
+    object: u8,
 }
 
 #[derive(Clone, Copy)]
@@ -55,12 +58,28 @@ impl Frame {
         &self.pixels
     }
 
+    pub fn selection(&self) -> &[u8] {
+        &self.selection
+    }
+
+    pub fn begin_editor(&mut self, width: usize, height: usize) -> Result<(), String> {
+        self.begin(width, height)?;
+        self.selection.resize(width * height, 0);
+        Ok(())
+    }
+
+    pub(crate) fn set_object(&mut self, object: u8) {
+        self.object = object;
+    }
+
     pub fn begin(&mut self, width: usize, height: usize) -> Result<(), String> {
         if !(32..=1920).contains(&width) || !(32..=1080).contains(&height) {
             return Err("画面尺寸超出范围。".into());
         }
         self.width = width;
         self.height = height;
+        self.object = 0;
+        self.selection.clear();
         self.depth.resize(width * height, 0.);
         self.depth.fill(f32::NEG_INFINITY);
         self.pixels.resize(width * height * 4, 0);
@@ -159,6 +178,9 @@ impl Frame {
                     continue;
                 }
                 self.depth[index] = z;
+                if let Some(owner) = self.selection.get_mut(index) {
+                    *owner = self.object;
+                }
                 for j in 0..3 {
                     self.pixels[4 * index + j] =
                         (a.color[j] * w + b.color[j] * u + c.color[j] * v) as u8;
@@ -171,6 +193,26 @@ impl Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn editor_picks_only_the_front_surface_and_resets_on_normal_draw() {
+        let mut frame = Frame::default();
+        frame.begin_editor(64, 64).unwrap();
+        for (id, z) in [(2, 1.), (1, 0.), (0, 2.)] {
+            frame.set_object(id);
+            let v = |x, y| Vertex {
+                x,
+                y,
+                z,
+                color: [1.; 3],
+            };
+            frame.triangle(v(0., 0.), v(0., 50.), v(50., 0.));
+            assert_eq!(frame.selection()[0], if id == 0 { 0 } else { 2 });
+            assert_eq!(frame.selection()[4095], 0);
+        }
+        frame.begin(64, 64).unwrap();
+        assert!(frame.selection().is_empty());
+    }
+
     #[test]
     fn rejects_unbounded_frames_and_depth_tests_in_both_orders() {
         let mut frame = Frame::default();

@@ -46,6 +46,11 @@ mod wasm {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn selection() -> *const u8 {
+        CHANNEL.with_borrow(|ch| ch.bridge.selection().as_ptr())
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn dispatch() -> *const u8 {
         CHANNEL.with_borrow_mut(|ch| {
             ch.output = ch.bridge.call(&ch.input);

@@ -204,3 +204,33 @@ test('spatial draft preserves invalid input and selection, and rejects stale edi
  assert.equal(await p.evaluate(()=>project().versions.length),1)
  assert.equal(await z.inputValue(),'-1.2')
 })
+
+test('editor pixels select a visible ID without interacting or testing the revision',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t,url,true)
+ await p.fill('#idea','3D 密室')
+ await click(p,'create')
+ await click(p,'sceneEdit')
+ const canvas=p.locator('#spatialEditor canvas')
+ const point=await p.evaluate(()=>{
+  const cfg=newest(project()),session=weft.spatial(cfg,spatialAssets())
+  try{
+   const {slots}=session.editorView(640,360)
+   // Use an interior pixel so rounding a CSS touch coordinate cannot miss the mesh.
+   const i=slots.findIndex((slot,i)=>slot===2&&[-1,1,-640,640,-641,641,639,-639].every(d=>slots[i+d]===2))
+   return [i%640,Math.floor(i/640)]
+  }finally{session.free()}
+ })
+ assert.ok(point[0]>=0)
+ const bounds=await canvas.boundingBox()
+ await p.touchscreen.tap(bounds.x+(point[0]+.5)*bounds.width/640,bounds.y+(point[1]+.5)*bounds.height/360)
+ assert.equal(await p.getAttribute('#sceneSelection','data-selected'),'key-2')
+ await canvas.tap({position:{x:20,y:20}})
+ assert.equal(await p.inputValue('#spatialEditor [name=z]'),'-0.8')
+ assert.ok(await p.isDisabled('#spatialEditor [name=undo]'))
+ await p.tap('[data-scene=cancel]')
+ assert.deepEqual(await p.evaluate(()=>[project().versions.length,playtested.has(project().versions[0])]),[1,false])
+ await click(p,'sceneEdit')
+ assert.equal(await p.getAttribute('#sceneSelection','data-selected'),'key-2')
+})

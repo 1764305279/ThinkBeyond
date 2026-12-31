@@ -14,7 +14,7 @@ function openSceneEditor(cfg,onApply,dock,initial,onClose){
      <button type="button" name="redo" data-scene="redo" title="重做 (Ctrl+Y)">${icon('undo',16)}重做</button>
     </div>
     ${spatial?`<canvas width="640" height="360" aria-label="三维场地预览" aria-describedby="sceneTip"></canvas>
-     <small id="sceneTip">以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。步长 0.1 米。</small>`:
+     <small id="sceneTip">点击可见的模型或从列表选择。场地中心为原点，向右为 X 正方向，向下为 Z 正方向。步长 0.1 米。</small>`:
      `<div class="sceneStage" role="group" aria-label="场景中的对象" aria-describedby="sceneTip"></div>
      <small id="sceneTip">拖动对象，或用方向键微调。虚线表示开局隐藏，移动时的虚影标记原位。</small>`}
     <div class="sceneTools">
@@ -67,6 +67,43 @@ function openSceneEditor(cfg,onApply,dock,initial,onClose){
  const command=name=>get(`[data-scene="${name}"]`)
  const stage=get('.sceneStage'),list=get('.sceneObjects'),search=get('[type=search]')
  const canvas=get('canvas'),catalog=spatial?JSON.parse($('#modelInfo').textContent):null
+ let view=null,outlined=null
+ function outline(){
+  if(!view||outlined===selected)return
+  const {width,height}=canvas,{pixels,slots,ids}=view
+  const slot=ids.indexOf(selected)+1
+  const ctx=canvas.getContext('2d')
+  ctx.putImageData(new ImageData(pixels,width,height),0,0)
+  // Decorate the visible bounds only. The hit map is still the exact Rust depth result.
+  let left=width,right=-1,top=height,bottom=-1
+  for(let i=slots.indexOf(slot);i!==-1;i=slots.indexOf(slot,i+1)){
+   left=Math.min(left,i%width)
+   right=Math.max(right,i%width)
+   top=Math.min(top,Math.floor(i/width))
+   bottom=Math.floor(i/width)
+  }
+  if(right>=0){
+   ctx.beginPath()
+   ctx.roundRect(left-6,top-6,right-left+13,bottom-top+13,5)
+   ctx.lineWidth=4
+   ctx.strokeStyle='#10182b'
+   ctx.stroke()
+   ctx.lineWidth=2
+   ctx.strokeStyle='#78ffe0'
+   ctx.stroke()
+  }
+  outlined=selected
+ }
+ if(canvas)canvas.onclick=event=>{
+  if(!view||problem)return
+  const rect=canvas.getBoundingClientRect()
+  const id=view.pick(Math.floor((event.clientX-rect.left)*canvas.width/rect.width),
+   Math.floor((event.clientY-rect.top)*canvas.height/rect.height))
+  if(id){
+   search.value=''
+   select(id)
+  }
+ }
  const undo=[],redo=[],original=JSON.stringify(cfg)
  let draft=copy(cfg),selected=cfg.entities.find(e=>e.id===initial)?.id||cfg.entities[0].id
  let editing=null,drag=null,serial=1,drawn='',asset='',preview='',problem=null,changed=null
@@ -131,7 +168,8 @@ function openSceneEditor(cfg,onApply,dock,initial,onClose){
    try{
     session=weft.spatial(draft,spatialAssets())
     const {width,height}=canvas
-    canvas.getContext('2d').putImageData(new ImageData(session.pixels(width,height),width,height),0,0)
+    view=session.editorView(width,height)
+    outlined=null
     preview=JSON.stringify(draft)
    }catch(err){return {text:err.message}}
    finally{session?.free()}
@@ -157,7 +195,10 @@ function openSceneEditor(cfg,onApply,dock,initial,onClose){
   get('[type=submit]').disabled=!!problem||!!drag||!dirty
   command('undo').disabled=!undo.length||!!drag
   command('redo').disabled=!redo.length||!!drag
-  if(canvas)canvas.classList.toggle('stale',!!problem)
+  if(canvas){
+   canvas.classList.toggle('stale',!!problem)
+   if(!problem)outline()
+  }
   return !problem
  }
  function showAsset(e){

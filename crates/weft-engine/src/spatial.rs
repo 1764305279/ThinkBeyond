@@ -302,11 +302,12 @@ impl SpatialGame {
         } else {
             frame.copy_from(&stage);
         }
-        let mut draw = |key: &ModelRef, position, yaw, lit| {
+        let mut draw = |key: &ModelRef, position, yaw, lit, object| {
             let model = self
                 .models
                 .get(&key.id)
                 .ok_or_else(|| format!("资源 {} 尚未加载。", key.id))?;
+            frame.set_object(object);
             frame.draw(
                 model,
                 camera,
@@ -324,9 +325,16 @@ impl SpatialGame {
             [CHECKPOINT[0], 0., CHECKPOINT[1]],
             0.,
             self.checkpoint,
+            0,
         )?;
         let time = self.tick as f32 / 60.;
-        for (e, s) in self.cfg.entities.iter().zip(self.state.snapshot().entities) {
+        for (index, (e, s)) in self
+            .cfg
+            .entities
+            .iter()
+            .zip(self.state.snapshot().entities)
+            .enumerate()
+        {
             if !s.visible {
                 continue;
             }
@@ -342,7 +350,8 @@ impl SpatialGame {
             } else {
                 0.
             };
-            draw(&e.model, [x, y, z], yaw, s.active)?;
+            // Validation limits a scene to 12 entities. Hidden entities retain their slot.
+            draw(&e.model, [x, y, z], yaw, s.active, (index + 1) as u8)?;
         }
         let fall = if self.falling > 0 {
             (24 - self.falling) as f32 / 60.
@@ -354,6 +363,7 @@ impl SpatialGame {
             [self.player[0], -4.9 * fall * fall, self.player[1]],
             self.facing[0].atan2(self.facing[1]),
             false,
+            0,
         )
     }
 }
