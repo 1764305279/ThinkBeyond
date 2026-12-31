@@ -10,7 +10,7 @@ const {adapt} = require('./adapt.cjs')
 const launch = require('../browser.cjs')
 const output = path.resolve(__dirname,'../../outputs')
 const folder = path.join(output,'ThinkBeyond-Games')
-const rootGames = ['Starfall','Flight','Capy','Fish','Overtime']
+const rootGames = ['Ski','Starfall','Flight','Capy','Fish','Overtime']
 
 async function build() {
   await buildSources(folder,adapt)

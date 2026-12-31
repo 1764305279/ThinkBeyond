@@ -110,10 +110,14 @@ function dispose(scene) {
 }
 
 export async function buildModel(kind, character, scene) {
+  return exportVerified(source => assemble(kind, character, scene, source))
+}
+
+export async function exportVerified(assembleSource) {
   const source = new Scene()
   let loaded
   try {
-    assemble(kind, character, scene, source)
+    assembleSource(source)
     const ids = source.children.map(mesh => mesh.name)
     const triangles = source.children.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0)
     if (new Set(ids).size !== ids.length) throw new Error('场景中的对象编号重复。')

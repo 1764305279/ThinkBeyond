@@ -1,0 +1,13 @@
+[package]
+name = "thinkbeyond-racing"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+weft-model = { path = "../../crates/weft-model" }
