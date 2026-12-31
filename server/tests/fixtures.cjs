@@ -19,3 +19,29 @@ function fund(store,actor,prices=true) {
   })
 }
 module.exports={fund}
+
+// Pre-budget Agent v4/v5 stores had a different migration history.
+module.exports.restoreAgentOnlySchema = function(db) {
+  db.exec(`ALTER TABLE jobs DROP COLUMN team_revision;
+    ALTER TABLE jobs DROP COLUMN team;
+    ALTER TABLE calls DROP COLUMN agent_role;
+    DROP TABLE agent_teams;
+    DROP TABLE risk_decisions;
+    ALTER TABLE jobs DROP COLUMN policy_group;
+    ALTER TABLE jobs DROP COLUMN policy_revision;
+    DROP TABLE risk_policies;
+    ALTER TABLE accounts DROP COLUMN risk_group;
+    ALTER TABLE accounts DROP COLUMN risk_version;
+    ALTER TABLE accounts DROP COLUMN cooldown_until;
+    ALTER TABLE accounts DROP COLUMN suspended;
+    ALTER TABLE accounts DROP COLUMN risk_reset;
+    DROP TABLE budgets;
+    DROP INDEX calls_period;
+    DROP INDEX calls_anomaly;
+    ALTER TABLE calls DROP COLUMN budget_revision;
+    ALTER TABLE calls DROP COLUMN reserved_pico;
+    ALTER TABLE calls DROP COLUMN posted_pico;
+    ALTER TABLE calls DROP COLUMN anomaly;
+    ALTER TABLE calls DROP COLUMN reviewed;
+    ALTER TABLE calls DROP COLUMN pause_revision;`)
+}

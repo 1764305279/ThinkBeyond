@@ -25,7 +25,7 @@ function validateGame(mixed $cfg, bool $published = false): void
 {
     check(is_array($cfg) && !array_is_list($cfg), '游戏规则有误', 422, 'rules');
     if (!$published) {
-        check(in_array($cfg['mode'] ?? null, ['collect','avoid','tap'], true)
+        check(count($cfg) === 7 && in_array($cfg['mode'] ?? null, ['collect','avoid','tap'], true)
             && is_int($cfg['target'] ?? null) && $cfg['target'] >= 1 && $cfg['target'] <= 50
             && !array_diff(array_keys($cfg), ['theme','mode','time','target','lives','speed','item']),
             '生成结果不符合游戏规则', 422, 'rules');
@@ -93,12 +93,15 @@ function directory(string $channel): array
 function generate(array $model, array $input, array &$usage): array
 {
     if (demo()) {
-        $result = rules(['op'=>'decode','text'=>$input['prompt'],'old'=>$input['base'],'forced'=>$input['forced'] ?: null]);
+        $result = rules(['op'=>'decode','text'=>$input['prompt'],'old'=>$input['base'],'forced'=>!empty($input['guided']) ? null : ($input['forced'] ?: null)]);
         $usage['structured'] = 1;
         return $result['cfg'] ?? $result;
     }
     $instruction = '只输出一个游戏规则 JSON 对象。沿用 base 七个字段 theme、mode、time、target、lives、speed、item，'
         .'遵守 forced 指定的玩法。无法用七字段表达时只返回 {"unsupported":true}。不输出代码或说明。';
+    if (isset($input['agent'])) {
+        $instruction .= '按 agent 的职位和技能给出完整方案。只可改动 fields 中的字段。proposal 是上一个职位的候选方案，负责人最终复核。不可执行工具。';
+    }
     $result = provider($model['channel'], [
         'model'=>$model['upstream'], 'stream'=>false, 'response_format'=>['type'=>'json_object'],
         'messages'=>[['role'=>'system','content'=>$instruction], ['role'=>'user','content'=>encode($input)]],
@@ -147,7 +150,8 @@ function receipt(int $owner, int $id): array
 
 function expireJobs(): void
 {
-    $cutoff = now() - 180000;
+    // Up to four sequential provider calls, each with a 45 second timeout.
+    $cutoff = now() - 240000;
     sql("UPDATE calls c JOIN jobs j ON j.id=c.job SET c.status='failed',c.reason='interrupted'
         WHERE j.status='pending' AND c.status='pending' AND j.created<?", [$cutoff]);
     sql("UPDATE jobs SET status='failed',reason='interrupted' WHERE status='pending' AND created<?", [$cutoff]);
@@ -157,9 +161,23 @@ function reserve(int $owner, array $body, array $input, bool $probe): array
 {
     expireJobs();
     $request = requestId($body['request'] ?? null);
-    $model = number($body['model'] ?? null, 1);
-    $revision = number($body['revision'] ?? null, 1);
-    $fingerprint = hash('sha256', encode([$model,$revision,$input]));
+    $team = null;
+    $teamId = null;
+    if (array_key_exists('team',$body)) {
+        check(!$probe && !array_key_exists('model',$body) && is_string($body['revision'] ?? null),
+            '请仅提交所选团队及其版本');
+        $teamId = number($body['team'],1);
+        $revision = $body['revision'];
+        $selection = ['team',$teamId];
+    } else {
+        $selection = number($body['model'] ?? null,1);
+        $revision = number($body['revision'] ?? null,1);
+    }
+    $canonical = $input;
+    if ($teamId !== null) {
+        ksort($canonical['base']);
+    }
+    $fingerprint = hash('sha256', encode([$selection,$revision,$canonical]));
     $old = one('SELECT id,fingerprint FROM jobs WHERE owner=? AND request=?', [$owner,$request]);
     if ($old) {
         check($fingerprint === $old['fingerprint'], '请求编号已使用', 409);
@@ -169,12 +187,29 @@ function reserve(int $owner, array $body, array $input, bool $probe): array
         '挖土引水请使用本地规则。');
     $user = account($owner);
     check($user && $user['enabled'] && (!$probe || $user['role'] === 'admin'), '无权限', 403);
+    $decision = null;
+    if ($teamId !== null) {
+        $guided = !empty($input['guided']);
+        $decision = rules(['op'=>'classify','text'=>$input['prompt'],'old'=>$input['base'],
+            'kind'=>$guided ? 'edit' : $input['kind'],'forced'=>$guided ? null : ($input['forced'] ?: null)]);
+        $decision['kind'] = $input['kind'];
+        check(!$guided || !array_intersect(['mode','theme','item'],$decision['fields']),
+            '补充想法与所选分类或风格冲突',422,'rules');
+        if ($decision['status'] !== 'cloud') {
+            return compact('decision');
+        }
+        check($decision['reason'] === 'balance' && !empty($decision['fields']),'请重新描述游戏规则',422,'rules');
+        $team = resolveTeam($teamId,$revision);
+        if ($input['kind'] === 'create' && !$guided) {
+            $input['base'] = rules(['op'=>'defaults']);
+        }
+    }
     $cfg = settings();
     check($probe || $cfg['online'], '生成服务暂停', 503, 'paused');
-    $row = one('SELECT * FROM models WHERE id=?', [$model]);
+    $row = $team['model'] ?? one('SELECT * FROM models WHERE id=?', [$selection]);
     $channel = $row ? channels()[$row['channel']] ?? null : null;
     check($channel && ($probe ? $channel['configured'] : $row['enabled'] && $channel['ready']), '模型不可用', 409, 'unavailable');
-    check($revision === $row['revision'], '价格已变动，请确认后重试', 409, 'stale');
+    check($team || $revision === $row['revision'], '价格已变动，请确认后重试', 409, 'stale');
     $price = $probe ? 0 : $row['price'];
     check($user['balance'] - $user['held'] >= $price, '积分不足', 409, 'balance');
     check(!one("SELECT id FROM jobs WHERE owner=? AND status='pending'", [$owner])
@@ -184,36 +219,70 @@ function reserve(int $owner, array $body, array $input, bool $probe): array
         '操作过于频繁', 429, 'limited');
     check($probe || scalar("SELECT COUNT(*) FROM jobs WHERE owner=? AND kind<>'probe' AND created>=?", [$owner,today()]) < $cfg['daily'],
         '已达今日调用上限', 429, 'daily');
-    $purchase = currentPrice($row);
-    sql("INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision)
-        VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)", [$owner,$request,$fingerprint,$input['kind'],$model,$row['name'],
-            $row['channel'],$row['upstream'],$price,$time,$revision]);
+    $name = $team['public']['name'] ?? $row['name'];
+    $stages = $team['stages'] ?? [null];
+    sql("INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision,team,team_revision)
+        VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)", [$owner,$request,$fingerprint,$input['kind'],$row['id'],$name,
+            $row['channel'],$row['upstream'],$price,$time,$row['revision'],$teamId,$team['public']['revision'] ?? null]);
     $id = (int)db()->lastInsertId();
-    sql("INSERT INTO calls(job,attempt,started,status,purchase,currency) VALUES(?,1,?,'pending',?,?)",
-        [$id,$time,$purchase['id'] ?? null,$purchase['terms']['currency'] ?? null]);
+    $call = startCall($id,1,$row,$stages[0]);
     if ($probe) {
         audit($owner, '测试渠道', $row['name']." #$id");
     }
-    return compact('id','time','purchase','price','row');
+    return compact('id','time','price','row','name','stages','input','decision','call','teamId','revision');
 }
 
-function settle(int $owner, array $job, array $usage, ?array $cfg, ?string $reason, bool $probe): void
+function startCall(int $id, int $attempt, array $row, ?array $agent): array
 {
-    $id = $job['id'];
-    $status = $cfg === null ? 'failed' : 'success';
-    $duration = now() - $job['time'];
-    $cost = estimate($job['purchase']['terms'] ?? null, $usage, $status);
-    check(!$cfg || account($owner)['enabled'], '账号已停用', 403, 'disabled');
-    $changed = sql("UPDATE jobs SET status=?,result=?,reason=?,duration=?,input=?,output=? WHERE id=? AND status='pending'",
-        [$status,$cfg ? encode($cfg) : null,$reason,$duration,$usage['input'],$usage['output'],$id])->rowCount();
-    check($changed === 1, '任务已中断', 409, 'interrupted');
+    $purchase = currentPrice($row);
+    $started = now();
+    sql("INSERT INTO calls(job,attempt,started,status,purchase,currency,agent_role) VALUES(?,?,?,'pending',?,?,?)",
+        [$id,$attempt,$started,$purchase['id'] ?? null,$purchase['terms']['currency'] ?? null,$agent['id'] ?? null]);
+    return compact('id','attempt','purchase','started');
+}
+
+function finishCall(array $call, array $usage, ?string $reason): void
+{
+    $status = $reason === null ? 'success' : 'failed';
+    $cost = estimate($call['purchase']['terms'] ?? null, $usage, $status);
     sql("UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
-        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=? WHERE job=? AND attempt=1",
-        [$status,$reason,$duration,$usage['input'],$usage['output'],$usage['connected'] ?? null,$usage['structured'] ?? null,
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?
+        WHERE job=? AND attempt=? AND status='pending'",
+        [$status,$reason,now()-$call['started'],$usage['input'],$usage['output'],$usage['connected'] ?? null,$usage['structured'] ?? null,
         $usage['validated'] ?? null,$usage['read'] ?? null,$usage['write'] ?? null,$usage['response_model'] ?? null,
-        $usage['response_id'] ?? null,(int)($usage['invalid'] ?? false),$cost,$id]);
-    if ($cfg && !$probe) {
-        post($owner, -$job['price'], 'generate', $job['row']['name'], $owner, $id);
+        $usage['response_id'] ?? null,(int)($usage['invalid'] ?? false),$cost,$call['id'],$call['attempt']]);
+}
+
+function checkActiveTeam(int $owner, array $job): void
+{
+    check(account($owner)['enabled'],'账号已停用',403,'disabled');
+    if ($job['teamId'] !== null) {
+        check(settings()['online'],'生成服务暂停',503,'paused');
+        resolveTeam($job['teamId'],$job['revision']);
+    }
+    check(one("SELECT id FROM jobs WHERE id=? AND status='pending'",[$job['id']]),'任务已中断',409,'interrupted');
+}
+
+function validateProposal(array $cfg, array $input, ?array $decision): void
+{
+    validateGame($cfg);
+    check(!$input['forced'] || $cfg['mode'] === $input['forced'], '玩法不匹配', 422, 'rules');
+    $base = $input['base'];
+    if ($decision) {
+        check(empty($decision['required_mode']) || $cfg['mode'] === $decision['required_mode'], '未保留指定玩法',422,'rules');
+        if (!empty($input['guided'])) {
+            check($cfg['theme'] === $base['theme'] && $cfg['item'] === $base['item']
+                && ($cfg['mode'] !== 'avoid' || $cfg['target'] === $base['target']), '生成结果与所选模板冲突',422,'rules');
+        }
+        foreach ($base as $field=>$value) {
+            check(in_array($field,$decision['fields'],true) || $cfg[$field] === $value,'生成结果包含未要求的改动',422,'rules');
+        }
+    }
+    if (in_array($input['kind'],['edit','remix'],true)) {
+        if ($cfg['mode'] === 'avoid') {
+            unset($cfg['target'],$cfg['item'],$base['target'],$base['item']);
+        }
+        check($cfg != $base,'没有产生修改',422,'unchanged');
     }
 }
 
@@ -227,22 +296,69 @@ function executeJob(int $owner, array $body, bool $probe = false): array
     check($probe || in_array($input['kind'], ['create','edit','remix'], true));
     check(in_array($input['forced'], ['','tap','collect','avoid'], true));
     validateGame($input['base']);
-    $job = transaction(fn()=>reserve($owner,$body,$input,$probe));
-    if (empty($job['replay'])) {
-        $usage = ['input'=>null,'output'=>null];
-        try {
-            $cfg = generate($job['row'], $input, $usage);
-            $usage['validated'] = 0;
-            validateGame($cfg);
-            check(!$input['forced'] || $cfg['mode'] === $input['forced'], '玩法不匹配', 422, 'rules');
-            check(!in_array($input['kind'], ['edit','remix'], true) || $cfg != $input['base'], '没有产生修改', 422, 'unchanged');
-            $usage['validated'] = 1;
-            transaction(fn()=>settle($owner,$job,$usage,$cfg,null,$probe));
-        } catch (Throwable $e) {
-            $tag = $e instanceof Problem ? $e->tag : 'internal';
-            transaction(fn()=>settle($owner,$job,$usage,null,$tag,$probe));
-            throw $e;
+    if (array_key_exists('team',$body)) {
+        check(!array_diff(array_keys($body),['team','request','revision','prompt','base','owner','kind','forced','guided']),
+            '含有未开放的请求参数');
+        if (array_key_exists('guided',$body)) {
+            check($body['guided'] === true && $input['kind'] === 'create' && $input['base']['mode'] === $input['forced'],
+                '请使用与模板一致的玩法');
+            $input['guided'] = true;
         }
     }
-    return receipt($owner, $job['id']);
+    $job = transaction(fn()=>reserve($owner,$body,$input,$probe));
+    if (!empty($job['replay'])) {
+        return receipt($owner,$job['id']);
+    }
+    if (!isset($job['id'])) {
+        return $job['decision'];
+    }
+    $call = $job['call'];
+    $input = $job['input'];
+    $cfg = null;
+    try {
+        foreach ($job['stages'] as $index=>$agent) {
+            $usage = ['input'=>null,'output'=>null];
+            $stage = $input;
+            if ($agent) {
+                $stage['agent'] = $agent;
+                $stage['fields'] = $job['decision']['fields'];
+                if ($index > 0) {
+                    $stage['proposal'] = $cfg;
+                    $call = transaction(function () use ($owner,$job,$index,$agent) {
+                        checkActiveTeam($owner,$job);
+                        return startCall($job['id'],$index+1,$job['row'],$agent);
+                    });
+                }
+            }
+            $cfg = generate($job['row'],$stage,$usage);
+            $usage['validated'] = 0;
+            validateProposal($cfg,$input,$job['decision']);
+            $usage['validated'] = 1;
+            if ($index+1 < count($job['stages'])) {
+                transaction(fn()=>finishCall($call,$usage,null));
+                $call = null;
+            }
+        }
+        transaction(function () use ($owner,$job,$cfg,$usage,$call,$probe) {
+            checkActiveTeam($owner,$job);
+            $changed = sql("UPDATE jobs SET status='success',result=?,duration=?,input=?,output=? WHERE id=? AND status='pending'",
+                [encode($cfg),now()-$job['time'],$usage['input'],$usage['output'],$job['id']])->rowCount();
+            check($changed === 1,'任务已中断',409,'interrupted');
+            finishCall($call,$usage,null);
+            if (!$probe) {
+                post($owner,-$job['price'],'generate',$job['name'],$owner,$job['id']);
+            }
+        });
+    } catch (Throwable $e) {
+        $tag = $e instanceof Problem ? $e->tag : 'internal';
+        transaction(function () use ($job,$call,$usage,$tag) {
+            sql("UPDATE jobs SET status='failed',reason=?,duration=?,input=?,output=? WHERE id=? AND status='pending'",
+                [$tag,now()-$job['time'],$usage['input'],$usage['output'],$job['id']]);
+            if ($call) {
+                finishCall($call,$usage,$tag);
+            }
+        });
+        throw $e;
+    }
+    return receipt($owner,$job['id']);
 }

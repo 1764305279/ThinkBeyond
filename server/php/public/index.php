@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents'] as $module) {
+foreach (['core','accounts','models','reports','jobs','reviews','updates','agents','teams'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -55,7 +55,8 @@ function serveAsset(string $path): never
 function requestBody(string $path): array
 {
     check(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]) === 'application/json', '请使用 JSON', 415);
-    $limit = in_array($path, ['/api/admin/agents/settings','/api/admin/agents/role'], true) ? 131072 : 16384;
+    $limit = in_array($path,['/api/admin/agents/settings','/api/admin/agents/role','/api/admin/agents/lead-skill'],true)
+        ? 128 * 1024 : 16384;
     $raw = file_get_contents('php://input', false, null, 0, $limit+1);
     check(strlen($raw) <= $limit, '请求过大', 413);
     $payload = json_decode($raw, true, 64);
@@ -78,10 +79,7 @@ function adminGet(string $page): array
         return ['models'=>$models,'channels'=>array_values(channels())];
     }
     return match ($page) {
-        'agents'=>agentConfig(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
-        'mail'=>mailSettings(),
-        'agents'=>agentConfig(),
-        'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
+        'agents'=>agentConfig() + adminTeams(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'updates'=>updateSettings(),
         'settings'=>settings(), 'overview'=>overview(), 'costs'=>costs(), 'costs.csv'=>costs(true),
         default=>records($page),
@@ -93,12 +91,6 @@ function adminWrite(string $page, array $user, array $body): array
     $id = $user['id'];
     if ($page === 'sync-downloads') {
         return syncDownloads($id,$body['sha'] ?? null);
-    }
-    if ($page === 'mail') {
-        return saveMailSettings($body, $id);
-    }
-    if ($page === 'mail-test') {
-        return testMail($body, $id);
     }
     if ($page === 'update-check' || $page === 'update-install') {
         $progress = null;
@@ -129,7 +121,8 @@ function adminWrite(string $page, array $user, array $body): array
         return savePolicy($body,$id);
     }
     return transaction(fn()=>match ($page) {
-        'agents/settings','agents/role','agents/role-status','agents/lead-skill','agents/skill-status'=>editAgent($page,$body,$id),
+        'agents/team'=>saveTeam($body,$id),
+        'agents/settings','agents/role','agents/role-status','agents/lead-skill','agents/skill-status'=>saveAgent($page,$body,$id),
         'adjust','settings','status'=>changeAccount($page,$body,$id),
         'models'=>saveModel($body,$id), 'channels'=>changeChannel($body,$id),
         'preview-price'=>pricing($body,null), 'purchase'=>pricing($body,$id),
@@ -187,9 +180,6 @@ function dispatch(): array
     if ($get && $route === 'agent') {
         return publicAgent();
     }
-    if ($get && in_array($route,['v1/forks','v1/comments'],true)) {
-        return gameCommunity(text($_GET['id'] ?? null,80),$route === 'v1/comments',$user);
-    }
     if ($get && $route === 'catalog') {
         return catalog($user);
     }
@@ -199,9 +189,6 @@ function dispatch(): array
         }
         if ($route === 'demo' && demo()) {
             return sessionFor((int)scalar("SELECT id FROM accounts WHERE role='admin' ORDER BY id LIMIT 1"));
-        }
-        if ($route === 'register-code') {
-            return sendRegistrationCode($body);
         }
         if (in_array($route, ['setup','register','login'], true)) {
             return sessionFor(loginOrCreate($route, $body));
@@ -217,12 +204,8 @@ function dispatch(): array
     if ($get) {
         return match ($route) {
             'history'=>records('jobs',$actor), 'ledger','reviews'=>records($route,$actor),
-            'progress'=>jobProgress($actor, $_GET['request'] ?? null),
             'result'=>receipt($actor,param('id')), default=>throw new Problem(404, '找不到接口'),
         };
-    }
-    if ($route === 'v1/comments') {
-        return transaction(fn()=>gameComment($user,$body));
     }
     if ($route === 'generate') {
         return executeJob($actor,$body);

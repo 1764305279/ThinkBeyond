@@ -26,40 +26,38 @@ function addFiles(dir, pattern) {
 
 async function buildArchive() {
   const files = [
-    'README.md', 'CONTRIBUTING.md', 'AGENTS.md', '.gitignore', '.gitattributes',
+    'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'docs/PLATFORM-COMMUNITY-PLAN.md',
     'docs/EFFECT-PRESETS.md', 'docs/4399-GAME-PLAN.md',
     'docs/AI-LIVE-PREVIEW-PLAN.md',
     'docs/studio/ai-live-preview.svg',
     'docs/ENGINE-IMPROVEMENT-PLAN.md',
     'docs/MULTI-AGENT-ORCHESTRATION-PLAN.md',
-    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-ENGINE-PLAN.md',
+    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
-    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
-    'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md','docs/PLATFORM-DISTRIBUTION.md',
+    'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
+    'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
-    'desktop/MCP.md', 'work/mcp-config.cjs', 'work/mcp.test.cjs',
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/studio.test.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/production.test.cjs', 'work/effects.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
-  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
-  for (const file of ['README.md','core.php','agents.php','agents.test.cjs','accounts.php','mail.php','mail.test.cjs','models.php','reviews.php','reports.php',
-    'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
-    'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs','download.php','downloads.php','downloads.test.cjs',
+  for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
+    'jobs.php','agents.php','teams.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
+    'github.php','updates.php','scheduled.php','update.test.cjs','download.php','downloads.php','downloads.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
-    'build.cjs','package.cjs','lab.cjs','agents.test.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
+    'build.cjs','package.cjs','lab.cjs','agents.test.cjs','teams.test.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   add('crates/weft-wasm/src/bridge/playtest.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','teams.cjs','tests/teams.test.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','teams.cjs','tests/teams.test.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','downloads.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {
@@ -72,10 +70,8 @@ async function buildArchive() {
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
   add('outputs/' + require('./rabbit/catalog.json').file)
-  add('work/wardrobe/tests/store.test.cjs')
   for (const game of require('./standalone.cjs')) {
-    add('work/' + game.cover)
-    addFiles('work/' + game.dir, /^(?!START\.md$)[\w.-]+\.(js|cjs|css|html|md)$/)
+    addFiles('work/' + game.dir, /^[\w.-]+\.(js|cjs|css|html|md)$/)
     if (game.threeFiles) {
       const {lib, license} = game.threeFiles()
       const vendor = 'work/' + game.dir + '/vendor/'
@@ -98,10 +94,8 @@ async function buildArchive() {
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
   add('work/spatial.test.cjs')
-  add('work/workshop.test.cjs')
   addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
   add('work/scene-editor.test.cjs')
-  add('work/modeling.test.cjs')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {
     for (const file of fs.readdirSync(path.join(root, 'work/shots'))) {
