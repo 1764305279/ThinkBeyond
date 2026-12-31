@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1023">
+<title>霓虹对决 · 思无界联机</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/duel.css">
+<link rel="stylesheet" href="/room.css">
+<script defer src="/duel-art.js"></script>
+<script defer src="/duel.js"></script>
+<script defer src="/room.js"></script>
+</head>
+<body>
+<main>
+ <header>
+  <div class="brand"><img src="/logo.svg" alt="">思无界 <span>ThinkBeyond</span></div>
+  <span id="connection" role="status">双人联机</span>
+  <button id="leave" hidden>退出房间</button>
+ </header>
+ <section id="home">
+  <div class="cover">
+   <canvas id="poster" width="960" height="540" aria-hidden="true"></canvas>
+   <div><span>1V1　/　好友对战</span><h1>霓虹对决</h1></div>
+  </div>
+  <p class="intro">击倒对手，或在时间结束时保留更多生命值。双方生命值相同则平局。</p>
+  <div class="options">
+   <form id="create">
+    <h2>创建房间</h2>
+    <div class="fields">
+     <label>时长（秒）<input type="number" name="time" value="60" min="10" max="120" required></label>
+     <label>每人生命值<input type="number" name="hp" value="100" min="10" max="300" required></label>
+    </div>
+    <button class="primary">创建并邀请好友</button>
+   </form>
+   <form id="join">
+    <h2>加入好友的房间</h2>
+    <label>8 位邀请码<input id="code" type="text" placeholder="输入邀请码" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8"></label>
+    <button class="secondary">加入房间</button>
+   </form>
+  </div>
+ </section>
+ <section id="match" hidden>
+  <div id="board" class="duelBoard" data-state="new">
+   <canvas id="arena" width="960" height="540" aria-label="霓虹对决对战画面"></canvas>
+   <div id="hud"></div>
+   <div id="panel">
+    <div class="card">
+     <p id="rules"></p>
+     <h2 id="headline" role="status"></h2>
+     <div id="seats"></div>
+     <div id="invite">
+      <span>邀请码</span>
+      <strong id="number"></strong>
+      <button id="copy">复制邀请链接</button>
+      <input id="address" readonly hidden aria-label="邀请链接">
+      <small id="hint"></small>
+     </div>
+     <p id="description"></p>
+     <button class="primary" id="ready">准备</button>
+    </div>
+   </div>
+   <div id="count" hidden aria-live="polite"></div>
+  </div>
+  <div id="tutorial"><b id="identity"></b><span>A / D 移动　W 跳跃　S 防守　J 连击　K 能量波</span></div>
+ </section>
+ <p id="notice" role="alert"></p>
+ <footer>两台设备需连接同一台房间服务器。短暂断线后保留席位 20 秒。</footer>
+</main>
+</body>
+</html>

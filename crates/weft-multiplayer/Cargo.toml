@@ -1,0 +1,19 @@
+[package]
+name = "weft-multiplayer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "thinkbeyond-multiplayer"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+getrandom = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["macros", "rt", "time", "sync", "net"] }
+weft-engine.workspace = true
+weft-rules.workspace = true
+weft-spec.workspace = true

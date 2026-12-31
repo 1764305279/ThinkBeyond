@@ -1,0 +1,98 @@
+*{box-sizing:border-box}
+:root{
+ --font:"Segoe UI","Microsoft YaHei",sans-serif;--edge:14px;--round:10px;
+ color-scheme:dark;font-family:var(--font);color:#f6f7ff;background:#090c19;
+ --muted:#b2bbd9;--panel:#151932;--line:#343c5e
+}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 0,#30265780,transparent 70%)}
+main{width:min(100% - 36px,960px);margin:auto;padding:max(14px,env(safe-area-inset-top)) 0 max(16px,env(safe-area-inset-bottom))}
+header,.brand,#tutorial,.fields,.options,#seats{display:flex;align-items:center;gap:14px}
+header{min-height:42px;margin-bottom:14px}
+.brand{font-weight:750;gap:9px;font-size:19px;margin-right:auto}
+.brand img{width:32px;height:32px;border-radius:8px}
+.brand span,#connection{color:var(--muted);font-weight:550;font-size:14px}
+#connection{font-variant-numeric:tabular-nums}
+#connection:before{content:"";display:inline-block;background:#7ceacc;width:7px;height:7px;border-radius:50%;margin-right:8px}
+h1,h2,p{margin:0}
+h2{font-size:clamp(18px,2vw,22px)}
+.cover,#board{position:relative;isolation:isolate;background:#1c2145 url(/neon.webp) center / cover;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px #ffffff20}
+.cover{height:clamp(190px,32vw,320px);display:grid;place-items:center}
+.cover canvas{position:absolute;width:100%;top:48%;transform:translateY(-50%);z-index:-1}
+.cover div{text-align:center;text-shadow:0 4px 15px #090c2b}
+.cover span{letter-spacing:.14em;color:#c8faff;font-weight:700;font-size:clamp(12px,1.4vw,16px)}
+h1{font-size:clamp(34px,7vw,75px);font-style:italic;font-weight:950;letter-spacing:-.04em;text-shadow:-3px 4px 0 #804de9,0 5px 25px #080422}
+.intro,footer,#description,#rules,#hint{line-height:1.65;text-align:center;color:var(--muted);font-size:14px}
+.intro{margin:20px 0;color:#d6dcf7}
+.options{align-items:stretch;gap:20px}
+form,.card{padding:clamp(18px,2.5vw,28px);background:var(--panel);border-radius:18px;border:1px solid var(--line)}
+form,label,.card,#invite{display:grid;gap:16px}
+form,label,#seats>div{flex:1;min-width:0}
+label{color:var(--muted);font-size:14px;gap:7px}
+input,button{font:inherit;color:inherit;min-width:0;border-radius:var(--round);border:1px solid #454c73}
+input{width:100%;background:#0b1026;padding:10px 12px;color:white;height:46px;font-size:17px}
+#code{text-transform:uppercase;font-weight:700;letter-spacing:.14em}
+button{cursor:pointer;background:#252b49;min-height:40px;display:flex;align-items:center;justify-content:center;padding:8px 15px;font-weight:650;touch-action:manipulation}
+button:hover{filter:brightness(1.15)}
+button:disabled{cursor:default;filter:saturate(.5);opacity:.75}
+button:focus-visible,input:focus{outline:3px solid #83e2ff;outline-offset:2px}
+.primary,.secondary{min-height:48px;border:0;background:#b7a2ff;color:#14122b}
+.secondary{color:#9ff6ee;background:#183440;border:1px solid #407c81}
+#notice{color:#ffc68a;text-align:center;margin:14px auto}
+#notice:empty{display:none}
+footer{font-size:13px;padding-top:18px}
+#board{container-type:size;height:clamp(495px,63vh,610px);width:100%;background-size:cover}
+#arena{position:absolute;inset:0;margin:auto;width:min(100cqw,177.7778cqh);background:url(/neon.webp) center / cover}
+#panel,#count{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:#08092275;overflow:auto}
+.card{text-align:center;width:min(100%,440px);background:#10152af5;gap:14px;box-shadow:0 16px 48px #07071b66}
+#seats>div{display:grid;gap:5px;border-top:2px solid var(--team);padding:10px 0;color:var(--muted);font-size:14px;background:#ffffff08;border-radius:6px}
+#seats b{color:var(--team);font-size:15px}
+#invite{gap:8px;justify-items:center}
+#invite span,#hint{font-size:13px;color:var(--muted)}
+#number{font:800 30px/1.1 ui-monospace,monospace;letter-spacing:.13em}
+#address{font-size:14px}
+#description:empty{display:none}
+#count{font-size:clamp(60px,12vw,110px);font-weight:900;background:#0707254d;text-shadow:0 5px 24px #080b1f}
+#tutorial{flex-wrap:wrap;justify-content:center;margin-top:14px;gap:8px 20px;color:var(--muted);font-size:14px}
+#identity{color:white}
+.fighting footer,.fighting #notice{display:none}
+.fighting #board{height:min(calc(100dvh - 154px),max(56.25vw,490px),620px);min-height:300px}
+#board .duelMeters{width:92%;top:12px;left:50%;transform:translateX(-50%);font-size:clamp(13px,2cqw,19px)}
+#board .duelMeter small{font-size:12px}
+#board .duelPads{justify-content:center;bottom:max(8px,env(safe-area-inset-bottom))}
+#board .duelPads>div{width:min(100%,600px);grid-template-columns:repeat(6,1fr);gap:clamp(4px,1cqw,10px)}
+#board .duelPads button{padding:0;height:clamp(46px,11cqh,66px);font-size:15px}
+@media(max-width:640px){
+ main{width:calc(100% - 24px)}
+ .options{flex-direction:column;gap:12px}
+ .brand span{display:none}
+ header{gap:8px}
+ .brand{font-size:16px}
+ .brand img{width:26px;height:26px}
+ #connection,#leave{font-size:12px}
+ #leave{padding:6px 9px}
+ .intro{margin:14px 4px;font-size:13px}
+ .cover{height:max(165px,42vw)}
+ form{gap:12px}
+ .card{padding:14px;gap:11px}
+ #seats{gap:6px}
+ #seats b{font-size:13px}
+ #tutorial{font-size:12px}
+ #board .duelMeter b{font-size:11px}
+ #board .duelPads{left:6px;right:6px}
+ #board .duelPads kbd{display:none}
+ #board .duelPads button{height:56px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .fighting main{width:100%;padding:0}
+ .fighting header{position:absolute;top:0;right:max(3px,env(safe-area-inset-right));margin:0;z-index:2}
+ .fighting :is(.brand,#connection,#tutorial){display:none}
+ #leave{font-size:12px;min-height:32px;padding:5px 8px}
+ .fighting #board{height:100dvh;min-height:0;border-radius:0}
+ #board .duelMeters{width:calc(100% - 170px);top:5px}
+ #board .duelMeter small{font-size:10px}
+ #board .duelPads>div{width:100%;grid-template-columns:repeat(3,1fr) minmax(42px,3fr) repeat(3,1fr)}
+ #board .duelPads button:nth-child(4){grid-column:5}
+ #board .duelPads kbd{display:none}
+ #board .duelPads button{height:42px}
+}

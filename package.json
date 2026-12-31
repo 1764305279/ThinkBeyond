@@ -8,6 +8,8 @@
     "models": "node work/models/build.mjs",
     "test:models": "pnpm run models && node work/build.cjs && node --test work/model.test.cjs",
     "build": "node work/build.cjs",
+    "multiplayer": "cargo run --locked -p weft-multiplayer --",
+    "test:multiplayer": "cargo test --locked -p weft-multiplayer && cargo build --locked -p weft-multiplayer && node --test --test-concurrency=1 work/multiplayer/*.test.cjs",
     "shrine:build": "node work/shrine/build.cjs",
     "shrine:serve": "node work/shrine/room.cjs",
     "shrine:update": "node work/shrine/update.cjs",
