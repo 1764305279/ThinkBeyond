@@ -14,6 +14,7 @@ const {pipeline} = require('node:stream/promises')
 const {configure,budgets,reconcile} = require('./budget.cjs')
 const {pricing,currentPrice} = require('./pricing.cjs')
 const {moderation} = require('./moderation.cjs')
+const {serveDownload} = require('./downloads.cjs')
 
 const root = join(__dirname, '..')
 const read = file => readFileSync(join(root, file), 'utf8')
@@ -59,6 +60,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   const cookie = demo ? 'wa_demo' : publicOrigin ? '__Host-weft' : 'wa_local'
   const files = new Map([
     ['/', ['text/html', online]],
+    ['/download', ['text/html', read('server/php/download.php')]],
+    ['/download/', ['text/html', read('server/php/download.php')]],
     ['/admin', ['text/html', read('server/admin/index.html')]],
     ['/admin/', ['text/html', read('server/admin/index.html')]],
     ['/admin/ThinkBeyond.svg', ['image/svg+xml', read('work/art/ThinkBeyond.svg')]],
@@ -90,6 +93,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(req.headers.host === new URL(expected).host && url.origin === origin, '请求来源无效。', 403)
     const get = req.method === 'GET'
     const path = url.pathname
+    if ((get || req.method === 'HEAD') && path.startsWith('/download/') && path !== '/download/') {
+      return serveDownload(res, env.TB_DOWNLOAD_DIR, path.slice(10), !get)
+    }
     const play = get && path.match(/^\/play\/(shared-[0-9a-f-]{36})$/)
     const preview = get && path.match(/^\/admin\/preview\/(\d+)$/)
     const raw = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(cookie + '='))?.slice(cookie.length + 1)
@@ -105,7 +111,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       res.setHeader('Content-Type', type + '; charset=utf-8')
       res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; " +
         "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-        "script-src 'self'" + (path === '/' || play || preview ? " 'unsafe-inline' 'wasm-unsafe-eval'" : ''))
+        "script-src 'self'" + (path === '/' || play || preview ? " 'unsafe-inline' 'wasm-unsafe-eval'" :
+          path.startsWith('/download') ? " 'unsafe-inline'" : ''))
       res.end(text)
       return
     }

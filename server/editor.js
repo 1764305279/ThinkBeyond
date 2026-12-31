@@ -34,10 +34,11 @@ async function startEditor() {
  render()
 }
 function accountTools() {
- if(!cloud)return btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
+ const download=!gift&&document.documentElement.dataset.service==='yes'?'<a class="downloadLink" href="/download" target="_blank" rel="noopener" aria-label="下载客户端"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>下载</span></a>':''
+ if(!cloud)return download+btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
  const admin=cloud.user?.role==='admin'?'<a class="adminLink" href="/admin">管理后台</a>':''
  const account=cloud.user ? `${avatar()}<span>${available()} 积分</span>` : cloud.demo?'登录体验':'登录'
- return admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
+ return download+admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
 }
 function modelBar(place) {
  const m=activeModel()

@@ -256,13 +256,17 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     requests++
     if(req.headers['proxy-authorization']) leaks++
     const tag='main-'+sha.slice(0,12)
-    const sums=Buffer.from((mode==='checksum'?'0'.repeat(64):hash(bytes))+'  ThinkBeyond-Admin.zip\n')
+    const packages=['ThinkBeyond.exe','ThinkBeyond.msi','ThinkBeyond-Player-debug.apk']
+    const samples=packages.map(name=>Buffer.from('fixture-'+name+'-'+tag))
+    const sums=Buffer.from((mode==='checksum'?'0'.repeat(64):hash(bytes))+'  ThinkBeyond-Admin.zip\n'+
+      packages.map((name,i)=>hash(samples[i])+'  '+name+'\n').join(''))
     const asset=(name,id,data)=>({name,id,size:data.length,state:'uploaded',digest:'sha256:'+hash(data)})
     const assets=[asset('SHA256SUMS.txt',1,sums),asset('ThinkBeyond-Admin.zip',2,bytes)]
     if(mode==='missing') assets.pop()
     if(mode==='no-sums') assets.shift()
     if(mode==='duplicate') assets.push(assets[1])
     if(mode==='bad-digest') assets[1].digest=null
+    if(mode==='ok')packages.forEach((name,i)=>assets.push(asset(name,3+i,samples[i])))
     if(req.url.startsWith('/releases/assets/')) downloads++
     if(mode==='unauthorized'||mode==='unreachable') {
       res.writeHead(mode==='unauthorized'?401:503); res.end(); return
@@ -278,7 +282,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     }
     authorized++
     if(req.url==='/releases/latest') res.end(JSON.stringify({target_commitish:sha,tag_name:tag,
-      draft:false,prerelease:false,assets:mode==='empty'?[]:assets}))
+      body:'Windows 版 0.3.42 可任选 EXE 或 MSI 安装包。',draft:false,prerelease:false,assets:mode==='empty'?[]:assets}))
     else if(req.url==='/git/ref/tags/'+tag) res.end(JSON.stringify({object:{sha:mode==='tag'?initial:sha}}))
     else if(req.url.startsWith('/compare/')) {
       comparisons++
@@ -286,6 +290,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
       res.end(JSON.stringify({status,ahead_by:mode==='invalid-count'?0:1}))
     }
     else if(req.url==='/releases/assets/1') res.end(sums)
+    else if(/^\/releases\/assets\/[345]$/.test(req.url)) res.end(samples[+req.url.at(-1)-3])
     else if(req.url==='/releases/assets/2') {
       res.writeHead(302,{Location:mode==='redirect'?'https://example.invalid/test':'https://release-assets.githubusercontent.com/fixture'})
       res.end()
@@ -388,7 +393,10 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await run('install','error-502')
   assert.equal(existsSync(join(cwd,'current')),false)
   bytes=valid
-  const {events}=await run('install','installed')
+  const {events,downloadsSynced}=await run('install','installed')
+  assert.equal(downloadsSynced,true)
+  const downloadsIndex=async()=> (await fetch(origin+'/download/index.json')).json()
+  assert.equal((await downloadsIndex()).tag,'main-'+sha.slice(0,12))
   const percentages=events.map(([value])=>value)
   assert.deepEqual(percentages,[...new Set(percentages)].sort((a,b)=>a-b))
   assert.ok(percentages.every(value=>value>0 && value<100))
@@ -447,7 +455,8 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   const seen=requests
   const proxied=tunnels
   await run('check','available')
-  await run('scheduled','installed')
+  assert.equal((await run('scheduled','installed')).downloadsSynced,true)
+  assert.equal((await downloadsIndex()).tag,'main-'+sha.slice(0,12))
   assert.equal(tunnels-proxied,requests-seen)
   assert.ok(tunnels-proxied>=9)
   assert.equal(leaks,0)

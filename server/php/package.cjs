@@ -12,7 +12,7 @@ const sources = [
   'outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html','outputs/service-catalog.json',
   ...['core.php','accounts.php','models.php','reviews.php','reports.php','jobs.php','schema.sql',
     'install.php','installer.php','setup.php','setup-page.php','public/index.php','updates.php','github.php',
-    'scheduled.php'].map(name=>'server/php/'+name)
+    'scheduled.php','downloads.php','download.php'].map(name=>'server/php/'+name)
 ]
 function version() {
   if (!existsSync(resolve(root,'.git'))) return JSON.parse(file('work/version.json'))

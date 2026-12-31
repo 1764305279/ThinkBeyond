@@ -507,6 +507,9 @@ function updates() {
       <code>env[TB_PHP_CLI] = /www/server/php/86/bin/php</code>
       <p>请使用实际的 PHP 可执行文件路径。运行 <code>/www/server/php/86/bin/php -v</code>，确认显示 <code>(cli)</code> 且版本与站点一致。保存并重载 PHP-FPM 后刷新本页。</p>
     </details>
+    <h2>网站下载</h2>
+    <p>${data.downloadTag?'当前分发 '+safe(data.downloadTag):'尚未分发安装包'} · <a href="/download" target="_blank" rel="noopener">查看下载页 ↗</a></p>
+    ${btn('syncDownloads','同步安装包','','btn',!!info.demo)}
     </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
     <div class="proxy-endpoint">
     <label>代理协议${select('proxyType',{socks5:'SOCKS5',http:'HTTP'},data.proxyType,'代理协议')}</label>
@@ -532,7 +535,7 @@ function paintUpdate() {
   const box=$('.update-progress')
   if (!box) return
   box.hidden=!updateTask
-  for (const control of document.querySelectorAll('[data-do="checkUpdate"], #updates button, main [data-do="refresh"]')) {
+  for (const control of document.querySelectorAll('[data-do="checkUpdate"], [data-do="syncDownloads"], #updates button, main [data-do="refresh"]')) {
     control.disabled=!!updateTask
   }
   if (!updateTask) return
@@ -555,6 +558,13 @@ async function requestUpdate(sha) {
   try {
     const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{},sha?report:null)
     if (result.status==='installed') {
+      if (result.downloadsSynced===false) {
+        await load()
+        const message='后台已升级，安装包同步未完成。请点击「同步安装包」重试。'
+        if ($('#update-status')) $('#update-status').textContent=message
+        else toast(message)
+        return
+      }
       report(100,'更新已完成，正在刷新…')
       await new Promise(resolve=>setTimeout(resolve,650))
       if ($('#update-status')) location.reload()
@@ -571,7 +581,7 @@ async function requestUpdate(sha) {
     const install=document.createElement('button')
     install.className='btn'
     install.textContent='安装更新'
-    install.onclick=()=>{if(confirm('请确认已备份数据库。现在安装并切换至新版本？'))requestUpdate(result.sha)}
+    install.onclick=()=>{if(confirm('请确认已备份数据库。现在升级后台并在本站公开分发该版本的 EXE、MSI 和测试版 APK？'))requestUpdate(result.sha)}
     action.append(install)
   } catch (err) {
     const status=$('#update-status')
@@ -904,6 +914,11 @@ async function reports(id,n=1){
 }
 const commands = {
   checkUpdate(){return requestUpdate()},
+  syncDownloads(){
+    const sha=data.build.sha
+    modal('同步安装包','<p>从当前正式版获取 Windows EXE、MSI 和 Android 测试版 APK。校验通过后，所有访客都能从本站下载这三个安装包和校验清单。同步期间请保持页面打开。</p>','同步并公开下载',
+      async()=>{const result=await api('admin/sync-downloads',{sha});return '已分发 '+result.tag})
+  },
   'agent-lead-skill'(id){
     const k=data.leadSkills.find(item=>item.id===id)
     modal('负责人技能 · '+k.name,

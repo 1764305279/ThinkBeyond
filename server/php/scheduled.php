@@ -12,7 +12,8 @@ try {
     echo match ($result['status']) {
         'disabled'=>"已关闭自动升级。\n",
         'unavailable'=>$result['message']."\n",
-        'installed'=>"后台已升级至 ".$result['tag']."。\n",
+        'installed'=>"后台已升级至 ".$result['tag'].($result['downloadsSynced']
+            ? "，网站安装包已同步。\n" : "，安装包同步未完成，请在后台重新同步。\n"),
         default=>"当前没有可用的新版本。\n",
     };
 } catch (\Throwable $e) {

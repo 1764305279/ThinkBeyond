@@ -1,0 +1,113 @@
+'use strict'
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {join} = require('node:path')
+const {once} = require('node:events')
+const {readFileSync,writeFileSync} = require('node:fs')
+const {createHash} = require('node:crypto')
+const Zip = require('jszip')
+const {lab,unpack} = require('./lab.cjs')
+const {bundle} = require('./package.cjs')
+const {createApp} = require('../main.cjs')
+const launch = require('../../work/browser.cjs')
+const sha='a'.repeat(40),tag='main-'+sha.slice(0,12)
+const names=['ThinkBeyond.exe','ThinkBeyond.msi','ThinkBeyond-Player-debug.apk']
+const digest=data=>createHash('sha256').update(data).digest('hex')
+const fixture=String.raw`
+namespace ThinkBeyond;
+require 'bootstrap.php';
+require TB_APP.'/server/php/core.php';
+require TB_APP.'/server/php/updates.php';
+ready();
+$case=$argv[1];
+$sha=str_repeat('a',40);
+$bytes=[1=>'example-exe',2=>'example-msi',3=>'example-apk',4=>'private archive'];
+$names=[1=>INSTALLERS[0],2=>INSTALLERS[1],3=>INSTALLERS[2],4=>ADMIN_ASSET,5=>CHECKSUMS];
+$bytes[5]='';
+foreach ([1,2,3,4] as $i) $bytes[5].=hash('sha256',$bytes[$i]).'  '.$names[$i]."\n";
+if ($case==='bad-list') $bytes[5].=hash('sha256','wrong').'  '.$names[1]."\n";
+if ($case==='corrupt') $bytes[1]='new-release';
+if ($case==='corrupt') $bytes[5]=str_replace(hash('sha256','example-exe'),hash('sha256',$bytes[1]),$bytes[5]);
+$assets=[];
+foreach ($bytes as $id=>$b) $assets[]=['id'=>$id,'name'=>$names[$id],'size'=>strlen($b),
+  'digest'=>'sha256:'.hash('sha256',$b),'state'=>'uploaded'];
+if ($case==='missing') unset($assets[2]);
+if ($case==='duplicate') $assets[]=$assets[0];
+if ($case==='corrupt') $bytes[3]='wrong-bytes';
+$send=static function($url) use($sha,$bytes,$assets,$case){
+    $path=substr($url,strlen(GITHUB_API));
+    if($path==='/releases/latest') return [200,encode(['tag_name'=>'main-'.substr($sha,0,12),
+        'draft'=>false,'prerelease'=>false,'body'=>'Windows 版 0.3.42 可任选 EXE 或 MSI 安装包。',
+        'target_commitish'=>$sha,'assets'=>array_values($assets)]),null];
+    if(str_starts_with($path,'/git/ref/tags/')) return [200,encode(['object'=>['sha'=>$case==='wrong-tag'?'bad':$sha]]),null];
+    $id=(int)basename($path);
+    if($id===4 || ($case==='repeat' && $id!==5)) exit(3);
+    return [200,$bytes[$id],null];
+};
+try {echo syncDownloads(1,$sha,$send)['tag'];}
+catch(Problem $e){echo $e->status;}
+`
+
+test('publish a complete verified installer set atomically and serve only those downloads in PHP and Node',async t=>{
+  const {dir,php,serve}=await lab(t)
+  const site=join(dir,'site'),root=join(site,'downloads')
+  await unpack(await Zip.loadAsync(await bundle({sha,revision:100})),site)
+  php(['install.php'],{},0,site)
+  const {api,origin}=await serve({},site,'public')
+  await api('admin/sync-downloads',{sha},401)
+  await api('setup',{name:'虚构管理员',password:'test-only-password'})
+  await api('admin/sync-downloads',{sha:'b'.repeat(40)},409)
+  const visitor=await serve({},site,'public')
+  await visitor.api('register',{name:'测试游玩者',password:'test-player-only'})
+  await visitor.api('admin/sync-downloads',{sha},403)
+  const {server}=createApp({env:{TB_DOWNLOAD_DIR:root}})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const urls=[origin,'http://127.0.0.1:'+server.address().port]
+  const sync=kind=>php(['-r',fixture,kind],{},0,site)
+  const index=async base=>(await fetch(base+'/download/index.json')).json()
+  for(const base of urls)assert.deepEqual(await index(base),{tag:null})
+  for(const kind of ['missing','duplicate','wrong-tag','bad-list'])assert.equal(sync(kind),'502',kind)
+  assert.equal(sync('ok'),tag)
+  const pointer=()=>JSON.parse(readFileSync(join(root,'current.json'),'utf8'))
+  const before=pointer()
+  assert.equal(sync('repeat'),tag)
+  assert.equal(sync('corrupt'),'502')
+  assert.deepEqual(pointer(),before)
+  assert.equal((await api('admin/updates')).downloadTag,tag)
+  const browser=await launch()
+  t.after(()=>browser.close())
+  for(const [i,base] of urls.entries()){
+    const url=base+'/download/'+tag+'/'
+    const data=await index(base)
+    assert.deepEqual(data,{tag,version:'0.3.42',files:before.files})
+    const page=await browser.newPage({viewport:{width:i?360:1366,height:800},hasTouch:!!i})
+    await page.goto(base)
+    await page.getByRole('link',{name:'下载客户端'}).waitFor({timeout:10000})
+    assert.equal(await page.locator('.downloadLink').getAttribute('href'),'/download')
+    await page.goto(base+'/download')
+    await page.getByText('下载 APK',{exact:true}).waitFor({timeout:5000})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    assert.equal(await page.locator('a[download][href]').count(),4)
+    await page.close()
+    for(const name of names){
+      const res=await fetch(url+name)
+      assert.equal(res.status,200)
+      assert.equal(res.headers.get('content-disposition'),'attachment; filename="'+name+'"')
+      assert.equal(digest(Buffer.from(await res.arrayBuffer())),data.files[name].sha256)
+      assert.equal((await fetch(url+name,{method:'HEAD'})).status,200)
+    }
+    assert.equal(await (await fetch(url+'SHA256SUMS.txt')).text(),
+      names.map(n=>data.files[n].sha256+'  '+n+'\n').join(''))
+    for(const name of ['ThinkBeyond-Admin.zip','ThinkBeyond-Source.zip','ThinkBeyond.html','current.json','unknown']){
+      assert.equal((await fetch(url+name)).status,404)
+    }
+    assert.equal((await fetch(url.replace(tag,'main-000000000000')+names[0])).status,404)
+  }
+  writeFileSync(join(root,before.dir,names[0]),'damaged-exe')
+  for(const base of urls)assert.equal((await fetch(base+'/download/'+tag+'/'+names[0])).status,503)
+  assert.equal(sync('repair'),tag)
+  assert.notEqual(pointer().dir,before.dir)
+  assert.doesNotMatch(readFileSync('outputs/ThinkBeyond.html','utf8'),/downloadLink|sync-downloads|\/download\/index\.json/)
+})

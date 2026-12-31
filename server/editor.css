@@ -19,6 +19,10 @@
 .say .modelHint{font-size:11px}
 .accountBtn{color:#dce6ff;font-size:13px;border:1px solid #99abed4a;padding:6px 12px;border-radius:22px;background:#10163369}
 .adminLink,.accountLinks,footer a{font-size:13px;color:var(--accent);text-decoration:none}
+.downloadLink{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:36px;min-height:40px;color:inherit;text-decoration:none;font-size:14px;font-weight:600}
+.downloadLink:hover{color:var(--accent)}
+@media(max-width:850px){.downloadLink span{display:none}}
+@media(max-width:480px){html[data-service] .wrap.bar .brand span{display:none}}
 .accountLinks{gap:14px;margin-top:18px;flex-wrap:wrap}
 .accountLinks a{color:inherit;text-decoration:none}
 .wallet{overflow-wrap:anywhere;color:#cfdbff}

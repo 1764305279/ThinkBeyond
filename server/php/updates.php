@@ -5,6 +5,7 @@ namespace ThinkBeyond;
 use ZipArchive;
 
 require_once __DIR__.'/github.php';
+require_once __DIR__.'/downloads.php';
 
 function updatePolicy(): array
 {
@@ -26,6 +27,7 @@ function updateSettings(): array
     $proxy = updateProxy($policy);
     return $policy + [
         'build'=>defined('TB_HOME') ? currentBuild() : null,
+        'downloadTag'=>downloadIndex()['tag'] ?? null,
         'phpCliConfigured'=>updateCli() !== null,
         'proxyType'=>$proxy['type'], 'proxyAuthenticated'=>$proxy['user'] !== '',
     ] + githubTokenStatus();
@@ -155,6 +157,7 @@ function stageVersion(string $dir, string $path, array $release, ?\Closure $prog
             'server/php/installer.php','server/php/setup.php','server/php/setup-page.php',
             'server/php/accounts.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
             'server/php/reports.php','server/php/updates.php','server/php/github.php','server/php/scheduled.php',
+            'server/php/downloads.php','server/php/download.php',
             'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',
             'outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html','outputs/service-catalog.json',$engine];
         check(!array_diff($required,array_keys($files)), '缺少后台运行文件',502);
@@ -271,7 +274,15 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         }
         check(file_put_contents($pointer,$target)===strlen($target) && rename($pointer,$active),'版本切换失败',503);
         $dir = null;
-        return $release+['status'=>'installed'];
+        $progress?->__invoke(98,'正在同步并校验 Windows 和 Android 安装包…');
+        try {
+            publishDownloads($assets['release'],$policy,$send,$actor,TB_HOME.'/'.$target);
+            $synced = true;
+        } catch (\Throwable) {
+            // The new application is already active. Never remove it or expose a partial download set.
+            $synced = false;
+        }
+        return $release+['status'=>'installed','downloadsSynced'=>$synced];
     } finally {
         foreach ([$tmp,$pointer] as $file) {
             if ($file && is_file($file)) {

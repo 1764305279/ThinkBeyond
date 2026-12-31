@@ -50,7 +50,7 @@ async function buildArchive() {
   for (const file of files) add(file)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
-    'github.php','updates.php','scheduled.php','update.test.cjs',
+    'github.php','updates.php','scheduled.php','update.test.cjs','download.php','downloads.php','downloads.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
@@ -58,7 +58,7 @@ async function buildArchive() {
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
   for (const file of ['main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','budget.cjs','risk.cjs','tests/budget.test.cjs','tests/risk.test.cjs','tests/fixtures.cjs','agent-catalog.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
-    'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
+    'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','downloads.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {
     const dir = 'crates/' + name

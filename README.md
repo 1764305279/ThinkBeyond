@@ -1,5 +1,7 @@
 # 思无界 ThinkBeyond
 
+在[思无界网站](https://tb.jihutuku.cn/)顶部选择[下载客户端](https://tb.jihutuku.cn/download)，可直接获取站点已校验的 Windows EXE、MSI 或 Android 测试版 APK。EXE 和 MSI 任选一种。Android 测试包使用调试签名，更新前请备份作品。站点分发操作见[后台说明](server/php/README.md#从本站分发安装包)。
+
 **思无界，造万物**
 
 用中文描述一局游戏，在电脑上改规则、试玩，再把一个 HTML 文件发给朋友。朋友可以在手机浏览器里玩，也可以在你允许时从这个版本继续创作。基础玩法离线可用，无需账号或模型服务。

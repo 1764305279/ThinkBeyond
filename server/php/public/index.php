@@ -13,6 +13,8 @@ function serveAsset(string $path): never
 {
     $files = [
         '/' => ['text/html','outputs/ThinkBeyond-Service.html'],
+        '/download' => ['text/html','server/php/download.php'],
+        '/download/' => ['text/html','server/php/download.php'],
         '/admin' => ['text/html','server/admin/index.html'],
         '/admin/' => ['text/html','server/admin/index.html'],
         '/admin/ui.js' => ['text/javascript','server/admin/ui.js'],
@@ -41,7 +43,8 @@ function serveAsset(string $path): never
         check(str_contains($content, $marker), '分享页面版本不匹配', 503);
         $content = str_replace($marker, 'id="gift">'.json_encode($gift, JSON_HEX_TAG | JSON_THROW_ON_ERROR).'</script>', $content);
     }
-    $script = $path === '/' || $gift ? " 'unsafe-inline' 'wasm-unsafe-eval'" : '';
+    $script = $path === '/' || $gift ? " 'unsafe-inline' 'wasm-unsafe-eval'" :
+        ($file === 'server/php/download.php' ? " 'unsafe-inline'" : '');
     header("Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
         ."form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'$script");
     header("Content-Type: $type; charset=utf-8");
@@ -83,6 +86,9 @@ function adminGet(string $page): array
 function adminWrite(string $page, array $user, array $body): array
 {
     $id = $user['id'];
+    if ($page === 'sync-downloads') {
+        return syncDownloads($id,$body['sha'] ?? null);
+    }
     if ($page === 'update-check' || $page === 'update-install') {
         $progress = null;
         if ($page === 'update-install' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/x-ndjson') {
@@ -144,6 +150,9 @@ function dispatch(): array
             '请先在站点首页完成安装', 503);
     } else {
         check(!$installer && $path !== '/install', '安装入口已关闭', 409);
+    }
+    if (($get || $_SERVER['REQUEST_METHOD'] === 'HEAD') && str_starts_with($path,'/download/') && $path !== '/download/') {
+        serveDownload(substr($path,10),!$get);
     }
     if ($get && !str_starts_with($path, '/api/')) {
         serveAsset($path);
