@@ -58,6 +58,15 @@ let b
     actions.cancel();playtested.add(project().versions[0]);publish();check('publish')
     actions.cancel();actions.params();check('params');actions.design();check('design');go('mine');check('mine')
     makeProject(sceneExamples[1],decode(sceneExamples[1]).cfg);check('scene studio')
+    for(const device of ['portrait','landscape','fit']){
+      const selector=$('#previewDevice')
+      selector.value=device
+      selector.dispatchEvent(new Event('change'))
+      const r=$('#board').getBoundingClientRect()
+      const target=device==='portrait'?390/844:device==='landscape'?844/390:16/9
+      if(Math.abs(r.width/r.height-target)>.01||r.left<0||r.right>innerWidth+1)findings.push(['device',device,r.width,r.height])
+      if($('#board').dataset.state!=='new')findings.push(['device started game'])
+    }
     actions.sceneEdit();check('scene editor')
     $('#sceneEditor [data-select=boat]').click()
     $('.sceneAsset').open=true

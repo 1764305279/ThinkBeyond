@@ -463,7 +463,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
  function start(){
   if(!['new','pause','over','cleared'].includes(status))return
   sound.unlock()
-  if(design.display==='fill')fill()
+  if(design.display==='fill'&&!board.closest('.studio[data-device]'))fill()
   if(!texture){loadScene(true);return}
   startSession()
  }

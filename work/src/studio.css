@@ -123,6 +123,19 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
 .studio .boardBar button[data-a=stop]{background:#462637;color:#ffd4df}
 .studio .boardBar button:hover{filter:brightness(1.2)}
 .studio .assistant[inert]{opacity:.62}
+#previewDevice{width:auto;font-size:13px;height:38px;padding:0 6px;border-radius:8px}
+.studio .boardBar:has(#previewDevice){height:auto;flex-wrap:wrap;gap:6px;padding-block:4px}
+.studio:not([data-device]) #deviceSize{display:none}
+.studio[data-device] #deviceSize{color:var(--green)}
+.studio[data-device] .gameSlot{margin-inline:auto;zoom:var(--device-zoom,1);border-radius:16px;box-shadow:0 0 0 4px #343d52,0 0 0 5px #596781}
+.studio[data-device=portrait] .gameSlot{width:390px;height:844px;aspect-ratio:390/844}
+.studio[data-device=landscape] .gameSlot{width:844px;height:390px;aspect-ratio:844/390}
+.studio[data-device] .stage{align-items:safe center}
+@media(max-width:760px){
+ #previewDevice{height:44px}
+ .studio .boardBar:has(#previewDevice) small{display:none}
+ .studio .boardBar:has(#previewDevice) b{font-size:13px}
+}
 .studio #playtestInfo{color:#91e4d7;font-variant-numeric:tabular-nums;margin:0 0 8px}
 .guideStart{margin-top:16px;padding:0 18px;min-height:44px;border-radius:24px;color:#c1fff1;background:#102e40e8;border:1px solid #87f4df70;font-weight:600}
 .guideStart:hover,.suggest .adjustGuide:hover{background:#185060;color:#effffb}

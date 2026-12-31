@@ -144,6 +144,46 @@ function studioPlaytest(revision){
  update()
  return api
 }
+// The device frame scales the existing board. No second game, timer or input handler.
+const studioDevices=new WeakMap()
+function mountDevice(p){
+ const chooser=$('#previewDevice')
+ if(!chooser)return
+ const root=$('.studio'),stage=root.querySelector('.stage'),inner=stage.querySelector('.stageIn')
+ const sizes={portrait:[390,844],landscape:[844,390]}
+ function fit(){
+  const device=chooser.value,size=sizes[device]
+  if(!size){
+   delete root.dataset.device
+   studioDevices.delete(p)
+   return
+  }
+  root.dataset.device=device
+  studioDevices.set(p,device)
+  const [width,height]=size
+  const space=inner.clientWidth
+  if(!space)return
+  const available=innerWidth<=760?innerHeight-126:stage.clientHeight-144
+  const scale=Math.min(1,space/width,Math.max(240,available)/height)
+  root.style.setProperty('--device-zoom',scale)
+  $('#deviceSize').textContent=`模拟 ${width} × ${height} · ${Math.round(scale*100)}% · 仅模拟视口尺寸`
+ }
+ chooser.value=studioDevices.get(p)||'fit'
+ chooser.onchange=()=>{
+  game.blur()
+  game.test.pause()
+  fit()
+ }
+ const observer=new ResizeObserver(fit)
+ observer.observe(stage)
+ observer.observe(inner)
+ window.addEventListener('resize',fit)
+ fit()
+ return ()=>{
+  observer.disconnect()
+  window.removeEventListener('resize',fit)
+ }
+}
 function mountStudio(p){
  const revision=p.versions[0]
  if(lastPlaytest?.revision!==revision)discardPlaytest()
@@ -152,8 +192,9 @@ function mountStudio(p){
   if(project()===p&&p.versions[0]===revision&&test.locked())playtested.add(revision)
  },test)
  const destroy=game.destroy
+ const unmountDevice=mountDevice(p)
  game.test=test
- game.destroy=()=>{test.destroy();destroy()}
+ game.destroy=()=>{unmountDevice?.();test.destroy();destroy()}
 }
 function editingLocked(){return !!game?.test?.locked()}
 
@@ -386,8 +427,10 @@ function studio(){
  <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
- <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div><button data-a="replay" hidden>回放</button><button data-a="replayPause" hidden>暂停</button><button data-a="replayStep" hidden>单步</button><button data-a="stop" hidden>停止</button>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
+ <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>
+ ${['bubble','chop'].includes(c.mode)?'':`<select id="previewDevice" aria-label="预览设备"><option value="fit">适应窗口</option><option value="portrait">手机竖屏</option><option value="landscape">手机横屏</option></select>`}
+ <button data-a="replay" hidden>回放</button><button data-a="replayPause" hidden>暂停</button><button data-a="replayStep" hidden>单步</button><button data-a="stop" hidden>停止</button>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
+ <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><p id="deviceSize" role="status"></p><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
  <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
 }
 function render(top=true){
