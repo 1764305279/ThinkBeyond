@@ -7,6 +7,13 @@ const path = require('node:path')
 const os = require('node:os')
 const {spawnSync} = require('node:child_process')
 
+// Git shell aliases in a linked tree export that tree's repository and index.
+// Let every status subprocess discover the index belonging to its own cwd.
+const worktreeEnv = {...process.env}
+for (const key of ['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']) {
+  delete worktreeEnv[key]
+}
+
 function git(args, options = {}) {
   const result = spawnSync('git', ['--no-optional-locks', ...args], {
     encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: 120000, ...options
@@ -71,7 +78,8 @@ function inspect(w, owners) {
       ['CHERRY_PICK_HEAD', '拣选中'], ['REVERT_HEAD', '回退中'], ['sequencer', '序列操作中'], ['index.lock', '索引已锁定']]) {
       if (fs.existsSync(path.join(dir, file))) flags.push(text)
     }
-    const changes = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=normal'], {cwd: w.dir})
+    const changes = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=normal'],
+      {cwd: w.dir, env: worktreeEnv})
     if (changes) flags.push('未提交')
     if (owners) {
       for (const item of changes.split('\0')) {
