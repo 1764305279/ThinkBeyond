@@ -1,9 +1,8 @@
 //! Deliberately narrow GLB profile for the versioned, baked Three.js meshes.
 //! No URIs, indices, textures, node transforms or optional extensions.
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
-use std::fmt::Write;
 use std::sync::OnceLock;
+use weft_spec::{AssetDimensions, AssetManifest, AssetRecord};
 use weft_spec::{ModelRef, ModelView};
 
 pub const MAX_MODEL: usize = 1024 * 1024;
@@ -14,17 +13,43 @@ struct Record {
     id: String,
     version: u32,
     sha256: String,
+    license: String,
+    file: String,
     size: Vec3,
     triangles: usize,
 }
 
-fn record(key: &ModelRef) -> Result<&'static Record, String> {
+fn catalog() -> &'static [Record] {
     static CATALOG: OnceLock<Vec<Record>> = OnceLock::new();
-    CATALOG
-        .get_or_init(|| {
-            serde_json::from_str(include_str!("../../../work/models/catalog.json"))
-                .expect("verified catalog")
-        })
+    CATALOG.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../work/models/catalog.json"))
+            .expect("verified catalog")
+    })
+}
+
+pub fn manifest() -> &'static AssetManifest {
+    static MANIFEST: OnceLock<AssetManifest> = OnceLock::new();
+    MANIFEST.get_or_init(|| {
+        let resources = catalog()
+            .iter()
+            .map(|r| {
+                let [w, h, d] = r.size.map(|m| ((m * 1000.).round() as u32).max(1));
+                AssetRecord::new(
+                    &r.id,
+                    r.version,
+                    &r.sha256,
+                    AssetDimensions::new(w, h, d),
+                    &r.license,
+                    &r.file,
+                )
+            })
+            .collect();
+        AssetManifest::with_resources(resources).expect("invalid built-in model manifest")
+    })
+}
+
+fn record(key: &ModelRef) -> Result<&'static Record, String> {
+    catalog()
         .iter()
         .find(|r| r.id == key.id && r.version == key.version)
         .ok_or_else(|| format!("资源 {} v{} 未登记。", key.id, key.version))
@@ -61,11 +86,7 @@ impl Model {
         if bytes.is_empty() || bytes.len() > MAX_MODEL {
             return Err(fail("文件缺失或超过 1 MiB。"));
         }
-        let mut digest = String::with_capacity(64);
-        for byte in Sha256::digest(bytes) {
-            write!(digest, "{byte:02x}").unwrap();
-        }
-        if digest != rec.sha256 {
+        if manifest().validate_content(key, bytes).is_err() {
             return Err(fail("文件损坏或版本不符。"));
         }
         let model = parse(bytes).ok_or_else(|| fail("不支持的 GLB 数据或外部依赖。"))?;

@@ -197,9 +197,84 @@ impl Default for DuelSpec {
 // are on a decimetre grid to make repeated editor operations lossless.
 wire_enum!(SpatialMode { Scene3d });
 
+/// A parent contributes its translation. Yaw and scale are local to the model and collider.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Components {
+    pub version: u8,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub parent: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub reach: Option<u8>,
+    #[serde(default)]
+    pub yaw: i16,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub scale: Option<u16>,
+    #[serde(default)]
+    pub sensor: bool,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub collider: Option<Collider>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "shape", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Collider {
+    Circle {
+        radius: u8,
+        #[serde(default)]
+        solid: bool,
+        #[serde(default)]
+        opaque: bool,
+    },
+    Box {
+        #[serde(rename = "halfX")]
+        half_x: u8,
+        #[serde(rename = "halfZ")]
+        half_z: u8,
+        #[serde(default)]
+        solid: bool,
+        #[serde(default)]
+        opaque: bool,
+    },
+}
+impl Collider {
+    pub fn solid(&self) -> bool {
+        match self {
+            Self::Circle { solid, .. } | Self::Box { solid, .. } => *solid,
+        }
+    }
+    pub fn opaque(&self) -> bool {
+        match self {
+            Self::Circle { opaque, .. } | Self::Box { opaque, .. } => *opaque,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialEntity {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub components: Option<Components>,
     pub id: String,
     pub kind: EntityKind,
     pub model: ModelRef,
