@@ -1611,24 +1611,6 @@ mod tests {
     }
 
     #[test]
-    fn dorm_handles_are_independent_and_released() {
-        let mut b = Bridge::default();
-        let new = json!({"op":"newDorm","stage":0,"seed":3});
-        let a = run(&mut b, new.clone())["id"].clone();
-        let c = run(&mut b, new)["id"].clone();
-        let cost = run(
-            &mut b,
-            json!({"op":"dormAction","id":a,"action":{"kind":"bed"}}),
-        );
-        assert_eq!(cost["gold"], 50);
-        let step = |id| json!({"op":"dormStep","id":id,"ticks":5});
-        assert_eq!(run(&mut b, step(c))["gold"], 105);
-        assert_eq!(run(&mut b, step(a.clone()))["income"], 9);
-        assert!(run(&mut b, json!({"op":"free","id":a})).is_null());
-        assert_eq!(run(&mut b, step(a))["error"], GAME_MISSING);
-    }
-
-    #[test]
     fn analyzes_guided_creation_with_sources_options_and_validation() {
         let b = &mut Bridge::default();
         let result = run(
@@ -1685,5 +1667,23 @@ mod tests {
         assert_eq!(decoded["error"], "");
         assert_eq!(decoded["cfg"]["mode"], "tap");
         assert_eq!(decoded["cfg"]["target"], 8);
+    }
+
+    #[test]
+    fn dorm_handles_are_independent_and_released() {
+        let mut b = Bridge::default();
+        let new = json!({"op":"newDorm","stage":0,"seed":3});
+        let a = run(&mut b, new.clone())["id"].clone();
+        let c = run(&mut b, new)["id"].clone();
+        let cost = run(
+            &mut b,
+            json!({"op":"dormAction","id":a,"action":{"kind":"bed"}}),
+        );
+        assert_eq!(cost["gold"], 50);
+        let step = |id| json!({"op":"dormStep","id":id,"ticks":5});
+        assert_eq!(run(&mut b, step(c))["gold"], 105);
+        assert_eq!(run(&mut b, step(a.clone()))["income"], 9);
+        assert!(run(&mut b, json!({"op":"free","id":a})).is_null());
+        assert_eq!(run(&mut b, step(a))["error"], GAME_MISSING);
     }
 }
