@@ -44,25 +44,68 @@ function createWeft(base64) {
     if (op === 'new') return {op: 'newGame', cfg, seed: seed >>> 0}
     return {op, cfg}
   }
+  function controls(id) {
+    return {
+      snapshot: () => checked({op: 'snapshot', id}),
+      step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
+      bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
+      duel: inputs => checked({op: 'duel', id, inputs}),
+      platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
+        checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
+      badminton: inputs => checked({op: 'badminton', id, inputs}),
+      stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
+      tap: (x, y) => checked({op: 'tap', id, x, y}),
+      dig: (from, to) => checked({op:'dig', id, from, to}),
+      nextLevel: () => checked({op:'nextLevel', id}),
+      free: () => checked({op: 'free', id})
+    }
+  }
+  function spatialSession(id,cfg,assets) {
+    const renderer=graphics(id)
+    try {
+      for(const [name,key] of modelRefs(cfg)){
+        const data=assets[name]
+        if(!data)throw new Error('资源 '+name+' 缺失。')
+        renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
+      }
+      return {...renderer,snapshot:()=>checked({op:'snapshot',id}),
+        pause:()=>checked({op:'pause3d',id}),
+        advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
+    } catch(err) {
+      renderer.free()
+      throw err
+    }
+  }
   return Object.freeze({
+    playtest(cfg,seed,assets) {
+      const spatial=cfg.mode==='scene3d'
+      const start=spatial?{op:'new3d',cfg}:specRequest('new',cfg,seed)
+      const {id}=checked({op:'playtest',start})
+      const open=handle=>spatial?spatialSession(handle,cfg,assets):controls(handle)
+      const live=open(id)
+      let sealed=false
+      return {...live,
+        free(){if(!sealed)live.free()},
+        seal(){
+          const info=checked({op:'seal',id})
+          sealed=true
+          if(!info)return null
+          return Object.freeze({...info,free:live.free,
+            play(){
+              const copy=checked({op:'replay',id}).id
+              const viewer=open(copy)
+              return {pixels:viewer.pixels,free:viewer.free,
+                next:()=>checked({op:'replayStep',id:copy})}
+            }
+          })
+        }
+      }
+    },
     view: model => graphics(checked({op:'newView',cfg:{version:1,model}}).id),
     decode3d: (text,old) => call({op:'decode3d',text,old}),
     spatial(cfg,assets) {
       const {id}=checked({op:'new3d',cfg})
-      const renderer=graphics(id)
-      try {
-        for(const [name,key] of modelRefs(cfg)){
-          const data=assets[name]
-          if(!data)throw new Error('资源 '+name+' 缺失。')
-          renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
-        }
-        return {...renderer,snapshot:()=>checked({op:'snapshot',id}),
-          pause:()=>checked({op:'pause3d',id}),
-          advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
-      } catch(err) {
-        renderer.free()
-        throw err
-      }
+      return spatialSession(id,cfg,assets)
     },
     defaults: () => checked({op: 'defaults'}),
     analyzeCreation: (text, selected) => call({
@@ -199,20 +242,7 @@ function createWeft(base64) {
     },
     newGame(cfg, seed) {
       const {id} = checked(specRequest('new',cfg,seed))
-      return {
-        snapshot: () => checked({op: 'snapshot', id}),
-        step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
-        bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
-        duel: inputs => checked({op: 'duel', id, inputs}),
-        platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
-          checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
-        badminton: inputs => checked({op: 'badminton', id, inputs}),
-        stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
-        tap: (x, y) => checked({op: 'tap', id, x, y}),
-        dig: (from, to) => checked({op:'dig', id, from, to}),
-        nextLevel: () => checked({op:'nextLevel', id}),
-        free: () => checked({op: 'free', id})
-      }
+      return controls(id)
     }
   })
 }

@@ -9,6 +9,7 @@ pub mod duo;
 pub mod heist;
 pub mod hotpot;
 pub mod model;
+pub mod playtest;
 pub mod render;
 pub mod sausage;
 pub mod scene;
