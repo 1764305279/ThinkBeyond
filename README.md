@@ -214,6 +214,8 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 ## 代码与测试
 
+Windows 开发者可通过 [MCP 调用思无界引擎](desktop/MCP.md)。客户端用 `--mcp` 启动桌面程序，即可在本机生成和验证规则、试玩 2D 与 3D 场景、读取快照，并将新作品带回创作台。
+
 | 目录 | 责任 |
 | --- | --- |
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |

@@ -3159,7 +3159,7 @@ dependencies = [
 
 [[package]]
 name = "thinkbeyond-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rfd",
  "serde",
@@ -3171,6 +3171,7 @@ dependencies = [
  "weft-engine",
  "weft-rules",
  "weft-spec",
+ "weft-wasm",
 ]
 
 [[package]]

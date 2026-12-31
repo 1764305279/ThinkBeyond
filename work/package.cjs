@@ -36,12 +36,14 @@ async function buildArchive() {
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
+    'desktop/MCP.md', 'work/mcp-config.cjs', 'work/mcp.test.cjs',
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'github.php','updates.php','scheduled.php','update.test.cjs',

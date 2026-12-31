@@ -1,6 +1,6 @@
 [package]
 name = "thinkbeyond-desktop"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 publish = false
 
@@ -14,6 +14,7 @@ serde_json.workspace = true
 weft-spec.workspace = true
 weft-engine.workspace = true
 weft-rules.workspace = true
+weft-wasm = { path = "../../crates/weft-wasm" }
 tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
