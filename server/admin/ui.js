@@ -331,6 +331,12 @@ function updates() {
     <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
     <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
+    <details class="cli-help"${data.phpCliConfigured===false?' open':''}>
+      <summary>${data.phpCliConfigured===false?'未配置 PHP CLI 路径':'如何配置 PHP CLI 路径'}</summary>
+      <p>在站点使用的 PHP-FPM 配置中找到 <code>[www]</code> 或对应的进程池，加入下面一行。以宝塔 PHP 8.6 为例。</p>
+      <code>env[TB_PHP_CLI] = /www/server/php/86/bin/php</code>
+      <p>请使用实际的 PHP 可执行文件路径。运行 <code>/www/server/php/86/bin/php -v</code>，确认显示 <code>(cli)</code> 且版本与站点一致。保存并重载 PHP-FPM 后刷新本页。</p>
+    </details>
     </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
     <div class="proxy-endpoint">
     <label>代理协议${select('proxyType',{socks5:'SOCKS5',http:'HTTP'},data.proxyType,'代理协议')}</label>

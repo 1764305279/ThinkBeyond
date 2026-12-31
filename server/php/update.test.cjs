@@ -2,7 +2,7 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
-const {spawn} = require('node:child_process')
+const {spawn,spawnSync} = require('node:child_process')
 const {once} = require('node:events')
 const {readFileSync,existsSync} = require('node:fs')
 const {join} = require('node:path')
@@ -20,6 +20,26 @@ async function listen(t,server) {
   t.after(()=>server.close())
   return server.address().port
 }
+
+test('PHP-FPM needs an explicit CLI and reports configuration failures before staging',()=>{
+  function probe(path) {
+    const source=String.raw`
+      namespace ThinkBeyond;
+      const PHP_SAPI='fpm-fcgi';
+      require 'server/php/core.php';
+      require 'server/php/updates.php';
+      if ($argv[1]==='valid') putenv('TB_PHP_CLI='.PHP_BINARY);
+      try { checkUpdateCli(); echo 'ready'; }
+      catch (Problem $error) { echo $error->status.' '.$error->getMessage(); }`
+    const result=spawnSync('php',['-r',source,'--',path],{
+      env:{...process.env,TB_PHP_CLI:path},windowsHide:true,encoding:'utf8',timeout:10000})
+    assert.equal(result.status,0,'PHP-FPM configuration probe')
+    return result.stdout
+  }
+  assert.match(probe(''),/^503 .*TB_PHP_CLI.*PHP-FPM/)
+  assert.match(probe('missing-example-php-cli'),/^503 .*TB_PHP_CLI/)
+  assert.equal(probe('valid'),'ready')
+})
 
 // The injected transport exists only in this test process. Production URLs are fixed.
 const exercise = String.raw`
@@ -71,6 +91,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await api('login',admin)
   const viewer=await serve(noDatabase,cwd,'public')
   await viewer.api('register',{name:'测试用户',password:'example-user-only'})
+  assert.equal((await api('admin/updates')).phpCliConfigured,true)
   await viewer.api('admin/updates',undefined,403)
   await viewer.api('admin/update-install',{},403)
   await viewer.api('admin/updates',{},403)
@@ -110,6 +131,8 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     await page.locator('#updates').waitFor()
     assert.ok(await page.getByText('当前版本 · r101').isVisible())
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await page.locator('.cli-help summary').isVisible())
+    assert.match(await page.locator('.cli-help').textContent(),/env\[TB_PHP_CLI\] = \/www\/server\/php\/86\/bin\/php/)
     const field=name=>page.locator('#updates [name='+name+']')
     const link=page.locator('#updates label:has([name=githubToken]) + p a')
     assert.equal(await link.getAttribute('href'),'https://github.com/settings/personal-access-tokens/new')
