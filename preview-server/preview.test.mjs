@@ -1,31 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createPublicKey, verify } from 'node:crypto'
 import launchBrowser from '../work/browser.cjs'
-import { canonical, profile } from '../work/src/cloud-protocol.mjs'
-import { build, provision, snapshot } from './build.mjs'
-import { client, publish } from './publish.mjs'
-import { root, packages, sha256 } from './pack.mjs'
-import { serve } from './main.mjs'
-
-const records = JSON.parse(readFileSync(join(packages, 'hashes.json')))
-const cover = '010b81fcb392e3417627cb57436580a749c566edf88575c09be102c4be9006d3'
-const dbName = 'thinkbeyond-cloud-v1'
-
-async function setup(t) {
-  const dir = mkdtempSync(join(root, 'dist/preview-test-'))
-  t.after(() => rmSync(dir, { force: true, recursive: true }))
-  const keys = provision(dir), playerDir = join(dir, 'web')
-  const hash = build(playerDir, keys)
-  const preview = await serve({ dir, port: 0, playerDir })
-  const { server, origin, engineHash } = preview
-  t.after(() => { server.closeAllConnections(); server.close() })
-  const api = client(dir, origin)
-  const launch = { ...profile, clientBuild: engineHash }
-  return { api, origin, keys, launch, hash, current: () => snapshot(playerDir, keys).hash }
-}
+import { canonical } from '../work/src/cloud-protocol.mjs'
+import { publish } from './publish.mjs'
+import { sha256 } from './pack.mjs'
+import { setup, records, cover, dbName, ready, playToWin, observe } from './fixture.mjs'
 
 test('HTTPS v1 contract, publication authorization, immutable metadata, grants and private objects', async t => {
   const { api, launch, keys } = await setup(t)
@@ -35,7 +15,13 @@ test('HTTPS v1 contract, publication authorization, immutable metadata, grants a
   const unauthorized = await create(game, { authorized: false })
   assert.equal(unauthorized.status, 403)
   assert.deepEqual(Object.keys(unauthorized.body).sort(), ['code', 'message', 'requestId', 'retryable'])
-  assert.equal((await create({ title: '未经审核' })).body.code, 'NOT_ALLOWLISTED')
+  const refused = await create({ title: '未经审核' })
+  assert.equal(refused.status, 403)
+  assert.equal(refused.body.code, 'NOT_ALLOWLISTED')
+  const publicUpload = await api('POST', games + '/g_wood_lights/uploads',
+    { bytes: records[0].bytes, archiveHash: records[0].archiveHash }, { authorized: false })
+  assert.equal(publicUpload.status, 403)
+  assert.equal(publicUpload.body.code, 'PUBLISHER_REQUIRED')
   assert.equal((await create(game, { key: '' })).status, 400)
   const first = await create(game, { key: 'administrator' })
   assert.equal(first.status, 201)
@@ -67,33 +53,6 @@ test('HTTPS v1 contract, publication authorization, immutable metadata, grants a
   assert.equal((await api('GET', objects[cover].replace(cover, detail.manifestHash))).status, 403)
 })
 
-async function ready(page) {
-  await page.waitForSelector('#play[data-state="Ready"], #play[data-state="Failed"]', { timeout: 8000 })
-  assert.equal(await page.locator('#notice').textContent(), '')
-  assert.ok(await page.locator('#action').isVisible())
-}
-
-async function playToWin(page, target) {
-  assert.equal(await page.evaluate(() => window.score), '0 / ' + target)
-  await page.locator('#action').click()
-  await page.waitForSelector('#play[data-state="Running"]')
-  // Click actual Rust-generated sprite centers through the canvas input adapter.
-  await page.waitForFunction(() => {
-    if (document.querySelector('#play').dataset.state !== 'Running') return true
-    const canvas = document.querySelector('canvas')
-    const rect = canvas.getBoundingClientRect()
-    for (const [op, id, x, y] of window.commands) {
-      if (op !== 'sprite' || id === 'bad') continue
-      canvas.dispatchEvent(new PointerEvent('pointerdown', {
-        pointerId: 1, clientX: rect.left + x * rect.width / 960, clientY: rect.top + y * rect.height / 540
-      }))
-    }
-    return false
-  }, null, { polling: 70, timeout: 25000 })
-  assert.equal(await page.locator('#status').textContent(), '挑战成功')
-  assert.equal(await page.evaluate(() => window.score), target + ' / ' + target)
-}
-
 test('frozen HTTPS player, real Worker and Rust, cold/warm, 12 → 8 → 12, repair and denial', async t => {
   const { api, origin, hash, current } = await setup(t)
   const browser = await launchBrowser()
@@ -103,35 +62,18 @@ test('frozen HTTPS player, real Worker and Rust, cold/warm, 12 → 8 → 12, rep
   page.setDefaultTimeout(6000)
   const network = [], errors = []
   page.on('pageerror', error => errors.push(error.name))
-  page.on('request', request => network.push(new URL(request.url()).pathname))
-  const downloads = () => network.filter(path => path.startsWith('/objects/')).map(path => path.split('/').pop())
-  await page.addInitScript(() => {
-    window.states = []
-    window.liveWorkers = 0
-    window.Worker = class extends Worker {
-      constructor(...args) {
-        super(...args)
-        window.liveWorkers++
-        this.addEventListener('message', ({ data }) => {
-          if (!data.body?.frame) return
-          window.commands = data.body.frame
-          window.score = window.commands.find(cmd => cmd[0] === 'text')?.[1]
-        })
-      }
-      terminate() { window.liveWorkers--; super.terminate() }
-    }
-    new MutationObserver(records => {
-      for (const record of records) {
-        window.states.push(record.target.dataset.state)
-      }
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-state'] })
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.protocol !== 'blob:' || url.origin !== origin) network.push(url.pathname)
   })
+  const downloads = () => network.filter(path => path.startsWith('/objects/')).map(path => path.split('/').pop())
+  await observe(page)
   const old = await publish(api, '1.0.0')
   await page.goto(origin)
   await page.waitForSelector('.card')
   assert.deepEqual(downloads(), [])
-  assert.deepEqual(await page.evaluate(() => caches.keys().then(async keys =>
-    Promise.all(keys.map(async name => (await (await caches.open(name)).keys()).length)))), [0])
+  assert.equal(await page.evaluate(async name =>
+    (await (await caches.open(name + '-objects')).keys()).length, dbName), 0)
   await page.locator('.card').click()
   await ready(page)
   assert.deepEqual(await page.evaluate(() => window.states), ['Resolving', 'Fetching', 'Verifying', 'Instantiating', 'Ready'])

@@ -1,14 +1,8 @@
-import { canonical, check, compatible, payload, profile } from './cloud-protocol.mjs'
+import { check, compatible, profile } from './cloud-protocol.mjs'
+import { sha256, verifyProof } from './cloud-content.js'
 import { trust } from './cloud-trust.js'
 
 const decoder = new TextDecoder('utf-8', { fatal: true })
-const encoder = new TextEncoder()
-const decode64 = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
-
-export async function sha256(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
-}
 
 async function bounded(response, limit) {
   check(!(Number(response.headers.get('content-length')) > limit), 'SIZE_LIMIT')
@@ -67,6 +61,7 @@ export async function request(url, signal, limit, body) {
         retry: response.status === 429 || response.status >= 500 })
     } catch (error) {
       signal.throwIfAborted()
+      if (error instanceof TypeError && !navigator.onLine) check(false, 'OFFLINE')
       if (attempt >= 2 || !(error.retry || error instanceof TypeError || error.name === 'TimeoutError')) throw error
       await delay(wait, signal)
     }
@@ -90,10 +85,7 @@ export async function resolveRelease(id, signal) {
   const grant = await api(path + '/launches', signal, { ...profile, clientBuild: trust.engineHash })
   const { proof, buildSet } = grant
   check(buildSet.id === info.buildSetId && buildSet.builds.includes(trust.engineHash), 'INCOMPATIBLE')
-  check(Object.hasOwn(trust.keys, proof.kid) && canonical(proof.payload) === canonical(payload(info)), 'INVALID_PROOF')
-  const key = await crypto.subtle.importKey('raw', decode64(trust.keys[proof.kid]), 'Ed25519', false, ['verify'])
-  check(await crypto.subtle.verify('Ed25519', key, decode64(proof.signature), encoder.encode(canonical(proof.payload))),
-    'INVALID_PROOF')
+  await verifyProof(info, proof)
   return { info, grant }
 }
 

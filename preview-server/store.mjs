@@ -14,6 +14,7 @@ const approved = new Map([
   ['1.0.0', '7d35e7e73799aa1a8475712ae6b96ce9277459063051ad13c19462bbe5c015e7'],
   ['1.0.1', '3445cbda27ed5bd2674e558b2ca9158856539625cc40e48d0dde00d0619d1ccd']
 ])
+export const approvedManifest = version => approved.get(version)
 const day = 86400000
 const scope = 'public'
 export const maxArchive = 33 * 1024 * 1024

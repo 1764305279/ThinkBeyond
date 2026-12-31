@@ -1,6 +1,5 @@
 import { check, features } from './cloud-protocol.mjs'
-import { loadCore, resolveRelease } from './cloud-catalog.js'
-import { install, progress } from './cloud-cache.js'
+import { install, loadCore, progress, resolveGame } from './cloud-source.js'
 
 const failures = new Map()
 function remember(hash, value) {
@@ -13,8 +12,18 @@ function count(hash) {
 }
 
 function openWorker(signal, failed) {
-  const worker = new Worker('/cloud-worker.js', { type: 'module', name: 'ThinkBeyond ABI 1' })
+  // Include the trusted module in the frozen build. Network I/O must not
+  // consume the 250 ms execution watchdog.
+  const url = URL.createObjectURL(new Blob([/*__WORKER__*/, "\nself.postMessage('loaded')"], { type: 'text/javascript' }))
+  let worker
+  // A classic, import-free worker also works with opaque file:// origins.
+  try { worker = new Worker(url, { name: 'ThinkBeyond ABI 1' }) }
+  catch (error) { URL.revokeObjectURL(url); throw error }
   const pending = new Map()
+  // Wait for the browser to load the trusted script before dispatching any
+  // ABI operation. Each request, including init, has a 250 ms budget.
+  const loaded = Promise.withResolvers()
+  const startup = setTimeout(() => failed(new Error('WORKER_LOAD_TIMEOUT')), 15000)
   let seq = 0, timer
   function watchdog() {
     clearTimeout(timer)
@@ -24,6 +33,12 @@ function openWorker(signal, failed) {
   }
   document.addEventListener('visibilitychange', watchdog, { signal })
   worker.onmessage = ({ data }) => {
+    if (data === 'loaded') {
+      URL.revokeObjectURL(url)
+      clearTimeout(startup)
+      loaded.resolve()
+      return
+    }
     const task = pending.get(data.id)
     if (!task) return
     pending.delete(data.id)
@@ -34,18 +49,21 @@ function openWorker(signal, failed) {
   worker.onerror = () => failed(new Error('WORKER_FAULT'))
   worker.onmessageerror = () => failed(new Error('WORKER_MESSAGE'))
   signal.addEventListener('abort', () => {
+    URL.revokeObjectURL(url)
+    clearTimeout(startup)
+    loaded.reject(signal.reason)
     clearTimeout(timer)
     worker.terminate()
     for (const task of pending.values()) task.reject(signal.reason)
     pending.clear()
   }, { once: true })
-  return (op, body = {}) => new Promise((resolve, reject) => {
+  return (op, body = {}) => loaded.promise.then(() => new Promise((resolve, reject) => {
     signal.throwIfAborted()
     const id = ++seq
     pending.set(id, { resolve, reject })
     worker.postMessage({ id, op, body })
     if (pending.size === 1) watchdog()
-  })
+  }))
 }
 
 export class CloudLoader {
@@ -90,7 +108,9 @@ export class CloudLoader {
     const { manifestHash, packageVersion } = this.info || {}
     const code = error.name === 'QuotaExceededError' ? 'STORAGE_FULL' :
       /^[A-Z][A-Z0-9_]+$/.test(error.code || error.message) ? error.code || error.message : 'LOAD_FAILED'
-    if (manifestHash && code !== 'RETRY_PAUSED') remember(manifestHash, count(manifestHash) + 1)
+    if (manifestHash && !['RETRY_PAUSED', 'OFFLINE', 'OFFLINE_NOT_INSTALLED', 'STORAGE_FULL'].includes(code)) {
+      remember(manifestHash, count(manifestHash) + 1)
+    }
     ++this.generation
     this.release()
     this.change('Failed', { code, phase, packageVersion, required: error.required })
@@ -103,12 +123,12 @@ export class CloudLoader {
     const { signal } = this.controller
     this.change('Resolving')
     try {
-      const resolved = await resolveRelease(id, signal)
+      const resolved = await resolveGame(id, signal)
       signal.throwIfAborted()
       const { info } = resolved
       this.info = info
       check(manual || count(info.manifestHash) < 3, 'RETRY_PAUSED')
-      this.change('Fetching', info)
+      this.change('Fetching', { ...info, offline: resolved.offline })
       const installed = await install(resolved, signal, () => {
         signal.throwIfAborted()
         this.change('Verifying')
@@ -145,7 +165,9 @@ export class CloudLoader {
       if (generation !== this.generation || this.state === 'Finished') return
       this.last = performance.now()
       this.change(op === 'pause' ? 'Paused' : 'Running', reply)
-      if (document.hidden && op !== 'pause') queueMicrotask(() => this.command('pause'))
+      if (document.hidden && op !== 'pause') queueMicrotask(() => {
+        if (generation === this.generation) this.command('pause')
+      })
     } catch (error) { this.fail(error, generation) }
     finally { if (generation === this.generation) this.changing = false }
   }

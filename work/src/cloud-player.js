@@ -1,12 +1,12 @@
-import { catalog } from './cloud-catalog.js'
-import { cleanup } from './cloud-cache.js'
+import { catalog, embeddedId, prepareShell } from './cloud-source.js'
 import { CloudLoader } from './cloud-loader.js'
+import { readRoute } from './cloud-route.mjs'
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('canvas')
 const ctx = canvas.getContext('2d')
 const action = $('action')
-const releaseId = new URLSearchParams(location.search).get('release') ?? location.pathname.match(/^\/play\/(.+)$/)?.[1]
+const releaseId = embeddedId ?? readRoute(new URL(location.href)).releaseId
 let duration = 0, raf = 0, controls
 const statuses = { Resolving: '正在检查版本', Fetching: '正在读取游戏', Verifying: '正在核验素材',
   Instantiating: '正在准备画面', Paused: '已暂停', Failed: '本局未能启动' }
@@ -92,6 +92,7 @@ function stateChanged(state, detail) {
     ctx.clearRect(0, 0, 960, 540)
   }
   if (state === 'Fetching') {
+    document.querySelector('.channel').textContent = detail.offline ? '离线游玩' : '云端试玩'
     $('title').textContent = detail.title
     $('byline').textContent = detail.author.name + '　·　v' + detail.packageVersion
     document.title = detail.title + ' · 思无界'
@@ -103,6 +104,7 @@ function stateChanged(state, detail) {
     $('guide').textContent = meta.guide
     $('history').textContent = detail.last ? '上次游玩 · ' + outcomes[detail.last.status] : ''
     $('status').textContent = meta.intro
+    prepareShell()
     controls = new AbortController()
     const { signal } = controls
     canvas.addEventListener('pointerdown', event => {
@@ -122,9 +124,12 @@ function stateChanged(state, detail) {
   if (state === 'Finished') $('status').textContent = outcomes[detail.status]
   if (state === 'Failed') {
     $('status').textContent = '本局已停止'
-    $('notice').textContent = detail.code === 'STORAGE_FULL' ?
+    $('notice').textContent = detail.code.startsWith('OFFLINE') ?
+      '网络已断开，此版本暂时无法离线启动，请联网后重试。' + detail.phase + ' · ' + detail.code :
+      detail.code === 'STORAGE_FULL' ?
       '存储空间不足，请清理浏览器缓存后重试。' + (detail.required ? '需要 ' + detail.required + ' 字节。' : '') :
-      '请检查网络或返回目录。' + [detail.packageVersion, detail.phase, detail.code].filter(Boolean).join(' · ')
+      (embeddedId ? '请重新获取完整的离线文件。' : '请检查网络或返回目录。') +
+        [detail.packageVersion, detail.phase, detail.code].filter(Boolean).join(' · ')
   }
   if (['Finished', 'Failed', 'Stopping', 'Disposed'].includes(state)) controls?.abort()
   const label = { Ready: '开始游戏', Paused: '继续游戏', Finished: '再玩一局', Failed: '重新准备' }[state]
@@ -150,9 +155,9 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 
 async function open() {
   $('catalog').hidden = releaseId != null
-  $('play').hidden = $('back').hidden = releaseId == null
+  $('play').hidden = releaseId == null
+  $('back').hidden = !!embeddedId || releaseId == null
   if (releaseId != null) return loader.prepare(releaseId)
-  await cleanup()
   const { items } = await catalog(page.signal)
   if (!items.length) $('notice').textContent = '还没有获准试玩的作品。'
   for (const item of items) {

@@ -6,7 +6,8 @@ import { root, sha256, storage } from './pack.mjs'
 
 export const player = join(root, 'dist/preview')
 const files = ['cloud.html', 'cloud.css', 'cloud-player.js', 'cloud-catalog.js', 'cloud-protocol.mjs',
-  'cloud-loader.js', 'cloud-cache.js', 'cloud-worker.js']
+  'cloud-loader.js', 'cloud-cache.js', 'cloud-worker.js', 'cloud-content.js', 'cloud-source.js', 'cloud-shell.js',
+  'cloud-route.mjs', 'cloud-offline.js']
 const served = [...files, 'cloud-trust.js', 'engine.wasm']
 
 export function provision(dir) {
@@ -53,6 +54,15 @@ export function build(dir = player, keys = provision(storage)) {
   const wasm = readFileSync(join(root, 'target/wasm32-unknown-unknown/release/weft_wasm.wasm'))
   assets.set('engine.wasm', wasm)
   assets.set('cloud-trust.js', trust(keys, sha256(wasm)))
+  const worker = assets.get('cloud-worker.js').toString().replace("import { check } from './cloud-protocol.mjs'",
+    () => assets.get('cloud-protocol.mjs').toString().replace(/^export /gm, ''))
+  const loader = assets.get('cloud-loader.js').toString()
+  assets.set('cloud-loader.js', Buffer.from(loader.replace('/*__WORKER__*/', () => JSON.stringify(worker))))
+  const shell = Object.fromEntries([...assets].filter(([name]) =>
+    !['cloud-shell.js', 'cloud-worker.js', 'cloud-offline.js'].includes(name))
+    .map(([name, bytes]) => ['/' + name, sha256(bytes)]))
+  const map = JSON.stringify(shell)
+  assets.set('cloud-shell.js', Buffer.from(`const shell = ${map}, shellHash = '${sha256(map)}'\n` + assets.get('cloud-shell.js')))
   for (const [name, bytes] of assets) writeFileSync(join(dir, name), bytes)
   const hash = fingerprint(assets)
   writeFileSync(join(dir, 'platform.sha256'), hash + '\n')

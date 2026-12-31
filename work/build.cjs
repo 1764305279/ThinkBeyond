@@ -51,13 +51,19 @@ function build(wasm, solo = '') {
     .replace('/*__SOURCE__*/', () => src)
 }
 
-if (require.main === module) {
+function ensureModels() {
   const catalog = require('./models/catalog.json')
   const available = catalog.every(({file,sha256}) => {
     const model = path.join(__dirname,'models/generated',file)
     return fs.existsSync(model) && require('node:crypto').createHash('sha256').update(fs.readFileSync(model)).digest('hex')===sha256
   })
   if (!available) execFileSync(process.execPath, [path.join(__dirname, 'models/build.mjs')], {cwd:root, stdio:'inherit'})
+}
+
+module.exports = { build, ensureModels }
+
+if (require.main === module) {
+  ensureModels()
   const standard = path.join(root, 'outputs', 'ThinkBeyond.html')
   const out = process.argv[2] || standard
   const wasm = compile()

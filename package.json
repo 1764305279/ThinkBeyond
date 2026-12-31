@@ -7,6 +7,7 @@
     "preview:build": "cargo build --locked -p weft-wasm --lib --release --target wasm32-unknown-unknown && node preview-server/build.mjs",
     "preview:serve": "node preview-server/main.mjs",
     "preview:publish": "node preview-server/publish.mjs",
+    "preview:export": "node preview-server/export.mjs",
     "test:preview": "pnpm run preview:pack && pnpm run preview:build && node --test --test-concurrency=1 preview-server/*.test.mjs",
     "team:status": "node work/version.cjs status",
     "test:team": "node --test work/team.test.cjs",

@@ -14,6 +14,11 @@ function loadDrafts(){
 }
 loadDrafts()
 let screen=gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
+if(!gift && document.documentElement.dataset.service!=='yes'){
+ const game=new URLSearchParams(location.search).get('game')
+ const preset=game&&seeds.find(r=>r.id===game||r.cfg.mode===game)
+ if(preset){screen='player';chosen=preset.id}
+}
 const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatile=true;toast('当前无法写入本地存储，离开页面后可能丢失修改。')}}
 // A revision object only lives in one loaded draft. Edits, restores and imports get fresh objects.
 const playtested=new WeakSet()

@@ -15,6 +15,10 @@ function run(...args) {
   return execFileSync(tbpack, args, { encoding: 'utf8', windowsHide: true, stdio: 'pipe' })
 }
 
+export function buildArchive(manifest, out) {
+  run('build', '--manifest', manifest, '--out', out)
+}
+
 export function verify(path) {
   const result = run('verify', path, '--offline')
   const [, manifestHash] = /^OK manifestHash=([a-f0-9]{64}) files=verified/m.exec(result)
@@ -35,7 +39,7 @@ export function pack() {
     const build = dir => {
       const version = manifest.packageVersion
       const out = join(temp, randomUUID() + '.tbpkg')
-      run('build', '--manifest', join(dir, 'manifest.json'), '--out', out)
+      buildArchive(join(dir, 'manifest.json'), out)
       const result = { version, ...verify(out) }
       renameSync(out, join(packages, 'a03-' + version + '.tbpkg'))
       return result

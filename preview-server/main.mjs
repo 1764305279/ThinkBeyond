@@ -1,5 +1,7 @@
 import { createServer } from 'node:https'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { readRoute } from '../work/src/cloud-route.mjs'
+import legacy from '../work/build.cjs'
 import { once } from 'node:events'
 import { provision, player, snapshot } from './build.mjs'
 import { mediaType, storage } from './pack.mjs'
@@ -21,12 +23,13 @@ export async function serve({ dir = storage, port = 8443, playerDir = player, no
   const keys = provision(dir)
   const frozen = snapshot(playerDir, keys)
   const store = createStore(dir, keys, frozen.engineHash, now)
+  let local
   const server = createServer(keys.tls, async (req, res) => {
-    function send(status, body, type = 'application/json') {
+    function send(status, body, type = 'application/json', policy) {
       res.writeHead(status, { 'Content-Type': type + (type.startsWith('text/') || type === 'application/json' ? '; charset=utf-8' : ''),
         'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" })
+        'Content-Security-Policy': policy || "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" })
       res.end(Buffer.isBuffer(body) ? body : JSON.stringify(body))
     }
     try {
@@ -37,6 +40,17 @@ export async function serve({ dir = storage, port = 8443, playerDir = player, no
         (!req.headers.origin || req.headers.origin === origin), 403, 'ACCESS_DENIED')
       let match
       if (req.method === 'GET') {
+        if ((path === '/' || path === '/cloud.html') && readRoute(url).game != null) {
+          // Only the original bundled editor may handle legacy identifiers.
+          if (!local) {
+            legacy.ensureModels()
+            const html = legacy.build(frozen.assets.get('engine.wasm'))
+            const script = html.match(/<script>([\s\S]*?)<\/script>/)[1].replaceAll('\r\n', '\n')
+            const digest = createHash('sha256').update(script).digest('base64')
+            local = { bytes: Buffer.from(html), policy: `default-src 'none'; script-src 'sha256-${digest}' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; frame-ancestors 'none'` }
+          }
+          return send(200, local.bytes, 'text/html', local.policy)
+        }
         if (path === '/api/v1/catalog') return send(200, store.catalog(url.searchParams))
         if ((match = /^\/api\/v1\/releases\/(r_[\w-]+)$/.exec(path))) return send(200, store.detail(match[1]))
         if ((match = /^\/objects\/(r_[\w-]+)\/([a-f0-9]{64})$/.exec(path))) {

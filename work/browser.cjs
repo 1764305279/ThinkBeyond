@@ -5,7 +5,7 @@ const {chromium} = require('playwright')
 
 // An explicit executable takes precedence. Otherwise prefer managed Chromium,
 // falling back to an existing Windows browser for offline development.
-module.exports = function launchBrowser() {
+module.exports = function launchBrowser({ previewSpki } = {}) {
   const candidates = [chromium.executablePath()]
   if (process.platform === 'win32') {
     for (const root of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]) {
@@ -15,5 +15,7 @@ module.exports = function launchBrowser() {
     }
   }
   const executablePath = process.env.EDGE_PATH || candidates.find(p => existsSync(p))
-  return chromium.launch({executablePath, headless: true})
+  // Chromium checks the Service Worker certificate outside the page context.
+  const args = previewSpki ? ['--ignore-certificate-errors-spki-list=' + previewSpki] : []
+  return chromium.launch({executablePath, headless: true, args})
 }
