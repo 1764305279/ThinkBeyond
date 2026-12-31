@@ -12,9 +12,12 @@ function help(){
 }
 function error(msg){const b=$('dialog[open] #err')||$('#err');if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)}
 function makeProject(q,c,r=null,receipt=''){
+ const phone=!r&&$('input[name=category]:checked')?.value==='portrait'
+ if(phone&&isScene(c))return error('竖屏游戏支持飞行收集、极限躲避和点选寻宝。请选择一种经典玩法。')
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
  const title=r?(r.title.slice(0,16)+' · 新篇'):isScene(c)?(sceneExit(c).kind==='boat'?'灯塔救援':'钥匙密室'):names[c.theme]
  const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
+ if(phone)p.category='portrait'
  p.versions[0].ui=gameDesign(r?.ui)
  if(receipt)p.versions[0].receipt=receipt
  db.projects.unshift(p)
@@ -23,6 +26,7 @@ function makeProject(q,c,r=null,receipt=''){
 }
 function change(q,c,note,receipt='',design=project().versions[0].ui){
  const p=project(),old=newest(p)
+ if(isPortrait(p)&&isScene(c))return error('互动场景仅适用于常规游戏。竖屏草稿已保留。')
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
  if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  p.versions.unshift({q,cfg:copy(c),ui,note:note||explain(c,old),receipt})
@@ -47,6 +51,7 @@ function publish(){
  if(!playtested.has(p.versions[0])){
   return modal('先试玩当前版本',`<p>发布前请先${isScene(c)||c.mode==='tap'?'点中一个可收集或点亮的目标':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
+ if(isPortrait(p))return preparePortrait(p)
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${art[c.theme]})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
  <label>游戏名称<input name="title" value="${esc(p.title)}" maxlength="24" required></label>
@@ -58,6 +63,7 @@ function publish(){
  </form>`)
 }
 function submitRelease(f){
+ if(isPortrait(project()))return error('竖屏游戏只能在手机 App 内发布。')
  const p=project(),cfg=newest(p),o=new FormData(f),title=o.get('title').trim(),intro=o.get('intro').trim()
  if(!title||!intro)return error('请输入有效的名称和简介。')
  if(!playtested.has(p.versions[0]))return error('当前版本还未试玩，请先操作游戏再发布。')
@@ -71,6 +77,7 @@ function submitRelease(f){
  <p class="disclaimer">作品已保存为独立快照。分享详情页后，朋友可用 PC 或安卓客户端打开作品。${r.allow?'PC 端可二创。':''}详情页不含你的对话和草稿。</p>${btn('play',icon('play',16)+'查看游戏','btn wide primary',r.id)}${btn('export',icon('download',16)+'导出作品详情','btn wide',r.id)}`)
 }
 function exportGame(r){
+ if(!standardRelease(r))return toast('竖屏游戏无法导出普通分享文件。')
  const record=publicRelease(r)
  const html=detailTemplate
   .replace('/*__COVERS__*/{}',()=>scriptJSON({[r.cfg.theme]:art[r.cfg.theme]}))
@@ -146,6 +153,7 @@ document.addEventListener('submit',e=>{
  let f=e.target,o=new FormData(f)
  if(f.id==='accountForm')return authenticate(f)
  if(f.id==='publishForm')submitRelease(f)
+ if(f.id==='portraitForm')sendPortrait(f)
  if(f.id==='design'){
    const ui=readDesign(f)
    change('调整游戏界面',newest(project()),'已应用'+designOptions.skin[ui.skin]+'风格，操作按钮位于'+designOptions.dock[ui.dock]+'。','',ui)

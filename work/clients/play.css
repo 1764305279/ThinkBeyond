@@ -220,3 +220,26 @@
 .sceneBadge svg{width:18%;filter:drop-shadow(0 4px 7px #11193688);transform:rotate(-9deg)}
 .sceneBadge svg+svg{width:28%;transform:rotate(6deg)}
 .studio .tabs .sceneEdit{color:var(--ink);background:#9383fc24;border-radius:10px}
+
+.gameSlot.phoneSlot{width:min(100%,max(230px,calc((100dvh - 235px)*.5625)));margin:auto;aspect-ratio:9/16}
+.phoneBoard{background:linear-gradient(#070e1b77,#070e1baa),var(--scene) center/cover}
+.phoneBoard .arena,#playWindow .phoneBoard .arena{inset:0;width:min(100cqw,calc((100cqh - 90px)*.5625));aspect-ratio:9/16;margin:auto}
+.phoneBoard .gameControls,.phoneBoard .hud{top:5px;gap:4px}
+.phoneBoard .gameControls button,.phoneBoard .hud>*,.phoneBoard .gameControls .iconBtn{height:36px}
+.phoneBoard .gameControls .iconBtn{width:36px}
+.phoneBoard .exitGame span,.phoneBoard .score svg{display:none}
+.phoneBoard .gameControls .exitGame{width:40px;padding:0;justify-content:center}
+.phoneBoard .hud>*{font-size:12px;padding:0 6px;gap:3px}
+.phoneBoard .hud #fps{position:absolute;top:calc(100cqh - 41px);height:28px}
+.phoneBoard .curtain{padding:0 6%;gap:16px}
+.phoneBoard .curtain h2,.phoneBoard .gameLoading b{font-size:clamp(19px,7cqw,31px);white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.28}
+.phoneBoard .curtain p{font-size:clamp(12px,4cqw,16px);line-height:1.55}
+.phoneBoard .curtain .btn{padding:0 14px;min-height:44px;font-size:15px}
+.phoneBoard .curtain .row{flex-wrap:wrap;justify-content:center}
+@container (max-width:355px){
+ .phoneBoard .hud>*{font-size:11px;padding:0 5px}
+ .phoneBoard .hud .time svg{display:none}
+ .phoneBoard .hud{gap:2px}
+ .phoneBoard .gameControls{gap:2px}
+ .phoneBoard .curtain .btn{padding:0 11px;font-size:13px}
+}

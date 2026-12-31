@@ -90,6 +90,8 @@ impl Design {
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Project {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    category: Option<String>,
     format: String,
     version: u32,
     title: String,
@@ -128,6 +130,10 @@ impl Project {
             serde_json::from_slice(bytes).map_err(|_| "工程文件格式有误或内容不完整。")?;
         if doc.format != "ThinkBeyond" || doc.version != 1 {
             return Err("当前应用不支持此工程格式或版本。");
+        }
+        if let Some(category) = &doc.category {
+            use weft_spec::Mode;
+            if category != "portrait" || !doc.versions.iter().all(|r| matches!(r, Revision::Legacy(s) if matches!(s.mode,Mode::Tap|Mode::Avoid|Mode::Collect))) { return Err("竖屏工程只支持点选、收集和躲避。"); }
         }
         if !label(&doc.title, 24) {
             return Err("请将工程名称设为 1 至 24 个字符。");
@@ -195,6 +201,15 @@ pub fn read(path: &Path) -> Result<Project> {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    #[test]
+    fn portrait_category_roundtrips() {
+        let mut doc = sample();
+        doc["category"] = json!("portrait");
+        assert_eq!(serde_json::to_value(decode(&doc).unwrap()).unwrap(), doc);
+        doc["category"] = json!("unsupported");
+        assert!(decode(&doc).is_err());
+    }
 
     fn sample() -> Value {
         let old = GameSpec::default();

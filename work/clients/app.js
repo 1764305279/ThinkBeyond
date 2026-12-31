@@ -14,7 +14,7 @@ const save=()=>{try{localStorage.setItem(dbkey,JSON.stringify(db))}catch{volatil
 const playtested=new WeakSet()
 const project=()=>db.projects.find(p=>p.id===pid)
 const newest=p=>p.versions[0].cfg
-const allReleases=()=>[...(gift?[gift]:[]),...db.releases,...seeds]
+const allReleases=()=>[...(gift?[gift]:[]),...db.releases,...seeds].filter(standardRelease)
 const showList=()=>allReleases().filter((r,i,a)=>a.findIndex(x=>x.pid===r.pid)===i)
 const lookup=id=>allReleases().find(r=>r.id===id)
 const current=p=>db.releases.find(r=>r.pid===p.id)
@@ -38,7 +38,7 @@ const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
 const number=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString('zh-CN')
 function card(r,draft=false){
  let c=draft?newest(r):r.cfg,rel=draft?current(r):r
- const badge=draft?(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿'):r.allow?'可二创':'仅游玩'
+ const badge=isPortrait(r)?'竖屏 · 仅手机 App':draft?(rel?rel.rev===r.versions.length&&rel.title===r.title?'已发布':'有新草稿':'草稿'):r.allow?'可二创':'仅游玩'
  return `<button class="card" data-a="${draft?'open':'play'}" data-id="${r.id}">
  <span class="poster" style="background-image:url(${art[c.theme]})">
  ${badgeArt(c)}<span class="stamp">${icon(draft?'folder':r.allow?'branch':'lock',13)}${badge}</span>
@@ -54,9 +54,14 @@ function home(){
  <main class="wrap hero"><div class="composeArea">
  <div class="kicker">${icon('star',19)}AI 游戏创作引擎</div>
  <h1>思无界，造万物</h1>
+ <div class="categoryPick" role="radiogroup" aria-label="游戏类目">
+  <label><input type="radio" name="category" value="standard" checked><span>常规游戏</span></label>
+  <label><input type="radio" name="category" value="portrait"><span><i aria-hidden="true"></i>竖屏游戏 <small>仅手机 App</small></span></label>
+ </div>
  <div class="composer"><textarea rows="2" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="例如，让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  ${modelBar('home')}
  <div class="row"><label class="selectMode">${icon('game',19)}<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>${icon('down',14)}</label><span class="line"></span>${btn('random',icon('dice',17)+'随机灵感','random')}<div class="push"></div>${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div></div>
+ <p class="phoneNote">9 ∶ 16 · 上下滑动换游戏 · 仅在安卓 App 内发布和游玩</p>
  <div class="samples">${chips(['云海收集','霓虹躲避','森林寻宝','深海探险'],'inspire')}${chips(['钥匙密室','灯塔救援'],'sceneHint')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards(seeds)}</section>${minor()}`
@@ -72,7 +77,7 @@ function discover(){
  <div id="results">${results()}</div></main>${minor()}`
 }
 function mine(){
- const arr=library==='releases'?db.releases:db.projects.filter(p=>library==='all'||p.line.length)
+ const arr=library==='releases'?db.releases.filter(standardRelease):db.projects.filter(p=>library==='all'||p.line.length)
  return `${nav()}<main class="wrap index"><div class="sectionHead"><h1>我的作品</h1>${btn('home',icon('plus')+'新建游戏','btn primary')}</div>
  <div class="filters">${Object.entries({all:'全部草稿',forks:'我的二创',releases:'发布记录'}).map(([k,t])=>btn('library',t,k===library?'on':'',k)).join('')}</div>
  ${arr.length?library==='releases'?`<div class="listing">${arr.map(r=>`<div class="ver"><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(desc(r.cfg))} · ${r.allow?'可二创':'仅游玩'}</p></div>${btn('play','查看版本','btn',r.id)}</div>`).join('')}</div>`:cards(arr,true):blank('这里还没有作品',library==='forks'?'去发现页，选择一款允许二创的游戏。':'从一句话开始，做一款可以分享的小游戏。',library==='forks'?'discover':'home',library==='forks'?'发现游戏':'开始创作')}</main>${minor()}`
@@ -115,17 +120,17 @@ function chat(p){
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
 function studio(){
- const p=project(),c=newest(p),n=p.versions.length
+ const p=project(),c=newest(p),n=p.versions.length,phone=isPortrait(p)
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
- <div class="push"></div>${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
+ <div class="push"></div>${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+(phone?'发到手机 App':'发布游戏'),'btn primary')}</div></header>
  <div class="workbench"><aside class="assistant">
  <div class="tabs">${btn('chat',icon('star',16)+'对话创作',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'参数调节',tab==='params'?'sel':'')}${btn('design',icon('palette',16)+'界面设计',tab==='design'?'sel':'')}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
- <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
- <div class="status"><i></i>预览就绪<span class="push"></span>${themes[c.theme]}场景<span>·</span>${isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>16 ∶ 9</div></main></div></div>`
+ <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}${phone?'竖屏试玩 · 仅手机 App':'游戏预览'}</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
+ <div class="stage"><div class="stageIn">${board(c,true,phone)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
+ <div class="status"><i></i>预览就绪<span class="push"></span>${themes[c.theme]}场景<span>·</span>${isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'}<span>·</span>${phone?'9 ∶ 16':'16 ∶ 9'}</div></main></div></div>`
 }
 function render(top=true){
  game?.destroy();game=null

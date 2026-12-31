@@ -3,11 +3,13 @@ const screen='player'
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 let currentRelease=null
 function lobby(){
+ window.ThinkBeyondPlayer?.setImmersive(false)
  game?.destroy()
  game=null
  currentRelease=null
  $('#app').innerHTML=`<main class="pocket wrap">
   <div class="row"><strong class="brand">${mark}ThinkBeyond</strong><div class="push"></div>${openReleaseButton()}</div>
+  ${phoneFeed.banner()}
   <h1>选一款游戏</h1>
   <div class="pocketGames">${seeds.map(r=>`<button class="card" data-a="play" data-id="${r.id}">
   <span class="poster" style="background-image:url(${art[r.cfg.theme]})">${badgeArt(r.cfg)}
@@ -33,11 +35,12 @@ function openGame(r){
 function androidBack(){
  if($('#dialog').open)$('#dialog').close()
  else if($('#playWindow').open)game.exit()
- else if(currentRelease)lobby()
+ else if(currentRelease||phoneFeed.active())lobby()
  else return false
  return true
 }
 const playerActions={
+ ...phoneFeed.actions,
  lobby,play:id=>openGame(seeds.find(r=>r.id===id)),openRelease:()=>chooseRelease(openGame),
  run:()=>game.start(),pause:()=>game.pause(),restart:()=>game.restart(),settings:()=>game.settings(),
  full:()=>game.expand(),exitGame:()=>game.exit(),cancel:()=>$('#dialog').close()

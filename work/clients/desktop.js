@@ -22,7 +22,7 @@ const projectFiles=(()=>{
   return choose(async()=>{
    const p=project()
    const data=JSON.stringify({
-    format:'ThinkBeyond',version:1,title:p.title,
+    format:'ThinkBeyond',version:1,title:p.title,category:p.category,
     line:p.line.map(({id,title,author,v})=>({id,title,author,v})),
     versions:p.versions.map(v=>v.cfg),
     designs:p.versions.map(v=>gameDesign(v.ui))
@@ -39,6 +39,7 @@ const projectFiles=(()=>{
     cfg,ui:gameDesign(file.designs?.[i]),q:'从工程文件恢复 v'+(file.versions.length-i),note:explain(cfg)
    }))
    const p={id:uid(),title:file.title,avatar:0,line:file.line,versions}
+   if(isPortrait(file))p.category='portrait'
    db.projects.unshift(p)
    save()
    go('studio',p.id)

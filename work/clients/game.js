@@ -1,4 +1,4 @@
-// Deterministic local two-dimensional play surface. All coordinates use a 960 × 540 design grid.
+// The Rust session owns the playfield. Render and map input in its native coordinates.
 const palettes={
  star:['#753f21','#ffb126','#fff596','#fff'],
  gem:['#40288d','#9763f8','#73eaff','#fff'],
@@ -26,8 +26,8 @@ function badgeArt(c){
  if(isScene(c))return '<span aria-hidden="true" class="decor sceneBadge">'+sceneIcon(sceneTask(c)[0].kind)+sceneIcon(sceneExit(c).kind,true)+'</span>'
  return `<span class="decor" aria-hidden="true">${c.mode==='tap'?sprite(c.item)+sprite(c.item)+sprite(c.item):sprite(ship(c))+sprite(c.mode==='avoid'?'trap':c.item)+sprite(c.mode==='avoid'?'trap':c.item)}</span>`
 }
-function board(c,studio=false){
- return `<div class="gameSlot"><div class="board" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
+function board(c,studio=false,portrait=false){
+ return `<div class="gameSlot${portrait?' phoneSlot':''}"><div class="board${portrait?' phoneBoard':''}" id="board" data-state="new" style="--scene:url(${art[c.theme]})">
  <div class="arena${isScene(c)?' sceneArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  <div class="hud">
   <span class="score">${isScene(c)?sceneIcon(sceneTask(c)[0].kind):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
@@ -57,9 +57,12 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput){
+function mountGame(c,title,ui,onStart,onInput,feedView=null){
  const canvas=$('#surface'),x=canvas.getContext('2d')
  const board=$('#board'),slot=board.parentNode,curtain=$('#curtain'),playWindow=$('#playWindow')
+ const portrait=board.classList.contains('phoneBoard')
+ const [worldW,worldH]=portrait?[540,960]:[960,540]
+ let view={width:worldW,height:worldH}
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const scene=isScene(c),tap=scene||c.mode==='tap',avoid=c.mode==='avoid'
@@ -170,20 +173,28 @@ function mountGame(c,title,ui,onStart,onInput){
  function resize(){
   // Rotating during a touch drag invalidates its mapping to the game surface.
   if(pad?.rotated()||(drag?.type==='touch'&&drag.portrait!==(innerHeight>=innerWidth)))pause()
-  const cssWidth=canvas.getBoundingClientRect().width
-  const width=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssWidth*devicePixelRatio/16)))
-  if(canvas.width!==width){
-   canvas.width=width;canvas.height=width*9/16
-   x.setTransform(width/960,0,0,width/960,0,0)
-   paint()
-  }
+  const rect=canvas.getBoundingClientRect()
+  if(!rect.width||!rect.height)return
+  const next=feedView?feedView(rect):view
+  const span=Math.max(next.width,next.height)
+  const cssEdge=feedView?Math.max(rect.width,rect.height):rect.width*(portrait?16/9:1)
+  const longEdge=prefs.resolution||Math.max(640,Math.min(1920,16*Math.round(cssEdge*devicePixelRatio/16)))
+  const width=Math.round(longEdge*next.width/span),height=Math.round(longEdge*next.height/span)
+  if(canvas.width===width&&canvas.height===height&&next.width===view.width&&next.height===view.height)return
+  view=next
+  canvas.width=width;canvas.height=height
+  // Center the Rust world in the view. The background extends under the controls.
+  x.setTransform(width/view.width,0,0,height/view.height,0,0)
+  x.translate((view.width-worldW)/2,(view.height-worldH)/2)
+  paint()
  }
  // The cover is decorative. Starting a game replaces it with a Rust snapshot.
  const cover=tap
   ? [[180,305],[355,157],[520,266,true],[732,193],[841,331]]
   : [[338,223,avoid],[476,173,avoid],[607,210,avoid],[716,322,true],[857,232,avoid]]
  const coverState={
-  player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
+  player:portrait?{x:267,y:760}:{x:200,y:267},
+  objects:cover.map(([x,y,bad=false],seed)=>portrait?{x:y,y:960-x,bad,seed}:{x,y,bad,seed}),
   time:0,inv:0
  }
  let state=coverState
@@ -193,7 +204,9 @@ function mountGame(c,title,ui,onStart,onInput){
   drag=null
   if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
  }
+ let pendingTap=null
  function clearInput(){
+  pendingTap=null
   keys.clear();pad?.clear();endDrag()
  }
  function release(){
@@ -217,16 +230,23 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function paint(){
   const {player:p,objects,time:t,inv}=state
-  if(texture)x.drawImage(texture,0,0,960,540)
-  else x.clearRect(0,0,960,540)
+  const left=(worldW-view.width)/2,top=(worldH-view.height)/2
+  if(texture){
+   const scale=Math.max(view.width/texture.width,view.height/texture.height)
+   const w=texture.width*scale,h=texture.height*scale
+   x.drawImage(texture,(worldW-w)/2,(worldH-h)/2,w,h)
+  }else x.clearRect(left,top,view.width,view.height)
+  x.fillStyle='#0514361c';x.fillRect(left,top,view.width,view.height)
   x.save()
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
-  x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(scene)paintScene(x,c,state,reduce)
   if(!tap){
-   x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
+   x.save()
+   x.translate(p.x,p.y)
+   if(portrait)x.rotate(-Math.PI/2)
+   x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(-48-i*20,8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
-   drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
+   drawSprite(ship(c),0,0,4,.05);x.restore()
   }
   if(!scene)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
@@ -293,7 +313,7 @@ function mountGame(c,title,ui,onStart,onInput){
    const problem=validate(c)
    if(problem){toast(problem);return}
    advance=simulationClock()
-   session=weft.newGame(c,Math.floor(Math.random()*0x100000000))
+   session=weft.newGame(c,Math.floor(Math.random()*0x100000000),portrait)
    present(session.snapshot())
    if(!session)return
    sound.play('start')
@@ -323,18 +343,25 @@ function mountGame(c,title,ui,onStart,onInput){
  }
  function point(e){
    const r=canvas.getBoundingClientRect()
-   return {x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}
+   return {x:worldW/2+((e.clientX-r.left)/r.width-.5)*view.width,
+           y:worldH/2+((e.clientY-r.top)/r.height-.5)*view.height}
+ }
+ function tapAt(e){
+  const {x,y}=point(e)
+  const next=session.tap(x,y)
+  if(next.count>state.count){
+   onInput?.()
+   if(scene)next.events=[{x,y,bad:false}]
+  }
+  present(next)
  }
  canvas.onpointerdown=e=>{
    if(status!=='run')return
    if(tap){
-    const {x,y}=point(e)
-    const next=session.tap(x,y)
-    if(next.count>state.count){
-     onInput?.()
-     if(scene)next.events=[{x,y,bad:false}]
-    }
-    present(next)
+    // On a swipeable tap game, resolve only a stationary release as a tap.
+    if(!feedView)return tapAt(e)
+    pendingTap=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+    if(pendingTap)canvas.setPointerCapture(e.pointerId)
    }
    else if(!drag&&!pad?.steering()){
     canvas.setPointerCapture(e.pointerId)
@@ -343,12 +370,19 @@ function mountGame(c,title,ui,onStart,onInput){
    }
  }
  canvas.onpointermove=e=>{
+  if(pendingTap?.id===e.pointerId&&Math.hypot(e.clientX-pendingTap.x,e.clientY-pendingTap.y)>12)pendingTap=null
   if(drag?.id===e.pointerId)drag.target=point(e)
  }
  canvas.onpointerup=canvas.onlostpointercapture=e=>{
+  if(pendingTap?.id===e.pointerId){
+   const t=pendingTap
+   pendingTap=null
+   if(e.type==='pointerup'&&status==='run'&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<=12)tapAt(e)
+  }
   if(drag?.id===e.pointerId)endDrag()
  }
  canvas.onpointercancel=e=>{
+  pendingTap=null
   // The OS can cancel a drag before resize arrives during rotation.
   if(drag?.id!==e.pointerId)return
   if(drag.type==='touch')pause()
@@ -388,7 +422,7 @@ function mountGame(c,title,ui,onStart,onInput){
  setDesign(design)
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
-  settings(){showPlayerSettings(design,sound,()=>{pad?.configure(design);resize()},!!pad)},
+  settings(){showPlayerSettings(design,sound,()=>{pad?.configure(design);resize()},!!pad,portrait)},
   restart(){
    if(status==='destroyed'||status==='loading')return
    if(texture)setStatus('over')

@@ -81,7 +81,7 @@ function gameSound(){
  return {unlock,volume,play,close(){audio?.close().catch(()=>{});audio=master=null}}
 }
 
-function showPlayerSettings(design,sound,refresh,hasPad){
+function showPlayerSettings(design,sound,refresh,hasPad,portrait=false){
  let padTab=false
  const prefs=playerSettings
  const toggle=(key,text)=>`<label class="playSwitch">${text}<input type="checkbox" name="${key}" ${prefs[key]?'checked':''}></label>`
@@ -100,7 +100,8 @@ function showPlayerSettings(design,sound,refresh,hasPad){
    ${toggle('muted','静音')}
    <label class="volumeRow">音量<input type="range" min="0" max="100" name="volume" value="${prefs.volume}"><output>${prefs.volume}%</output></label>
    <h3>${icon('monitor',17)}画面</h3>
-   ${choice('resolution','渲染分辨率',resolutions)}
+   ${choice('resolution','渲染分辨率',$('.phoneFeed')?{0:'自动适配',640:'长边 640',960:'长边 960',1280:'长边 1280',1920:'长边 1920'}:
+    portrait?{0:'自动适配',640:'360 × 640',960:'540 × 960',1280:'720 × 1280',1920:'1080 × 1920'}:resolutions)}
    ${choice('fps','帧率上限',frameRates)}
    ${toggle('showFps','显示实时帧率')}`}
    <p class="prefsHint">${padTab?'按键偏好仅保存在本机。':'仅保存在本机，实际帧率受设备和屏幕刷新率限制。'}</p>

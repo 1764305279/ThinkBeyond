@@ -69,6 +69,7 @@ const projectFiles=(()=>{
  function openProject(){
   return choose(async()=>{
    const file=await native.invoke('open_project')
+   if(file?.category==='portrait')return toast('请进入手机创作台打开竖屏工程。')
    if(!file)return
    const checked=new Set()
    for(const cfg of file.versions){
