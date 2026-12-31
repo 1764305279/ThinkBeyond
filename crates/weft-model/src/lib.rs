@@ -25,6 +25,20 @@ pub struct Model {
 }
 
 impl Model {
+    /// Copy one validated triangle stream for a GPU upload. Each vertex packs
+    /// XYZ, a unit normal and linear RGB in that order, without padding.
+    pub fn vertex_buffer(&self, name: &str) -> Option<Vec<f32>> {
+        let index = self.names.iter().position(|node| node == name)?;
+        let vertices = &self.objects[index];
+        let mut data = Vec::with_capacity(vertices.len() * 9);
+        for vertex in vertices {
+            data.extend(vertex.position);
+            data.extend(vertex.normal);
+            data.extend(vertex.color);
+        }
+        Some(data)
+    }
+
     pub fn node_names(&self) -> &[String] {
         &self.names
     }
