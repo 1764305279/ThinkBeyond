@@ -1,94 +1,135 @@
-//! Straight-line type checking and folding of parameter expressions. No dispatch
-//! or state mutation: actions are checked, never executed.
+//! The manifest checker and the engine share the same bounded expression
+//! compiler and checked arithmetic. This module never executes actions.
 use super::{Error, Fields, Logic, Result, Rule, id, unique};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Scalar {
-    Int(i64),
-    Bool(bool),
-    Text,
+type Values = BTreeMap<String, Value>;
+
+#[derive(Debug)]
+enum Instruction {
+    Constant(Value),
+    Param(String),
+    State(String),
+    Le,
+    Ge,
+    Sub,
+    Mul,
+    DivFloor,
 }
 
-impl Scalar {
-    fn literal(v: &Value) -> Result<Self> {
-        match v {
-            Value::Bool(b) => Ok(Self::Bool(*b)),
-            Value::Number(n) => n.as_i64().map(Self::Int).ok_or(Error::new("EXPR_OVERFLOW")),
-            Value::String(_) => Ok(Self::Text),
-            _ => Err(Error::new("EXPR_TYPE")),
+/// A postfix expression. Only the compiler can construct the instruction list.
+#[derive(Debug)]
+pub struct Expression(Vec<Instruction>);
+
+fn integer(v: &Value) -> Result<i64> {
+    v.as_i64().ok_or(Error::new("EXPR_TYPE"))
+}
+
+impl Expression {
+    pub fn compile(value: &Value) -> Result<Self> {
+        use Instruction::*;
+        // Postorder traversal with explicit pending operators, no call stack
+        // growth and no control-flow instructions.
+        let mut pending = vec![(value, 1, None)];
+        let mut code = Vec::new();
+        let mut nodes = 0;
+        while let Some((v, depth, emit)) = pending.pop() {
+            if let Some(op) = emit {
+                code.push(op);
+                continue;
+            }
+            nodes += 1;
+            if depth > 8 || nodes > 64 {
+                return Err(Error::new("EXPR_LIMIT"));
+            }
+            let instruction = match v {
+                Value::Array(parts) => {
+                    let [op, left, right] = parts.as_slice() else {
+                        return Err(Error::new("EXPR_ARITY"));
+                    };
+                    let op = match op.as_str() {
+                        Some("le") => Le,
+                        Some("ge") => Ge,
+                        Some("sub") => Sub,
+                        Some("mul") => Mul,
+                        Some("divFloor") => DivFloor,
+                        _ => return Err(Error::new("UNKNOWN_OPERATOR")),
+                    };
+                    pending.push((v, depth, Some(op)));
+                    pending.push((right, depth + 1, None));
+                    pending.push((left, depth + 1, None));
+                    continue;
+                }
+                Value::String(s) if s.starts_with('$') => Param(s[1..].into()),
+                Value::String(s) if s.starts_with('@') => State(s[1..].into()),
+                Value::Number(n) if n.as_i64().is_none() => {
+                    return Err(Error::new("EXPR_OVERFLOW"));
+                }
+                Value::Bool(_) | Value::Number(_) | Value::String(_) => Constant(v.clone()),
+                _ => return Err(Error::new("EXPR_TYPE")),
+            };
+            code.push(instruction);
         }
+        Ok(Self(code))
     }
 
-    fn integer(self) -> Result<i64> {
-        match self {
-            Self::Int(i) => Ok(i),
-            _ => Err(Error::new("EXPR_TYPE")),
+    pub fn instruction_count(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn evaluate(&self, params: &Values, state: &Values) -> Result<Value> {
+        use Instruction::*;
+        let mut stack = Vec::with_capacity(8);
+        for instruction in &self.0 {
+            let value = match instruction {
+                Constant(v) => v.clone(),
+                Param(key) => params
+                    .get(key)
+                    .ok_or(Error::new("UNKNOWN_VARIABLE"))?
+                    .clone(),
+                State(key) => state
+                    .get(key)
+                    .ok_or(Error::new("UNKNOWN_VARIABLE"))?
+                    .clone(),
+                op => {
+                    let b = integer(&stack.pop().ok_or(Error::new("EXPR_ARITY"))?)?;
+                    let a = integer(&stack.pop().ok_or(Error::new("EXPR_ARITY"))?)?;
+                    let overflow = Error::new("EXPR_OVERFLOW");
+                    match op {
+                        Le => (a <= b).into(),
+                        Ge => (a >= b).into(),
+                        Sub => a.checked_sub(b).ok_or(overflow)?.into(),
+                        Mul => a.checked_mul(b).ok_or(overflow)?.into(),
+                        DivFloor if b > 0 => a.div_euclid(b).into(),
+                        DivFloor => return Err(Error::new("INVALID_DIVISOR")),
+                        _ => unreachable!(),
+                    }
+                }
+            };
+            stack.push(value);
         }
+        stack.pop().ok_or(Error::new("EXPR_ARITY"))
     }
 }
 
 struct Context<'a> {
-    params: &'a BTreeMap<String, Value>,
-    initial: BTreeMap<&'a str, Scalar>,
+    params: &'a Values,
+    initial: Values,
 }
 
 impl Context<'_> {
-    fn expression(&self, value: &Value) -> Result<Scalar> {
-        self.node(value, 1, &mut 64)
+    fn expression(&self, value: &Value) -> Result<Value> {
+        Expression::compile(value)?.evaluate(self.params, &self.initial)
     }
 
     fn predicate(&self, value: &Value) -> Result<bool> {
         if value.is_array()
-            && let Scalar::Bool(result) = self.expression(value)?
+            && let Some(result) = self.expression(value)?.as_bool()
         {
             return Ok(result);
         }
         Err(Error::new("EXPR_TYPE"))
-    }
-
-    fn node(&self, value: &Value, depth: u8, remaining: &mut u8) -> Result<Scalar> {
-        if depth > 8 || *remaining == 0 {
-            return Err(Error::new("EXPR_LIMIT"));
-        }
-        *remaining -= 1;
-        if let Some(text) = value.as_str() {
-            if let Some(key) = text.strip_prefix('$') {
-                return Scalar::literal(
-                    self.params.get(key).ok_or(Error::new("UNKNOWN_VARIABLE"))?,
-                );
-            }
-            if let Some(key) = text.strip_prefix('@') {
-                return self
-                    .initial
-                    .get(key)
-                    .copied()
-                    .ok_or(Error::new("UNKNOWN_VARIABLE"));
-            }
-        }
-        let Some(parts) = value.as_array() else {
-            return Scalar::literal(value);
-        };
-        let [op, left, right] = parts.as_slice() else {
-            return Err(Error::new("EXPR_ARITY"));
-        };
-        let op = op.as_str().ok_or(Error::new("UNKNOWN_OPERATOR"))?;
-        if !matches!(op, "le" | "ge" | "sub" | "mul" | "divFloor") {
-            return Err(Error::new("UNKNOWN_OPERATOR"));
-        }
-        let a = self.node(left, depth + 1, remaining)?.integer()?;
-        let b = self.node(right, depth + 1, remaining)?.integer()?;
-        let int = match op {
-            "le" => return Ok(Scalar::Bool(a <= b)),
-            "ge" => return Ok(Scalar::Bool(a >= b)),
-            "sub" => a.checked_sub(b),
-            "mul" => a.checked_mul(b),
-            "divFloor" if b > 0 => Some(a.div_euclid(b)),
-            "divFloor" => return Err(Error::new("INVALID_DIVISOR")),
-            _ => return Err(Error::new("UNKNOWN_OPERATOR")),
-        };
-        int.map(Scalar::Int).ok_or(Error::new("EXPR_OVERFLOW"))
     }
 
     fn rule(&self, rule: &Rule, audio: bool) -> Result<()> {
@@ -106,11 +147,12 @@ impl Context<'_> {
             match parts.as_slice() {
                 [op, key, delta] if op == "add" => {
                     let name = key.as_str().ok_or(Error::new("EXPR_TYPE"))?;
-                    self.initial
-                        .get(name)
-                        .ok_or(Error::new("UNKNOWN_VARIABLE"))?
-                        .integer()?;
-                    self.expression(delta)?.integer()?;
+                    integer(
+                        self.initial
+                            .get(name)
+                            .ok_or(Error::new("UNKNOWN_VARIABLE"))?,
+                    )?;
+                    integer(&self.expression(delta)?)?;
                 }
                 [op, cue] if op == "cue" => {
                     // pickup is the only built-in cue specified for this profile.
@@ -128,9 +170,9 @@ impl Context<'_> {
 }
 
 impl Fields {
-    pub(super) fn validate_logic(&self) -> Result<()> {
+    pub(super) fn validate_logic(&self, values: &Values) -> Result<()> {
         let mut ctx = Context {
-            params: &self.params.values,
+            params: values,
             initial: BTreeMap::new(),
         };
         for constraint in &self.params.constraints {
@@ -190,12 +232,12 @@ impl Fields {
                 {
                     return Err(Error::new("INVALID_SCENE"));
                 }
-                if ctx.expression(&scene.theme)? != Scalar::Text
-                    || ctx.expression(&scene.sprite)? != Scalar::Text
+                if !ctx.expression(&scene.theme)?.is_string()
+                    || !ctx.expression(&scene.sprite)?.is_string()
                 {
                     return Err(Error::new("EXPR_TYPE"));
                 }
-                ctx.expression(&scene.speed)?.integer()?;
+                integer(&ctx.expression(&scene.speed)?)?;
                 // Resolve every initializer against parameters alone, so a state
                 // cannot reference itself or rely on object member order.
                 let mut states = BTreeMap::new();
@@ -203,7 +245,13 @@ impl Fields {
                     if !id(key) {
                         return Err(Error::new("INVALID_STATE"));
                     }
-                    states.insert(key.as_str(), ctx.expression(value)?);
+                    let mut scalar = ctx.expression(value)?;
+                    // Type checking only needs the type of a string. Avoid
+                    // multiplying a large parameter by its reference count.
+                    if scalar.is_string() {
+                        scalar = Value::String(String::new());
+                    }
+                    states.insert(key.clone(), scalar);
                 }
                 ctx.initial = states;
                 let audio = requires("audio.cue.v1")

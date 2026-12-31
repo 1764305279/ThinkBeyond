@@ -8,6 +8,7 @@ mod tests;
 mod types;
 
 pub use archive::verify;
+pub use rules::Expression;
 pub use types::*;
 
 use semver::Version;
@@ -125,6 +126,16 @@ impl Manifest {
     }
     pub fn canonical_json(&self) -> &[u8] {
         &self.canonical
+    }
+
+    /// Check candidate values without replacing the published parameters or
+    /// changing the manifest's identity. Includes all cross-field constraints.
+    pub fn validate_values(
+        &self,
+        values: &std::collections::BTreeMap<String, Value>,
+    ) -> Result<()> {
+        self.params.validate_schema(values)?;
+        self.validate_logic(values)
     }
 }
 
@@ -252,7 +263,7 @@ impl Fields {
                 return Err(Error::new("INVALID_ORIGIN"));
             }
         }
-        self.params.validate_schema()?;
+        self.params.validate_schema(&self.params.values)?;
         if !unique(&self.policy.editable)
             || self
                 .policy
@@ -263,7 +274,7 @@ impl Fields {
             return Err(Error::new("INVALID_POLICY"));
         }
         self.validate_files()?;
-        self.validate_logic()
+        self.validate_logic(&self.params.values)
     }
 
     fn validate_files(&self) -> Result<()> {
@@ -315,7 +326,7 @@ impl Fields {
 }
 
 impl Params {
-    fn validate_schema(&self) -> Result<()> {
+    fn validate_schema(&self, values: &std::collections::BTreeMap<String, Value>) -> Result<()> {
         let schema = &self.schema;
         let props = &schema.properties;
         if schema.kind != "object"
@@ -330,14 +341,11 @@ impl Params {
         {
             return Err(Error::new("INVALID_SCHEMA"));
         }
-        if self.values.len() != props.len() {
+        if values.len() != props.len() {
             return Err(Error::new("INVALID_VALUES"));
         }
         for (name, prop) in props {
-            let value = self
-                .values
-                .get(name)
-                .ok_or(Error::at("INVALID_VALUES", name))?;
+            let value = values.get(name).ok_or(Error::at("INVALID_VALUES", name))?;
             let valid = match prop {
                 Property::Integer { minimum, maximum } => {
                     if minimum > maximum {

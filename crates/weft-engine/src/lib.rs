@@ -6,10 +6,12 @@ pub mod bubble;
 pub mod dive;
 pub mod duel;
 pub mod duo;
+pub mod field2d;
 pub mod heist;
 pub mod hotpot;
 pub mod model;
 pub mod render;
+pub mod rules;
 pub mod sausage;
 pub mod scene;
 pub mod snack;
@@ -45,7 +47,6 @@ pub use arcade::Arcade;
 
 const MAX_STEP: f64 = 0.06;
 const INVINCIBILITY: f64 = 1.1;
-const TAP_LIFETIME: f64 = 3.7;
 const EPS: f64 = 1e-9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -140,6 +141,7 @@ pub struct Game {
     arcade: Option<Arcade>,
     rng: Random,
     player: Point,
+    tap_field: Option<field2d::Field2d>,
     objects: Vec<Object>,
     next_good: f64,
     next_bad: f64,
@@ -174,6 +176,7 @@ impl Game {
             arcade: None,
             rng: Random(seed.into()),
             player: Point { x: 200.0, y: 267.0 },
+            tap_field: None,
             objects: Vec::with_capacity(16),
             next_good: 0.1,
             next_bad: 1.3,
@@ -205,12 +208,22 @@ impl Game {
         if game.arcade.is_some() {
             return game;
         }
+        if spec.mode == Mode::Tap {
+            game.tap_field = Some(
+                field2d::Field2d::new(
+                    seed,
+                    [960, 540],
+                    serde_json::json!(spec.theme).as_str().unwrap().into(),
+                    serde_json::json!(spec.item).as_str().unwrap().into(),
+                    spec.speed,
+                    field2d::Spawn::default(),
+                )
+                .expect("valid built-in field"),
+            );
+            return game;
+        }
         let avoid = spec.mode == Mode::Avoid;
-        let initial = if spec.mode == Mode::Tap {
-            [(290., 280., false), (720., 177., false), (456., 368., true)]
-        } else {
-            [(485., 250., avoid), (780., 145., avoid), (930., 370., true)]
-        };
+        let initial = [(485., 250., avoid), (780., 145., avoid), (930., 370., true)];
         for (x, y, bad) in initial {
             let object = game.object(x, y, bad);
             game.objects.push(object);
@@ -223,7 +236,10 @@ impl Game {
         Snapshot {
             arcade: self.arcade.as_ref(),
             player: first.map_or(self.player, |a| Point { x: a.x, y: a.y }),
-            objects: &self.objects,
+            objects: self
+                .tap_field
+                .as_ref()
+                .map_or(&self.objects, |f| f.targets()),
             time: self.time,
             count: self.count,
             hp: self.hp,
@@ -262,6 +278,12 @@ impl Game {
             self.check_deadline();
             return;
         }
+        if let Some(field) = &mut self.tap_field {
+            field.advance(dt);
+            self.inv = field.protection();
+            self.check_deadline();
+            return;
+        }
         self.inv -= dt;
         if self.inv < EPS {
             self.inv = 0.0;
@@ -269,9 +291,7 @@ impl Game {
         if self.arcade.is_some() {
             self.advance_arcade(dt, dx, dy, touch);
         } else {
-            if self.spec.mode != Mode::Tap {
-                self.move_player(dt, dx, dy, touch);
-            }
+            self.move_player(dt, dx, dy, touch);
             self.spawn_due();
             self.advance_objects(dt);
         }
@@ -319,18 +339,11 @@ impl Game {
             fish.chop(self.time, Point { x, y }, self.spec.speed, &mut self.rng);
             return;
         }
-        if self.spec.mode != Mode::Tap {
-            return;
-        }
-        let selected = self
-            .objects
-            .iter()
-            .enumerate()
-            .filter(|(_, obj)| obj.within(x, y, 45.0))
-            .min_by_key(|(_, obj)| obj.bad);
-        if let Some((i, _)) = selected {
-            self.hit(i);
-            self.objects.retain(|obj| obj.ttl > EPS);
+        if let Some(field) = &mut self.tap_field
+            && let Some(event) = field.pointer_down(x, y)
+        {
+            self.inv = field.protection();
+            self.resolve(event);
         }
     }
 
@@ -352,7 +365,7 @@ impl Game {
             bad,
             base: y,
             seed: self.rng.range(0., 6.),
-            ttl: TAP_LIFETIME,
+            ttl: 3.7,
         }
     }
 
@@ -361,11 +374,7 @@ impl Game {
         if mode != Mode::Avoid && self.time + EPS >= self.next_good {
             self.spawn(false);
             self.next_good = self.time
-                + if mode == Mode::Tap {
-                    0.62
-                } else {
-                    (f64::from(self.spec.time - 3) / (f64::from(self.spec.target) * 1.5)).min(1.15)
-                };
+                + (f64::from(self.spec.time - 3) / (f64::from(self.spec.target) * 1.5)).min(1.15);
         }
         if self.time + EPS >= self.next_bad {
             self.spawn(true);
@@ -373,9 +382,9 @@ impl Game {
             self.next_bad = self.time
                 + match mode {
                     Mode::Avoid => 1.05 - speed * 0.15,
-                    Mode::Tap => 1.9,
                     Mode::Collect => 2.3 - speed * 0.21,
-                    Mode::Jump
+                    Mode::Tap
+                    | Mode::Jump
                     | Mode::Traps
                     | Mode::Duo
                     | Mode::Snake
@@ -390,10 +399,9 @@ impl Game {
     }
 
     fn spawn(&mut self, bad: bool) {
-        let tap = self.spec.mode == Mode::Tap;
-        let (preferred, minimum) = if tap { (118., 76.) } else { (90., 60.) };
+        let (preferred, minimum) = (90., 60.);
         for attempt in 1..=14 {
-            let x = if tap { self.rng.range(64., 896.) } else { 990. };
+            let x = 990.;
             let y = self.rng.range(100., 470.);
             let candidate = self.object(x, y, bad);
             // Only relax the spacing on the final attempt.
@@ -409,18 +417,13 @@ impl Game {
         let speed = [150., 205., 270.][(self.spec.speed - 1) as usize];
         for i in 0..self.objects.len() {
             let obj = &mut self.objects[i];
-            if self.spec.mode == Mode::Tap {
-                obj.y = obj.base + (obj.seed + self.time * f64::from(self.spec.speed)).sin() * 19.;
-                obj.ttl -= dt;
-            } else {
-                obj.x -= speed * dt;
-                obj.y = obj.base + (obj.seed + self.time * 2.).sin() * 16.;
-                let radius = if obj.bad { 31. } else { 44. };
-                if obj.within(self.player.x, self.player.y, radius) {
-                    self.hit(i);
-                    if self.outcome != Outcome::Running {
-                        break;
-                    }
+            obj.x -= speed * dt;
+            obj.y = obj.base + (obj.seed + self.time * 2.).sin() * 16.;
+            let radius = if obj.bad { 31. } else { 44. };
+            if obj.within(self.player.x, self.player.y, radius) {
+                self.hit(i);
+                if self.outcome != Outcome::Running {
+                    break;
                 }
             }
         }
@@ -444,7 +447,7 @@ impl Game {
     fn resolve(&mut self, event: Hit) {
         if event.bad {
             self.hp -= 1;
-            if self.arcade.is_none() || self.spec.mode == Mode::Fish {
+            if (self.arcade.is_none() && self.tap_field.is_none()) || self.spec.mode == Mode::Fish {
                 self.inv = INVINCIBILITY;
             }
         } else {
@@ -472,14 +475,14 @@ mod tests {
             },
             0,
         );
-        game.objects = vec![
+        game.tap_field.as_mut().unwrap().targets = vec![
             game.object(100., 100., true),
             game.object(180., 100., false),
         ];
         game.tap(140., 100.);
         assert_eq!(game.count, 1);
         assert_eq!(game.hp, 3);
-        assert!(game.objects[0].bad);
+        assert!(game.snapshot().objects[0].bad);
     }
 
     #[test]
