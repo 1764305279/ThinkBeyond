@@ -2,6 +2,7 @@
 mod lobby;
 mod pages;
 mod room;
+mod social;
 
 use axum::{
     Router,
@@ -30,10 +31,13 @@ use tokio::{
 struct Server {
     lobby: Arc<Mutex<Lobby>>,
     slots: Arc<Semaphore>,
+    social: Arc<Mutex<social::Hub>>,
+    social_slots: Arc<Semaphore>,
 }
 
 async fn upgrade(
     State(server): State<Server>,
+    uri: axum::http::Uri,
     headers: HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Response {
@@ -44,14 +48,23 @@ async fn upgrade(
     if origin != Some(&format!("http://{host}")) && origin != Some(&format!("https://{host}")) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Ok(permit) = server.slots.try_acquire_owned() else {
+    let friends = uri.path() == "/friends";
+    let slots = if friends {
+        server.social_slots
+    } else {
+        server.slots
+    };
+    let Ok(permit) = slots.try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     ws.max_frame_size(1024)
         .max_message_size(1024)
         .on_upgrade(move |mut socket| async move {
             let _permit = permit;
-            play(&mut socket, server.lobby).await;
+            if friends {
+                return social::serve(socket, server.social, server.lobby).await;
+            }
+            play(&mut socket, server.lobby, server.social).await;
             // Dropping TCP with an unread pong can reset the connection and
             // discard the last error or room-closed notification on Windows.
             let _ = timeout(Duration::from_secs(1), async {
@@ -79,16 +92,22 @@ async fn reject(socket: &mut WebSocket, reason: &str) {
     send(socket, Message::Text(body.into())).await;
 }
 
-async fn play(socket: &mut WebSocket, lobby: Arc<Mutex<Lobby>>) {
+async fn play(socket: &mut WebSocket, lobby: Arc<Mutex<Lobby>>, hub: Arc<Mutex<social::Hub>>) {
     let Ok(Some(Ok(Message::Text(text)))) = timeout(Duration::from_secs(5), socket.recv()).await
     else {
         return;
     };
-    let Ok(hello) = serde_json::from_str(&text) else {
-        return reject(socket, "invalid").await;
-    };
     let (tx, mut rx) = mpsc::channel(16);
-    let entry = lobby.lock().unwrap().enter(hello, tx, Instant::now());
+    let entry = {
+        // Check membership and claim the seat under the same lobby lock.
+        let mut rooms = lobby.lock().unwrap();
+        let now = Instant::now();
+        let hello = serde_json::from_str(&text).or_else(|_| {
+            let invite = serde_json::from_str(&text).map_err(|_| "invalid")?;
+            hub.lock().unwrap().redeem(invite, &rooms, now)
+        });
+        hello.and_then(|hello| rooms.enter(hello, tx, now))
+    };
     let who = match entry {
         Ok(who) => who,
         Err(reason) => return reject(socket, reason).await,
@@ -193,9 +212,12 @@ async fn main() -> std::io::Result<()> {
     let server = Server {
         lobby,
         slots: Arc::new(Semaphore::new(160)),
+        social: Default::default(),
+        social_slots: Arc::new(Semaphore::new(160)),
     };
     let app = Router::new()
         .route("/ws", get(upgrade))
+        .route("/friends", get(upgrade))
         .with_state(server)
         .merge(pages::pages());
     println!("思无界 · 霓虹对决  http://127.0.0.1:{port}/  Ctrl+C 关闭");

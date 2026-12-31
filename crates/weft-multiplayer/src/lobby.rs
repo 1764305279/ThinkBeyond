@@ -15,7 +15,7 @@ const RECONNECT: Duration = Duration::from_secs(20);
 const IDLE: Duration = Duration::from_secs(300);
 const CODE: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-fn random_id<const N: usize>() -> Result<String, &'static str> {
+pub(crate) fn random_id<const N: usize>() -> Result<String, &'static str> {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes).map_err(|_| "unavailable")?;
     Ok(bytes
@@ -106,6 +106,13 @@ pub struct Binding {
 pub struct Lobby(HashMap<String, Table>);
 
 impl Lobby {
+    pub fn invitable(&self, code: &str, key: &str, now: Instant) -> Option<DuelSpec> {
+        let table = self.0.get(code)?;
+        let host = table.players[0].as_ref()?;
+        (host.key == key && table.players[1].is_none() && !table.paused() && !table.expired(now))
+            .then_some(table.room.config())
+    }
+
     pub fn enter(
         &mut self,
         hello: Hello,

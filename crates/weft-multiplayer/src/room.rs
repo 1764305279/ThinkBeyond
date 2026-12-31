@@ -74,6 +74,10 @@ pub struct State<'a> {
 }
 
 impl Room {
+    pub fn config(&self) -> DuelSpec {
+        self.cfg
+    }
+
     pub fn new(cfg: DuelSpec) -> Self {
         Self {
             cfg,
