@@ -474,3 +474,68 @@ test('water creation and remix use local rules without a model request',async t=
   assert.equal(requests,0)
   assert.equal(store.account(1).balance,balance)
 })
+
+test('admin layout separates sections, fits narrow screens and keeps update controls usable', async t => {
+  const {ctx, url} = await setup(t, {demo:true});
+  const page = await ctx.newPage();
+  // The PHP distribution exposes an extra menu entry. Keep the demo offline.
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/admin/updates') {
+      return route.fulfill({json:{
+        build:{revision:201, sha:'1'.repeat(40)}, automatic:false, proxy:{host:'', port:'', protocol:'HTTP'}
+      }});
+    }
+    if (path !== '/api/demo' && path !== '/api/catalog') return route.continue();
+    const response = await route.fetch();
+    return route.fulfill({response, json:{...await response.json(), updates:true}});
+  });
+  await page.goto(url + '/admin');
+  await page.click('#access button');
+  await page.waitForSelector('.plot svg');
+  const routes = await page.locator('nav a').evaluateAll(links => links.map(a => a.hash.slice(1)));
+  assert.ok(routes.includes('updates') && routes.includes('settings'));
+  for (const route of routes) {
+    await page.setViewportSize({width:1440, height:800});
+    await page.goto(url + '/admin#' + route);
+    await page.locator('nav .active[href="#' + route + '"]').waitFor({state:'attached'});
+    await page.waitForSelector('main:not([aria-busy]) .title, main:not([aria-busy]) > .empty');
+    assert.equal(await page.locator('main .title').count(), 1, 'missing title for ' + route);
+    for (const width of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({width, height:800});
+      const problems = await page.evaluate(() => {
+        const main = document.querySelector('main'), errors = [];
+        const sections = Array.from(main.children, node => node.getBoundingClientRect()).filter(b => b.height);
+        for (let i = 1; i < sections.length; i++) {
+          const a = sections[i-1], b = sections[i];
+          if (Math.max(b.top - a.bottom, b.left - a.right) < 11.5) errors.push('adjacent sections ' + i);
+        }
+        for (const el of document.querySelectorAll('html, main, .title, .tools, .panel, .metric, .pager, .channel, .settings label, .proxy-endpoint, .proxy-login')) {
+          if (el.clientWidth && el.scrollWidth > el.clientWidth + 2 && !el.closest('.scroll')) {
+            errors.push('overflow ' + (el.className || el.tagName));
+          }
+        }
+        for (const el of document.querySelectorAll('.title .btn, #search input, #search select, #search .btn, .settings .btn')) {
+          if (el.offsetHeight && el.offsetHeight < (innerWidth <= 600 ? 42 : 38)) errors.push('short control');
+        }
+        const settings = document.querySelector('#settings');
+        if (settings && innerWidth >= 1280) {
+          const headings = settings.querySelectorAll('h2');
+          if (headings[0].offsetTop !== headings[1].offsetTop) errors.push('settings columns');
+        }
+        const channel = document.querySelector('.channel:only-child');
+        if (channel && channel.clientWidth > 680) errors.push('stretched channel');
+        return errors;
+      });
+      assert.deepEqual(problems, [], route + ' at ' + width + ': ' + problems.join(', '));
+    }
+    if (route === 'models') {
+      await page.getByRole('button', {name:'新增模型'}).click();
+      const modal = page.locator('dialog[open]');
+      await modal.waitFor();
+      assert.ok(await modal.evaluate(d => d.scrollWidth <= d.clientWidth + 2 && d.offsetWidth <= innerWidth));
+      await page.keyboard.press('Escape');
+      await modal.waitFor({state:'hidden'});
+    }
+  }
+});

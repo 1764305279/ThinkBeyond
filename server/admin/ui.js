@@ -232,7 +232,7 @@ function table(k, rows, compact=false) {
   const heads = [...columns[k]]
   if (['users','jobs','reviews','costs'].includes(k)) heads.push('操作')
   if (compact) heads.splice(3,1)
-  return `<div class="scroll"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>
+  return `<div class="scroll" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r=>{
       const values = cells(k,r).map(safe)
       values[values.length-1] = date(r.created)
@@ -291,7 +291,7 @@ function records() {
 }
 function models() {
   return `<section class="panel"><div class="head"><h2>模型目录 <small>　${data.models.length} 个</small></h2><a class="text" href="#channels">检查渠道${icon('right',14)}</a></div>
-  <div class="scroll"><table><thead><tr><th>模型 / 上游 ID</th><th>算力渠道</th><th>单次价格</th><th>可用状态</th><th>操作</th></tr></thead>
+  <div class="scroll" tabindex="0" role="region" aria-label="数据表格"><table><thead><tr><th>模型 / 上游 ID</th><th>算力渠道</th><th>单次价格</th><th>可用状态</th><th>操作</th></tr></thead>
   <tbody>${data.models.map(m=>{
     const c=data.channels.find(c=>c.id===m.channel) || {name:'渠道已移除',configured:false,ready:false}
     return `<tr><td><b>${cellName(m.name)}</b><small>${cellName(m.upstream)}</small></td>
@@ -300,7 +300,7 @@ function models() {
     <td>${!m.enabled?pill('已下架'):c.ready?pill('已上架','ok'):pill(c.configured?'已停用':'缺少配置','wait')}</td>
     <td>${btn('probe','测试',m.id,'text',!c.configured)}${btn('model','编辑',m.id)}${btn('toggle',m.enabled?'下架':'上架',m.id,m.enabled?'text red':'text')}</td></tr>`
   }).join('')}</tbody></table></div></section>
-  <p style="margin:16px 2px">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
+  <p class="table-note">免费本地规则随引擎提供。未配置的云端模型无法调用，下架后从创作台移除。调价不会追溯到历史任务。</p>`
 }
 function diagnostics(c) {
   if(!c.last) return ''
@@ -327,7 +327,7 @@ function updates() {
   if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
   const auth = data.tokenSource === 'environment' ? '已配置 GitHub 授权（环境变量优先）' :
     data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 私仓授权'
-  return `<section class="settings panel"><h2>当前版本 · r${build.revision}</h2>
+  return `<section class="settings panel release-card"><h2>当前版本 · r${build.revision}</h2>
     <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
     <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
@@ -373,12 +373,15 @@ async function requestUpdate(sha) {
   finally { button.disabled=false }
 }
 function settings() {
-  return `<form class="settings panel" id="settings"><h2>创作服务</h2>
+  return `<form class="settings panel" id="settings">
+    <section class="setting-group"><h2>创作服务</h2>
   ${check('online','允许使用服务端模型',data.online)}
   ${number('daily','每个账号每日最多调用次数（含失败，不含渠道测试）',data.daily,1,10000)}
-  <h2>注册与积分</h2>${check('registration','开放创作者注册',data.registration)}
+  </section>
+    <section class="setting-group"><h2>注册与积分</h2>${check('registration','开放创作者注册',data.registration)}
   ${number('gift','新注册账号赠送积分',data.gift,0,10000)}
-  <p class="callout">按北京时间每日零点重置次数。暂停后，已提交的生成任务继续结算。注册赠送只对新账号生效，开放注册前请评估赠送成本。</p>
+  </section>
+    <p class="callout">按北京时间每日零点重置次数。暂停后，已提交的生成任务继续结算。注册赠送只对新账号生效，开放注册前请评估赠送成本。</p>
   ${warn}<button class="btn primary">保存设置</button></form>`
 }
 function csv() {
