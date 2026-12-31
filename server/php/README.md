@@ -19,7 +19,7 @@ MySQL 5.7 使用 `utf8mb4_bin`，账号和模型名称使用 `utf8mb4_unicode_52
 ### 网页安装
 
 1. 在主机面板将压缩包解压到站点专用目录，保留目录结构。网站根目录只指向其中的 `public`，所有请求转发到 `public/index.php`。允许 PHP 创建或写入与 `public` 同级的 `private` 目录。Linux 如未保留执行权限，在文件管理器中给 `app/target/release/thinkbeyond-rules` 添加执行权限。
-2. 配置 HTTPS，设置 PHP 进程变量 `WEFT_ORIGIN` 为站点来源，如 `https://admin.example.com`，不带路径或末尾斜线。宝塔也可用下方的固定来源配置。反向代理须保留 Host 和 Origin，覆盖 X-Real-IP。未设置站点来源时仅允许本机回环访问。网页安装时不要设置任何 `TB_DB_*` 变量。
+2. 配置 HTTPS，将 PHP 进程变量 `WEFT_ORIGIN` 设为站点来源。思无界生产站使用 `https://tb.jihutuku.cn`。自行部署时请填写自己的 HTTPS 地址，不带路径或末尾斜线。宝塔也可用下方的固定来源配置。反向代理须保留 Host 和 Origin，覆盖 X-Real-IP。未设置站点来源时仅允许本机回环访问。网页安装时不要设置任何 `TB_DB_*` 变量。
 3. 访问站点首页或 `/admin/`。首次打开会生成 `private/install-code.txt`，用主机面板的文件管理器打开它，将一次性安装码粘贴到页面。只有能读取此文件的站长才能提交安装。请勿将文件移到 `public` 或向他人分享。
 4. 填完 32 位安装码，页面自动检查 PHP、必需扩展、进程函数、私有目录和规则程序。按页面提示处理未通过项，重启对应版本的 PHP 后点「重新检测」。
 5. 填写 MySQL 地址（同机通常为 `127.0.0.1`）、端口、库名、专用账号和密码，点「检测数据库」。此步骤仅读取版本、功能和库状态，不创建库表、不保存连接信息。显示「尚未创建」时可先在宝塔创建空库。连接成功不代表已有建表和写入权限。
@@ -32,7 +32,7 @@ MySQL 5.7 使用 `utf8mb4_bin`，账号和模型名称使用 `utf8mb4_unicode_52
 若宝塔禁用 `putenv`，无需启用它。在解压目录最外层的 `public/index.php` 中，将以下一行放在 `<?php` 之后、第一条 `require` 之前，替换为实际站点的 HTTPS 来源。只保留一处定义，固定值优先于 `WEFT_ORIGIN`。
 
 ```php
-define('TB_SITE_ORIGIN', 'https://admin.example.com');
+define('TB_SITE_ORIGIN', 'https://tb.jihutuku.cn');
 ```
 
 网站目录指向解压目录，运行目录为 `/public`。如启用 open_basedir，须允许该站点 PHP 读取同级应用目录并写入 private，不能把整个解压目录公开。使用 Nginx 时，在站点伪静态规则中配置以下转发并保留宝塔原有 PHP 处理规则。

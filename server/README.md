@@ -1,6 +1,6 @@
 # ThinkBeyond 管理后台部署与使用指南
 
-服务版负责模型调用、账号、积分和运营管理。创作台和管理后台使用同一站点。浏览器里的 Rust/WASM 引擎负责试玩，服务端使用同一版引擎验证模型输出。离线单文件和桌面版继续独立运行。
+服务版负责模型调用、账号、积分和运营管理。生产环境的[创作台](https://tb.jihutuku.cn/)和[管理后台](https://tb.jihutuku.cn/admin/)使用同一站点。浏览器里的 Rust/WASM 引擎负责试玩，服务端使用同一版引擎验证模型输出。离线单文件和桌面版继续独立运行。
 
 渠道、模型、定价和成本统计的分阶段实施与验收见[管理后台升级计划](../docs/ADMIN-UPGRADE-PLAN.md)。
 
@@ -42,7 +42,7 @@ pnpm start
 服务端目前只绑定 `127.0.0.1`，对外发布需要在同一台机器使用 Nginx、Caddy 或云平台网关终止 TLS，再转发到本机端口。上线前先用本机地址完成管理员初始化，再注入部署系统的私密配置并重启服务。
 
 ```sh
-WEFT_ORIGIN=https://admin.example.com
+WEFT_ORIGIN=https://tb.jihutuku.cn
 WEFT_PORT=4173
 ```
 
