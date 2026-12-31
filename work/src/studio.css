@@ -124,6 +124,48 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
 .studio .boardBar button:hover{filter:brightness(1.2)}
 .studio .assistant[inert]{opacity:.62}
 .studio #playtestInfo{color:#91e4d7;font-variant-numeric:tabular-nums;margin:0 0 8px}
+.guideStart{margin-top:16px;padding:0 18px;min-height:44px;border-radius:24px;color:#c1fff1;background:#102e40e8;border:1px solid #87f4df70;font-weight:600}
+.guideStart:hover,.suggest .adjustGuide:hover{background:#185060;color:#effffb}
+.guideStart+.samples{margin-top:12px}
+.suggest .adjustGuide{background:#15323e;color:#a6f5e1;border-color:#285665;min-height:36px}
+.guidedDialog{width:min(526px,94vw);padding:22px;overscroll-behavior:contain}
+.guidedDialog .modalHead{margin-bottom:10px}
+.guidedDialog .modalHead h2{font-size:14px;color:var(--green)}
+#guideQuestion{font-size:21px;line-height:1.45;margin:0 0 14px;outline:none}
+#guided button{min-height:44px;white-space:normal;text-wrap:pretty}
+#guided label{margin:16px 0 6px;font-size:13px}
+.guideGoal{background-size:cover;background-position:center;border-radius:14px;padding:15px 18px}
+.guideGoal b{font-size:13px;color:#acf7e8}
+.guideGoal strong{display:block;font-size:18px;margin:4px 0}
+.guideGoal p,.guideNotice,.guideDiff{font-size:13px;color:#e1e6f4;line-height:1.65}
+.guideNotice,.guideDiff{margin:12px 0;color:#91e4d7}
+.guideFields,.guideChoices:not(:empty){display:grid;gap:8px;margin-top:14px}
+.guideFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.guideChoice,.guideField{background:#1d2334;border:1px solid #333d54;border-radius:12px;text-align:left}
+.guideChoice{padding:12px 16px;justify-content:space-between;font-size:16px;font-weight:600}
+.guideChoice small{display:block;font-weight:400;margin-top:2px;color:#b1bed9}
+.guideChoice:hover,.guideField:hover{background:#243150;border-color:#889cdb}
+.guideField{display:grid;grid-template-columns:1fr auto;gap:3px 6px;padding:10px 13px;font-size:14px}
+.guideField span,.guideField small{font-size:12px;color:#acb6cc}
+.guideField b{grid-row:2;grid-column:1}
+.guideField small,.guideField svg{justify-self:end}
+.guideField [data-source=explicit]{color:#93efda}
+.guideField svg,.guideChoice svg{color:var(--accent)}
+.guideInput,.guideFoot{display:flex;align-items:center;gap:10px}
+.guideInput input{flex:1;font-size:16px}
+.guideFoot{margin-top:18px;flex-wrap:wrap;border-top:1px solid var(--bd);padding-top:12px}
+.guideFoot button:not(.btn){color:#b5c1df;font-size:14px;padding:0 4px}
+.guideFoot button:not(.btn):hover{color:white}
+@media(max-width:500px){
+ .guidedDialog{padding:15px}
+ #guideQuestion{font-size:18px}
+ .guideField{padding:8px 10px}
+ .guideFoot{gap:6px;margin-top:12px}
+ .guideFoot .btn{padding:0 11px}
+ .guideGoal{padding:12px}
+ .guideGoal strong{font-size:16px}
+ .guideChoice{padding:10px 13px}
+}
 .studio[data-playtest=live] .boardBar b,.studio[data-playtest=replay] .boardBar b{color:#91e4d7}
 @media(max-width:540px){
  .studio .boardBar{gap:4px}
