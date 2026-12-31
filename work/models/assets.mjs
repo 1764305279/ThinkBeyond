@@ -4,20 +4,25 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {explorer, island, prop} from './shapes.mjs'
 
 export const hairStyles = {short: '短发', bob: '齐肩发', braid: '双辫', none: '光头'}
-export const hatStyles = {cap: '探险帽', beanie: '针织帽', none: '无帽'}
+export const hatStyles = {cap: '探险帽', beanie: '针织帽', captain: '船长帽', none: '无帽'}
 export const defaultCharacter = {
   hair: 'short', hat: 'cap', skin: '#f6c391', hairColor: '#613c35',
   coat: '#2bb4a2', scarf: '#ff7545', pants: '#39465e',
   height: 1.7, head: 1, build: 1, pack: true
 }
 
+export const sailor = {...defaultCharacter, hat: 'captain', hair: 'bob', hairColor: '#473343',
+  coat: '#234e86', scarf: '#ff6042', pants: '#f9ebc5', pack: false, height: 1.76}
+
 export const propTypes = {
   hero: '我的人物', tree: '松树', house: '木屋', rock: '岩石',
-  fire: '篝火', flower: '野花', chest: '宝箱', beacon: '灯塔'
+  fire: '篝火', flower: '野花', chest: '宝箱', beacon: '灯塔',
+  sailboat: '帆船', pier: '木码头', gull: '海鸥', buoy: '浮标'
 }
 export const propColors = {
   hero: defaultCharacter.coat, tree: '#238762', house: '#c54b39', rock: '#838096',
-  fire: '#f95721', flower: '#fff7da', chest: '#c97132', beacon: '#d74334'
+  fire: '#f95721', flower: '#fff7da', chest: '#c97132', beacon: '#d74334',
+  sailboat: '#ed6244', pier: '#c98953', gull: '#fff8e3', buoy: '#f85a3d'
 }
 export const groundRadius = 4
 
@@ -45,6 +50,40 @@ export const defaultScene = {
   ]
 }
 
+export const harborScene = {
+  ground: '#269ec3', surface: 'sea',
+  objects: [
+    place('hero-1', -.92, 1.04, 33, 1, sailor.coat),
+    place('pier-1', -.92, .67, 0, 1),
+    place('beacon-1', -2.05, -1.94, 33, .94),
+    place('rock-1', -2.87, -1.32, 16, 1.03),
+    place('rock-2', -1.62, -1.29, 88, .8),
+    place('rock-3', -1.28, -2.49, -15, .68),
+    place('rock-4', -3.29, .11, 55, .58),
+    place('sailboat-1', 1.75, -.38, 12, 1.12),
+    place('buoy-1', 2.1, 2.27, 10, .95),
+    place('buoy-2', -.12, -3.19, 0, .74, '#ffac23'),
+    place('gull-1', .13, -2.52, 38, 1.32),
+    place('gull-2', -2.84, .62, 62, .85)
+  ]
+}
+
+// Use the local deck footprint even after rotating, scaling or moving a pier.
+function deckHeight(item, objects) {
+  let height = 0
+  for (const dock of objects) {
+    if (dock.type !== 'pier') continue
+    const angle = dock.yaw * Math.PI / 180
+    const dx = item.x - dock.x, dz = item.z - dock.z
+    const x = Math.cos(angle) * dx - Math.sin(angle) * dz
+    const z = Math.sin(angle) * dx + Math.cos(angle) * dz
+    if (Math.abs(x) <= .825 * dock.scale && Math.abs(z) <= 1.5 * dock.scale) {
+      height = Math.max(height, .2 * dock.scale)
+    }
+  }
+  return height
+}
+
 function assemble(kind, character, scene, source) {
   const material = new MeshStandardMaterial({vertexColors: true, metalness: 0, roughness: 1})
   function add(id, geometry) {
@@ -55,10 +94,12 @@ function assemble(kind, character, scene, source) {
   if (kind === 'character') return add('character', explorer(character))
   if (kind === 'prop') return add('prop', prop(scene.type, scene.color))
   if (kind !== 'scene') throw new Error('未知的建模类型。')
-  add('ground', island(scene.ground))
-  for (const {id, type, color, x, z, yaw, scale} of scene.objects) {
+  add('ground', island(scene.ground, scene.surface))
+  for (const item of scene.objects) {
+    const {id, type, color, x, z, yaw, scale} = item
     const geometry = type === 'hero' ? explorer(character) : prop(type, color)
-    add(id, geometry.scale(scale, scale, scale).rotateY(yaw * Math.PI / 180).translate(x, 0, z))
+    const y = type === 'hero' || type === 'chest' ? deckHeight(item, scene.objects) : 0
+    add(id, geometry.scale(scale, scale, scale).rotateY(yaw * Math.PI / 180).translate(x, y, z))
   }
 }
 

@@ -1,4 +1,4 @@
-import {buildModel, defaultCharacter, hairStyles, hatStyles, propColors, propTypes} from './assets.mjs'
+import {buildModel, defaultCharacter, hairStyles, hatStyles, propColors, propTypes, sailor} from './assets.mjs'
 import {maxObjects, ranges} from './project.mjs'
 import {createRenderer} from './preview.mjs'
 
@@ -7,7 +7,8 @@ export const presets = {
   旅行者: {...defaultCharacter, hair: 'braid', hat: 'beanie', skin: '#c88963', hairColor: '#382a40',
     coat: '#6a6ed2', scarf: '#ff8ba3', pants: '#36305b', height: 1.58, head: 1.08},
   林地向导: {...defaultCharacter, hair: 'bob', hat: 'none', skin: '#f3b687', hairColor: '#9f5537',
-    coat: '#e8a340', scarf: '#3c947c', pants: '#465448', pack: false, height: 1.81, build: 1.09}
+    coat: '#e8a340', scarf: '#3c947c', pants: '#465448', pack: false, height: 1.81, build: 1.09},
+  航海家: sailor
 }
 
 export function workbench(icon) {
@@ -79,12 +80,15 @@ export function scenePanel(scene) {
   const full = scene.objects.length >= maxObjects
   const props = Object.entries(propTypes).map(([type, label]) =>
     `<button data-add="${type}" aria-label="添加${label}" ${full ? 'disabled' : ''}><canvas width="128" height="100"></canvas>${label}</button>`)
-  return `<h2>添加物件<small>${scene.objects.length} / ${maxObjects}</small></h2>
+  return `<h2>场景预设<small>更换可撤销</small></h2>
+    <div class="modelTemplates">
+      <button data-cmd="resetScene">林间营地</button><button data-cmd="harbor">灯塔海岸</button>
+    </div>
+    <h2>添加物件<small>${scene.objects.length} / ${maxObjects}</small></h2>
     <div class="modelShelf props">${props.join('')}</div>
     <div data-inspector></div>
-    <div class="modelGround">${color('ground', '地面颜色', scene.ground)}
+    <div class="modelGround">${color('ground', scene.surface === 'sea' ? '海水颜色' : '地面颜色', scene.ground)}
       <button data-cmd="clearScene" ${scene.objects.length ? '' : 'disabled'}>清空物件</button>
-      <button data-cmd="resetScene">恢复营地</button>
     </div>`
 }
 

@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
-const {execFileSync} = require('node:child_process')
+const {execFileSync, execSync} = require('node:child_process')
 const Zip = require('jszip')
 
 const root = path.resolve(__dirname, '..')
@@ -12,7 +12,7 @@ const zip = new Zip()
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
   const source = read(file)
-  if (/\.(js|cjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
+  if (/\.(js|cjs|mjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
       /(?:[A-Z]:[\\/]Users[\\/]|[\\/](?:\.codex|generated_images)[\\/])/i.test(source.toString('utf8'))) {
     throw new Error('Unexpected machine-specific path in ' + file)
   }
@@ -27,12 +27,12 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-VALIDATION.md', 'docs/3D-ENGINE-PLAN.md',
-    'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
-    'docs/ADMIN-UPGRADE-PLAN.md','docs/MODEL-PRICING.md','docs/model-cost.html',
+    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-ENGINE-PLAN.md',
+    'work/model.test.cjs', 'work/modeling.test.cjs', 'work/build-clients.cjs', 'work/startup.test.cjs',
+    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
-    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
+    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
@@ -42,23 +42,33 @@ async function buildArchive() {
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  addFiles('work/models', /^[\w.-]+\.(mjs|css|json)$/)
+  addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
+  addFiles('work/art/standalone', /^[\w-]+\.webp$/)
+  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
-    'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
+    'community.php','community.test.cjs','github.php','download.php','updates.php','scheduled.php','update.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['agent-catalog.cjs','teams.cjs','budget.cjs','risk.cjs','downloads.cjs',
+    'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-model', 'weft-camera']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
-    addFiles(dir + '/src', /^[\w-]+\.rs$/)
+    addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  add('crates/weft-engine/src/run/replay.rs')
+  add('crates/weft-engine/src/scene/behavior.rs')
+  add('crates/weft-engine/tests/fixtures/rescue.json')
+  add('crates/weft-wasm/src/bridge/playtest.rs')
+  add('crates/weft-model/examples/verify.rs')
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
@@ -109,7 +119,9 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    // Rebuild with the documented explicit path in a clean directory, including the standalone fish game.
+    // Resolve the locked Three.js and esbuild packages from the existing pnpm store.
+    execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
+      {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
