@@ -1,0 +1,43 @@
+<div id="startup" role="status" aria-live="polite">
+<style>
+#startup{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at center,#1b2040,#0b0e17 72%);color:#f4f6ff;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;padding:24px;overflow:auto}
+#startup img{border-radius:24%;box-shadow:0 10px 48px #786cff45}
+#startup strong{font-size:24px;letter-spacing:.01em;margin:16px 0 4px}
+#startup span{color:#bac5df}
+#startup .startupTrack{width:min(200px,65vw);height:4px;margin:22px 0;background:#343b56;border-radius:5px;overflow:hidden}
+#startup .startupTrack i{display:block;width:48%;height:100%;background:linear-gradient(90deg,#998cff,#66edcd);border-radius:inherit;animation:startupSweep 1.15s ease-in-out infinite alternate}
+@keyframes startupSweep{to{transform:translateX(108%)}}
+@media(prefers-reduced-motion:reduce){#startup .startupTrack i{width:100%;animation:none}}
+#startup[role=alert] .startupTrack{display:none}
+#startup button{padding:9px 18px;border:0;border-radius:10px;background:#bbcbff;color:#10172c;margin-top:18px}
+</style>
+<img src="data:image/svg+xml;base64,__LOGO__" width="64" height="64" alt="">
+<strong>思无界 ThinkBeyond</strong>
+<span>正在加载…</span>
+<div class="startupTrack" aria-hidden="true"><i></i></div>
+<noscript>请启用 JavaScript 后重新打开页面。</noscript>
+<script type="text/javascript">
+(()=>{
+ const panel=document.getElementById('startup')
+ function failed(){
+  if(!panel.isConnected||panel.getAttribute('role')==='alert')return
+  panel.setAttribute('role','alert')
+  panel.querySelector('span').textContent='页面启动失败，请重新加载或使用支持 WebAssembly 的浏览器。'
+  const retry=document.createElement('button')
+  retry.type='button'
+  retry.textContent='重新加载'
+  retry.onclick=()=>location.reload()
+  panel.append(retry)
+ }
+ window.addEventListener('error',failed)
+ window.addEventListener('unhandledrejection',failed)
+ const observer=new MutationObserver(()=>{
+  if(panel.isConnected)return
+  observer.disconnect()
+  window.removeEventListener('error',failed)
+  window.removeEventListener('unhandledrejection',failed)
+ })
+ observer.observe(panel.parentNode,{childList:true})
+})()
+</script>
+</div>

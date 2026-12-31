@@ -29,6 +29,7 @@ function build(wasm) {
     engine, {querySelector:()=>({href:''})}, null)
   for (const r of catalog) if (engine.validate(r.cfg)) throw new Error('Invalid catalog record')
   const template = read('web.html')
+    .replace('__STARTUP__', () => fs.readFileSync(path.join(__dirname,'src/startup.html'),'utf8'))
     .replaceAll('__LOGO__', logo)
     .replace('/*__STYLE__*/', () => read('web.css'))
     .replace('/*__SOURCE__*/', () => read('web.js'))

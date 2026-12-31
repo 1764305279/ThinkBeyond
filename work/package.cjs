@@ -86,6 +86,7 @@ async function buildArchive() {
   addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
   for (const file of ['android/AndroidManifest.xml','android/MainActivity.java','docs/CLIENTS.md','work/build-clients.cjs','work/android.cjs','work/test-clients.cjs','work/client-roles.test.cjs','work/portrait.test.cjs']) add(file)
   add('work/player.test.cjs')
+  add('work/startup.test.cjs')
   add('work/playtest.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
