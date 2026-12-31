@@ -10,7 +10,7 @@ const errors = {
   busy:'原连接仍在线。', full:'房间已满，试试创建新房间。', away:'房主正在重连，请稍后再试。',
   rules:'限时应为 10–120 秒，生命值为 10–300。', capacity:'房间已满，请稍后再试。',
   unavailable:'暂时无法开房，请重试。', rate:'操作过于频繁，请稍后重试。',
-  left:'好友已退出，房间已关闭。', expired:'房间已超时，请重新创建。'
+  left:'好友已退出，房间已关闭。', expired:'房间或邀请已失效，请重新邀请。'
 }
 
 paintDuel(el('poster').getContext('2d'), {}, true)
@@ -51,6 +51,7 @@ function home(message='') {
   el('create').querySelector('button').disabled = el('join').querySelector('button').disabled = false
   document.body.classList.remove('fighting')
   history.replaceState(null,'',location.pathname)
+  window.dispatchEvent(new Event('duelchange'))
 }
 
 function reconnect() {
@@ -107,7 +108,9 @@ function render(next) {
   const paused = phase === 'paused'
   const changed = state?.phase !== phase || state?.epoch !== next.epoch
   if (state?.epoch !== next.epoch) sequence = 0
+  const joined = state?.online[1] !== next.online[1]
   state = next
+  if (changed || joined) window.dispatchEvent(new Event('duelchange'))
   if (changed) {
     controller.clear()
     board.dataset.state = playing ? 'run' : phase

@@ -38,6 +38,14 @@ pub fn pages() -> Router {
         )
         .route("/room.css", asset!("text/css", "multiplayer/room.css"))
         .route("/room.js", asset!("text/javascript", "multiplayer/room.js"))
+        .route(
+            "/friends.js",
+            asset!("text/javascript", "multiplayer/friends.js"),
+        )
+        .route(
+            "/friends.css",
+            asset!("text/css", "multiplayer/friends.css"),
+        )
         .route("/duel.css", asset!("text/css", "src/duel.css"))
         .route("/duel.js", asset!("text/javascript", "src/duel.js"))
         .route("/duel-art.js", asset!("text/javascript", "src/duel-art.js"))
