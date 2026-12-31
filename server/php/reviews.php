@@ -30,10 +30,53 @@ function gameCatalog(): array
         $after = ' AND (r.decided < ? OR (r.decided = ? AND r.public_id < ?))';
         $args = [(int)$parts[1], (int)$parts[1], $parts[2]];
     }
-    // Old link-only shares have no listed field. Require a JSON boolean, never a truthy string.
-    $rows = sql("SELECT r.public_id,r.decided,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner
+    $work = $_GET['workId'] ?? null;
+    $view = $_GET['view'] ?? null;
+    check($view === null || ($view === 'works' && $work === null), '目录视图无效');
+    check($work === null || (is_string($work) && preg_match('/^work-[0-9a-f-]{36}$/D',$work)), '作品编号无效');
+    $grouped = $view === 'works' || $work !== null;
+    $workId = "COALESCE(w.work_id,REPLACE(r.public_id,'shared-','work-'))";
+    $siblings = " FROM work_versions v JOIN reviews s ON s.id=v.review WHERE v.work_id=w.work_id
+        AND s.owner=r.owner AND s.status='approved' AND s.decided IS NOT NULL
+        AND JSON_TYPE(JSON_EXTRACT(s.snapshot,'$.listed'))='BOOLEAN' AND JSON_UNQUOTE(JSON_EXTRACT(s.snapshot,'$.listed'))='true'";
+    $extra = $grouped ? ", $workId AS work_id, CASE WHEN w.review IS NULL THEN 1 ELSE (SELECT COUNT(*)$siblings) END AS versions" : '';
+    $join = $grouped ? 'LEFT JOIN work_versions w ON w.review=r.id' : '';
+    // Choose the highest public edition before applying the page cursor and filters.
+    if ($view) {
+        $after .= " AND NOT EXISTS (SELECT 1$siblings AND (v.edition>w.edition OR (v.edition=w.edition AND v.review>w.review)))";
+    }
+    if ($work) {
+        $after .= " AND $workId=?";
+        $args[] = $work;
+    }
+    // Match String.trim() in the editor and SQLite service, including full-width spaces.
+    $query = $_GET['q'] ?? '';
+    check(is_string($query), '搜索内容无效');
+    $q = text(preg_replace('/^[\p{Z}\x{FEFF}\x09-\x0D]+|[\p{Z}\x{FEFF}\x09-\x0D]+$/u', '', $query),64,0);
+    check(!preg_match('/[\x00-\x1f]/',$q),'搜索内容无效');
+    if ($q !== '') {
+        $matches = [];
+        foreach (['title','intro','author'] as $field) {
+            $matches[] = "INSTR(LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.snapshot,'$.$field'))) COLLATE utf8mb4_bin, LOWER(?))>0";
+            $args[] = $q;
+        }
+        $after .= ' AND ('.implode(' OR ',$matches).')';
+    }
+    if (isset($_GET['mode'])) {
+        check(is_string($_GET['mode']) && preg_match('/^[a-z][a-z0-9_-]{0,31}$/D',$_GET['mode']), '玩法无效');
+        $after .= " AND JSON_UNQUOTE(JSON_EXTRACT(r.snapshot,'$.cfg.mode'))=?";
+        $args[] = $_GET['mode'];
+    }
+    if (isset($_GET['remix'])) {
+        check(in_array($_GET['remix'],['0','1'],true),'二创筛选无效');
+        // Older PHP snapshots encode the permission as 0/1, Node snapshots use booleans.
+        $after .= " AND JSON_UNQUOTE(JSON_EXTRACT(r.snapshot,'$.allow')) IN (?,?)";
+        $args[] = $_GET['remix'] === '1' ? 'true' : 'false';
+        $args[] = $_GET['remix'];
+    }
+    $rows = sql("SELECT r.public_id,r.decided,r.snapshot$extra FROM reviews r JOIN accounts u ON u.id=r.owner $join
         WHERE r.status='approved' AND u.enabled=1 AND r.decided IS NOT NULL
-        AND JSON_EXTRACT(r.snapshot, '$.listed') = CAST('true' AS JSON)
+        AND JSON_TYPE(JSON_EXTRACT(r.snapshot,'$.listed'))='BOOLEAN' AND JSON_UNQUOTE(JSON_EXTRACT(r.snapshot,'$.listed'))='true'
         $after ORDER BY r.decided DESC, r.public_id DESC LIMIT ?", [...$args,$limit+1])->fetchAll();
     $items = [];
     $next = null;
@@ -44,7 +87,8 @@ function gameCatalog(): array
         }
         $s = json_decode($row['snapshot'], true, 64, JSON_THROW_ON_ERROR);
         $items[] = ['releaseId'=>$row['public_id'], 'title'=>$s['title'], 'author'=>$s['author'],
-            'intro'=>$s['intro'], 'v'=>$s['v'], 'mode'=>$s['cfg']['mode'], 'allow'=>(bool)$s['allow']];
+            'intro'=>$s['intro'], 'v'=>$s['v'], 'mode'=>$s['cfg']['mode'], 'allow'=>(bool)$s['allow']]
+            + ($grouped ? ['workId'=>$row['work_id'],'versionCount'=>(int)$row['versions']] : []);
         $last = $row['decided'].'.'.$row['public_id'];
     }
     return ['items'=>$items,'nextCursor'=>$next];
@@ -88,10 +132,17 @@ function submitReview(array $user, array $body): array
     check(demo() || $user['role'] === 'user', '请使用创作者账号', 403);
     onlyFields($body, ['owner','release']);
     $r = $body['release'] ?? null;
-    onlyFields($r, ['id','v','title','intro','author','allow','cfg','ui','source','listed']);
+    onlyFields($r, ['id','v','title','intro','author','allow','cfg','ui','source','listed','workKey']);
     $key = text($r['id'] ?? null, 80, 6);
     check(preg_match('/^[a-zA-Z0-9_-]+$/D', $key) && !str_starts_with($key, 'shared-'));
     $owner = $user['id'];
+    $grouped = array_key_exists('workKey',$r);
+    if ($grouped) {
+        check(($r['listed'] ?? false) === true && is_string($r['workKey']) &&
+            preg_match('/^[a-zA-Z0-9_-]{6,80}$/D',$r['workKey']), '作品编号无效');
+        // Serialize simultaneous first submissions for the same creator inside reviewAction.
+        scalar('SELECT id FROM accounts WHERE id=? FOR UPDATE',[$owner]);
+    }
     $old = one('SELECT id,public_id,snapshot,status FROM reviews WHERE owner=? AND `release`=?', [$owner,$key]);
     $id = $old['public_id'] ?? shareId();
     $cfg = $r['cfg'] ?? null;
@@ -115,14 +166,23 @@ function submitReview(array $user, array $body): array
             $snap['ui'][$name] = $value;
         }
     }
+    $parent = $snap['line'] ? end($snap['line'])['id'] : '';
+    $group = $grouped ? hash('sha256', implode("\0",[$owner,$r['workKey'],$parent])) : null;
     if ($old) {
+        $saved = one('SELECT group_key FROM work_versions WHERE review=?',[$old['id']]);
+        check(!$saved || $saved['group_key'] === $group, '已送审版本不能更换所属作品',409);
         check($snap == json_decode($old['snapshot'], true, 64, JSON_THROW_ON_ERROR), '这个版本已提交，修改后请另发新版', 409);
         return ['id'=>$old['id'], 'status'=>$old['status']];
     }
     sql('INSERT INTO reviews(owner,`release`,public_id,snapshot,created) VALUES(?,?,?,?,?)', [$owner,$key,$id,encode($snap),now()]);
     $id = (int)db()->lastInsertId();
-    if ($snap['line']) {
-        sql('INSERT INTO game_forks(review,parent_id) VALUES(?,?)',[$id,end($snap['line'])['id']]);
+    if ($group !== null) {
+        $prior = one('SELECT work_id FROM work_versions WHERE group_key=? LIMIT 1 FOR UPDATE',[$group]);
+        $work = $prior['work_id'] ?? ('work-'.substr(shareId(),7));
+        sql('INSERT INTO work_versions(review,work_id,group_key,edition) VALUES(?,?,?,?)',[$id,$work,$group,$snap['v']]);
+    }
+    if ($parent !== '') {
+        sql('INSERT INTO game_forks(review,parent_id) VALUES(?,?)',[$id,$parent]);
     }
     audit($owner, '提交作品', "#$id");
     return ['id'=>$id,'status'=>'pending'];

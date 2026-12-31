@@ -69,3 +69,23 @@ dialog a.btn{text-decoration:none}
 @media(max-width:540px){.accountBtn:has(svg) span{display:none}.accountBtn:has(svg){padding:2px}.accountBtn .avatar{width:25px}}
 @media(max-width:380px){.modelHint{font-size:11px}.accountBtn{font-size:11px;padding:4px 6px}.say .modelLine{flex-wrap:wrap}}
 @media(max-width:350px){html[data-service] .wrap.bar nav{gap:5px}}
+.workSearch{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 20px}
+.workSearch label,.workSearch select{display:flex;align-items:center;gap:9px;color:#d2daf1;background:#161c2d;border:1px solid #39435c;border-radius:12px;min-height:44px;padding:0 13px}
+.workSearch label{flex:1 1 245px;min-width:0}
+.workSearch input{flex:1;min-width:0;color:inherit;background:none;border:0;outline:0;font:inherit;padding:0}
+.workSearch input::placeholder{color:#a4aec8}
+.workSearch label:focus-within,.workSearch select:focus-visible{outline:2px solid #a7c6ff;outline-offset:2px}
+.workSearch select{font:inherit;cursor:pointer;min-width:0}
+.workSearch button{min-height:44px}
+.publicWork{min-width:0}
+.publicWork .card,.workHistory a{display:block}
+.publicWork .textLink{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:4px 0;text-align:left;font-size:13px}
+.workHistory a{color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.workHistory a:hover strong,.workHistory a:focus-visible strong{color:#b5ceff}
+.workHistory small{display:block;margin-top:6px}
+@media(max-width:620px){
+ .workSearch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .workSearch label{grid-column:1/-1}
+ .workSearch select{width:100%;font-size:14px;padding:0 7px}
+ .workSearch input{width:100%;font-size:16px}
+}

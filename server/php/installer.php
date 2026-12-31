@@ -358,6 +358,14 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
                 FROM reviews WHERE JSON_LENGTH(snapshot,'$.line')>0");
             sql('UPDATE service_meta SET schema_version=5 WHERE id=1');
         });
+        $version = 5;
+    }
+    if ($version === 5) {
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS work_versions (
+            review INT PRIMARY KEY, work_id VARCHAR(41) NOT NULL, group_key CHAR(64) NOT NULL, edition INT NOT NULL,
+            INDEX(group_key), INDEX(work_id,edition,review), FOREIGN KEY(review) REFERENCES reviews(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        sql('UPDATE service_meta SET schema_version=6 WHERE id=1');
     }
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');
