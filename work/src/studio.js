@@ -24,7 +24,7 @@ function travelRevision(direction){
  if(!number)return
  const revision=p.versions[p.versions.length-number]
  const label=direction==='undo'?'撤销':'重做'
- return change(label+'到草稿 v'+number,revision.cfg,'已恢复规则与界面。'+explain(revision.cfg),'',gameDesign(revision.ui),direction)
+ return change(label+'到草稿 v'+number,revision.cfg,'已恢复规则与界面。'+explain(revision.cfg),'',gameDesign(revision.ui),direction,false,revision)
 }
 const dirtyRules=()=>!!$('.paramReview:not([hidden])')
 const dirtyDesign=()=>!!$('#designState.pending')

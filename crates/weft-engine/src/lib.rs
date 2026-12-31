@@ -49,6 +49,11 @@ pub mod salvage;
 mod snake;
 pub use arcade::Arcade;
 
+mod effects;
+use effects::EffectPlayer;
+pub use effects::{Draw, Feedback, Preview};
+use weft_spec::effects::Effects;
+
 const MAX_STEP: f64 = 0.06;
 const INVINCIBILITY: f64 = 1.1;
 const TAP_LIFETIME: f64 = 3.7;
@@ -145,6 +150,7 @@ pub struct Game {
     spec: GameSpec,
     arcade: Option<Arcade>,
     rng: Random,
+    effects: EffectPlayer,
     player: Point,
     objects: Vec<Object>,
     next_good: f64,
@@ -162,7 +168,17 @@ pub struct Game {
 
 impl Game {
     /// Starts immediately. Hosts should validate drafts before constructing a game.
-    pub fn new(mut spec: GameSpec, seed: u32) -> Self {
+    pub fn new(spec: GameSpec, seed: u32) -> Self {
+        Self::with_effects(spec, seed, Effects::default(), false)
+            .expect("built-in feedback is valid")
+    }
+
+    pub fn with_effects(
+        mut spec: GameSpec,
+        seed: u32,
+        effects: Effects,
+        reduced_motion: bool,
+    ) -> Result<Self, String> {
         // Keep the low-level simulation bounded even for direct Rust callers.
         spec.speed = spec.speed.clamp(1, 3);
         spec.time = spec.time.clamp(10, 120);
@@ -192,6 +208,7 @@ impl Game {
             spec,
             arcade: None,
             rng: Random(seed.into()),
+            effects: EffectPlayer::new(seed, effects, reduced_motion)?,
             player: Point { x: 200.0, y: 267.0 },
             objects: Vec::with_capacity(16),
             next_good: 0.1,
@@ -210,19 +227,19 @@ impl Game {
         if spec.mode == Mode::Bubble {
             game.player = Point { x: 0., y: 0. };
             game.arena = Some(bubble::Arena::new(spec, &mut game.rng));
-            return game;
+            return Ok(game);
         }
         if spec.mode == Mode::Chop {
             game.fish = Some(fish::Fish::new(&mut game.rng));
-            return game;
+            return Ok(game);
         }
         if spec.mode.is_platform() {
             game.stage = Some(levels::load(spec.mode, 1));
-            return game;
+            return Ok(game);
         }
         game.arcade = Arcade::new(spec, &mut game.rng);
         if game.arcade.is_some() {
-            return game;
+            return Ok(game);
         }
         let avoid = spec.mode == Mode::Avoid;
         let initial = if spec.mode == Mode::Tap {
@@ -234,7 +251,19 @@ impl Game {
             let object = game.object(x, y, bad);
             game.objects.push(object);
         }
-        game
+        Ok(game)
+    }
+
+    /// Read-only drawing data. A second read cannot replay a hit.
+    pub fn feedback(&self) -> &Feedback {
+        self.effects.frame()
+    }
+
+    /// Finish an existing animation behind the result without advancing game time.
+    pub fn settle(&mut self, dt: f64) {
+        if self.outcome != Outcome::Running && dt.is_finite() && dt > 0.0 {
+            self.effects.advance(dt.min(MAX_STEP));
+        }
     }
 
     pub fn snapshot(&self) -> Snapshot<'_> {
@@ -303,6 +332,7 @@ impl Game {
             return None;
         }
         let dt = dt.min(MAX_STEP).min(f64::from(self.spec.time) - self.time);
+        self.effects.advance(dt);
         self.time += dt;
         Some(dt)
     }
@@ -313,11 +343,7 @@ impl Game {
         if self.time + EPS >= deadline {
             self.time = deadline;
             if self.outcome == Outcome::Running {
-                self.outcome = if self.spec.mode == Mode::Avoid {
-                    Outcome::Won
-                } else {
-                    Outcome::Lost
-                };
+                self.finish(self.spec.mode == Mode::Avoid);
             }
         }
     }
@@ -453,6 +479,15 @@ impl Game {
         self.objects.retain(|obj| obj.ttl > EPS && obj.x > -40.);
     }
 
+    fn finish(&mut self, won: bool) {
+        if self.outcome == Outcome::Running {
+            self.outcome = if won { Outcome::Won } else { Outcome::Lost };
+            if matches!(self.spec.mode, Mode::Collect | Mode::Avoid | Mode::Tap) {
+                self.effects.finish(won);
+            }
+        }
+    }
+
     fn hit(&mut self, i: usize) {
         let obj = &mut self.objects[i];
         if obj.bad && self.inv > 0.0 {
@@ -481,10 +516,13 @@ impl Game {
             self.count += points;
         }
         self.events.push(event);
+        if matches!(self.spec.mode, Mode::Collect | Mode::Avoid | Mode::Tap) {
+            self.effects.emit(event);
+        }
         if self.hp == 0 {
-            self.outcome = Outcome::Lost;
+            self.finish(false);
         } else if self.spec.mode != Mode::Avoid && self.count >= self.spec.target {
-            self.outcome = Outcome::Won;
+            self.finish(true);
         }
     }
 }
@@ -526,9 +564,11 @@ mod tests {
         assert_eq!(game.hp, 2);
         assert_eq!(game.events.len(), 1);
         assert_eq!(game.objects.len(), 1);
+        assert_eq!(game.feedback().bursts.len(), 1);
         game.step(0.01, 0, 0, None);
         assert_eq!(game.hp, 2);
         assert!(game.events.is_empty());
+        assert_eq!(game.feedback().bursts.len(), 1);
     }
 
     #[test]

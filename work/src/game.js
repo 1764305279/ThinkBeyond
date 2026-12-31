@@ -89,6 +89,42 @@ function board(c,studio=false){
  ${platform?platformDeck(c):''}
  </div></div>`
 }
+function supportsEffects(c){return ['tap','avoid','collect'].includes(c.mode)}
+// Both the studio sample and actual play consume the ordered Rust drawing commands.
+function drawEffects(x,feedback){
+ if(!feedback)return
+ x.save()
+ let index=0
+ for(const layer of feedback.layers){
+  if(layer.kind==='burst'){
+   const burst=feedback.bursts[index++]
+   if(!burst.alpha)continue
+   x.globalAlpha=burst.alpha;x.fillStyle=burst.color
+   for(const p of burst.particles){
+    if(burst.confetti){
+     x.save();x.translate(p.x,p.y);x.rotate(p.angle);x.fillStyle=p.color
+     x.fillRect(-6,-3,12,6);x.restore()
+    }else if(burst.shape==='star'){
+     x.save();x.translate(p.x,p.y)
+     x.fill(starPath??=new Path2D('M0 -10 L2.8 -3.5 L10 -3 L4.5 2 L6 9 L0 5 L-6 9 L-4.5 2 L-10 -3 L-2.8 -3.5 Z'));x.restore()
+    }else x.fillRect(p.x,p.y,6,6)
+   }
+  }else if(layer.alpha){
+   const {x:a,y:b}=layer.center,r=layer.radius
+   x.globalAlpha=layer.alpha
+   if(layer.kind==='ring'){
+    x.strokeStyle=layer.color;x.lineWidth=layer.width
+    x.beginPath();x.arc(a,b,r,0,Math.PI*2);x.stroke()
+   }else{
+    const gradient=x.createRadialGradient(a,b,0,a,b,r)
+    gradient.addColorStop(0,layer.color);gradient.addColorStop(1,layer.color+'00')
+    x.fillStyle=gradient;x.fillRect(a-r,b-r,2*r,2*r)
+   }
+  }
+ }
+ x.restore()
+}
+let starPath
 let game=null
 // Keep elapsed time between frames. Draw once even if the simulation catches up in several ticks.
 function simulationClock(){
@@ -103,7 +139,8 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput,test=null){
+function mountGame(c,title,ui,onStart,onInput,test=null,effects){
+ const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
   const match=mountBubble(c,onStart,onInput,test,screen==='studio'?updateControls:null)
   game={...match,get active(){return match.active},enter(){},expand:match.toggleFull,exit:match.blur,settings:match.pause,
@@ -331,6 +368,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   if(texture)x.drawImage(texture,0,0,960,540)
   else x.clearRect(0,0,960,540)
   x.save()
+  if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
   if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(water&&state.grid)paintWater(x,c,state,reduce)
@@ -344,6 +382,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
   if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  drawEffects(x,state.feedback)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
  }
@@ -375,7 +414,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   shake=Math.max(0,shake-dt)
   for(const o of state.events||[]){
    sound.play(o.bad?'hit':'pickup')
-   if(reduce)continue
+   if(reduce||hasEffects)continue
    if(o.bad)shake=.2
    for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
   }
@@ -398,10 +437,19 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
   curtain.innerHTML=`<div class="result" role="status"><h2>${title}</h2><p>${message}</p></div>
    ${btn('run',icon(cleared?'arrow':'reset')+button,'btn playPrimary')}`
  }
+ function settle(now){
+  if(status!=='over'||!session)return
+  state.feedback=session.settle(Math.max(0,(now-prev)/1000))
+  prev=now;paint()
+  if(state.feedback)raf=requestAnimationFrame(settle)
+  else release()
+ }
  function finish(){
   if(water)return finishWater()
   const {time:t,hp,count}=state,won=court?c.players===2||state.outcome==='p1':duel?state.outcome!=='draw':state.outcome==='won'
-  setStatus('over');test?.finish();release()
+  setStatus('over');test?.finish();cancelAnimationFrame(raf);clearInput()
+  if(state.feedback&&!test){prev=performance.now();raf=requestAnimationFrame(settle)}
+  else release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
   const adjust=studio&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
@@ -465,8 +513,15 @@ function mountGame(c,title,ui,onStart,onInput,test=null){
    const cfg=retry?{...c,level:state.level}:c
    try{
     const seed=Math.floor(Math.random()*0x100000000)
-    session=test?test.open(cfg,seed,spatial?spatialAssets():null):
-     spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed)
+    const open=options=>test?test.open(cfg,seed,spatial?spatialAssets():null,options):
+     spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,seed,options)
+    if(!hasEffects)session=open()
+    else try{session=open({effects,reducedMotion:reduce})}
+    catch(err){
+     if(effects===undefined)throw err
+     session=open({reducedMotion:reduce})
+     toast('本版特效不可用，本局使用默认反馈。原设置已保留。')
+    }
     test?.begin()
    }
    catch(err){

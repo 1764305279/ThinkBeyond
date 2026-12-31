@@ -47,6 +47,7 @@ function createWeft(base64) {
   function controls(id) {
     return {
       snapshot: () => checked({op: 'snapshot', id}),
+      settle: dt => checked({op: 'settle', id, dt}),
       step: (dt, dx, dy, touch) => checked({op: 'step', id, dt, dx, dy, touch}),
       bubbleStep: (dt, first, second = null) => checked({op: 'bubbleStep', id, dt, first, second}),
       duel: inputs => checked({op: 'duel', id, inputs}),
@@ -78,9 +79,10 @@ function createWeft(base64) {
     }
   }
   return Object.freeze({
-    playtest(cfg,seed,assets) {
+    playtest(cfg,seed,assets,{effects,reducedMotion=false}={}) {
       const spatial=cfg.mode==='scene3d'
       const start=spatial?{op:'new3d',cfg}:specRequest('new',cfg,seed)
+      if(start.op==='newGame')Object.assign(start,{effects,reducedMotion})
       const {id}=checked({op:'playtest',start})
       const open=handle=>spatial?spatialSession(handle,cfg,assets):controls(handle)
       const live=open(id)
@@ -242,8 +244,18 @@ function createWeft(base64) {
         free: () => checked({op: 'free', id})
       }
     },
-    newGame(cfg, seed) {
-      const {id} = checked(specRequest('new',cfg,seed))
+    normalizeEffects: (effects, resolve = false) => checked({op:'normalizeEffects', effects, resolve}),
+    previewEffects(effects, event, reducedMotion = false) {
+      const {id} = checked({op:'previewEffects', effects, event, reducedMotion})
+      return {
+        frame: dt => checked({op:'previewFrame', id, dt}),
+        free: () => checked({op:'free', id})
+      }
+    },
+    newGame(cfg, seed, {effects, reducedMotion = false} = {}) {
+      const request=specRequest('new',cfg,seed)
+      if(request.op==='newGame')Object.assign(request,{effects,reducedMotion})
+      const {id}=checked(request)
       return controls(id)
     }
   })

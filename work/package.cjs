@@ -28,7 +28,7 @@ async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'docs/PLATFORM-COMMUNITY-PLAN.md',
-    'docs/4399-GAME-PLAN.md',
+    'docs/EFFECT-PRESETS.md', 'docs/4399-GAME-PLAN.md',
     'docs/AI-LIVE-PREVIEW-PLAN.md',
     'docs/studio/ai-live-preview.svg',
     'docs/ENGINE-IMPROVEMENT-PLAN.md',
@@ -45,7 +45,7 @@ async function buildArchive() {
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/studio.test.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
-    'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
+    'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/effects.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',

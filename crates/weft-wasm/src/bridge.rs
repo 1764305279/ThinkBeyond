@@ -2,7 +2,6 @@ use crate::assistant::{Assistant, Context, Draft};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
-use weft_engine::Game;
 use weft_engine::badminton::{Badminton, Input as BadmintonInput};
 use weft_engine::bubble::Input as BubbleInput;
 use weft_engine::dive::{Controls, Dive, PRICES, Phase, Profile};
@@ -20,6 +19,7 @@ use weft_engine::starfall::{Keys, Starfall};
 use weft_engine::turtle::{Action as TurtleAction, Race};
 use weft_engine::village::{Action, Save, Village};
 use weft_engine::water::WaterGame;
+use weft_engine::{Feedback, Game, Preview, Snapshot};
 use weft_engine::{
     capy::{Capy, aim},
     chick::{Chick, Pilot},
@@ -30,6 +30,7 @@ use weft_engine::{
 };
 use weft_rules::{FieldSource, FieldSources};
 use weft_spec::Scene3dSpec;
+use weft_spec::effects::{Effects, Event};
 use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Mode, SceneSpec, WaterSpec};
 use weft_spec::{ModelRef, ModelView};
 
@@ -186,9 +187,30 @@ enum Request {
         old: GameSpec,
         forced: Option<Mode>,
     },
+    NormalizeEffects {
+        effects: Effects,
+        resolve: bool,
+    },
+    PreviewEffects {
+        effects: Effects,
+        event: Event,
+        #[serde(rename = "reducedMotion")]
+        reduced_motion: bool,
+    },
+    PreviewFrame {
+        id: u32,
+        dt: f64,
+    },
     NewGame {
         cfg: GameSpec,
         seed: u32,
+        effects: Option<Effects>,
+        #[serde(default, rename = "reducedMotion")]
+        reduced_motion: bool,
+    },
+    Settle {
+        id: u32,
+        dt: f64,
     },
     NewStarfall {
         level: u8,
@@ -430,7 +452,7 @@ impl Session {
             Self::Spatial(game) => encode(game.snapshot()),
             Self::View(..) => Err("模型预览不支持游戏操作。".into()),
             Self::Turtle(game) => encode(game.snapshot()),
-            Self::Classic(game) => encode(game.snapshot()),
+            Self::Classic(game) => frame(game),
             Self::Scene(game) => encode(game.snapshot()),
             Self::Duel(game) => encode(game.snapshot()),
             Self::Badminton(game) => encode(game.snapshot()),
@@ -447,6 +469,7 @@ pub struct Bridge {
     binary: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
+    previews: BTreeMap<u32, Preview>,
     starfall: BTreeMap<u32, Starfall>,
     defenses: BTreeMap<u32, Defense>,
     snack_defenses: BTreeMap<u32, SnackDefense>,
@@ -464,6 +487,25 @@ pub struct Bridge {
 }
 
 type Reply = Result<String, String>;
+
+#[derive(Serialize)]
+struct EffectFrame<'a> {
+    #[serde(flatten)]
+    game: Snapshot<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    feedback: Option<&'a Feedback>,
+}
+
+fn feedback(game: &Game) -> Option<&Feedback> {
+    game.feedback().active().then(|| game.feedback())
+}
+
+fn frame(game: &Game) -> Reply {
+    encode(EffectFrame {
+        game: game.snapshot(),
+        feedback: feedback(game),
+    })
+}
 
 fn encode(value: impl Serialize) -> Reply {
     serde_json::to_string(&value).map_err(|_| "游戏状态暂时无法读取。".into())
@@ -738,9 +780,45 @@ impl Bridge {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
-            Request::NewGame { cfg, seed } => {
+            Request::NormalizeEffects { effects, resolve } => {
+                if resolve {
+                    encode(effects.resolved()?)
+                } else {
+                    effects.validate()?;
+                    encode(effects)
+                }
+            }
+            Request::PreviewEffects {
+                effects,
+                event,
+                reduced_motion,
+            } => {
+                let preview = Preview::new(effects, event, reduced_motion)?;
+                self.serial = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+                self.previews.insert(self.serial, preview);
+                encode(json!({"id":self.serial}))
+            }
+            Request::PreviewFrame { id, dt } => {
+                let feedback = self.previews.get_mut(&id).ok_or(GAME_MISSING)?.advance(dt);
+                encode(feedback.active().then_some(feedback))
+            }
+            Request::NewGame {
+                cfg,
+                seed,
+                effects,
+                reduced_motion,
+            } => {
                 weft_rules::validate(&cfg)?;
-                self.insert(Session::Classic(Box::new(Game::new(cfg, seed))))
+                let game =
+                    Game::with_effects(cfg, seed, effects.unwrap_or_default(), reduced_motion)?;
+                self.insert(Session::Classic(Box::new(game)))
+            }
+            Request::Settle { id, dt } => {
+                let Session::Classic(game) = self.game(id)? else {
+                    return Err(GAME_MISSING.into());
+                };
+                game.settle(dt);
+                encode(feedback(game))
             }
             Request::NewCapy { level } => {
                 let game = Capy::new(level).ok_or(INVALID_INPUT)?;
@@ -1076,6 +1154,7 @@ impl Bridge {
             Request::Free { id } => {
                 self.playtests.free(id);
                 self.games.remove(&id);
+                self.previews.remove(&id);
                 self.dives.remove(&id);
                 self.kitchens.remove(&id);
                 self.villages.remove(&id);

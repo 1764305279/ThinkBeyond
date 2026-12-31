@@ -86,5 +86,5 @@ function undoAssistant(id){
  if(!p||String(p.versions.length)!==id||!p.versions[0].assistant||!p.versions[1])return error('草稿已更新，请查看版本记录。')
  const previous=p.versions[1],problem=validate(previous.cfg)
  if(problem)return error(problem)
- change('撤销助手修改',previous.cfg,'已恢复到草稿 v'+(p.versions.length-1)+' 的规则与界面。','',previous.ui)
+ change('撤销助手修改',previous.cfg,'已恢复到草稿 v'+(p.versions.length-1)+' 的规则与界面。','',previous.ui,'chat',false,previous)
 }

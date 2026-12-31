@@ -218,6 +218,77 @@ test('mixed scene and classic revisions reopen as an editable independent deskto
   assert.deepEqual(await page.evaluate(()=>window.saved),saved)
 })
 
+test('effects follow each revision through restore, file round trip, publication and remix', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({offline:true})
+  const cfg = {theme:'wood',mode:'tap',time:30,target:12,lives:3,speed:1,item:'light'}
+  const effects = {schemaVersion:1,damage:[],pickup:[{
+    id:'gold',version:1,preset:'ring',delayMs:80,
+    params:{color:'#ffdd88',radiusPx:42,durationMs:350,lineWidthPx:4}
+  }]}
+  await page.addInitScript(file => {
+    window.saved = file
+    window.__TAURI__ = {core:{async invoke(command,args) {
+      if(command === 'open_project') return structuredClone(window.saved)
+      if(command === 'save_project') { window.saved=JSON.parse(args.data); return true }
+      throw Error('unexpected command')
+    }}}
+  }, {format:'ThinkBeyond',version:1,title:'星光',line:[],versions:[cfg,cfg],effects:[effects,null]})
+  await page.goto(url)
+  const press = action => page.locator(pick(action)).first().click()
+  const restore = async i => {
+    await press('history')
+    await page.click('[data-a="restore"][data-id="'+i+'"]')
+  }
+  await press('openProject')
+  await restore(1)
+  assert.equal(await page.evaluate(() => 'effects' in project().versions[0]), false)
+  await restore(1)
+  await page.fill('#say','把数量改成 8 只萤火虫。')
+  await press('send')
+  await press('confirmAssistant')
+  assert.equal(await page.evaluate(() => {
+    const v=project().versions
+    return v[0].effects.pickup[0].params !== v[1].effects.pickup[0].params
+  }),true)
+  await press('saveProject')
+  assert.deepEqual(await page.evaluate(() => window.saved.effects),[effects,effects,null,effects,null])
+  const playRevision=async()=>{
+    await press('run')
+    await page.waitForSelector('#board[data-state=run]')
+    const surface=await page.locator('#surface').boundingBox()
+    await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
+    await page.waitForFunction(()=>playtested.has(project().versions[0]))
+    await press('pause')
+    await press('exitGame')
+  }
+  await press('openProject')
+  await playRevision()
+  await press('publish')
+  await page.check('input[name=allow]')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  const frozen = {...effects,win:[],loss:[]}
+  assert.deepEqual(await page.evaluate(() => db.releases[0].effects),frozen)
+  await press('play')
+  await press('exitGame')
+  await press('remix')
+  await page.click('#fork button[type=submit]')
+  assert.deepEqual(await page.evaluate(() => project().versions[0].effects),frozen)
+  assert.equal(await page.evaluate(() => {
+    const v=project().versions[0]
+    return v.cfg.target===8 && v.effects.pickup[0]!==db.releases[0].effects.pickup[0]
+  }),true)
+  await playRevision()
+  await page.evaluate(() => { project().versions[0].effects.schemaVersion=99 })
+  await press('publish')
+  await page.check('input[name=confirm]')
+  await page.click('#publishForm button[type=submit]')
+  assert.match(await page.innerText('#publishForm #err'),/特效无法发布/)
+  assert.deepEqual(await page.evaluate(() => db.releases.map(r=>r.effects)),[frozen])
+})
+
 test('offline project picker, independent histories, cancellation and browser isolation', async t => {
   const browser = await launch()
   t.after(() => browser.close())
@@ -318,7 +389,7 @@ test('offline project picker, independent histories, cancellation and browser is
   assert.equal(pack.release.cfg.target,12)
   assert.equal(pack.release.allow,false)
   assert.deepEqual(pack.release.line,original.line)
-  assert.deepEqual(Object.keys(pack.release).sort(),['allow','author','cfg','id','intro','line','title','ui','v'])
+  assert.deepEqual(Object.keys(pack.release).sort(),['allow','author','cfg','effects','id','intro','line','title','ui','v'])
   assert.equal(JSON.stringify(pack).includes(prompt),false)
   await press('cancel')
   await press('mine')
@@ -402,6 +473,9 @@ test('only desktop subscribes, shows update details and preserves edits across b
   ])
   await press('cancel')
   await press('create')
+  await press('guideSkip')
+  await press('guideConfirm')
+  await press('exitGame')
   await page.locator(pick('history')).waitFor()
   await page.fill('#say','保留未提交的编辑')
   await page.evaluate(change=>window.notify(change),available)

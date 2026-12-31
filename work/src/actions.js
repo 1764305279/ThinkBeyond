@@ -40,7 +40,7 @@ function makeProject(q,c,r=null,receipt='',report=''){
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
  const title=r?(r.title.slice(0,16).replace(/[\uD800-\uDBFF]$/,'')+' · 新篇'):isWater(c)?waterTitle:isBadminton(c)?badmintonSeed.title:isDuel(c)?duelSeed.title:isScene(c)?sceneTitle(c):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||inspirations.find(example=>example.prompt===q)?.title||names[c.theme])
- const p={id:uid(),title,avatar:0,line,versions:[{cfg:copy(c),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
+ const p={id:uid(),title,avatar:0,line,versions:[{...copy({cfg:c,effects:r?.effects}),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
  p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
  if(report)p.versions[0].note+=' '+report
@@ -48,16 +48,16 @@ function makeProject(q,c,r=null,receipt='',report=''){
  if(r)countUp(r,'forks')
  save();go('studio',p.id)
 }
-function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false){
+function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false,settings=project().versions[0]){
  if(editingLocked())return toast('请先停止试玩再编辑草稿。')
  if(!canChange(from))return
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const p=project(),old=newest(p)
  const ui=gameDesign(design),prior=gameDesign(p.versions[0].ui)
- if(!diff(old,c).length&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
+ if(!diff(old,c).length&&JSON.stringify(settings.effects)===JSON.stringify(p.versions[0].effects)&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
- const revision={q,cfg:copy(c),ui,note:note||explain(c,old),receipt}
+ const revision={q,...copy({cfg:c,effects:settings.effects}),ui,note:note||explain(c,old),receipt}
  pendingInputs.delete(old)
  // Move the session stacks only after all checks pass, before the next render.
  recordRevision(p,from)
@@ -428,7 +428,12 @@ function submitRelease(f,exportOnly=false){
  const problem=validate(cfg)||verifySpatial(cfg)
  if(problem)return error(problem)
  const v=(current(p)?.v||0)+1
- const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
+ let effects
+ if(supportsEffects(cfg))try{
+  const {effects:bindings={schemaVersion:1}}=p.versions[0]
+  effects=weft.normalizeEffects(bindings,true)
+ }catch(err){return error('特效无法发布，请检查特效设置。'+err.message)}
+ const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),effects,allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  r.ui=gameDesign(p.versions[0].ui)
  if(exportOnly)return exportGame(r)
  const projects=db.projects.map(item=>item===p?{...p,title}:item)
@@ -533,7 +538,8 @@ const actions={
   rememberInputs();$('#params [name]').focus()
  },
  suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
- history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore')},
+ effects:editEffects,
+ history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore',false,v)},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
  cancel(){$('#dialog').close()}
