@@ -171,7 +171,10 @@ function endPreview(s){
 function failPreview(s,message){
  if(!previewCurrent(s))return
  s.busy=false
- if(s.kind!=='edit'&&!s.receipt){
+ // A rejected request with no sample must not block the next free edit.
+ // Keep a displayed or queued step, a running trial, and any paid receipt.
+ const emptyEdit=s.kind==='edit'&&s.remote&&s.candidate===s.old&&s.visible===s.old&&!playingPreview()
+ if(!s.receipt&&(s.kind!=='edit'||emptyEdit)){
   endPreview(s)
   return error(message)
  }
