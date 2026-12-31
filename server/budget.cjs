@@ -83,7 +83,9 @@ function budgets(store) {
 }
 
 function reserveBudget(store,owner,row,input,channel,purchase,now) {
-  if (row.channel==='sandbox' && !channel.url) return {cap:null,revision:null}
+  // Operator-managed compute groups are already governed by their point
+  // pricing rule. Procurement budgets apply to the legacy model/channel path.
+  if ((row.channel==='sandbox' && !channel.url) || row.channel?.startsWith('compute:')) return {cap:null,revision:null}
   const cap=ceiling(purchase?.terms,row,input,channel)
   requireRoom(cap!=null)
   const policy=store.one('SELECT * FROM budgets WHERE currency=?',purchase.terms.currency)

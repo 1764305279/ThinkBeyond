@@ -5,6 +5,7 @@ const {digest, requestId, today} = require('./store.cjs')
 const {currentPrice} = require('./pricing.cjs')
 const {reserveBudget,settle} = require('./budget.cjs')
 const risk = require('./risk.cjs')
+const {stagePoints} = require('./compute.cjs')
 
 const cloudModes = ['collect','avoid','tap']
 const changed = (cfg, base) => Object.keys(base).some(key =>
@@ -96,10 +97,12 @@ function jobService(store, channels, engine, generate) {
     const row = team?.model ?? model(integer(body.model, 1))
     const settings = config()
     check(probe || settings.online, '云端生成已暂停，请稍后重试。', 503, 'paused')
-    check(row && (row.enabled || probe) && channels[row.channel]?.ready && store.channelState(row.channel).ready, '此模型暂不可用，请重新选择。', 409, 'unavailable')
+    const groups = team?.groups ?? []
+    check(row && (row.enabled || probe) && (groups.length || store.channelState(row.channel).ready),
+      '此模型暂不可用，请重新选择。', 409, 'unavailable')
     check(team || row.revision === body.revision, '模型或价格已变动，请核对最新单价后再提交。', 409, 'stale')
     if (!probe) risk.authorize(member,rule,input,row,now)
-    const price = probe ? 0 : row.price
+    const price = probe ? 0 : team?.public.price ?? row.price
     check(user.balance - user.held >= price, '可用积分不足，请联系管理员。', 409, 'balance')
     const count = (where, ...args) => one('SELECT count(*) n FROM jobs WHERE ' + where, ...args).n
     check(!count("owner=? AND status='pending'", owner), '上一次生成尚未完成。', 409, 'busy')
@@ -113,22 +116,28 @@ function jobService(store, channels, engine, generate) {
     const name = team?.public.name ?? row.name
     const id = run(`INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,
       quote_revision,policy_revision,policy_group,team,team_revision) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?)`,
-      owner, request, fingerprint, input.kind, row.id, name,row.channel,row.upstream,price,now,row.revision,
+      owner, request, fingerprint, input.kind, row.id, name,groups.length?'compute:'+groups[0].id:row.channel,
+      groups[0]?.upstream??row.upstream,price,now,row.revision,
       probe?null:policy.revision,probe?null:member.risk_group,team?.public.id??null,team?.public.revision??null).lastInsertRowid
     const stages = team?.stages ?? [null]
     const initial = team ? {...input,agent:stages[0],fields:decision.fields} : input
-    const call = startCall(id,1,owner,row,initial,now)
+    const call = startCall(id,1,owner,row,initial,now,groups[0])
     if (probe) audit(owner, '测试渠道', row.name + ' · #' + id)
-    return {id,row,price,now,name,call,stages,fields:decision?.fields,requiredMode:decision?.required_mode}
+    return {id,row,price,now,name,call,stages,groups,fields:decision?.fields,requiredMode:decision?.required_mode}
   }
 
-  function startCall(id,attempt,owner,row,input,started) {
-    const purchase = currentPrice(store,row)
-    const {cap,revision} = reserveBudget(store,owner,row,input,channels[row.channel],purchase,started)
-    run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision,agent_role)
-      VALUES(?,?,?,'pending',?,?,?,?,?)`,id,attempt,started,purchase?.id ?? null,purchase?.terms.currency ?? null,
-      cap,revision,input.agent?.id??null)
-    return {purchase,cap,input,started}
+  function startCall(id,attempt,owner,row,input,started,group) {
+    const providerModel = group ? {...row,channel:'compute:'+group.id,upstream:group.upstream,
+      name:group.name,price:group.price,computeGroup:group.id} : row
+    const route = group ? store.resolveRoute(providerModel) : channels[row.channel]
+    check(route?.ready, '算力分组尚未就绪，请重新选择。', 409, 'unavailable')
+    const purchase = group ? null : currentPrice(store,providerModel)
+    const {cap,revision} = reserveBudget(store,owner,providerModel,input,route,purchase,started)
+    run(`INSERT INTO calls(job,attempt,started,status,purchase,currency,reserved_pico,budget_revision,agent_role,
+      compute_group,compute_upstream,compute_rule) VALUES(?,?,?,'pending',?,?,?,?,?,?,?,?)`,
+      id,attempt,started,purchase?.id??null,purchase?.terms.currency??null,cap,revision,input.agent?.id??null,
+      group?.id??null,group?.upstream??null,group ? JSON.stringify(group.pricing) : null)
+    return {purchase,cap,input,started,model:providerModel,pricing:group?.pricing}
   }
 
   async function execute(owner, body, probe = false) {
@@ -146,21 +155,22 @@ function jobService(store, channels, engine, generate) {
       input.guided = true
     }
     const job = transaction(() => reserve(owner, body, probe, input))
-    const {id, replay, row, price, now, decision, fields, requiredMode, stages, name} = job
+    const {id, replay, row, price, now, decision, fields, requiredMode, stages, groups, name} = job
     if (replay) return receipt(owner, id)
     if (decision) return decision
     let call = job.call, attempt = 1, usage
+    let charge = groups.length ? 0 : price
     function finishCall(status, reason = null) {
       if (!call) return
       const {purchase,cap,started} = call
       const {cost,posted,anomaly}=settle(purchase?.terms,usage,status,cap)
       run(`UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
-        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?,compute_points=?
         WHERE job=? AND attempt=? AND status='pending'`,
         status, reason, Date.now() - started, usage.input, usage.output,
         usage.connected ?? null, usage.structured ?? null, usage.validated ?? null,
         usage.read ?? null,usage.write ?? null,usage.responseModel ?? null,usage.responseId ?? null,
-        Number(!!usage.invalid),cost,posted,anomaly,id,attempt)
+        Number(!!usage.invalid),cost,posted,anomaly,stagePoints(call.pricing,usage,status),id,attempt)
     }
     function checkTeam() {
       if (body.team===undefined) return
@@ -174,7 +184,7 @@ function jobService(store, channels, engine, generate) {
       let cfg
       for (;;) {
         usage = {input:null,output:null}
-        cfg = await generate(row, call.input, usage)
+        cfg = await generate(call.model, call.input, usage)
         usage.validated = 0
         check(validate(engine, cfg) && (!input.forced || cfg.mode === input.forced),
           '生成结果不符合游戏规则，请修改描述再试。', 422, 'rules')
@@ -190,6 +200,11 @@ function jobService(store, channels, engine, generate) {
           '没有产生有效改动，请换一种描述。', 422, 'unchanged')
         check(!requiredMode || cfg.mode === requiredMode, '生成结果未保留指定玩法。', 422, 'rules')
         usage.validated = 1
+        if (call.pricing) {
+          const points = stagePoints(call.pricing,usage,'success')
+          check(points != null,'上游未提供有效的 Token 用量。',502,'usage')
+          charge += points
+        }
         if (attempt < stages.length) {
           transaction(()=>finishCall('success'))
           call = null
@@ -198,7 +213,7 @@ function jobService(store, channels, engine, generate) {
             check(one("SELECT id FROM jobs WHERE id=? AND status='pending'",id),
               '任务已经失效。',409,'interrupted')
             checkTeam()
-            return startCall(id,attempt+1,owner,row,next,Date.now())
+            return startCall(id,attempt+1,owner,row,next,Date.now(),groups[attempt])
           })
           attempt++
           continue
@@ -208,11 +223,11 @@ function jobService(store, channels, engine, generate) {
       transaction(() => {
         check(account(owner).enabled, '该账号已停用。', 403, 'disabled')
         checkTeam()
-        const written = run(`UPDATE jobs SET status='success',result=?,duration=?,input=?,output=?
-          WHERE id=? AND status='pending'`, JSON.stringify(cfg), Date.now() - now, usage.input, usage.output, id)
+        const written = run(`UPDATE jobs SET status='success',result=?,duration=?,input=?,output=?,price=?
+          WHERE id=? AND status='pending'`, JSON.stringify(cfg), Date.now() - now, usage.input, usage.output, charge, id)
         check(written.changes, '任务已经失效。', 409, 'interrupted')
         finishCall('success')
-        if (!probe) post(owner, -price, 'generate', name, owner, {job: id})
+        if (!probe) post(owner, -charge, 'generate', name, owner, {job: id})
       })
       return receipt(owner, id)
     } catch (err) {

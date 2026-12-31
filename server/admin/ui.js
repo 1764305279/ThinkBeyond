@@ -10,6 +10,7 @@ const paths = {
   overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
   models:'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
   channels:'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4',
+  compute:'M4 4h16v6H4zM4 14h16v6H4zM7 7h1m-1 10h1M12 10v4',
   users:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12.5 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4a4 4 0 0 1 0 7.5m2 3a5 5 0 0 1 4 5V21',
   jobs:'M4 6h3m4 0h10M4 12h3m4 0h10M4 18h3m4 0h10',
   audit:'M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6M9 17h4',
@@ -41,7 +42,7 @@ const sub = {
   overview:'按北京时间统计。创作指标排除渠道测试，采购成本单列测试开销。',
   budgets:'按北京时间统计，币种独立。达到 80% 提醒，达到上限暂停。变更限额后按原调用记录复算。',
   costs:'按调用统计估算成本。采购估算保留原始用量口径，预算待核对可按账单核销。',
-  jobs:'查看每次生成的模型、计费结果与上游用量。',users:'管理创作者账号、访问状态与积分余额。',
+  jobs:'查看每次生成的模型、计费结果与上游用量。',compute:'管理自定义 API 账号、算力分组和 Agent 阶段计费。',users:'管理创作者账号、访问状态与积分余额。',
   models:'按成功生成次数计价。新价格仅对后续提交生效。',channels:'检查服务端配置和最近一次调用结果。',
   ledger:'按入账时间排列，已预留的积分暂不计入流水。',audit:'查看管理员操作与账号创建记录。',settings:'配置新用户权益和全站生成限制。'
 }
@@ -129,6 +130,8 @@ const go = () => {
 }
 function mount() {
   if (info.user?.role !== 'admin') return gate()
+  if (info.compute) titles.compute='算力分组'
+  else delete titles.compute
   if (info.agents) titles.agents='Agent 编排'
   else delete titles.agents
   if (info.emailRegistration) {
@@ -139,7 +142,6 @@ function mount() {
     titles.risk = 'AI 风控'
     titles.budgets = '采购预算'
   }
-  if (info.agents) titles.agents='Agent 编排'
   if (info.updates) {
     titles.updates='后台升级'
     sub.updates='从 GitHub 正式版检查并安装管理后台更新。'
@@ -147,7 +149,7 @@ function mount() {
   const group = (label,pages) => `<h3>${label}</h3>${pages.map(k=>`<a class="navlink" href="#${k}">${icon(k)}${titles[k]}</a>`).join('')}`
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
-    <aside>${logo}<nav>${group('运营中心',info.usagePolicy?['overview','reviews','jobs','costs','budgets','risk']:['overview','reviews','jobs','costs'])}${group('模型服务',info.agents?['agents','models','channels']:['models','channels'])}
+    <aside>${logo}<nav>${group('运营中心',info.usagePolicy?['overview','reviews','jobs','costs','budgets','risk']:['overview','reviews','jobs','costs'])}${group('模型服务',[...(info.agents?['agents']:[]),'models','channels',...(info.compute?['compute']:[])])}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings',...(info.emailRegistration?['mail']:[]),...(info.updates?['updates']:[])])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -192,6 +194,7 @@ async function load() {
     if (page==='budgets') ops = btn('newBudget','新增币种','','btn primary')
     if (page==='costs') ops = btn('exportCosts',icon('export',16)+'导出筛选结果','','btn',!data.total)
     if (page==='models') ops = btn('importModels','批量导入','','btn')+btn('model',icon('add',16)+'新增模型','','btn primary')
+    if (page==='compute' && info.agents) ops = '<a class="btn" href="#agents">Agent 编排'+icon('right',16)+'</a>'
     if (['ledger','jobs','audit'].includes(page)) ops = btn('csv',icon('export',16)+'导出本页','','btn',!data.total)
     if (info.usagePolicy && ['jobs','costs','settings'].includes(page)) ops += '<a class="btn" href="#risk">AI 风控</a>'
     if (page==='risk') ops = '<a class="btn" href="#budgets">采购预算</a><a class="btn" href="#settings">全站开关</a>'
@@ -200,7 +203,7 @@ async function load() {
     chart = null
     // Keep unsaved lead edits and their base revision across role and skill updates.
     const draft = main.querySelector('#agentSettings[data-dirty]')
-    main.innerHTML = title + ({overview, models, channels, settings, mail, updates, agents, budgets, risk}[page] || records)()
+    main.innerHTML = title + ({overview, models, channels, compute, settings, mail, updates, agents, budgets, risk}[page] || records)()
     if (draft && page==='agents') $('#agentSettings').replaceWith(draft)
     if (page==='updates' && updateTask) paintUpdate()
     if (chart) draw()
@@ -497,6 +500,29 @@ function channels() {
     </section>`
   }).join('')}</div><div class="callout">${info.demo?'演示仅在本地解析中文规则，两个档位用于体验不同的扣费流程。正式服务支持 OpenAI、DeepSeek 和自定义兼容接口。':'在服务端配置对应的环境变量后重启服务。自定义渠道需提供完整的 HTTPS Chat Completions 地址。配置状态仅表示参数已设置，可到模型目录发起一次测试验证连通性。'}</div>`
 }
+function pointPrice(price,variable) {
+  return (variable?'最多 ':'')+num(price)+' 积分'
+}
+function compute() {
+  const {accounts,pricing,groups}=data
+  const canGroup=accounts.length && pricing.length
+  return `<section class="panel"><div class="head"><div><h2>自定义 API 账号 <small>　${accounts.length} 个</small></h2>
+    <p>填写完整的 HTTPS 接口地址。密钥仅保存在服务端，保存后不可查看。</p></div>${btn('compute-account',icon('add',16)+'新增 API 账号','','btn primary')}</div>
+    <div class="scroll"><table><thead><tr><th>名称</th><th>协议</th><th>接口地址</th><th>状态</th><th>操作</th></tr></thead><tbody>
+    ${accounts.map(a=>`<tr><td><b>${safe(a.name)}</b><small>#${a.id}</small></td><td>${safe(a.protocol)}</td><td class="wrap"><code>${safe(a.url)}</code></td>
+      <td>${a.enabled&&a.configured?pill('已启用','ok'):pill(a.enabled?'缺少密钥':'已停用','wait')}</td><td>${btn('compute-account','编辑',a.id)}</td></tr>`).join('')||'<tr><td colspan="5">'+empty('还没有自定义 API 账号')+'</td></tr>'}
+    </tbody></table></div></section>
+  <section class="panel"><div class="head"><div><h2>积分计费规则 <small>　${pricing.length} 条</small></h2><p>多组算力可共用一条规则。整单成功才扣积分，失败会释放所有预留积分。</p></div>${btn('compute-pricing',icon('add',16)+'新增规则','','btn')}</div>
+    <div class="scroll"><table><thead><tr><th>规则</th><th>单位</th><th>阶段计量时点</th><th>每阶段积分</th><th>状态</th><th>操作</th></tr></thead><tbody>
+    ${pricing.map(p=>`<tr><td><b>${safe(p.name)}</b><small>#${p.id}</small></td><td>${p.unit==='token'?'Token':'调用'}</td><td>${p.billing_event==='success'?'成功':'收到响应'}</td>
+      <td>${pointPrice(p.price,p.unit==='token')}${p.unit==='token'?`<small>每百万 Token 输入 ${num(p.input_rate)}，输出 ${num(p.output_rate)}</small>`:''}</td><td>${p.enabled?pill('启用','ok'):pill('停用')}</td><td>${btn('compute-pricing','编辑',p.id)}</td></tr>`).join('')||'<tr><td colspan="6">'+empty('还没有计费规则')+'</td></tr>'}
+    </tbody></table></div></section>
+  <section class="panel"><div class="head"><div><h2>算力分组 <small>　${groups.length} 个</small></h2><p>${canGroup?'将账号、上游模型和计费规则组成分组，在 Agent 编排中按职位分配。':'请先添加 API 账号和积分计费规则。'}</p></div>${btn('compute-group',icon('add',16)+'新增分组','','btn primary',!canGroup)}</div>
+    <div class="scroll"><table><thead><tr><th>分组</th><th>API 账号</th><th>上游模型</th><th>计费</th><th>状态</th><th>操作</th></tr></thead><tbody>
+    ${groups.map(g=>`<tr><td class="wrap"><b>${safe(g.name)}</b><small>${safe(g.description)}</small></td><td>${safe(g.account)}</td><td class="wrap"><code>${safe(g.upstream)}</code></td>
+      <td>${safe(g.pricing?.name)} · ${pointPrice(g.price,g.pricing?.unit==='token')}</td><td>${g.ready?pill('就绪','ok'):pill(g.enabled?'待配置':'已停用','wait')}</td><td>${btn('compute-group','编辑',g.id)}</td></tr>`).join('')||'<tr><td colspan="6">'+empty('还没有算力分组')+'</td></tr>'}
+    </tbody></table></div></section>`
+}
 function updates() {
   const build=data.build
   if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
@@ -606,18 +632,31 @@ const roleKinds = {specialist:'专业职位', reviewer:'审核职位'}
 const agentText = (name,label,value,max,rows) => `<label>${label}<textarea class="agentText" name="${name}"
   required minlength="20" maxlength="${max}" rows="${rows}">${safe(value)}</textarea></label>`
 const agentStatus = enabled => enabled ? pill('已启用','ok') : pill('已停用')
+function teamPrice(groups) {
+  if(!groups.every(Boolean))return '请为每个职位和负责人选择算力分组。'
+  return pointPrice(groups.reduce((sum,g)=>sum+g.price,0),groups.some(g=>g.pricing?.unit==='token'))+'/单'
+}
 function teamPanel() {
   if(!data.teams)return ''
-  const model=id=>data.teamModels.find(m=>m.id===id)
-  const member=id=>safe(data.roles.find(r=>r.id===id)?.name||id)
+  const canCreate=data.teamModels.length || (info.compute && data.computeModels?.length && data.computeGroups?.length)
+  function summary(t) {
+    const stages=[...t.roles,data.settings.main_role]
+    const names=stages.map(id=>safe(data.roles.find(r=>r.id===id)?.name||id))
+    if(t.bindings?.length){
+      const groups=stages.map(role=>data.computeGroups.find(g=>g.id===t.bindings.find(b=>b.role===role)?.group))
+      return `<p>${names.map((name,i)=>name+'（'+safe(groups[i]?.name||'未配置')+'）').join(' → ')}</p>
+        <small>${teamPrice(groups)} · ${safe(t.description)}</small>`
+    }
+    const model=data.teamModels.find(m=>m.id===t.model)
+    return `<p>${names.join(' → ')}</p>
+      <small>${model?safe(model.name)+' · '+pointPrice(model.price)+'/单':'请检查模型和渠道'} · ${safe(t.description)}</small>`
+  }
   return `<section class="panel agentPanel">
-    <div class="head"><div><h2>创作团队</h2><p>协作职位依次给出方案，负责人最后复核。每个角色调用一次，整单成功只向创作者收取一次标价。</p></div>
-    ${data.teamModels.length?btn('agent-team-new',icon('add',16)+'新增团队','','btn'):'<a class="text" href="#models">配置执行模型</a>'}</div>
+    <div class="head"><div><h2>创作团队</h2><p>协作职位依次给出方案，负责人最后复核。每个角色调用一次，整单成功后统一扣点。</p></div>
+    ${canCreate?btn('agent-team-new',icon('add',16)+'新增团队','','btn'):'<a class="text" href="#models">配置执行模型</a>'}</div>
     ${data.teams.map(t=>`<article class="agentRow"><div>
       <div class="flex"><h3>${safe(t.name)}</h3>${!t.enabled?pill('已停用'):t.ready?pill('已启用','ok'):pill('配置不完整')}</div>
-      <p>${[...t.roles,data.settings.main_role].map(member).join(' → ')}</p>
-      <small>${model(t.model)?safe(model(t.model).name)+' · '+model(t.model).price+' 积分/单':'请检查模型和渠道'} · ${safe(t.description)}</small>
-      </div>${btn('agent-team-edit','编辑团队',t.id)}</article>`).join('')||
+      ${summary(t)}</div>${btn('agent-team-edit','编辑团队',t.id)}</article>`).join('')||
       '<p>还没有创作团队。启用团队后，有权限的创作者才能在下拉菜单中选择。</p>'}</section>`
 }
 function editTeam(team) {
@@ -625,18 +664,61 @@ function editTeam(team) {
   const roles={'':'不添加'}
   for(const r of data.roles)if(!r.system && (r.enabled||t.roles.includes(r.id)))
     roles[r.id]=r.name+(r.enabled?'':'（停用）')
-  const models=Object.fromEntries(data.teamModels.map(m=>[m.id,m.name+' · '+m.price+' 积分/单']))
-  if(t.model && !models[t.model])models[t.model]='原模型不可用，请更换或停用团队'
+  const lead=data.settings.main_role
+  const groups=info.compute?data.computeGroups||[]:[]
+  const assigned=new Map((t.bindings||[]).map(b=>[b.role,b.group]))
+  const modes={shared:'团队共用模型',groups:'按职位分配算力分组'}
+  const grouped=assigned.size || (!team && !data.teamModels.length)
+  const groupOptions={'':'请选择分组'}
+  for(const g of groups)groupOptions[g.id]=g.name+' · '+pointPrice(g.price,g.pricing?.unit==='token')+(g.ready?'':'（未就绪）')
   modal(team?'编辑创作团队':'新增创作团队',
     input('name','团队名称',t.name,'required maxlength="32"')+
     input('description','团队简介',t.description,'maxlength="120"')+
-    '<label>团队共用的执行模型'+select('model',models,t.model,'执行模型')+'</label>'+
+    (groups.length?'<label>执行方式'+select('execution',modes,grouped?'groups':'shared','执行方式')+'</label>':'')+
+    '<div id="teamModel"></div>'+
+    '<p>选择 1 至 3 个不同的协作职位，最后由负责人复核。</p>'+
     [0,1,2].map(i=>`<label>协作职位 ${i+1}${i?'（选填）':''}${select('role'+i,roles,t.roles[i]||'','协作职位 '+(i+1))}</label>`).join('')+
-    '<p>选择 1 至 3 个不同的职位。最后由负责人复核。创作台仅显示团队名称、简介、成员和价格。</p>'+
+    '<div id="teamGroups"></div>'+
     check('enabled','启用团队',t.enabled),'保存团队',async b=>{
+      const roles=[b.role0,b.role1,b.role2].filter(Boolean)
+      if(!roles.length || new Set(roles).size!==roles.length)throw Error('请选择 1 至 3 个不同的协作职位。')
+      const bindings=b.execution==='groups'?[...roles,lead].map((role,i)=>({role,group:+b['group'+i]})):[]
+      if(bindings.some(b=>!b.group))throw Error('请为每个职位和负责人选择算力分组。')
+      if(!b.model)throw Error('请先配置可用模型。')
       await api('admin/agents/team',{id:t.id,revision:t.revision,name:b.name,description:b.description,
-        model:Number(b.model),roles:[b.role0,b.role1,b.role2].filter(Boolean),enabled:!!b.enabled})
+        model:Number(b.model),roles,...(info.compute?{bindings}:{}),enabled:!!b.enabled})
     })
+  const fields=dialog.querySelector('form').elements
+  const byGroup=()=>fields.execution?.value==='groups'
+  function renderModel() {
+    const list=byGroup() && data.computeModels || data.teamModels
+    const choices=Object.fromEntries(list.map(m=>[m.id,byGroup()?m.name:m.name+' · '+pointPrice(m.price)+'/单']))
+    if(t.model && !choices[t.model])choices[t.model]='原模型不可用，请更换或停用团队'
+    const label=byGroup()?'风控授权模型':'团队共用的执行模型'
+    $('#teamModel').innerHTML='<label>'+label+select('model',choices,fields.model?.value||t.model,label)+
+      (byGroup()?'<small>用于检查创作者权限。各阶段使用所选分组的账号、模型和计费规则。</small>':'')+'</label>'
+  }
+  function renderGroups() {
+    const box=$('#teamGroups')
+    if(!byGroup())return box.replaceChildren()
+    const stages=[fields.role0.value,fields.role1.value,fields.role2.value,lead].filter(Boolean)
+    box.innerHTML=stages.map((role,i)=>{
+      const label=safe(data.roles.find(r=>r.id===role)?.name||role)+' · 算力分组'
+      return '<label>'+label+select('group'+i,groupOptions,assigned.get(role)||'',label)+'</label>'
+    }).join('')+'<p class="callout" role="status"></p>'
+    const quote=()=>box.querySelector('p').textContent=teamPrice(stages.map(role=>groups.find(g=>g.id===assigned.get(role))))
+    stages.forEach((role,i)=>{
+      fields['group'+i].onchange=e=>{
+        assigned.set(role,+e.target.value)
+        quote()
+      }
+    })
+    quote()
+  }
+  if(fields.execution)fields.execution.onchange=()=>{renderModel();renderGroups()}
+  for(const i of [0,1,2])fields['role'+i].onchange=renderGroups
+  renderModel()
+  renderGroups()
 }
 function agents() {
   const {settings:s,roles,skills,leadSkills}=data
@@ -921,7 +1003,7 @@ const policyLabel=r=>r.policy_revision?'#'+r.policy_revision+' · '+({default:'�
 function detail(r) {
   modal('生成详情 #'+r.id,details([
     ['账号',r.username],['任务类型',kinds[r.kind]],['提交时间',when(r.created)],['模型',r.name],
-    ['渠道',r.channel],['上游模型',r.upstream],['下单单价',num(r.price)+' 积分'],
+    ['渠道',r.channel],['上游模型',r.upstream],[r.status==='success'?'任务积分':'预留报价',num(r.price)+' 积分'],
     ...(info.usagePolicy?[['风控策略',policyLabel(r)]]:[]),['实际扣除',r.status==='success'?num(r.price)+' 积分':'0 积分'],
     ['结果',r.status==='success'?'成功':r.status==='pending'?'生成中':reasons[r.reason]||'失败'],
     ['耗时',duration(r.duration)],['输入 Token',num(r.input)],['输出 Token',num(r.output)]
@@ -934,7 +1016,14 @@ function callDetail(r) {
   modal('任务 #'+r.job+' · 调用 '+(r.attempt??'未知'),details([
     ['账号',r.username],['渠道 / 模型',r.channel+' / '+r.name],['请求模型',r.upstream],
     ['响应模型',r.response_model??'未知'],['上游响应编号',r.response_id??'未知'],
-    ['结果',reasons[r.reason??r.job_reason]||cells('costs',r)[4]],['耗时',duration(r.duration)],
+    ...(r.agent_role?[['执行职位',r.agent_role]]:[]),
+    ...(r.compute_group?[
+      ['算力分组','#'+r.compute_group],['积分规则','#'+r.compute_pricing_id+' · 第 '+r.compute_pricing_revision+' 版'],
+      ['阶段计价',r.compute_unit==='token'?'每百万 Token 输入 '+num(r.compute_input_rate)+'，输出 '+num(r.compute_output_rate)+'，上限 '+num(r.compute_price)+' 积分':num(r.compute_price)+' 积分 / 次'],
+      ['计量时点',r.compute_event==='response'?'收到完整响应':'阶段成功'],
+      ['阶段计量',r.compute_points==null?'待核对':num(r.compute_points)+' 积分']
+    ]:[]),
+    ['结果',r.status==='failed'&&reasons[r.reason??r.job_reason]||cells('costs',r)[4]],['耗时',duration(r.duration)],
     ['输入 / 输出',num(r.input)+' / '+num(r.output)],['缓存读 / 写',num(r.cache_read)+' / '+num(r.cache_write)],
     ['合同计价模型',r.billing??'未知'],['采购价版本',r.purchase?'#'+r.purchase:'未知'],['单价',terms],
     ...(info.usagePolicy?[
@@ -989,6 +1078,61 @@ async function reports(id,n=1){
   dialog.dataset.review=id
 }
 const commands = {
+  'compute-account'(id){
+    const row=data.accounts.find(a=>a.id===id) || {enabled:true,protocol:'compatible'}
+    modal(id?'编辑 API 账号':'新增 API 账号',
+      input('name','账号名称',row.name,'required maxlength="48"')+
+      '<label>协议'+select('protocol',{compatible:'兼容 OpenAI Chat Completions',openai:'OpenAI',deepseek:'DeepSeek'},row.protocol,'接口协议')+'</label>'+
+      input('url','Chat Completions 地址',row.url,'type="url" required maxlength="500" placeholder="https://example.invalid/v1/chat/completions"')+
+      input('apiKey',id?'API Key（留空保留原密钥，修改地址需重填）':'API Key','',
+        'type="password" maxlength="500" autocomplete="new-password"'+(id?'':' required'))+
+      check('enabled','启用账号',row.enabled),'保存账号',async b=>{
+        await api('admin/compute/account',{id:row.id,revision:row.revision,name:b.name,protocol:b.protocol,
+          url:b.url,apiKey:b.apiKey||undefined,enabled:!!b.enabled})
+      })
+    const key=dialog.querySelector('[name=apiKey]')
+    dialog.addEventListener('close',()=>{key.value=''},{once:true})
+  },
+  'compute-pricing'(id){
+    const row=data.pricing.find(p=>p.id===id) || {enabled:true,unit:'call',billing_event:'success',price:1,input_rate:0,output_rate:0}
+    modal(id?'编辑计费规则':'新增计费规则',
+      input('name','规则名称',row.name,'required maxlength="48"')+
+      '<label>计费单位'+select('unit',{call:'按次',token:'按 Token'},row.unit,'计费单位')+'</label>'+
+      '<label>阶段计量时点'+select('billingEvent',{success:'仅阶段成功',response:'收到完整响应'},row.billing_event,'阶段计量时点')+
+      '<small>仅影响阶段记录，整单失败不扣积分。</small></label>'+
+      number('price','<span id="computePrice"></span>',row.price,0,100000000)+
+      '<fieldset><p>至少填写一项正费率。按每阶段实际用量向上取整，最多扣除该阶段的预留积分。</p>'+
+      number('inputRate','输入积分 / 百万 Token',row.input_rate,0,100000000)+
+      number('outputRate','输出积分 / 百万 Token',row.output_rate,0,100000000)+'</fieldset>'+
+      check('enabled','启用规则',row.enabled),'保存规则',async b=>{
+        await api('admin/compute/pricing',{id:row.id,revision:row.revision,name:b.name,unit:b.unit,
+          billingEvent:b.billingEvent,price:+b.price,inputRate:Number(b.inputRate||0),outputRate:Number(b.outputRate||0),enabled:!!b.enabled})
+      })
+    const {unit,price}=dialog.querySelector('form').elements
+    const rates=dialog.querySelector('fieldset')
+    unit.onchange=()=>{
+      const token=unit.value==='token'
+      rates.hidden=rates.disabled=!token
+      price.min=token?'1':'0'
+      $('#computePrice').textContent=token?'单阶段预留上限（积分）':'每次调用的固定积分'
+    }
+    unit.onchange()
+  },
+  'compute-group'(id){
+    const row=data.groups.find(g=>g.id===id) || {enabled:true}
+    const accounts=Object.fromEntries(data.accounts.map(a=>[a.id,a.name+(a.enabled&&a.configured?'':'（未就绪）')]))
+    const pricing=Object.fromEntries(data.pricing.map(p=>[p.id,p.name+' · '+pointPrice(p.price,p.unit==='token')+(p.enabled?'':'（停用）')]))
+    modal(id?'编辑算力分组':'新增算力分组',
+      input('name','分组名称',row.name,'required maxlength="48"')+
+      input('description','分组说明',row.description,'maxlength="160"')+
+      '<label>API 账号'+select('accountId',accounts,row.account_id,'API 账号')+'</label>'+
+      input('upstream','上游模型 ID',row.upstream,'required maxlength="100"')+
+      '<label>积分规则'+select('pricingId',pricing,row.pricing_id,'积分规则')+'</label>'+
+      check('enabled','启用分组',row.enabled),'保存分组',async b=>{
+        await api('admin/compute/group',{id:row.id,revision:row.revision,name:b.name,description:b.description,
+          accountId:+b.accountId,upstream:b.upstream,pricingId:+b.pricingId,enabled:!!b.enabled})
+      })
+  },
   checkUpdate(){return requestUpdate()},
   syncDownloads(){
     const sha=data.build.sha

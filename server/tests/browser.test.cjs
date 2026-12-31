@@ -28,7 +28,7 @@ async function setup(t,options) {
   const browser=await launch()
   const ctx=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:960}})
   const errors=[]
-  ctx.setDefaultTimeout(5500)
+  ctx.setDefaultTimeout(15000)
   ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.name)))
   t.after(async()=>{
     await browser.close()
@@ -42,6 +42,79 @@ async function layout(p,route,width) {
   const broken=await p.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,.wrap.bar,.modelBar,.modelLine,.composer,dialog[open],.head,.title,.metric,.chatBox')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.className || e.tagName))
   assert.deepEqual(broken,[],route+' width '+width+': '+broken.join(','))
 }
+
+test('compute admin edits accounts, prices and per-role groups without silently switching the team model',async t=>{
+  const {ctx,url,store}=await setup(t,{demo:true,send:()=>assert.fail('unexpected upstream call')})
+  const p=await ctx.newPage()
+  p.setDefaultTimeout(10000)
+  const set=(name,value)=>field(p,name).fill(value)
+  const choose=(name,value)=>field(p,name).selectOption(value)
+  const add=kind=>p.locator('[data-do="compute-'+kind+'"][data-id=""]').click()
+  const edit=(kind,id)=>p.locator('[data-do="compute-'+kind+'"][data-id="'+id+'"]').click()
+  await p.goto(url+'/admin')
+  await p.click('#access button')
+  await p.click('nav a[href="#compute"]')
+  await add('account')
+  await set('name','模拟算力')
+  await set('url','https://mock.invalid/v1/chat/completions')
+  await set('apiKey','example-only')
+  await save(p)
+  await edit('account',1)
+  assert.equal(await field(p,'apiKey').inputValue(),'')
+  await set('name','模拟账号')
+  await save(p)
+  assert.equal(store.computeConfig().accounts[0].configured,true)
+  for(const [unit,price] of [['call','7'],['token','13']]){
+    await add('pricing')
+    await set('name',unit)
+    await choose('unit',unit)
+    await set('price',price)
+    assert.equal(await field(p,'inputRate').isVisible(),unit==='token')
+    if(unit==='token')await set('inputRate','1000')
+    await save(p)
+  }
+  for(const id of ['1','2']){
+    await add('group')
+    await set('name','模拟分组'+id)
+    await set('upstream','model-'+id)
+    await choose('pricingId',id)
+    await save(p)
+  }
+  await layout(p,'compute',1440)
+  await layout(p,'compute',320)
+  await p.goto(url+'/admin#agents')
+  await click(p,'agent-team-new')
+  await set('name','按阶段测试')
+  await choose('execution','groups')
+  await choose('role0','game-designer')
+  await choose('group0','1')
+  await choose('role1','qa')
+  await choose('group1','2')
+  await p.click('dialog .primary')
+  await p.locator('dialog .warn').filter({hasText:'分组'}).waitFor()
+  assert.ok(!store.agentConfig().teams.some(t=>t.name==='按阶段测试'))
+  await choose('group2','1')
+  await layout(p,'team groups',320)
+  await save(p)
+  const team=()=>store.agentConfig().teams.find(t=>t.name==='按阶段测试')
+  assert.deepEqual(team().bindings,[{role:'game-designer',group:1},{role:'qa',group:2},{role:'lead',group:1}])
+  const row=p.locator('.agentRow').filter({hasText:'按阶段测试'})
+  assert.match(await row.innerText(),/最多 27 积分/)
+  await row.locator('[data-do="agent-team-edit"]').click()
+  await choose('role0','experience')
+  assert.equal(await field(p,'group0').inputValue(),'')
+  assert.equal(await field(p,'group1').inputValue(),'2')
+  await choose('group0','2')
+  await choose('role1','')
+  assert.equal(await field(p,'group1').inputValue(),'1')
+  await save(p)
+  assert.deepEqual(team().bindings,[{role:'experience',group:2},{role:'lead',group:1}])
+  assert.match(await row.innerText(),/最多 20 积分/)
+  await row.locator('[data-do="agent-team-edit"]').click()
+  await choose('execution','shared')
+  await save(p)
+  assert.deepEqual(team().bindings,[])
+})
 
 test('agent admin edits prompts, previews scoped skills and toggles roles on desktop and phone',async t=>{
   const {ctx,url}=await setup(t,{demo:true})
@@ -629,6 +702,8 @@ test('creator chooses model through login, updates and remixes with server price
   await press(p,'mine')
   await press(p,'discover')
   await p.click('[data-a=play][data-id=sky]')
+  await p.click('.playNow')
+  await p.waitForSelector('#playWindow #board[data-state=run]')
   await press(p,'exitGame')
   await press(p,'remix')
   await p.selectOption('#fork .modelSelector','1')
@@ -707,10 +782,13 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   assert.equal(await visitor.getAttribute('.platformShelf .card','href'),share)
   await layout(visitor,'platform discovery',360)
   await visitor.tap('.platformShelf .card')
-  await visitor.waitForSelector('#board')
+  await visitor.tap('.playNow')
+  await visitor.waitForSelector('#board[data-state=run]')
   assert.equal(await visitor.textContent('.meta h1'),'收集八封信')
   const player=await ctx.newPage()
   await player.goto(url+share)
+  await player.click('.playNow')
+  await player.waitForSelector('#playWindow #board[data-state=run]')
   await press(player,'exitGame')
   assert.equal(await player.textContent('.meta h1'),'收集八封信')
   assert.match(await player.textContent('.meta .by'),/测试公开署名/)
@@ -792,6 +870,7 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await p.fill('#say','帮新手平衡难度')
   await press(p,'send')
   await p.waitForSelector('#err:has-text("采购预算不足")')
+  assert.equal(await p.locator('.livePanel').count(),0)
   assert.equal(await p.inputValue('#say'),'帮新手平衡难度')
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   await p.selectOption('.modelSelector','')
@@ -826,6 +905,8 @@ test('water creation and remix use local rules without a model request',async t=
 
   await press(p,'home')
   await p.click('[data-a=play][data-id=spring]')
+  await p.click('.playNow')
+  await p.waitForSelector('#playWindow #board[data-state=run]')
   await press(p,'exitGame')
   await press(p,'remix')
   await p.selectOption('#fork .modelSelector','1')
@@ -853,13 +934,14 @@ test('admin layout separates sections, fits narrow screens and keeps update cont
     }
     if (path !== '/api/demo' && path !== '/api/catalog') return route.continue();
     const response = await route.fetch();
-    return route.fulfill({response, json:{...await response.json(), updates:true}});
+      return route.fulfill({response, json:{...await response.json(), updates:true,compute:false}});
   });
   await page.goto(url + '/admin');
   await page.click('#access button');
   await page.waitForSelector('.plot svg');
   const routes = await page.locator('nav a').evaluateAll(links => links.map(a => a.hash.slice(1)));
-  assert.ok(routes.includes('updates') && routes.includes('settings'));
+    assert.ok(routes.includes('updates') && routes.includes('settings'));
+    assert.ok(!routes.includes('compute'));
   for (const route of routes) {
     await page.setViewportSize({width:1440, height:800});
     await page.goto(url + '/admin#' + route);

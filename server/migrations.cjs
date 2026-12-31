@@ -153,7 +153,50 @@ const changes = [
    ) STRICT;
    ALTER TABLE jobs ADD COLUMN team INTEGER REFERENCES agent_teams(id);
    ALTER TABLE jobs ADD COLUMN team_revision TEXT;
-   ALTER TABLE calls ADD COLUMN agent_role TEXT;`
+   ALTER TABLE calls ADD COLUMN agent_role TEXT;`,
+  // Operator-managed compute accounts, groups and reusable point pricing.
+  `CREATE TABLE IF NOT EXISTS compute_accounts (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     protocol TEXT NOT NULL CHECK(protocol IN ('compatible','openai','deepseek')),
+     url TEXT NOT NULL,
+     api_key TEXT NOT NULL,
+     enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL DEFAULT 1,
+     created INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE IF NOT EXISTS compute_pricing (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     unit TEXT NOT NULL CHECK(unit IN ('call','token')),
+     billing_event TEXT NOT NULL CHECK(billing_event IN ('success','response')),
+     price INTEGER NOT NULL DEFAULT 0 CHECK(price >= 0),
+     input_rate INTEGER NOT NULL DEFAULT 0 CHECK(input_rate >= 0),
+     output_rate INTEGER NOT NULL DEFAULT 0 CHECK(output_rate >= 0),
+     enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL DEFAULT 1,
+     created INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE IF NOT EXISTS compute_groups (
+     id INTEGER PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     description TEXT NOT NULL DEFAULT '',
+     account_id INTEGER NOT NULL REFERENCES compute_accounts(id),
+     upstream TEXT NOT NULL,
+     pricing_id INTEGER NOT NULL REFERENCES compute_pricing(id),
+     enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL DEFAULT 1,
+     created INTEGER NOT NULL,
+     updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX IF NOT EXISTS compute_groups_account ON compute_groups(account_id);
+   ALTER TABLE agent_teams ADD COLUMN bindings TEXT NOT NULL DEFAULT '[]';
+   ALTER TABLE calls ADD COLUMN compute_group INTEGER REFERENCES compute_groups(id);
+   ALTER TABLE calls ADD COLUMN compute_upstream TEXT;
+   ALTER TABLE calls ADD COLUMN compute_points INTEGER;
+   ALTER TABLE calls ADD COLUMN compute_rule TEXT;`
 ]
 
 function version(db) {
@@ -171,9 +214,18 @@ function initialize(db, schema, transaction) {
       // Replay the budget and risk steps for those stores. Agent DDL is idempotent.
       const current = version(db)
       const hasTable = name => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)
+      const hasColumn = (table, column) => db.prepare('PRAGMA table_info(' + table + ')').all().some(row => row.name === column)
+      const apply = (sql, index) => {
+        if (index !== 8) return db.exec(sql)
+        for (const statement of sql.split(';').map(s => s.trim()).filter(Boolean)) {
+          const match = statement.match(/^ALTER TABLE ([A-Za-z_][A-Za-z0-9_]*) ADD COLUMN ([A-Za-z_][A-Za-z0-9_]*)\b/i)
+          if (match && hasColumn(match[1], match[2])) continue
+          db.exec(statement)
+        }
+      }
       const agentOnly = (current === 4 || current === 5) && hasTable('agent_roles') && !hasTable('budgets')
       for (let i = agentOnly ? 3 : current; i < changes.length; i++) {
-        db.exec(changes[i])
+        apply(changes[i], i)
         db.exec('PRAGMA user_version=' + (i + 1))
       }
     })

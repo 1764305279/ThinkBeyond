@@ -350,8 +350,15 @@ function openStore(file, channels, demo) {
     })
   }
   maintenance()
-  const teams = require('./teams.cjs')({one,all,run,model,agentSettings,agentContext,agentRole,channelState,audit,digest})
-  return {...teams, db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
+  const compute = require('./compute.cjs')({one,all,run,audit})
+  function resolveRoute(row) {
+    if (row?.channel?.startsWith('compute:')) return compute.route(Number(row.channel.slice(8)))
+    const route = row && channels[row.channel]
+    return route && {...route, ready: channelState(row.channel).ready}
+  }
+  const teams = require('./teams.cjs')({one,all,run,model,models,agentSettings,agentContext,agentRole,channelState,audit,digest,
+    computeGroup:compute.group, computeGroups:compute.groups})
+  return {...teams, ...compute, resolveRoute, db, run, one, all, transaction, channelState, channelList, setChannel, audit, post, account, config, insertUser, model, models, catalog,
     needsAdmin, signIn, signOut, current, authenticate, saveModel, importModels, changeUser, adjust, updateSettings,
     agentConfig, publicAgent, agentContext, saveAgentSettings, saveAgentRole, changeAgentRoleStatus,
     changeAgentSkillStatus, saveLeadSkill, maintenance}
