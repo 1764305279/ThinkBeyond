@@ -101,7 +101,7 @@ function simulationClock(){
   return true
  }
 }
-function mountGame(c,title,ui,onStart,onInput){
+function mountGame(c,title,ui,onStart,onInput,rehearsal){
  if(c.mode==='bubble'){
   const match=mountBubble(c,onStart,onInput)
   game={...match,enter(){},expand:match.toggleFull,exit:match.blur,settings:match.pause,
@@ -143,6 +143,9 @@ function mountGame(c,title,ui,onStart,onInput){
  let stroke=null
  function setStatus(value){
   status=board.dataset.state=value
+  if(rehearsal&&value!=='destroyed')queueMicrotask(()=>{
+   if(status===value&&board.isConnected)rehearsal.onState()
+  })
   spatial?.visible(value==='run')
   pauseButton.hidden=value!=='run'
   if(retryButton)retryButton.hidden=value!=='run'
@@ -258,8 +261,8 @@ function mountGame(c,title,ui,onStart,onInput){
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
- if(water&&!validate(c)){
-  const preview=weft.newGame(c)
+ if(rehearsal||water&&!validate(c)){
+  const preview=weft.newGame(c,rehearsal?.seed)
   try{Object.assign(coverState,preview.snapshot())}finally{preview.free()}
  }
  let state=coverState
@@ -428,7 +431,7 @@ function mountGame(c,title,ui,onStart,onInput){
    advance=simulationClock()
    const retry=water&&status==='over'&&state.outcome!=='won'
    const cfg=retry?{...c,level:state.level}:c
-   try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,Math.floor(Math.random()*0x100000000))}
+   try{session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(cfg,rehearsal?.seed??Math.floor(Math.random()*0x100000000))}
    catch(err){
     setStatus('new')
     curtain.className='curtain dark'
@@ -560,7 +563,9 @@ function mountGame(c,title,ui,onStart,onInput){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform)refresh()
+ if(platform||rehearsal)refresh()
+ if(rehearsal)board.dataset.trial='yes'
+ if(rehearsal?.hud)board.dataset.rehearsal='yes'
  ready();resize();paint()
  game={enter,start,pause,blur,expand,exit,setDesign,previewIntro,
   settings(){showPlayerSettings(design,sound,()=>{updateSound?.();resize()})},

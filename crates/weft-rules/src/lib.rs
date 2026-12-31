@@ -4,6 +4,7 @@ mod coverage;
 mod duel;
 mod numbers;
 mod platform;
+pub mod preview;
 pub mod spatial;
 mod text;
 mod water;

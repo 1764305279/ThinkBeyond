@@ -141,6 +141,10 @@ enum Request {
         axes: [i32; 2],
         jumps: [bool; 2],
     },
+    SplitPreview {
+        text: String,
+        target: u32,
+    },
     Decode {
         text: String,
         old: GameSpec,
@@ -646,6 +650,13 @@ impl Bridge {
                 };
                 game.step(dt, axes, jumps);
                 encode(game.snapshot())
+            }
+            Request::SplitPreview { text, target } => {
+                let plan = weft_rules::preview::split_preview(&text, target)?;
+                encode(json!({
+                    "rules": plan.rules, "tone": plan.tone,
+                    "keepTime": plan.keep_time, "keepTarget": plan.keep_target
+                }))
             }
             Request::Decode { text, old, forced } => {
                 let cfg = weft_rules::decode(&text, &old, forced)?;

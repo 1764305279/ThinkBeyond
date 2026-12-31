@@ -42,11 +42,11 @@ function build(wasm, solo = '') {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'offline-games.js', 'app.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'offline-games.js', 'app.js', 'live-preview.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('spatial.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('live-preview.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('spatial.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(offlineGames).replace(/</g,'\\u003c'))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__MODELS__', () => JSON.stringify(models))
