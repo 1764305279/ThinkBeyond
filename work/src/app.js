@@ -182,7 +182,7 @@ function params(c){
  <div class="error" id="err" role="alert"></div><button class="btn primary wide" type="submit">应用到预览</button></form>`
 }
 function chat(p){
- const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
+ const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览${s.assistant?btn('undoPreview','撤销本轮','textLink'):''}</div>`:''}</div>`).join('')
  const c=newest(p)
  const arr=isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  return `<div class="chatlog">${msgs}</div>
@@ -190,9 +190,15 @@ function chat(p){
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }
+function studioStatus(c){
+ const detail=isWater(c)?'第 '+c.level+' 关起':isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
+ return `<i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9`
+}
+function stageContent(c){
+ return `${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div>`
+}
 function studio(){
  const p=project(),c=newest(p),n=p.versions.length
- const detail=isWater(c)?'第 '+c.level+' 关起':isDuel(c)?'每人 '+c.hp+' 点生命':isBadminton(c)?badmintonPlayers[c.players]:isScene(c)?c.entities.length+' 个对象':speeds[c.speed]+'速度'
  return `<div class="studio"><header><div class="bar">${ib('mine','back','返回我的作品')}<span class="line"></span>${btn('home',mark,'homeMark','','返回创作首页')}
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${icon(projectFiles.enabled?'check':'cloud',16)}${volatile?'仅本次会话':projectFiles.enabled?'草稿保存在本机':'已保存到本机'}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
@@ -201,10 +207,11 @@ function studio(){
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  ${tab==='chat'?chat(p):tab==='design'?designForm(p.versions[0].ui):params(c)}</aside>
  <main class="preview"><div class="bar boardBar"><b>${icon('monitor',18)}游戏预览</b><small>v${n}</small><div class="push"></div>${ib('restart','reset','重新试玩')}${ib('full','full','全屏试玩')}</div>
- <div class="stage"><div class="stageIn">${board(c,true)}<div class="goal"><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · 空格暂停</p></div></div></div>
- <div class="status"><i></i>预览就绪<span class="push"></span>${themeName(c)}场景<span>·</span>${detail}<span>·</span>16 ∶ 9</div></main></div></div>`
+ <div class="stage"><div class="stageIn">${stageContent(c)}</div></div>
+ <div class="status">${studioStatus(c)}</div></main></div></div>`
 }
 function render(top=true){
+ clearPreview()
  game?.destroy();game=null
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,discover,mine,player,studio})[screen]()

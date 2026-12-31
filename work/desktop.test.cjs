@@ -192,6 +192,7 @@ test('offline project picker, independent histories, cancellation and browser is
   const prompt = '把数量改成 8 只萤火虫。'
   await page.fill('#say', prompt)
   await press('send')
+  await page.click('[data-live=apply]')
   await press('design')
   await page.locator('#design input[name="tone"][value="blue"]').evaluate(input => input.click())
   await page.locator('#design').evaluate(form => form.requestSubmit())

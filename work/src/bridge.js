@@ -65,6 +65,7 @@ function createWeft(base64) {
       }
     },
     defaults: () => checked({op: 'defaults'}),
+    splitPreview: (text, target) => call({op:'splitPreview',text,target}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
     decodeWater: (text, old, forced) => call({op:'decodeWater', text,
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),

@@ -11,6 +11,13 @@ assert.ok(payload, 'The offline file must include a WebAssembly engine')
 const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
+test('live previews separate button styles from validated game rules',()=>{
+  const plan=weft.splitPreview('把开场按钮换成薄荷绿，目标改成 8 只，时间别动。',12)
+  assert.deepEqual(plan,{tone:'mint',rules:'目标改成 8 只',keepTime:true,keepTarget:false})
+  const old={...weft.defaults(),mode:'tap',theme:'wood',time:30,item:'light',target:12}
+  assert.deepEqual(weft.decode(plan.rules,old).cfg,{...old,target:8})
+  assert.ok(weft.splitPreview('按钮改成绿色，配色改成天蓝',12).error)
+})
 
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
