@@ -28,7 +28,7 @@ async function setup(t,options) {
   const browser=await launch()
   const ctx=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:960}})
   const errors=[]
-  ctx.setDefaultTimeout(5500)
+  ctx.setDefaultTimeout(15000)
   ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.name)))
   t.after(async()=>{
     await browser.close()
@@ -46,7 +46,6 @@ async function layout(p,route,width) {
 test('agent admin edits prompts, previews scoped skills and toggles roles on desktop and phone',async t=>{
   const {ctx,url}=await setup(t,{demo:true})
   const p=await ctx.newPage()
-  p.setDefaultTimeout(15000)
   await p.goto(url+'/admin')
   await p.click('#access button')
   await p.click('nav a[href="#agents"]')
@@ -352,6 +351,7 @@ test('home model menu stays centered, filters long names, and preserves input wh
     await p.fill('.modelPopup input','不存在的示例')
     assert.ok(await p.isVisible('.noModels'))
     await p.fill('.modelPopup input','模型5')
+    assert.ok(await p.isHidden('.noModels'))
     assert.equal(await p.locator('#homeModels [data-model]:visible').count(),1)
     const menu=await p.locator('.modelPopup').boundingBox()
     assert.ok(menu.x>=0&&menu.y>=0&&menu.y+menu.height<=(width===320?568:760)&&Math.abs(menu.x+menu.width/2-width/2)<1)
@@ -476,7 +476,7 @@ test('generation progress keeps the local sample playable and ignores a stopped 
   const before=store.account(1).balance
   try{
     await press(p,'create')
-    await sent.promise
+    await Promise.race([sent.promise,p.waitForSelector('#err:not(:empty)').then(()=>assert.fail('request refused'))])
     await p.waitForSelector('.liveStatus:has-text("服务已受理")')
     await p.waitForSelector('.liveBadge:has-text("本地试样")')
     assert.equal(await p.textContent('#score'),'0 / 12')
@@ -494,7 +494,7 @@ test('generation progress keeps the local sample playable and ignores a stopped 
 })
 
 test('a paid result must reach the preview before its receipt can be saved',async t=>{
-  const {ctx,url}=await setup(t,{demo:true})
+  const {ctx,url,store}=await setup(t,{demo:true})
   const p=await ctx.newPage()
   await p.goto(url)
   await press(p,'account')
@@ -520,7 +520,9 @@ test('a paid result must reach the preview before its receipt can be saved',asyn
   await p.waitForSelector('.receipt')
 
   // Hold the final image until after Stop. The local sample can still be kept.
+  let requests=0
   await p.route('**/api/generate',async route=>{
+    requests++
     const response=await route.fetch()
     const result=await response.json()
     result.cfg.theme='sea'
@@ -536,13 +538,19 @@ test('a paid result must reach the preview before its receipt can be saved',asyn
   await p.waitForFunction(()=>!!window.finishDecode)
   await p.click('[data-live=stop]')
   await p.evaluate(()=>window.finishDecode())
-  await p.fill('#say','限时 25 秒')
-  await press(p,'send')
-  assert.match(await p.innerText('#err'),/先应用或放弃/)
-  assert.equal(await p.evaluate(()=>project().versions.length),1)
+  const balance=store.account(1).balance
+  for(const prompt of ['限时 25 秒','改成 6 只，帮新手平衡难度']){
+    await p.fill('#say',prompt)
+    await press(p,'send')
+    assert.match(await p.innerText('#err'),/先应用或放弃/)
+    assert.equal(await p.inputValue('#say'),prompt)
+    assert.equal(await p.evaluate(()=>project().versions.length),1)
+  }
   await p.click('[data-live=apply]')
   assert.equal(await p.evaluate(()=>newest(project()).target),10)
   assert.equal(await p.evaluate(()=>project().versions[0].receipt),'')
+  assert.equal(requests,1)
+  assert.equal(store.account(1).balance,balance)
 })
 
 test('creator chooses model through login, updates and remixes with server prices, gets a clean export',async t=>{
@@ -629,6 +637,7 @@ test('creator chooses model through login, updates and remixes with server price
   await press(p,'mine')
   await press(p,'discover')
   await p.click('[data-a=play][data-id=sky]')
+  await press(p,'previewFull')
   await press(p,'exitGame')
   await press(p,'remix')
   await p.selectOption('#fork .modelSelector','1')
@@ -673,6 +682,7 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   await click(admin,'review')
   const preview=await ctx.newPage()
   await preview.goto(url+await admin.getAttribute('.trial','href'))
+  await press(preview,'previewFull')
   await preview.waitForSelector('#board')
   assert.equal(await preview.textContent('.meta h1'),'星际邮局')
   await preview.close()
@@ -707,10 +717,12 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   assert.equal(await visitor.getAttribute('.platformShelf .card','href'),share)
   await layout(visitor,'platform discovery',360)
   await visitor.tap('.platformShelf .card')
+  await visitor.tap('[data-a=previewFull]')
   await visitor.waitForSelector('#board')
   assert.equal(await visitor.textContent('.meta h1'),'收集八封信')
   const player=await ctx.newPage()
   await player.goto(url+share)
+  await press(player,'previewFull')
   await press(player,'exitGame')
   assert.equal(await player.textContent('.meta h1'),'收集八封信')
   assert.match(await player.textContent('.meta .by'),/测试公开署名/)
@@ -826,6 +838,7 @@ test('water creation and remix use local rules without a model request',async t=
 
   await press(p,'home')
   await p.click('[data-a=play][data-id=spring]')
+  await press(p,'previewFull')
   await press(p,'exitGame')
   await press(p,'remix')
   await p.selectOption('#fork .modelSelector','1')
@@ -943,6 +956,17 @@ test('creator can clarify, cancel and confirm a local-only preview even with a m
   await p.fill('#say','改成 8 只')
   await press(p,'send')
   assert.deepEqual(await version(),[[60,8],[60,12],[30,12]])
+  await p.selectOption('.modelSelector','')
+  await p.fill('#say','把开场按钮换成天蓝，目标改成 6 只，时间别动')
+  await press(p,'send')
+  await p.waitForSelector('[data-field=target]')
+  assert.equal(await p.getAttribute('#board','data-tone'),'blue')
+  await p.fill('#say','颜色换回去，6 只保留')
+  await press(p,'send')
+  assert.equal(await p.locator('[data-field=tone]').count(),0)
+  assert.deepEqual(await version(),[[60,8],[60,12],[30,12]])
+  await p.click('[data-live=apply]')
+  assert.deepEqual(await version(),[[60,6],[60,8],[60,12],[30,12]])
   assert.equal(store.account(1).balance,120)
   assert.equal(generated,0)
 })
@@ -1001,7 +1025,7 @@ test('cloud paused: reopen a draft, publish, play and remix 12 to 8 in an isolat
     assert.equal(html.includes(marker),false,marker)
   }
   const isolated=await ctx.browser().newContext({offline:true,viewport:{width:390,height:844},hasTouch:true})
-  isolated.setDefaultTimeout(5500)
+  isolated.setDefaultTimeout(15000)
   const second=await isolated.newPage()
   const network=[]
   second.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.method())})

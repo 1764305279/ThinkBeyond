@@ -10,6 +10,7 @@ async function checkTouch(browser){
  await p.clock.pauseAt(new Date(60000))
  await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
  await p.tap('[data-a=play][data-id=sky]')
+ await p.tap('[data-a=previewFull]')
  await p.tap('#playWindow [data-a=run]')
  const surface=p.locator('#surface'),board=p.locator('#board'),resume=p.locator('#playWindow [data-a=run]')
  await p.waitForSelector('#board[data-state=run]')

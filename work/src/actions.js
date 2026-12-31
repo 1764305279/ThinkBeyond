@@ -15,6 +15,7 @@ function go(dest,id,back=false){
  screen=dest;render()
  if(previous?.dbkey===dbkey){
   $('#idea').value=previous.idea
+  if($('#mode'))$('#mode').value=previous.mode||''
   $('[data-a=aiCreate]').focus({preventScroll:true})
  }
 }
@@ -61,15 +62,18 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
  if(!diff(old,c).length&&JSON.stringify(settings.effects)===JSON.stringify(p.versions[0].effects)&&Object.keys(ui).every(k=>ui[k]===prior[k]))return error('这组设置已在使用中。')
  const text=$('#say').value
  const revision={q,...copy({cfg:c,effects:settings.effects}),ui,note:note||explain(c,old),receipt}
- pendingInputs.delete(old)
- // Move the session stacks only after all checks pass, before the next render.
- recordRevision(p,from)
  if(preview){
   revision.assistant=true
   const next={...p,versions:[revision,...p.versions]}
   if(!savePreview(preview,{...db,projects:[next,...db.projects.filter(t=>t!==p)]}))return
+  // A saved preview replaces the versions array. Carry its undo stack over only on success.
+  pendingInputs.delete(old)
+  recordRevision(p,from)
+  revisionHistory.set(next.versions,historyFor(p))
   return render(false)
  }
+ pendingInputs.delete(old)
+ recordRevision(p,from)
  p.versions.unshift(revision)
  if(assistant)revision.assistant=true
  if(tab==='params'&&isScene(c))tab='chat'
@@ -80,7 +84,7 @@ function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',
 }
 function submitIdea(prompt,kind,source=null){
  const base=source?source.cfg:kind==='create'?defaults:newest(project())
- const forced=''
+ const forced=kind==='create'?($('#mode')?.value||''):''
  requestGame({kind,prompt,base,forced,source},(cfg,receipt,text=prompt,report='')=>{
   if(kind==='edit')change(text,cfg,'',receipt)
   else makeProject(text,cfg,source,receipt,report)
@@ -161,7 +165,7 @@ function guideRead(text,selected){
  return result
 }
 function guideStart(direct=false){
- const q=$('#idea').value.trim(),selected=''
+ const q=$('#idea').value.trim(),selected=$('#mode')?.value||''
  if(direct&&q){
   const legacy=decode(q,defaults,selected)
   if(legacy.cfg&&!guidedModes.includes(legacy.cfg.mode))return false
@@ -492,7 +496,7 @@ const actions={
  undoPreview,
  ...projectFiles.actions,
  aiCreate(){
-  const homeInput={dbkey,idea:$('#idea').value}
+  const homeInput={dbkey,idea:$('#idea').value,mode:$('#mode')?.value}
   go('creation')
   $('#creation').homeInput=homeInput
   $('#idea').value=homeInput.idea
@@ -582,9 +586,9 @@ function toggleModels(open,restore=false){
  if(open){
   const search=popup.querySelector('input')
   if(search)search.value=''
-  for(const item of $$('[data-team]'))item.hidden=false
+  for(const item of $$('.modelPopup :is([data-model],[data-team])'))item.hidden=false
   positionModels()
-  const initial=search||popup.querySelector('[aria-checked=true]')||popup.querySelector('[data-team]')
+  const initial=search||popup.querySelector('[aria-checked=true]')||popup.querySelector('[data-model],[data-team]')
   initial.focus()
  }else if(restore)trigger.focus()
 }
@@ -600,7 +604,7 @@ document.addEventListener('keydown',e=>{
  if(!['ArrowDown','ArrowUp'].includes(e.key)&&(input||!open||!['Home','End'].includes(e.key)))return
  e.preventDefault()
  if(!open){toggleModels(true);return}
- const items=$$('#homeTeams button:not(:disabled):not([hidden])')
+ const items=$$('.modelPopup [role=menu] button:not(:disabled):not([hidden])')
  const i=items.indexOf(e.target)
  if(i===0&&e.key==='ArrowUp'&&$('.modelPopup input'))return $('.modelPopup input').focus()
  const next={Home:0,End:-1,ArrowUp:i<1?-1:i-1,ArrowDown:(i+1)%items.length}
@@ -610,11 +614,12 @@ document.addEventListener('click',e=>{
  if(generating)return
  if(e.target.closest('.modelGuide'))toggleModels(false,true)
  if(e.target.closest('.modelTrigger'))return toggleModels($('.modelPopup').hidden)
- const item=e.target.closest('#homeTeams button')
+ const item=e.target.closest('.modelPopup [role=menu] button')
  if(item){
   toggleModels(false,true)
-  if(item.hasAttribute('data-team')){
-   serviceActions.chooseTeam?.(item.dataset.team)
+  if(item.hasAttribute('data-team')||item.hasAttribute('data-model')){
+   if(item.hasAttribute('data-team'))serviceActions.chooseTeam?.(item.dataset.team)
+   else serviceActions.chooseModel?.(item.dataset.model)
    $('.modelTrigger').focus()
    return
   }
@@ -638,7 +643,7 @@ document.addEventListener('focusin',e=>{if(e.target.closest('.assistant'))game?.
 document.addEventListener('input',e=>{
  if(e.target.matches('.modelPopup input')){
   const q=e.target.value.trim().toLowerCase()
-  for(const item of $$('[data-team]'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
+  for(const item of $$('.modelPopup :is([data-model],[data-team])'))item.hidden=!item.querySelector('.modelInfo').textContent.toLowerCase().includes(q)
   positionModels()
  }
  if(e.target.id==='forkidea')reviewFork()
