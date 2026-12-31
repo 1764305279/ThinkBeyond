@@ -101,6 +101,7 @@ async function buildArchive() {
   add('work/workshop.test.cjs')
   addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
   add('work/scene-editor.test.cjs')
+  add('work/modeling.test.cjs')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {
     for (const file of fs.readdirSync(path.join(root, 'work/shots'))) {
