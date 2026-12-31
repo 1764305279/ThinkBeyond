@@ -96,7 +96,7 @@ function mountGame(c,title,ui,onStart,onInput){
  const studio=screen==='studio',prefs=playerSettings,sound=gameSound()
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const platform=isPlatform(c.mode)
- const scene=isScene(c),tap=scene||['tap','memory','mole','snake'].includes(c.mode),avoid=c.mode==='avoid'
+ const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden'].includes(c.mode),avoid=c.mode==='avoid'
  const target=scene?sceneGoal(c).value:c.target
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -318,7 +318,7 @@ function mountGame(c,title,ui,onStart,onInput){
   setStatus('over');release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
-  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
+  curtain.innerHTML=`<div class="result" role="status"><h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p></div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}`
  }
  const held=(a,b)=>keys.has(a)||keys.has(b)||pressed.has(a)||pressed.has(b)
  function frame(now){

@@ -169,6 +169,30 @@ function arcadeReplay(t,prompt,seed=417){
   }
 }
 
+test('花圃连片 v1 replays complete board refills and stops on the winning harvest',t=>{
+  const game=arcadeReplay(t,'森林花圃连片，4 种颜色，45 秒内达到 120 分')
+  let state=game.read()
+  assert.equal(state.arcade.version,1)
+  assert.equal(state.arcade.side,6)
+  assert.equal(state.arcade.colors,4)
+  assert.equal(state.arcade.points,10)
+  assert.deepEqual(game.tap({x:0,y:0}),state)
+  for(let i=0;i<6&&state.outcome==='running';i++){
+    const {flowers,side}=state.arcade
+    const tile=flowers.find(({color},idx)=>flowers[idx+side]?.color===color||
+      (idx%side!==side-1&&flowers[idx+1]?.color===color))
+    const prev=state.count
+    state=game.tap(tile)
+    assert.ok(state.count>=prev+20)
+    assert.equal(state.arcade.flowers.length,36)
+    assert.ok(state.arcade.flowers.every(f=>f.color>=0&&f.color<4))
+    assert.equal(state.events.length,1)
+    state=game.step(1)
+  }
+  assert.equal(state.outcome,'won')
+  assert.deepEqual(game.tap(state.arcade.flowers[0]),state)
+})
+
 test('云港打捞 v1 replays contact and delivery separately in the embedded engine',t=>{
   const game=arcadeReplay(t,'做一局云港打捞，45 秒内收够 60 分')
   const initial=game.read().arcade

@@ -47,18 +47,27 @@ const arcadeInfo={
     progress:'收够',unit:'分',maxPoints:90,
     hints:['目标改成 40 分','限时 60 秒','摆动慢一点'],
     cfg:{theme:'sky',time:45,target:60,lives:3,speed:2,item:'mail'}
+  },
+  garden:{
+    title:'花圃连片',label:'花圃连片',keywords:'花园 摘花 消除 同色 四向 garden',
+    intro:'点一朵花，摘下整片相连的同色花。每朵 10 分，上方的花会落下，空位长出新花。斜角不相连，补位后没有可摘的花就结束。',
+    guide:'点按上下左右相连的同色花，至少两朵，每朵 10 分',
+    progress:'获得',unit:'分',maxPoints:360,
+    hints:['颜色数改为 3','目标改为 60 分','换成云海，限时 60 秒'],
+    cfg:{theme:'wood',time:45,target:120,lives:4,speed:2,item:'star'}
   }
 }
 
 const arcadeModes=Object.fromEntries(Object.entries(arcadeInfo).map(([mode,entry])=>[mode,entry.label]))
 const arcadeSeeds=Object.entries(arcadeInfo).map(([mode,entry],index)=>{
   const id='classic-'+mode
-  return {id,pid:id,title:entry.title,author:'思无界',avatar:[1,4,2,3,1,2][index],
+  return {id,pid:id,title:entry.title,author:'思无界',avatar:[1,4,2,3,1,2,4][index],
     plays:0,forks:0,intro:entry.intro,allow:true,cfg:{mode,...entry.cfg},v:1,line:[]}
 })
 const pointGame=mode=>Boolean(arcadeInfo[mode]?.maxPoints)
 const targetMax=mode=>isPlatform(mode)?3:arcadeInfo[mode]?.maxPoints||50
 const usesLives=mode=>mode!=='chop'&&!pointGame(mode)
+const lifeLabel=mode=>mode==='garden'?'颜色数':'生命'
 const arcadePosters=new Map()
 // Reuse the original canvas artwork and the real starting layout for the catalog.
 function posterFor(c){

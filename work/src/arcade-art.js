@@ -243,7 +243,48 @@ function arcadeArt(x,board,cfg,sprite){
     })
     if(carried!==null)parcel(board.parcels.find(p=>p.id===carried),hook.x,hook.y+29)
   }
-  return {snake,grid,bricks,memory,mole,salvage,local,sparkle,oval,path,box,gradient}
+  function garden(){
+    const {flowers,pitch,side}=board
+    const width=pitch*side,edge=flowers[0].x-pitch/2,top=flowers[0].y-pitch/2
+    const ink='#153e37'
+    // Distinct silhouettes and centres keep flowers readable without hue.
+    const species=[
+      ['#ff7177','#ffc1a7',5,0],['#79c8ff','#e0f8ff',4,1],
+      ['#ffcc43','#fff4af',8,0],['#bc83ff','#f1cdff',6,1],
+      ['#62e6ad','#d9ffae',3,0],['#fff8e8','#ffffff',7,1]
+    ]
+    box(edge-11,top-5,width+22,width+17,25,'#12332e88')
+    box(edge-10,top-9,width+20,width+18,22,'#e2aa69',ink,5)
+    box(edge-3,top-3,width+6,width+6,16,'#1c443d',ink,3)
+    for(const [i,f] of flowers.entries()){
+      local(f.x,f.y,()=>{
+        const [paint,tip,n,shape]=species[f.color]
+        const r=pitch/2-2
+        box(-r,-r,r*2,r*2,12,(i+Math.floor(i/side))%2?'#356258':'#2e594e')
+        path('M-9 18Q-28 24-29 4Q-11 4-9 18M7 14Q27 8 28 27Q10 31 7 14','#80ba70',ink,2)
+        for(let k=0;k<n;k++)local(0,0,()=>{
+          x.rotate(Math.PI*2*k/n+(n===4?.78:0))
+          if(shape)path('M0-31Q25-12 0 0Q-25-12 0-31',paint,ink,2)
+          else oval(0,-16,n===8?8:n===3?15:12,14,paint,ink,2)
+          oval(-2,-20,3,5,tip)
+        })
+        oval(0,0,11,11,shape?'#412d50':'#ffe599',ink,3)
+        oval(-2,-3,4,3,shape?'#fff3bd':'#fffce9')
+      })
+    }
+    for(const sign of [-1,1])local(480+sign*280,300,()=>{
+      x.scale(sign,1)
+      path('M-41 182Q4 125 0 45Q-6-91 37-145',null,'#b2d489',5)
+      for(const [u,v,a] of [[-12,133,1],[0,64,-1],[1,-6,1],[9,-80,-1],[25,-129,1]])local(u,v,()=>{
+        x.scale(a,1)
+        path('M0 0Q2-36 44-35Q41-1 0 0','#80bc68',ink,3)
+        path('M4-5L28-22',null,'#c9e999',3)
+      })
+      sparkle(55,87,12)
+      sparkle(91,-73,8)
+    })
+  }
+  return {snake,grid,bricks,memory,mole,salvage,garden,local,sparkle,oval,path,box,gradient}
 }
 
 function drawArcade(x,board,cfg,sprite,reef,state){

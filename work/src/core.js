@@ -55,7 +55,7 @@ const speeds=['','舒缓','标准','快速']
 const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
-const desc=c=>c.mode==='chop'?`${c.time} 秒内命中 ${c.target} 刀`:isScene(c)?sceneDescription(c):isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:arcadeInfo[c.mode]?`${c.time} 秒内${actionVerb(c.mode)} ${c.target} ${targetUnit(c)}`:c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
+const desc=c=>c.mode==='garden'?c.lives+' 色花圃，'+c.time+' 秒内获得 '+c.target+' 分':c.mode==='chop'?`${c.time} 秒内命中 ${c.target} 刀`:isScene(c)?sceneDescription(c):isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:arcadeInfo[c.mode]?`${c.time} 秒内${actionVerb(c.mode)} ${c.target} ${targetUnit(c)}`:c.mode==='avoid'?`躲开红色尖刺，坚持 ${c.time} 秒`:`${c.time} 秒内${c.mode==='tap'?'点亮':'收集'} ${c.target} ${c.item==='light'?'只':c.item==='mail'?'封':'颗'}${items[c.item]}`
 function guide(c){
  if(c.mode==='chop')return '瞄准后点击落刀，命中游动的鱼'
  if(isSpatial(c))return '方向键、WASD 或屏幕箭头移动，靠近后按 E 或点交互'
@@ -73,22 +73,23 @@ const inspirations=[
  {label:'深海探险',prompt:'在深海中收集 8 颗宝石，速度慢一点，给我 5 条命。'},
  {title:arcadeInfo.mole.title,prompt:'云海打地鼠，25 秒内命中 16 只鼹鼠'},
  {title:arcadeInfo.memory.title,prompt:'深海翻牌配对，配成 6 对，6 条命，速度慢一点'},
- {title:arcadeInfo.salvage.title,prompt:'做一局云港打捞，45 秒内收够 60 分'}
+ {title:arcadeInfo.salvage.title,prompt:'做一局云港打捞，45 秒内收够 60 分'},
+ {title:arcadeInfo.garden.title,prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分'}
 ]
 const hints=inspirations.map(example=>example.prompt)
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
-const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+' 条',target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
+const pick=(c,t)=>({theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+(c.mode==='garden'?' 种':' 条'),target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度'}
 function diff(a,b){
   if(isScene(a)||isScene(b))return JSON.stringify(a)===JSON.stringify(b)?[]:['mode']
-  return Object.keys(labels).filter(k=>a[k]!==b[k]&&(k!=='item'||usesItem(b.mode))&&(k!=='target'||b.mode!=='avoid')&&(k!=='lives'||usesLives(b.mode)))
+  return Object.keys(labels).filter(k=>a[k]!==b[k]&&(k!=='item'||usesItem(b.mode))&&(k!=='target'||b.mode!=='avoid')&&(k!=='lives'||usesLives(b.mode)||b.mode==='garden'))
 }
 function explain(c,old){
  if(isScene(c))return themes[c.theme]+' · 互动场景，'+desc(c)+'。点击“编辑场景”移动对象或修改规则。'
  if(isScene(old))old=null
  let d=old?diff(old,c):[]
  if(!old||d.length>3||d.includes('mode'))return `${themes[c.theme]} · ${modes[c.mode]}，${desc(c)}。`
- return d.map(k=>(k==='target'&&pointGame(c.mode)?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
+ return d.map(k=>(k==='lives'?lifeLabel(c.mode):k==='target'&&pointGame(c.mode)?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
 }
 function decode(text,old=defaults,forced=''){
  if(isSpatial(old)||/3d|三维/i.test(text.normalize('NFKC'))){

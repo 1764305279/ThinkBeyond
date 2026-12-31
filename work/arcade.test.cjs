@@ -7,8 +7,8 @@ const launch=require('./browser.cjs')
 const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
-const modes=['snake','bricks','memory','mole','fish','salvage']
-const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼','云港打捞']
+const modes=['snake','bricks','memory','mole','fish','salvage','garden']
+const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼','云港打捞','花圃连片']
 const errors=[]
 const touchPages=new WeakSet()
 const pageFor=async(browser,mobile=false,file=release)=>{
@@ -75,6 +75,8 @@ async function mobileGames(browser){
         document.querySelector(selector).getBoundingClientRect().right
           <document.querySelector('.time').getBoundingClientRect().left))
       assert.ok(hud,'phone score and timer do not overlap')
+    }else if(mode==='garden'){
+      await playGarden(p,{target:120,lives:4},true)
     }else if(mode==='salvage'){
       await playSalvage(p,{target:60},true)
     }else if(mode==='snake'){
@@ -186,6 +188,19 @@ async function desktopGames(browser){
     await button(p,'params').click()
     assert.equal(await p.locator('[name="mode"]').inputValue(),mode)
     assert.equal(await p.locator('[name="item"]').isDisabled(),mode!=='snake')
+    if(mode==='garden'){
+      assert.equal(await p.innerText('[data-label=lives]'),'颜色数')
+      assert.equal(await p.inputValue('[name=lives]'),'4')
+      assert.equal(await p.locator('[name=target]').getAttribute('max'),'360')
+      await p.fill('[name=lives]','6')
+      await p.selectOption('[name=mode]','tap')
+      assert.equal(await p.inputValue('[name=lives]'),'3')
+      assert.equal(await p.inputValue('[name=target]'),'10')
+      await p.selectOption('[name=mode]','garden')
+      assert.equal(await p.inputValue('[name=lives]'),'6')
+      assert.equal(await p.inputValue('[name=target]'),'1')
+      await p.click('#params [type=submit]')
+    }
     await start(p)
     if(mode==='fish'){
       assert.equal(await p.locator('[name="theme"]').inputValue(),'sea')
@@ -193,6 +208,8 @@ async function desktopGames(browser){
       const f=(await board(p)).school.find(f=>!f.danger)
       await p.mouse.click(...await point(p,f.x,f.y))
       await p.clock.runFor(650)
+    }else if(mode==='garden'){
+      await playGarden(p,{target:1,lives:6},false)
     }else if(mode==='salvage'){
       assert.equal(await p.locator('[name=target]').getAttribute('max'),'90')
       assert.equal(await p.innerText('[data-label=target]'),'目标分')
@@ -359,7 +376,32 @@ async function playSalvage(p,cfg,trial){
     if(total===cfg.target)break
   }
 }
+async function playGarden(p,cfg,trial){
+  let points=0
+  for(let turn=0;turn<18;turn++){
+    const {flowers,side,colors,playable}=await board(p)
+    assert.equal(side,6)
+    assert.equal(colors,cfg.lives)
+    assert.equal(flowers.length,36)
+    assert.equal(playable,true)
+    // Look for an adjacent pair in the visible layout. Rust computes the group.
+    const pair=flowers.find(({color},idx)=>flowers[idx+side]?.color===color||
+      (idx%side!==side-1&&flowers[idx+1]?.color===color))
+    assert.ok(pair)
+    await hit(p,pair)
+    const next=Number((await score(p)).split(' / ')[0])
+    assert.ok(next>=points+20&&next%10===0)
+    assert.equal((await board(p)).flowers.length,36)
+    assert.equal(await p.getAttribute('#board','data-state'),next>=cfg.target?'over':'run')
+    if(trial||next>=cfg.target)return
+    points=next
+  }
+  assert.fail('no harvest result')
+}
 const recipes=[
+  {title:'花圃连片',prompt:'森林花圃连片，4 种颜色，45 秒内达到 120 分',play:playGarden,
+    cfg:{mode:'garden',theme:'wood',target:120,time:45,speed:2,lives:4,item:'star'},
+    edit:'颜色数改为三，目标改为六十分',patch:{lives:3,target:60}},
   {title:'云港打捞',prompt:'做一局云港打捞，45 秒内收够 60 分',play:playSalvage,
     cfg:{mode:'salvage',theme:'sky',target:60,time:45,speed:2,lives:3,item:'star'},
     edit:'目标分改为四十分',patch:{target:40}},
@@ -396,6 +438,12 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
   await button(author,'send').click()
   assert.ok(await author.innerText('#err'))
   assert.equal(await author.evaluate(()=>project().versions.length),1)
+  if(cfg.mode==='garden'||cfg.mode==='salvage'){
+    await author.fill('#say',cfg.mode==='garden'?'颜色数改为 7，目标 90 分':'限时 30 秒，收够 91 分')
+    await button(author,'send').click()
+    assert.ok(await author.innerText('#err'))
+    assert.equal(await author.evaluate(()=>project().versions.length),1)
+  }
   const original=await exportRevision(author,cfg,play,true)
   const source=await author.evaluate(()=>db.releases[0])
   assert.equal(source.title,title)
@@ -434,7 +482,7 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play}){
     assert.deepEqual(await board(p),frozen)
     await p.locator('#board .curtain [data-a=restart]').click()
     assert.equal(await score(p),'0 / '+rules.target)
-    if(rules.mode==='salvage')assert.equal(await p.locator('#life').count(),0)
+    if(['salvage','garden'].includes(rules.mode))assert.equal(await p.locator('#life').count(),0)
     else assert.equal(await p.innerText('#life'),String(rules.lives))
     const preview=(await board(p)).preview
     assert.equal(await p.innerText('#time'),preview?'记牌 '+Math.ceil(preview)+'s':rules.time+'s')
