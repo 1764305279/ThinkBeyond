@@ -332,10 +332,19 @@ function updates() {
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
     <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
     </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
-    ${input('host','SOCKS5 主机名或 IPv4 地址',data.proxy_host,'maxlength="253" placeholder="留空时直连 GitHub"')}
+    <div class="proxy-endpoint">
+    <label>代理协议${select('proxyType',{socks5:'SOCKS5',http:'HTTP'},data.proxyType,'代理协议')}</label>
+    ${input('host','代理主机名或 IPv4 地址',data.proxy_host,'maxlength="253" placeholder="留空时直连 GitHub"')}
     ${input('port','端口',data.proxy_port||'','type="number" min="1" max="65535" step="1" placeholder="例如 1080"')}
-    <p>代理仅用于检查和下载后台更新。清空地址和端口后保存可恢复直连。</p>
+    </div>
+    <div class="proxy-login">
+    ${input('proxyUser','代理账号（可选）','','maxlength="255" autocomplete="off" placeholder="无需认证时留空"')}
+    ${input('proxyPassword','代理密码（可选）','','type="password" maxlength="255" autocomplete="new-password" placeholder="与代理账号一起填写"')}
+    </div>
+    ${data.proxyAuthenticated?check('clearProxyAuth','清除已保存的代理账号和密码',false):''}
+    <p>${data.proxyAuthenticated?'已保存代理认证。两项留空可保留，更换协议、主机或端口需重新填写。':''}代理仅用于后台升级。清空主机和端口并保存可恢复直连，同时清除代理认证。</p>
     <label>GitHub 私仓授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
+    <p class="token-link"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">前往 GitHub 获取令牌 ↗</a>　仅为目标仓库授予 Contents 只读权限。</p>
     <p>令牌只保存在站点 private 目录，页面不会回显。填写新令牌可更换授权。${data.tokenSource==='environment'?'当前使用环境变量 TB_GITHUB_TOKEN，后台令牌仍可保存。':''}</p>
     ${check('clearToken','清除后台保存的 GitHub 授权令牌',false)}
     ${check('automatic','允许计划任务自动安装正式版',data.automatic)}
@@ -673,6 +682,7 @@ el.addEventListener('submit',e=>{
       await load()
     } else if (form.id==='updates') {
       await api('admin/updates',{revision:data.revision,host:b.host.trim(),port:Number(b.port),automatic:!!b.automatic,
+        proxyType:b.proxyType,proxyUser:b.proxyUser,proxyPassword:b.proxyPassword,clearProxyAuth:!!b.clearProxyAuth,
         githubToken:b.githubToken,clearToken:!!b.clearToken})
       toast('升级设置已保存')
       await load()

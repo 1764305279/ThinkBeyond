@@ -75,8 +75,16 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await viewer.api('admin/update-install',{},403)
   await viewer.api('admin/updates',{},403)
   const settings={revision:1,host:'127.0.0.1',port:1080,automatic:false}
+  const auth={proxyUser:'fixture-user',proxyPassword:' dummy:password@only '}
+  const proxyFile=join(cwd,'private','update-proxy.json')
   await api('admin/updates',{...settings,host:'socks5://localhost'},400)
   await api('admin/updates',{...settings,port:70000},400)
+  for (const invalid of [{proxyType:'https'},{proxyUser:auth.proxyUser},{proxyPassword:auth.proxyPassword},
+    {...auth,host:'',port:0},{...auth,clearProxyAuth:true},{...auth,proxyType:'http',proxyUser:'x:y'},
+    {...auth,proxyUser:'bad\nuser'},{...auth,proxyPassword:'密'.repeat(86)}]) {
+    await api('admin/updates',{...settings,...invalid},400)
+  }
+  assert.equal(existsSync(proxyFile),false)
   const privateToken='fixture-private-token-only'
   const replacementToken='fixture-private-replacement-only'
   await api('admin/updates',{...settings,host:'',port:0,githubToken:privateToken})
@@ -102,13 +110,39 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     await page.locator('#updates').waitFor()
     assert.ok(await page.getByText('当前版本 · r101').isVisible())
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    const field=name=>page.locator('#updates [name='+name+']')
+    const link=page.locator('#updates label:has([name=githubToken]) + p a')
+    assert.equal(await link.getAttribute('href'),'https://github.com/settings/personal-access-tokens/new')
+    assert.equal(await link.getAttribute('rel'),'noopener noreferrer')
+    assert.equal(await field('proxyType').inputValue(),'socks5')
+    assert.equal(await field('proxyPassword').getAttribute('type'),'password')
+    await field('proxyType').selectOption('http')
+    for(const [name,value] of Object.entries({...auth,host:settings.host,port:'1081'})) await field(name).fill(value)
+    await page.locator('#updates button').click()
+    await field('clearProxyAuth').waitFor()
+    assert.equal(await field('proxyType').inputValue(),'http')
+    for(const name of ['proxyUser','proxyPassword','githubToken']) assert.equal(await field(name).inputValue(),'')
+    await page.setViewportSize({width:1280,height:850})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   } finally {await browser.close()}
+  const formSaved=await api('admin/updates')
+  assert.equal(formSaved.proxyType,'http')
+  assert.equal(formSaved.proxyAuthenticated,true)
+  for (const value of Object.values(auth)) assert.ok(!JSON.stringify(formSaved).includes(value))
+  await api('admin/updates',{...settings,clearToken:true,clearProxyAuth:true},409)
+  assert.ok((await api('admin/updates')).proxyAuthenticated)
+  await api('admin/updates',{...settings,proxyType:'http',revision:formSaved.revision})
+  assert.equal((await api('admin/updates')).proxyAuthenticated,false)
+  await api('admin/updates',{...settings,host:'',port:0,revision:formSaved.revision+1})
+  assert.equal(existsSync(proxyFile),false)
+  settings.revision=(await api('admin/updates')).revision
   query('UPDATE accounts SET balance=44 WHERE id=1')
   let sha='b'.repeat(40)
   let bytes=await bundle({sha,revision:102})
   let mode='ok',requests=0,tunnels=0,leaks=0,authorized=0
   const apiServer=http.createServer((req,res)=>{
     requests++
+    if(req.headers['proxy-authorization']) leaks++
     const tag='main-'+sha.slice(0,12)
     const sums=Buffer.from((mode==='checksum'?'0'.repeat(64):hash(bytes))+'  ThinkBeyond-Admin.zip\n')
     const asset=(name,id,data)=>({name,id,size:data.length,state:'uploaded',digest:'sha256:'+hash(data)})
@@ -134,16 +168,39 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     } else {res.writeHead(404);res.end()}
   })
   const direct=await listen(t,apiServer)
+  let httpTunnels=0,requireAuth=false
+  const httpProxy=http.createServer()
+  httpProxy.on('connect',(req,socket)=>{
+    if(req.headers.authorization) leaks++
+    const expected=requireAuth?'Basic '+Buffer.from(auth.proxyUser+':'+auth.proxyPassword).toString('base64'):undefined
+    if(req.url!=='127.0.0.1:'+direct || req.headers['proxy-authorization']!==expected) {
+      socket.end('HTTP/1.1 407 Proxy Authentication Required\r\nConnection: close\r\n\r\n')
+      return
+    }
+    httpTunnels++
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+    apiServer.emit('connection',socket)
+  })
+  const httpPort=await listen(t,httpProxy)
   // This fake SOCKS5 endpoint can only hand a loopback connection to the fixture.
   const proxy=net.createServer(socket=>{
     socket.once('data',greeting=>{
       if(greeting[0]!==5)return socket.destroy()
-      socket.write(Buffer.from([5,0]))
-      socket.once('data',connect=>{
+      const tunnel=connect=>{
         if(connect[1]!==1 || connect.readUInt16BE(connect.length-2)!==direct)return socket.destroy()
         tunnels++
         socket.write(Buffer.from([5,0,0,1,127,0,0,1,0,0]))
         apiServer.emit('connection',socket)
+      }
+      socket.write(Buffer.from([5,requireAuth?2:0]))
+      if(!requireAuth)return socket.once('data',tunnel)
+      socket.once('data',login=>{
+        const user=Buffer.from(auth.proxyUser),pass=Buffer.from(auth.proxyPassword)
+        if(!login.equals(Buffer.concat([Buffer.from([1,user.length]),user,Buffer.from([pass.length]),pass]))) {
+          return socket.destroy()
+        }
+        socket.write(Buffer.from([1,0]))
+        socket.once('data',tunnel)
       })
     })
   })
@@ -185,16 +242,45 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.equal((await api('admin/updates')).build.revision,102)
   sha='c'.repeat(40)
   bytes=await bundle({sha,revision:103})
+  async function saveProxy(fields) {
+    await api('admin/updates',{...settings,...fields})
+    settings.revision++
+    return api('admin/updates')
+  }
+  const httpSettings={proxyType:'http',port:httpPort}
+  await saveProxy(httpSettings)
+  await run('check','available',null)
+  assert.equal(httpTunnels,3)
+  requireAuth=true
+  await saveProxy({...httpSettings,...auth,proxyPassword:'fixture-wrong'})
+  await run('check','error-502')
+  assert.equal(httpTunnels,3)
+  await saveProxy({...httpSettings,...auth})
+  assert.ok((await saveProxy({...httpSettings,proxyUser:'',proxyPassword:''})).proxyAuthenticated)
+  mode='corrupt'
+  await run('install','error-502',null)
+  assert.equal(httpTunnels,9)
+  assert.equal(readFileSync(join(cwd,'current'),'utf8'),first)
+  assert.equal((await saveProxy({...httpSettings,clearProxyAuth:true})).proxyAuthenticated,false)
+  await saveProxy({...httpSettings,...auth})
+  assert.equal((await saveProxy({...httpSettings,proxyType:'socks5'})).proxyAuthenticated,false)
+  assert.equal(existsSync(proxyFile),false)
+  requireAuth=false
   await api('admin/updates',{...settings,automatic:true,port:proxyPort})
   await api('admin/updates',settings,409)
   const saved=await api('admin/updates')
   assert.equal(saved.proxy_port,proxyPort)
+  assert.equal(saved.proxyType,'socks5')
+  assert.equal(saved.proxyAuthenticated,false)
   assert.equal(saved.authorized,true)
   assert.equal(saved.tokenSource,'private')
   mode='corrupt'
   await run('scheduled','error-502')
   assert.equal(readFileSync(join(cwd,'current'),'utf8'),first)
   assert.equal((await api('catalog')).user.balance,44)
+  settings.revision=saved.revision
+  requireAuth=true
+  await saveProxy({port:proxyPort,proxyType:'socks5',automatic:true,...auth})
   mode='ok'
   const seen=requests
   const proxied=tunnels
@@ -208,10 +294,15 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.equal((await api('catalog')).user.balance,44)
   assert.ok(existsSync(join(cwd,first,'manifest.json')))
   const beforeClear=await api('admin/updates')
+  assert.ok(beforeClear.proxyAuthenticated)
+  const audit=query('SELECT detail FROM audit')
+  for(const value of Object.values(auth)) assert.ok(!audit.includes(value))
   await api('admin/updates',{revision:beforeClear.revision,host:'',port:0,automatic:false,clearToken:true})
   const cleared=await api('admin/updates')
   assert.equal(cleared.authorized,false)
   assert.equal(cleared.tokenSource,null)
   assert.equal(existsSync(join(cwd,'private','github-token')),false)
+  assert.equal(cleared.proxyAuthenticated,false)
+  assert.equal(existsSync(proxyFile),false)
   await run('scheduled','disabled')
 })
