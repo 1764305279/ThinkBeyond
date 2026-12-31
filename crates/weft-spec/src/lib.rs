@@ -1,5 +1,16 @@
 //! Stable wire format shared by the editor, game and published snapshots.
+pub mod effects;
+
+mod behavior;
+pub use behavior::*;
+pub mod input;
 use serde::{Deserialize, Serialize};
+
+pub mod assets;
+pub use assets::{
+    AssetDimensions, AssetManifest, AssetManifestError, AssetRecord, AssetReference,
+    CURRENT_ASSET_MANIFEST_VERSION,
+};
 
 macro_rules! wire_enum {
     ($name:ident { $($variant:ident),+ }) => {
@@ -13,7 +24,15 @@ wire_enum!(Theme {
     Sky,
     Neon,
     Wood,
-    Sea
+    Sea,
+    Hellas,
+    Modern,
+    Palace,
+    Ink,
+    Orbit,
+    Egypt,
+    Aurora,
+    Gothic
 });
 wire_enum!(Mode {
     Collect,
@@ -27,6 +46,9 @@ wire_enum!(Mode {
     Memory,
     Mole,
     Fish,
+    Salvage,
+    Garden,
+    Link,
     Chop,
     Bubble
 });
@@ -37,12 +59,39 @@ impl Mode {
     }
 }
 
+/// Salvage v1 uses points in "target" without changing the seven-field wire format.
+/// The array index is a persistent parcel ID. Coordinates are in the 960x540 world.
+pub const SALVAGE_V1: [(i32, i32, i32); 5] = [
+    (480, 300, 10),
+    (675, 360, 20),
+    (260, 400, 30),
+    (120, 230, 10),
+    (840, 230, 20),
+];
+pub fn salvage_total() -> i32 {
+    SALVAGE_V1.iter().map(|p| p.2).sum()
+}
+
+/// Garden v1 keeps the seven-field wire format: target is points, lives is
+/// the number of flower colours (there is no health), speed is reserved.
+pub const GARDEN_SIDE: usize = 6;
+pub const GARDEN_COLORS: std::ops::RangeInclusive<i32> = 2..=6;
+pub const GARDEN_DEFAULT_COLORS: i32 = 4;
+pub const GARDEN_POINTS: i32 = 10;
+pub const GARDEN_MAX: i32 = (GARDEN_SIDE * GARDEN_SIDE) as i32 * GARDEN_POINTS;
+
+/// Link v1: one board, target pairs, time in seconds. The other five fields
+/// keep their legacy types. Lives and speed do not affect this mode.
+pub const LINK_DEFAULT_PAIRS: i32 = 12;
+pub const LINK_MAX_PAIRS: i32 = 16;
+
 pub const MAX_STAGES: i32 = 3;
 wire_enum!(Item {
     Star,
     Gem,
     Light,
-    Mail
+    Mail,
+    Bullseye
 });
 
 // A separate wire type keeps legacy saves strict and byte-for-byte compatible.
@@ -162,6 +211,31 @@ pub struct SpatialEntity {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SpatialWall {
+    pub id: String,
+    pub model: ModelRef,
+    pub x: i32,
+    pub z: i32,
+}
+
+/// v4 partitions the non-exit entities by stable ID. Members of this group
+/// contribute only to its threshold. Both groups guard the same exit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountGroup {
+    pub sources: Vec<String>,
+    pub value: i32,
+}
+
+// Optional revision fields may be absent on the wire, but never null.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Scene3dSpec {
     pub version: u8,
     pub mode: SpatialMode,
@@ -170,14 +244,36 @@ pub struct Scene3dSpec {
     pub stage: ModelRef,
     pub actor: ModelRef,
     pub marker: ModelRef,
+    /// v3 uses the baked stage. v4 requires one independent wall, in decimetres.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub wall: Option<SpatialWall>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub secondary: Option<CountGroup>,
     pub entities: Vec<SpatialEntity>,
     pub rules: Vec<SceneRule>,
+    /// Optional stage-3 behavior composition. Its absence preserves the v3
+    /// scene wire shape and the legacy rule executor.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub behaviors: Option<BehaviorSpec>,
 }
 
 impl Scene3dSpec {
     pub fn resources(&self) -> impl Iterator<Item = &ModelRef> {
         [&self.stage, &self.actor, &self.marker]
             .into_iter()
+            .chain(self.wall.iter().map(|w| &w.model))
             .chain(self.entities.iter().map(|e| &e.model))
     }
 }
@@ -219,6 +315,13 @@ pub struct SceneSpec {
     pub time: i32,
     pub entities: Vec<SceneEntity>,
     pub rules: Vec<SceneRule>,
+    /// Optional stage-3 behavior composition. Old v2 documents omit it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub behaviors: Option<BehaviorSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

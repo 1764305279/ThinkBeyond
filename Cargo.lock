@@ -3764,6 +3764,7 @@ dependencies = [
 name = "weft-rules"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "weft-spec",
 ]
 
@@ -3772,6 +3773,8 @@ name = "weft-spec"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]

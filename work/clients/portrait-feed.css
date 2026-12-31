@@ -1,0 +1,68 @@
+.phoneLaunch{margin:24px 0 12px;border:1px solid #93aafe55;border-radius:22px;background:radial-gradient(ellipse at 15% 40%,#3b527b,#192342 65%,#191e32);overflow:hidden}
+.feedEntry,.importPortrait{width:100%;display:flex;align-items:center}
+.feedEntry{padding:18px 14px;gap:16px;text-align:left}
+.feedEntry .ico:last-child{margin-left:auto}
+.feedEntry b,.feedEntry small{display:block}
+.feedEntry b{font-size:21px}
+.feedEntry small{font-size:13px;color:#bdd1f4;margin-top:6px}
+.phonePosters{display:grid;place-items:center;width:94px;height:86px;isolation:isolate}
+.phonePosters i,.phonePosters svg{grid-area:1/1}
+.phonePosters i{width:50px;height:86px;border:2px solid #ffffffab;border-radius:10px;background-size:cover;background-position:center;box-shadow:0 6px 16px #07091c80}
+.phonePosters i:first-child{transform:translateX(-22px) rotate(-13deg) scale(.84)}
+.phonePosters i:nth-child(2){transform:translateX(22px) rotate(13deg) scale(.84)}
+.phonePosters i:nth-child(3){z-index:1}
+.phonePosters svg{z-index:2;color:white;filter:drop-shadow(0 2px 5px #000)}
+.importPortrait{border-top:1px solid #ffffff17;justify-content:center;gap:5px;font-size:14px;color:#95f3dc;min-height:46px}
+/* The app owns the viewport. Only floating controls occupy the safe area. */
+.phoneFeed{position:fixed;inset:0;overflow:hidden;background:#080e19;touch-action:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.phoneFeed .phoneSlot,.phoneFeed .phoneBoard .arena{width:100%;height:100%;aspect-ratio:auto}
+.phoneFeed .phoneBoard{border-radius:0;--edge:8px;--float:#081323a6}
+.phoneFeed .phoneBoard .arena{inset:0}
+.phoneFeed .curtain{padding:64px 7% 84px}
+.phoneFeed .curtain h2{font-size:clamp(24px,min(8.6cqw,7cqh),44px)}
+.phoneFeed .curtain .playPrimary{min-height:50px;min-width:152px;border-radius:var(--chip)}
+.phoneFeed .curtain .row{gap:8px}
+.phoneFeed .curtain .row .btn{min-width:0}
+.phoneFeed .introText p,.phoneFeed .result p{font-size:clamp(14px,4cqw,18px)}
+.phoneFeed .curtain .playGuide{font-size:13px;color:#e0e9f5}
+.phoneFeed .gameControls,.feedTools,.feedNav,.phoneFeed .hud{display:flex;align-items:center;gap:0;border-radius:24px;color:white;background:var(--float)}
+.phoneFeed .phoneBoard .gameControls,.feedTools{position:absolute;top:var(--edge);bottom:auto;z-index:2}
+.feedTools{left:var(--edge)}
+.phoneFeed .phoneBoard .gameControls{left:auto;right:var(--edge)}
+.phoneFeed .phoneBoard .iconBtn{width:44px;height:44px;background:none;border:0;border-radius:50%;color:inherit;backdrop-filter:none}
+.phoneFeed .iconBtn:active{background:#ffffff26}
+.phoneFeed .phoneBoard .hud{top:var(--edge);left:calc(var(--edge) + 48px);right:auto;gap:0;margin-top:5px;padding:0 4px}
+.phoneFeed .phoneBoard .hud>*{border:0;background:none;backdrop-filter:none;height:34px;padding:0 6px;font-size:13px}
+.phoneFeed .phoneBoard .hud .score svg,.phoneFeed .phoneBoard .hud .time svg{display:block}
+.phoneFeed .phoneBoard .hud #fps{top:calc(100% + 6px);height:24px;background:var(--float);font-size:11px}
+.phoneFeed .phoneBoard:not([data-state=run]) .hud{display:none}
+.phoneFeed [data-state=run][data-dock$=l] .gameControls{left:var(--edge);right:auto}
+.phoneFeed [data-state=run][data-dock$=l] .feedTools{right:var(--edge);left:auto}
+.phoneFeed [data-state=run][data-dock$=l] .hud{right:calc(var(--edge) + 48px);left:auto}
+.phoneFeed [data-state=run][data-dock^=b] .gameControls{top:auto;bottom:var(--edge)}
+.swipeZone{position:absolute;bottom:0;inset-inline:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 18px;cursor:ns-resize;text-shadow:0 1px 5px #020610;background:linear-gradient(transparent,#050f2580)}
+.feedInfo,.feedNav{min-width:0}
+.feedCredit,.feedCounter{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feedCredit{font-size:14px;font-weight:600}
+.feedCounter{font-size:12px;font-variant-numeric:tabular-nums}
+.swipeHint{display:flex;align-items:center;gap:4px;color:#e4edfc;font-size:12px;margin-top:3px}
+.phoneFeed [data-state=run] :is([data-a=importPortrait],.feedInfo,.feedNav,.swipeZone:not(.dragGrip)){display:none}
+.phoneFeed [data-state=run] .dragGrip{width:min(32%,116px);height:44px;margin:auto;bottom:8px;padding:0;justify-content:center;background:none}
+.phoneFeed [data-state=run] .dragGrip:before{content:"";width:54px;height:5px;border-radius:5px;background:#fff;box-shadow:0 1px 6px #0009}
+@container (max-width:365px){
+ .phoneFeed .phoneBoard .hud>*{font-size:12px;padding:0 4px}
+ .phoneFeed .phoneBoard .hud .time svg{display:none}
+}
+@container (max-width:335px){
+ .phoneFeed .phoneBoard .hud .score svg{display:none}
+}
+@container (max-height:460px){
+ .phoneFeed .curtain{padding:56px 7% 64px;gap:10px}
+ .phoneFeed .curtain h2{font-size:22px}
+ .phoneFeed .curtain .btn{min-height:44px}
+ .phoneFeed .gameMode,.phoneFeed .curtain .playGuide{display:none}
+ .swipeZone{padding:6px 12px 8px}
+}
+.phoneConfirm{display:flex;align-items:center;gap:16px;overflow-wrap:anywhere}
+.portraitCover{width:72px;flex:none;aspect-ratio:9/16;background-size:cover;background-position:center;border-radius:12px}
+.phoneConfirm p,dialog:has(.phoneConfirm)>p{font-size:14px;color:#cbd6eb;line-height:1.6;margin:8px 0 14px}

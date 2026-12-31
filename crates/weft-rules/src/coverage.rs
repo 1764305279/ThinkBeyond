@@ -4,10 +4,10 @@ use super::{contains, items, mode, speed, text::is_numeral, theme};
 use weft_spec::Mode;
 
 const UNKNOWN_OBJECT: &str =
-    "无法确认物品，整条要求未应用。请选择星星、宝石、萤火虫或信封，或直接写“目标改为 8”。";
-const SEPARATORS: [char; 8] = ['，', '。', '；', '、', ',', ';', '！', '!'];
+    "无法确认物品，整条要求未应用。请选择星星、宝石、萤火虫、信封或标靶，或直接写“目标改为 8”。";
+pub(super) const SEPARATORS: [char; 8] = ['，', '。', '；', '、', ',', ';', '！', '!'];
 const ACTIONS: &[&str] = &[
-    "收集", "搜集", "接住", "拾取", "吃到", "点击", "点亮", "点按", "点中",
+    "收集", "搜集", "接住", "拾取", "吃到", "点击", "点亮", "点按", "点中", "射中", "击中",
 ];
 
 fn has_trigger(clause: &str, selected: Mode) -> bool {
@@ -56,27 +56,23 @@ fn has_trigger(clause: &str, selected: Mode) -> bool {
             }))
 }
 
-pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
+pub(super) fn check(q: &str, mode_query: &str, selected: Mode) -> Result<(), String> {
     let mut missing = Vec::new();
+    let local_players = matches!(selected, Mode::Duo | Mode::Bubble)
+        && !contains(
+            mode_query,
+            &[
+                "收集", "拾取", "搜集", "躲避", "寻宝", "飞行", "点击", "点选",
+            ],
+        );
+    if contains(q, &["组队", "多人"])
+        || (!local_players && contains(mode_query, &["双人", "两人", "二人", "2人", "合作"]))
+    {
+        missing.push("双人或多人玩法");
+    }
     for (terms, reason) in [
         (&["钥匙", "开门", "扇门", "大门", "密室"][..], "钥匙与开门"),
         (&["灯塔", "救援船", "救生船"], "点亮灯塔或召唤救援船"),
-        (
-            if selected == Mode::Bubble
-                || selected == Mode::Duo
-                    && !contains(
-                        q,
-                        &[
-                            "收集", "拾取", "搜集", "躲避", "寻宝", "飞行", "点击", "点选",
-                        ],
-                    )
-            {
-                &["组队", "多人"][..]
-            } else {
-                &["双人", "两人", "二人", "2人", "合作", "组队", "多人"][..]
-            },
-            "双人或多人玩法",
-        ),
         (
             &[
                 "怪物",
@@ -110,6 +106,8 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
                 "连续收集",
                 "连续点击",
                 "连续点中",
+                "连续射中",
+                "连续击中",
                 "连续点亮",
                 "连续拾取",
                 "连着收集",
@@ -149,7 +147,7 @@ pub(super) fn check(q: &str, selected: Mode) -> Result<(), String> {
         ));
     }
 
-    let noun_mode = super::arcade_mode(q).unwrap_or(selected);
+    let noun_mode = super::arcade_mode(mode_query).unwrap_or(selected);
     for clause in q.split(SEPARATORS) {
         // A recognized subject ("森林里") cannot satisfy an unrelated feature
         // request ("加入天气系统"). Numeric edits are checked below by unit.

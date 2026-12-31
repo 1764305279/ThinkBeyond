@@ -1,7 +1,7 @@
 'use strict'
 
 const {check, integer, string} = require('./common.cjs')
-const {modelId} = require('./providers.cjs')
+const {modelId,maxOutput,requestBody} = require('./providers.cjs')
 
 // Store decimal prices as strings. One millionth of a currency unit per
 // million tokens is exactly one picounit per token.
@@ -28,7 +28,8 @@ function termsOf(b) {
   }
   check(b.unit === 'million', '请选择计价单位。')
   const optional = value => value === '' || value == null ? null : rate(value)
-  return {...terms,input:rate(b.input),output:rate(b.output),read:optional(b.read),write:optional(b.write)}
+  const inputLimit = b.inputLimit == null || b.inputLimit === '' ? null : integer(b.inputLimit,1,9999999)
+  return {...terms,inputLimit,input:rate(b.input),output:rate(b.output),read:optional(b.read),write:optional(b.write)}
 }
 function estimate(terms, usage, status) {
   if (!terms) return null
@@ -45,6 +46,25 @@ function estimate(terms, usage, status) {
   return String(BigInt(normal)*micros(terms.input) + BigInt(output)*micros(terms.output) +
     BigInt(read ?? 0)*micros(terms.read ?? terms.input) + BigInt(write ?? 0)*micros(terms.write ?? terms.input))
 }
+// An input limit must be guaranteed by the supplier for the complete prompt,
+// including template overhead. Byte length is an extra preflight check only.
+function ceiling(terms,model,input,channel) {
+  if (!terms) return null
+  const unit = 10n ** BigInt(12 - new Intl.NumberFormat('en',{
+    style:'currency',currency:terms.currency
+  }).resolvedOptions().maximumFractionDigits)
+  let total
+  if (terms.unit === 'call') {
+    total = micros(terms.perCall) * 1000000n
+  } else {
+    if (!terms.inputLimit || Buffer.byteLength(requestBody(model,input,channel)) > terms.inputLimit) return null
+    const peak = [terms.input,terms.read,terms.write].filter(v=>v!=null).map(micros)
+      .reduce((a,b)=>a>b?a:b)
+    total = peak * BigInt(terms.inputLimit) + micros(terms.output) * BigInt(maxOutput)
+  }
+  return (total + unit - 1n) / unit * unit
+}
+
 function currentPrice(store, row) {
   const current = store.one(`SELECT id,terms,created FROM purchase_prices
     WHERE model=? AND channel=? AND upstream=? ORDER BY id DESC LIMIT 1`,row.id,row.channel,row.upstream)
@@ -71,4 +91,4 @@ function pricing(store, body, actor) {
   return {id}
 }
 
-module.exports = {pricing, currentPrice, estimate, amount}
+module.exports = {pricing, currentPrice, estimate, amount, ceiling}

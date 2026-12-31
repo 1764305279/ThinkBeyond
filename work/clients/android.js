@@ -1,0 +1,95 @@
+// Only the player and local selection are shipped in the Android application.
+const screen='player'
+const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
+let currentRelease=null
+const updates=window.ThinkBeyondPlayer
+let updateText='',canDownload=false,checking=false
+function paintUpdate(){
+ const row=$('#playerUpdate')
+ if(!row)return
+ row.querySelector('span').textContent=updateText
+ row.querySelector('[data-a="checkUpdate"]').disabled=checking
+ row.querySelector('[data-a="downloadUpdate"]').hidden=!canDownload
+}
+function checkUpdate(){
+ if(checking||!updates?.checkUpdate)return
+ checking=true
+ updateText='正在检查更新…'
+ paintUpdate()
+ updates.checkUpdate()
+}
+window.playerUpdate=(current,text)=>{
+ checking=false
+ canDownload=false
+ try{
+  const data=JSON.parse(text)
+  const file=data?.files?.['ThinkBeyond-Player-debug.apk']
+  const validVersion=v=>typeof v==='string'&&/^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.([1-9]\d{0,4})$/.test(v)
+  if(!validVersion(data?.version)||typeof data.tag!=='string'||!/^main-[a-f0-9]{12}$/.test(data.tag)||
+     !Number.isInteger(file?.size)||file.size<1||file.size>67108864||
+     typeof file.sha256!=='string'||!/^[a-f0-9]{64}$/.test(file.sha256))throw Error()
+  const build=Number(data.version.split('.')[2])
+  if(!validVersion(current))updateText='本地测试版 · 网站版本 '+data.version
+  else if(build<=Number(current.split('.')[2]))updateText='当前版本 '+current+'，暂无更新'
+  else{
+   canDownload=true
+   updateText='有新版本 '+data.version+'。测试签名不同，不能覆盖安装。卸载会清除本机数据，请先在应用外备份作品。'
+  }
+ }catch{updateText=text?'安装包信息尚未就绪':'网络不可用，稍后重试'}
+ paintUpdate()
+}
+function lobby(){
+ window.ThinkBeyondPlayer?.setImmersive(false)
+ game?.destroy()
+ game=null
+ currentRelease=null
+ $('#app').innerHTML=`<main class="pocket wrap">
+  <div class="row"><strong class="brand">${mark}ThinkBeyond</strong><div class="push"></div>${openReleaseButton()}</div>
+  ${updates?.checkUpdate?'<div id="playerUpdate"><span role="status"></span><button class="btn" data-a="checkUpdate">检查更新</button><button class="btn" data-a="downloadUpdate" hidden>前往下载页</button></div>':''}
+  ${phoneFeed.banner()}
+  <h1>选一款游戏</h1>
+  <div class="pocketGames">${seeds.map(r=>`<button class="card" data-a="play" data-id="${r.id}">
+  <span class="poster" style="background-image:url(${art[r.cfg.theme]})">${badgeArt(r.cfg)}
+   <span class="playDot">${icon('play',22)}</span></span>
+  <strong>${esc(r.title)}</strong><small>${modeName(r.cfg)} · ${r.cfg.time} 秒</small>
+  </button>`).join('')}</div>
+ </main>`
+ paintUpdate()
+}
+function openGame(r){
+ if(!r)return
+ game?.destroy()
+ currentRelease=r
+ $('#app').innerHTML=`<main class="pocket wrap">
+  <div class="row">${btn('lobby',icon('back')+'返回游戏列表','btn')}<div class="push"></div>${ib('full','full','全屏游玩')}</div>
+  <h1>${esc(r.title)}</h1><p>${esc(r.author)} · v${r.v}</p>
+  ${board(r.cfg)}
+  <strong>${desc(r.cfg)}</strong><p>${guide(r.cfg)}</p>
+  ${r.line.map(a=>`<p>源自《${esc(a.title)}》 v${a.v} · ${esc(a.author)}</p>`).join('')}
+ </main>`
+ mountGame(r.cfg,r.title,r.ui)
+ game.enter()
+}
+function androidBack(){
+ if($('#dialog').open)$('#dialog').close()
+ else if($('#playWindow').open)game.exit()
+ else if(currentRelease||phoneFeed.active())lobby()
+ else return false
+ return true
+}
+const playerActions={
+ ...phoneFeed.actions,
+ checkUpdate,downloadUpdate:()=>{if(canDownload)updates.openDownloads()},
+ lobby,play:id=>openGame(seeds.find(r=>r.id===id)),openRelease:()=>chooseRelease(openGame),
+ run:()=>game.start(),pause:()=>game.pause(),restart:()=>game.restart(),settings:()=>game.settings(),
+ full:()=>game.expand(),exitGame:()=>game.exit(),cancel:()=>$('#dialog').close()
+}
+document.addEventListener('click',event=>{
+ const el=event.target.closest('[data-a]')
+ if(el&&Object.hasOwn(playerActions,el.dataset.a))playerActions[el.dataset.a](el.dataset.id)
+})
+lobby()
+if(updates?.checkUpdate){
+ checkUpdate()
+ setInterval(()=>{if(!document.hidden)checkUpdate()},600000)
+}

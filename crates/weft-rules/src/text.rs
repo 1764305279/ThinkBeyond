@@ -54,13 +54,27 @@ fn below_hundred(raw: &str) -> Option<i32> {
 }
 
 pub(super) fn fold(text: &str) -> String {
-    text.chars()
+    let folded: String = text
+        .chars()
         .filter(|ch| !ch.is_whitespace() && *ch != '\u{feff}')
         .map(|ch| match ch {
             '０'..='９' => (b'0' + (ch as u32 - '０' as u32) as u8) as char,
             _ => ch.to_ascii_lowercase(),
         })
-        .collect()
+        .collect();
+    // Only a shot at a named target is a tap. Use the same trigger and
+    // quantity checks as “射中” before removing any part of the request.
+    if folded.contains("射击") && folded.split("射击").skip(1).all(aims_at_target) {
+        folded.replace("射击", "射中")
+    } else {
+        folded
+    }
+}
+
+fn aims_at_target(tail: &str) -> bool {
+    let after_count = tail.trim_start_matches(is_numeral);
+    let noun = after_count.strip_prefix('个').unwrap_or(after_count);
+    noun.starts_with("标靶") || noun.starts_with("靶心")
 }
 
 pub(super) fn normalize(mut q: &str) -> String {
@@ -119,6 +133,9 @@ fn replacement(q: &str) -> Option<(&'static str, &str)> {
                 "目标",
                 "时间",
                 "时长",
+                "时限",
+                "对数",
+                "配对数",
                 "生命",
                 "数量",
                 "限时",
@@ -152,11 +169,16 @@ fn normalize_quantities(mut q: &str) -> String {
         let digits = &part[..part.len() - q.len()];
         if q.starts_with([
             '秒', '个', '只', '封', '颗', '条', '次', '命', '枚', '关', '人', '对', '块', '组',
-            '刀',
+            '刀', '分', '色', '种',
         ]) || q.starts_with("分钟")
             || q.starts_with("点生命")
+            || q.starts_with("标靶")
+            || q.starts_with("靶心")
             || (q.is_empty() || q.starts_with(['，', '。', ',', '；']))
-                && super::numbers::stage_label(&out)
+                && (super::numbers::stage_label(&out)
+                    || super::numbers::color_label(&out)
+                    || super::numbers::link_label(&out)
+                    || super::numbers::score_label(&out))
         {
             out.push_str(&chinese_integer(digits).to_string());
         } else {

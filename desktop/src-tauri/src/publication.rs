@@ -29,6 +29,8 @@ struct Release {
     line: Vec<Credit>,
     cfg: Revision,
     ui: Design,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effects: Option<weft_spec::effects::Effects>,
 }
 
 fn check_path(path: &Path) -> Result<()> {
@@ -57,6 +59,7 @@ impl Publication {
             || r.line.len() > 128
             || r.line.iter().any(|c| !c.is_valid())
             || !r.ui.is_valid()
+            || r.effects.as_ref().is_some_and(|fx| fx.validate().is_err())
         {
             return Err(INVALID);
         }

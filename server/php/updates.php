@@ -5,6 +5,7 @@ namespace ThinkBeyond;
 use ZipArchive;
 
 require_once __DIR__.'/github.php';
+require_once __DIR__.'/downloads.php';
 
 function updatePolicy(): array
 {
@@ -26,6 +27,8 @@ function updateSettings(): array
     $proxy = updateProxy($policy);
     return $policy + [
         'build'=>defined('TB_HOME') ? currentBuild() : null,
+        'downloadTag'=>downloadIndex()['tag'] ?? null,
+        'phpCliConfigured'=>updateCli() !== null,
         'proxyType'=>$proxy['type'], 'proxyAuthenticated'=>$proxy['user'] !== '',
     ] + githubTokenStatus();
 }
@@ -113,18 +116,31 @@ function savePolicy(array $input, int $actor): array
     return ['ok'=>true];
 }
 
-function runPhp(array $args): void
+function updateCli(): ?string
 {
-    $php = getenv('TB_PHP_CLI') ?: PHP_BINARY;
-    check(getenv('TB_PHP_CLI') || in_array(PHP_SAPI,['cli','cli-server'],true), '请配置 PHP CLI 路径',503);
-    $null = ['file',PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null','a'];
-    $process = proc_open([$php,...$args],[['pipe','r'],$null,$null],$pipes);
-    check(is_resource($process),'无法启动升级检查',503);
-    fclose($pipes[0]);
-    check(proc_close($process) === 0,'新版本预检失败，请检查 PHP 扩展、规则程序和数据库',503);
+    $path = trim((string)getenv('TB_PHP_CLI'));
+    return $path !== '' ? $path : (in_array(PHP_SAPI,['cli','cli-server'],true) ? PHP_BINARY : null);
 }
 
-function stageVersion(string $dir, string $path, array $release): void
+function checkUpdateCli(): void
+{
+    runPhp(['-r','exit(PHP_SAPI === "cli" && PHP_INT_SIZE === 8 && PHP_VERSION_ID >= 80600 ? 0 : 1);'],
+        '无法运行 PHP CLI，请检查 TB_PHP_CLI 指向的文件、执行权限及 PHP 版本（64 位 8.6 或更高）。');
+}
+
+function runPhp(array $args, string $failure='新版本预检失败，请检查 PHP 扩展、规则程序和数据库'): void
+{
+    $php = updateCli();
+    check($php !== null, '请配置 PHP CLI 路径。在站点进程池中设置 env[TB_PHP_CLI]，保存后重载 PHP-FPM。',503);
+    check(function_exists('proc_open') && function_exists('proc_close'), '后台升级需要启用 proc_open 和 proc_close。',503);
+    $null = ['file',PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null','a'];
+    $process = @proc_open([$php,...$args],[['pipe','r'],$null,$null],$pipes);
+    check(is_resource($process),$failure,503);
+    fclose($pipes[0]);
+    check(proc_close($process) === 0,$failure,503);
+}
+
+function stageVersion(string $dir, string $path, array $release, ?\Closure $progress=null): void
 {
     $zip = new ZipArchive();
     check($zip->open($path,ZipArchive::RDONLY) === true, '升级包无法打开',502);
@@ -139,8 +155,9 @@ function stageVersion(string $dir, string $path, array $release): void
         $engine = 'target/release/thinkbeyond-rules'.(PHP_OS_FAMILY === 'Windows'?'.exe':'');
         $required = ['server/php/core.php','server/php/install.php','server/php/public/index.php','server/php/schema.sql',
             'server/php/installer.php','server/php/setup.php','server/php/setup-page.php',
-            'server/php/accounts.php','server/php/mail.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
+            'server/php/agents.php','server/php/accounts.php','server/php/mail.php','server/php/models.php','server/php/jobs.php','server/php/reviews.php',
             'server/php/reports.php','server/php/updates.php','server/php/github.php','server/php/scheduled.php',
+            'server/php/downloads.php','server/php/download.php',
             'server/admin/index.html','server/admin/ui.js','server/admin/ui.css','work/art/ThinkBeyond.svg',
             'outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html','outputs/service-catalog.json',$engine];
         check(!array_diff($required,array_keys($files)), '缺少后台运行文件',502);
@@ -181,6 +198,7 @@ function stageVersion(string $dir, string $path, array $release): void
     } finally {
         $zip->close();
     }
+    $progress?->__invoke(90,'正在检查规则程序和数据库…');
     // Resolve the site's private directory even when checking a staged release.
     runPhp(['-d','auto_prepend_file='.TB_HOME.'/bootstrap.php',$dir.'/server/php/install.php','--upgrade']);
 }
@@ -200,7 +218,8 @@ function removeStage(string $dir): void
     rmdir($dir);
 }
 
-function updateService(string $action, ?int $actor, ?string $expected=null, ?callable $send=null): array
+function updateService(string $action, ?int $actor, ?string $expected=null, ?callable $send=null,
+    ?\Closure $progress=null): array
 {
     $send ??= updateRequest(...);
     $current = currentBuild();
@@ -219,6 +238,7 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
             return ['status'=>'disabled'];
         }
         $policy['proxy'] = updateProxy($policy);
+        $progress?->__invoke(5,'正在核对正式版…');
         $release = latestRelease($current,$policy,$send);
         if (isset($release['reason'])) {
             check($action !== 'install',$release['message'],409,$release['reason']);
@@ -230,7 +250,11 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
             return $release+['status'=>$release['available']?'available':'current'];
         }
         check($action === 'scheduled' || $expected === $release['sha'],'版本已变化，请重新检查',409);
-        $bytes = fetchPackage($assets,$policy,$send);
+        $progress?->__invoke(15,'正在检查 PHP CLI…');
+        checkUpdateCli();
+        $progress?->__invoke(20,'正在核对校验清单…');
+        $bytes = fetchPackage($assets,$policy,$send,$progress);
+        $progress?->__invoke(75,'正在解压并校验版本文件…');
         $id = bin2hex(random_bytes(8));
         $tmp = TB_HOME.'/download-'.$id.'.zip';
         $pointer = TB_HOME.'/next-'.$id;
@@ -238,7 +262,8 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         check(file_put_contents($tmp,$bytes)===strlen($bytes) && mkdir(TB_HOME.'/'.$target,0750,true),'无法暂存升级包',503);
         $dir = TB_HOME.'/'.$target;
         unset($bytes);
-        stageVersion($dir,$tmp,$release);
+        stageVersion($dir,$tmp,$release,$progress);
+        $progress?->__invoke(96,'正在切换版本…');
         $active = TB_HOME.'/current';
         $previous = is_file($active) ? trim(file_get_contents($active)) : 'app';
         check(TB_HOME.'/'.$previous === TB_APP && updatePolicy()['revision'] === $policy['revision'],
@@ -249,7 +274,15 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         }
         check(file_put_contents($pointer,$target)===strlen($target) && rename($pointer,$active),'版本切换失败',503);
         $dir = null;
-        return $release+['status'=>'installed'];
+        $progress?->__invoke(98,'正在同步并校验 Windows 和 Android 安装包…');
+        try {
+            publishDownloads($assets['release'],$policy,$send,$actor,TB_HOME.'/'.$target);
+            $synced = true;
+        } catch (\Throwable) {
+            // The new application is already active. Never remove it or expose a partial download set.
+            $synced = false;
+        }
+        return $release+['status'=>'installed','downloadsSynced'=>$synced];
     } finally {
         foreach ([$tmp,$pointer] as $file) {
             if ($file && is_file($file)) {

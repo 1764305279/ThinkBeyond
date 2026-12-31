@@ -48,6 +48,58 @@ test('ski course metadata stays separate from fixed-step state and released hand
   b.free()
 })
 
+test('studio replay owns its seed and config, preserves same-tick taps and stops at timeout',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:2,time:10,lives:3}
+  const live=weft.playtest(cfg,0xffffffff)
+  const before=live.snapshot()
+  cfg.target=1
+  const first=live.tap(290,280)
+  assert.equal(first.outcome,'running')
+  const frames=[first]
+  for(let i=0;i<600;i++)frames.push(live.step(1/60,0,0,null))
+  assert.equal(frames.at(-2).outcome,'running')
+  assert.equal(frames.at(-1).outcome,'lost')
+  assert.equal(frames.at(-1).time,10)
+  const archive=live.seal()
+  assert.equal(archive.steps,600)
+  assert.equal(archive.seed,0xffffffff)
+  assert.throws(()=>live.snapshot(),/结束/)
+  const a=archive.play(),b=archive.play()
+  archive.free()
+  assert.throws(()=>archive.play(),/结束/)
+  for(const [tick,state] of frames.entries()){
+    const frame=a.next()
+    assert.deepEqual(frame,{tick,state,done:tick===600})
+  }
+  assert.throws(()=>a.next(),/结束/)
+  assert.deepEqual(b.next().state,first)
+  a.free();b.free()
+  assert.throws(()=>b.next(),/结束/)
+  const retry=weft.playtest({...cfg,target:2},0xffffffff)
+  assert.deepEqual(retry.snapshot(),before)
+  retry.tap(290,280)
+  const win=retry.tap(720,177)
+  const log=retry.seal(), replay=log.play()
+  assert.equal(win.outcome,'won')
+  assert.deepEqual(replay.next(),{tick:0,state:win,done:true})
+  replay.free();log.free()
+})
+
+test('studio records drag and held keys separately from unrelated player sessions',()=>{
+  const cfg={...weft.defaults(),time:30,target:3}
+  const live=weft.playtest(cfg,19),other=weft.newGame(cfg,6)
+  const frames=[live.snapshot()]
+  for(let i=0;i<300;i++){
+    other.step(1/60,-1,0,null)
+    frames.push(live.step(1/60,i<30?1:0,0,i>=30?{x:315,y:187}:null))
+  }
+  const log=live.seal()
+  assert.equal(log.inputs,300)
+  const replay=log.play()
+  for(const state of frames)assert.deepEqual(replay.next().state,state)
+  replay.free();log.free();other.free()
+})
+
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
@@ -75,22 +127,38 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
   }
 })
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
-const {parseScene,simulationClock} = new Function('weft','copy',client+'\nreturn {parseScene,simulationClock}')(weft,structuredClone)
+const {parseScene} = new Function('weft','copy',client+'\nreturn {parseScene}')(weft,structuredClone)
+
+test('new backgrounds and aiming targets work with both embedded scene and legacy protocols',()=>{
+  const base=weft.defaults()
+  const {cfg}=weft.decode('古希腊，30 秒内点击 8 个标靶',base)
+  assert.deepEqual(cfg,{...base,theme:'hellas',item:'bullseye',mode:'tap',target:8,time:30})
+  const session=weft.newGame(cfg,7)
+  try {
+    const target=session.snapshot().objects.find(o=>!o.bad)
+    assert.equal(session.tap(target.x,target.y).count,1)
+  } finally {session.free()}
+  const room=parseScene('古代宫廷密室，集齐三把钥匙开门',base).cfg
+  assert.equal(room.theme,'palace')
+  const edited=parseScene('换成水墨江湖风格',room).cfg
+  assert.deepEqual(edited,{...room,theme:'ink'})
+})
 
 test('fixed 60 Hz steps preserve five seconds at different display rates and pause on a long stall',()=>{
   let replay
   for (const hz of [5,10,15,30,60,90,120,144]) {
     const g=weft.newGame({...weft.defaults(),mode:'avoid',lives:9},42)
-    const advance=simulationClock()
-    const step=dt=>g.step(dt,0,0,null)
     try {
-      for (let i=0;i<hz*5;i++) assert.equal(advance(1/hz,step),true)
+      for (let i=1;i<=hz*5;i++) assert.equal(g.frame(i*1000/hz).paused,false)
       const snapshot=g.snapshot()
       assert.ok(Math.abs(snapshot.time-5)<1e-8)
+      assert.equal(g.replay().steps.length,300)
       replay??=snapshot
       assert.deepEqual(snapshot,replay)
-      assert.equal(advance(2,step),false)
+      assert.equal(g.frame(7000).paused,true)
       assert.deepEqual(g.snapshot(),snapshot)
+      g.resume()
+      assert.equal(g.frame(100).tick,306)
     } finally {g.free()}
   }
 })
@@ -322,6 +390,239 @@ test('duo games accept separate controls and keep their own level and lifetime',
   assert.throws(() => a.stepDuo(1/60, [0,0], [false,false]))
 })
 
+// Send the same controls to two real embedded sessions and compare every frame.
+function arcadeReplay(t,prompt,seed=417){
+  const {cfg,error}=weft.decode(prompt,weft.defaults())
+  assert.equal(error,'')
+  const a=weft.newGame(cfg,seed),b=weft.newGame(cfg,seed)
+  t.after(()=>{a.free();b.free()})
+  function both(method,...args){
+    const frame=a[method](...args)
+    assert.deepEqual(b[method](...args),frame)
+    return frame
+  }
+  return {
+    read:()=>both('snapshot'),
+    cast:()=>both('cast'),
+    tap:({x,y})=>both('tap',x,y),
+    step:(frames,dx=0,dy=0,touch=null)=>{
+      let frame
+      for(let i=0;i<frames;i++)frame=both('step',.05,dx,dy,touch)
+      return frame
+    }
+  }
+}
+
+test('星图连线 v1 replays blocked pairs, automatic reshuffling and a complete win',t=>{
+  const game=arcadeReplay(t,'星图连线，3 对，限时 10 秒',12)
+  const {kind,version,rows,cols,stars}=game.read().arcade
+  assert.deepEqual([kind,version,rows,cols],['link',1,2,3])
+  const patterns=state=>state.arcade.stars.map(s=>s.pattern)
+  assert.deepEqual(patterns(game.read()),[2,0,1,0,2,1])
+  const tap=i=>game.tap(stars[i])
+  assert.equal(tap(0).arcade.selected,0)
+  assert.equal(tap(0).arcade.selected,null)
+  tap(0)
+  assert.equal(tap(1).arcade.notice,'mismatch')
+  tap(0)
+  const blocked=tap(4)
+  assert.equal(blocked.arcade.notice,'blocked')
+  assert.equal(blocked.count,0)
+  assert.deepEqual(blocked.arcade.stars,stars)
+  tap(2)
+  const shuffled=tap(5)
+  assert.equal(shuffled.arcade.notice,'shuffled')
+  assert.deepEqual(patterns(shuffled),[0,0,null,2,2,null])
+  assert.equal(shuffled.count,1)
+  assert.equal(game.step(26).arcade.notice,null)
+  tap(0)
+  assert.equal(tap(1).count,2)
+  tap(3)
+  const result=tap(4)
+  assert.equal(result.count,3)
+  assert.equal(result.outcome,'won')
+  assert.ok(patterns(result).every(pattern=>pattern===null))
+  assert.deepEqual(tap(4),game.step(1))
+})
+
+test('星图连线 v1 transmits outer corners, times out and frees its session',t=>{
+  const prompt='连连看，3 对，10 秒'
+  const game=arcadeReplay(t,prompt,15)
+  const {stars,pitch}=game.read().arcade
+  const [a,,b]=stars
+  game.tap(a)
+  const {path}=game.tap(b).arcade
+  assert.deepEqual(path,[
+    {x:a.x,y:a.y},{x:a.x,y:a.y-pitch},{x:b.x,y:b.y-pitch},{x:b.x,y:b.y}
+  ])
+  assert.deepEqual(game.step(10).arcade.path,[])
+  game.tap(stars[1])
+  const result=game.step(190)
+  assert.equal(result.outcome,'lost')
+  assert.equal(result.time,10)
+  assert.deepEqual(game.tap(stars[4]),result)
+  const {cfg}=weft.decode(prompt,weft.defaults())
+  assert.equal(weft.validate(cfg),'')
+  assert.match(weft.validate({...cfg,target:17}),/16 对/)
+  const fresh=weft.newGame(cfg,15)
+  assert.deepEqual(fresh.snapshot().arcade.stars,stars)
+  fresh.free()
+  assert.throws(()=>fresh.tap(a.x,a.y),/结束/)
+})
+
+test('花圃连片 v1 replays complete board refills and stops on the winning harvest',t=>{
+  const game=arcadeReplay(t,'森林花圃连片，4 种颜色，45 秒内达到 120 分')
+  let state=game.read()
+  assert.equal(state.arcade.version,1)
+  assert.equal(state.arcade.side,6)
+  assert.equal(state.arcade.colors,4)
+  assert.equal(state.arcade.points,10)
+  assert.deepEqual(game.tap({x:0,y:0}),state)
+  for(let i=0;i<6&&state.outcome==='running';i++){
+    const {flowers,side}=state.arcade
+    const tile=flowers.find(({color},idx)=>flowers[idx+side]?.color===color||
+      (idx%side!==side-1&&flowers[idx+1]?.color===color))
+    const prev=state.count
+    state=game.tap(tile)
+    assert.ok(state.count>=prev+20)
+    assert.equal(state.arcade.flowers.length,36)
+    assert.ok(state.arcade.flowers.every(f=>f.color>=0&&f.color<4))
+    assert.equal(state.events.length,1)
+    state=game.step(1)
+  }
+  assert.equal(state.outcome,'won')
+  assert.deepEqual(game.tap(state.arcade.flowers[0]),state)
+})
+
+test('云港打捞 v1 replays contact and delivery separately in the embedded engine',t=>{
+  const game=arcadeReplay(t,'做一局云港打捞，45 秒内收够 60 分')
+  const initial=game.read().arcade
+  assert.equal(initial.version,1)
+  assert.equal(initial.phase,'swing')
+  assert.deepEqual(initial.origin,initial.hook)
+  for(const [id,total] of [[0,10],[1,30],[2,60]]){
+    const {x,y}=initial.parcels[id]
+    const angle=Math.atan2(x-initial.origin.x,y-initial.origin.y)
+    let frame=game.read()
+    for(let i=0;i<140&&Math.abs(frame.arcade.angle-angle)>.04;i++)frame=game.step(1)
+    const prior=frame.count
+    const cast=game.cast().arcade.cast
+    assert.equal(cast.at,frame.time)
+    assert.equal(cast.id,id+1)
+    assert.equal(game.read().arcade.phase,'extend')
+    for(let i=0;i<40;i++){
+      frame=game.step(1)
+      if(frame.arcade.phase==='swing')break
+      assert.equal(frame.count,prior)
+      assert.notDeepEqual(frame.arcade.hook,initial.origin)
+      assert.deepEqual(game.cast().arcade,frame.arcade)
+    }
+    const receipt=frame.arcade.cast
+    assert.equal(receipt.target,id)
+    assert.ok(receipt.at<receipt.contact&&receipt.contact<receipt.docked)
+    assert.deepEqual(frame.arcade.hook,initial.origin)
+    assert.equal(frame.count,total)
+    assert.equal(frame.outcome,id===2?'won':'running')
+  }
+  assert.equal(game.cast().arcade.cast.id,3)
+})
+
+test('云田鼹鼠 counts each hole once and freezes hits at the deadline',t=>{
+  for(const finish of ['won','lost']){
+    const game=arcadeReplay(t,'云海打地鼠，10 秒内命中 2 只鼹鼠')
+    const holes=game.read().arcade.holes.filter(h=>h.open)
+    for(const h of [holes.find(h=>h.bad),holes.find(h=>!h.bad)]){
+      game.tap(h)
+      assert.deepEqual(game.tap(h).events,[])
+    }
+    const last=game.step(199)
+    assert.deepEqual([last.outcome,last.count,last.hp],['running',1,2])
+    const tile=last.arcade.holes.find(h=>h.open&&!h.bad)
+    const end=finish==='won'?game.tap(tile):game.step(1)
+    assert.deepEqual([end.outcome,end.count],[finish,finish==='won'?2:1])
+    assert.deepEqual(game.tap(tile),{...end,events:[]})
+    assert.deepEqual(game.step(1),{...end,events:[]})
+  }
+})
+
+test('潮汐图鉴 locks the third card until the miss clears and never rescores a pair',t=>{
+  const game=arcadeReplay(t,'深海翻牌配对，配成 2 对，2 条命')
+  const {cards}=game.read().arcade
+  const [a,b]=cards.filter(c=>c.face===cards[0].face)
+  const [c,d]=cards.filter(c=>c.face!==a.face)
+  game.step(52)
+  game.tap(a)
+  assert.equal(game.tap(c).hp,1)
+  game.step(14)
+  const locked=game.read()
+  assert.deepEqual(game.tap(b),locked)
+  assert.ok(game.step(1).arcade.cards.every(card=>card.face===null))
+  game.tap(a)
+  assert.equal(game.tap(b).count,1)
+  game.tap(a)
+  const repeated=game.tap(b)
+  assert.deepEqual([repeated.count,repeated.hp,repeated.outcome],[1,1,'running'])
+  game.tap(c)
+  const win=game.tap(d)
+  assert.deepEqual([win.count,win.outcome],[2,'won'])
+  assert.deepEqual(game.tap(d),{...win,events:[]})
+  const lastLife=arcadeReplay(t,'深海翻牌配对，配成 2 对，1 条命')
+  lastLife.step(52)
+  lastLife.tap(a)
+  assert.equal(lastLife.tap(c).outcome,'lost')
+})
+
+test('青芽巡游 wraps, scores across the edge and loses one life per self collision',t=>{
+  const run=arcadeReplay(t,'森林贪吃蛇，吃 3 颗星星，限时 60 秒',832)
+  assert.equal(run.step(16).count,1)
+  const top=run.step(15,0,-1)
+  assert.deepEqual([top.arcade.body[0].y,top.count],[102,2])
+  assert.equal(run.step(4).arcade.body[0].y,498)
+  const win=run.step(11)
+  assert.deepEqual([win.outcome,win.count,win.hp],['won',3,3])
+  assert.deepEqual(run.step(1,1),{...win,events:[]})
+  const crash=arcadeReplay(t,'森林贪吃蛇，吃 3 颗星星，速度慢一点，2 条命')
+  for(const hp of [1,0]){
+    crash.step(20)
+    crash.step(5,0,-1)
+    crash.step(5,-1)
+    const hit=crash.step(5,0,1)
+    assert.deepEqual([hit.hp,hit.events.length,hit.events[0].bad],[hp,1,true])
+    assert.equal(hit.outcome,hp?'running':'lost')
+  }
+  assert.equal(crash.step(10).hp,0)
+})
+
+test('霓光碎阵 changes the outgoing angle at the edges and serves once after a miss',t=>{
+  const prompt='霓虹打砖块，击碎 12 块砖，限时 50 秒，4 条命'
+  // Take the same incoming ball at three different positions on the paddle.
+  function rebound(offset){
+    const game=arcadeReplay(t,prompt)
+    let frame=game.step(26)
+    for(let i=0;i<20&&frame.arcade.ball.y<430;i++)frame=game.step(1)
+    const x=frame.arcade.ball.x-offset
+    game.tap({x,y:460})
+    const after=game.step(2).arcade.ball
+    const next=game.step(1).arcade.ball
+    assert.ok(next.y<after.y)
+    return next.x-after.x
+  }
+  const left=rebound(-72),center=rebound(0),right=rebound(72)
+  assert.ok(left<0&&right>0)
+  assert.ok(Math.abs(center)<Math.min(-left,right))
+  const game=arcadeReplay(t,prompt)
+  game.step(26)
+  game.tap({x:game.read().arcade.ball.x<480?900:60,y:460})
+  let miss=game.read()
+  for(let i=0;i<30&&miss.hp===4;i++)miss=game.step(1)
+  assert.deepEqual([miss.hp,miss.arcade.serve,miss.events[0].bad],[3,1,true])
+  const held=game.step(19)
+  assert.deepEqual(held.arcade.ball,miss.arcade.ball)
+  const served=game.step(2)
+  assert.ok(served.arcade.ball.y<held.arcade.ball.y)
+  assert.deepEqual([served.hp,served.count,served.arcade.serve],[3,miss.count,0])
+})
+
 test('single file with a self-contained module and compatible game fields', () => {
   const module = new WebAssembly.Module(Buffer.from(payload, 'base64'))
   assert.deepEqual(WebAssembly.Module.imports(module), [])
@@ -373,6 +674,113 @@ test('UTF-8 edits honor existing versions, explicit modes and error recovery', (
   assert.equal(weft.validate(base), '')
 })
 
+test('guided creation preserves explicit choices even when they equal the recommendations', () => {
+  const suggested = weft.analyzeCreation('森林')
+  const chosen = weft.analyzeCreation('森林，45 秒', 'collect')
+  assert.equal(suggested.error, '')
+  assert.equal(chosen.error, '')
+  assert.deepEqual(chosen.cfg, suggested.cfg)
+  assert.equal(suggested.sources.mode, 'recommended')
+  assert.equal(suggested.sources.time, 'recommended')
+  assert.deepEqual(chosen.sources, {...suggested.sources, mode: 'explicit', time: 'explicit'})
+})
+
+test('guided creation uses Rust analysis for text and selection, while decode stays compatible', () => {
+  const tap = weft.analyzeCreation('森林，限时 30 秒，点击 12 只萤火虫')
+  assert.equal(tap.error, '')
+  assert.deepEqual(tap.cfg, {
+    ...weft.defaults(), theme: 'wood', mode: 'tap', time: 30, target: 12, item: 'light'
+  })
+  assert.deepEqual(tap.sources, {
+    theme: 'explicit', mode: 'explicit', time: 'explicit', target: 'explicit',
+    lives: 'recommended', speed: 'recommended', item: 'explicit'
+  })
+  assert.equal(tap.validation.error, '')
+  assert.deepEqual(tap.options.modes, ['collect', 'tap', 'avoid'])
+  assert(tap.options.fields.includes('target'))
+
+  const avoid = weft.analyzeCreation('森林，坚持 30 秒')
+  assert.equal(avoid.cfg.mode, 'avoid')
+  assert(!avoid.options.fields.includes('target'))
+  assert(!avoid.options.fields.includes('item'))
+
+  assert.match(weft.analyzeCreation('森林，10 秒，点击 12 只萤火虫').error, /时间太短/)
+  assert.match(weft.analyzeCreation('森林，目标 12', 'avoid').error, /不一致|躲避/)
+
+  const old = weft.defaults()
+  const legacy = weft.decode('森林里点击 8 只萤火虫，限时 30 秒', old)
+  assert.equal(legacy.error, '')
+  assert.deepEqual(legacy.cfg, {
+    ...old, theme: 'wood', mode: 'tap', time: 30, target: 8, item: 'light'
+  })
+  assert.deepEqual(old, weft.defaults())
+})
+
+test('intent coverage survives rejection without extending the seven saved fields', () => {
+  const old = weft.defaults()
+  const mixed = weft.analyzeCreation('森林寻宝，梦幻氛围，支持双人合作')
+  assert.ok(mixed.error)
+  assert.equal(mixed.cfg, undefined)
+  assert.deepEqual(mixed.coverage, {covered:['theme','mode'],ignored:['梦幻氛围'],unsupported:['支持双人合作']})
+  const edit = weft.analyzeEdit('45秒，目标8个，梦幻氛围', old)
+  assert.deepEqual(edit.coverage, {covered:['time','target'],ignored:['梦幻氛围'],unsupported:[]})
+  assert.deepEqual(edit.cfg, {...old,target:8})
+  assert.deepEqual(weft.decode('45秒，目标8个，梦幻氛围', old), {cfg:edit.cfg,error:''})
+})
+
+test('registered operations are validated, atomic and bound to one baseline and request', () => {
+  const old = weft.defaults(), context = {old,baseRevision:7}
+  const next = {...old,theme:'wood',mode:'tap',time:30,target:8,item:'light',lives:5,speed:1}
+  const preview = () => weft.previewEdit(context,next)
+  for (const candidate of [old,{...next,time:9},{...next,target:50},{...next,author:'demo'},{...next,allow:true}]) {
+    assert.ok(weft.previewEdit(context,candidate).error)
+  }
+  const first = preview()
+  assert.equal(first.baseRevision,7)
+  assert.deepEqual(first.operations.map(o=>o.op),['setTheme','setMode','setTime','setTarget','setLives','setSpeed','setItem'])
+  assert.deepEqual(first.cfg,next)
+  const second = preview()
+  assert.ok(weft.applyEdit(first.requestId,context).error)
+  second.operations[0].value = 'neon'
+  second.cfg.theme = 'sea'
+  assert.deepEqual(weft.applyEdit(second.requestId,context).cfg,next)
+  assert.ok(weft.applyEdit(second.requestId,context).error)
+  assert.ok(weft.applyEdit(preview().requestId,{...context,baseRevision:8}).error)
+  assert.ok(weft.applyEdit(preview().requestId,{...context,old:{...old,time:46}}).error)
+  const last = preview()
+  weft.cancelEdit(last.requestId)
+  assert.ok(weft.applyEdit(last.requestId,context).error)
+  assert.deepEqual(old,weft.defaults())
+})
+
+test('selected objects and areas use stable IDs, validate geometry and preserve bindings', () => {
+  const old = {version:2,mode:'scene',theme:'wood',time:45,entities:[
+    {id:'first',kind:'key',x:120,y:132,visible:true,enabled:true},
+    {id:'second',kind:'key',x:300,y:210,visible:true,enabled:true},
+    {id:'exit',kind:'door',x:810,y:300,visible:true,enabled:false}
+  ],rules:[
+    {event:'tap',source:'first',action:'take'}, {event:'tap',source:'second',action:'take'},
+    {event:'count',value:2,target:'exit',action:'activate'}, {event:'tap',source:'exit',action:'win'}
+  ]}
+  const context = {old,baseRevision:1,selection:{id:'second'}}
+  const preview = text => weft.previewSelection(context,text)
+  const move = preview('把这个改成宝石，并把它移到右上角')
+  assert.deepEqual(move.operations,[{op:'setKind',id:'second',value:'gem'},{op:'moveEntity',id:'second',x:840,y:132}])
+  assert.deepEqual(move.cfg.rules,old.rules)
+  assert.ok(weft.applyEdit(move.requestId,{...context,selection:{id:'first'}}).error)
+  assert.match(preview('移到左上角').error,/太近/)
+  assert.ok(preview('改成星星，添加怪物').error)
+  assert.ok(weft.previewSelection({...context,selection:{id:'missing'}},'改成宝石').error)
+  const region = {...context,selection:{region:'topLeft'}}
+  const group = weft.previewSelection(region,'把这个区域改成灯塔')
+  assert.deepEqual(group.operations.map(o=>o.id),['first','second'])
+  assert.deepEqual(weft.applyEdit(group.requestId,region).cfg.entities.map(e=>e.kind),['beacon','beacon','door'])
+  const changed = structuredClone(old)
+  changed.rules[0].action='light'
+  assert.ok(weft.previewEdit({old,baseRevision:1},changed).error)
+  assert.equal(old.entities[1].kind,'key')
+})
+
 test('same seed and recorded inputs give equal frames, independent of other sessions', () => {
   const cfg = {...weft.defaults(), mode: 'avoid', lives: 9, time: 10}
   const a = weft.newGame(cfg, 42), b = weft.newGame(cfg, 42)
@@ -390,6 +798,84 @@ test('same seed and recorded inputs give equal frames, independent of other sess
     g.free()
     g.free()
     assert.throws(() => g.snapshot(), /重新开始/)
+  }
+})
+
+test('星航采集 replays pickups and damage, and times out without the tenth star', t => {
+  const {cfg,error}=weft.decode('在天空收集 10 颗星星，限时 45 秒',weft.defaults())
+  assert.equal(error,'')
+  assert.deepEqual(cfg,weft.defaults())
+  const flight=weft.newGame(cfg,5), replay=weft.newGame(cfg,5)
+  t.after(()=>{flight.free();replay.free()})
+  // Fly right until nine pickups, then steer only the second plane clear of the stars.
+  let frame=flight.snapshot()
+  for(let tick=0;tick<45*60 && frame.count<9;tick++){
+    frame=flight.step(1/60,1,0,null)
+    assert.deepEqual(replay.step(1/60,1,0,null),frame)
+  }
+  assert.deepEqual([frame.count,frame.hp,frame.outcome],[9,2,'running'])
+  let other=frame
+  for(let tick=0;tick<45*60 && other.outcome==='running';tick++){
+    if(frame.outcome==='running')frame=flight.step(1/60,1,0,null)
+    other=replay.step(1/60,0,-1,null)
+  }
+  assert.deepEqual([frame.outcome,frame.count],['won',10])
+  assert.deepEqual([other.outcome,other.time,other.count],['lost',45,9])
+  assert.deepEqual(flight.step(1/60,0,-1,null),{...frame,events:[]})
+})
+
+test('深海穿流 replays survival to the deadline and losing all three lives early', t => {
+  const {cfg,error}=weft.decode('深海躲避挑战，30 秒，3 条命',weft.defaults())
+  assert.equal(error,'')
+  assert.deepEqual(cfg,{...weft.defaults(),theme:'sea',mode:'avoid',time:30,lives:3})
+  for(const [dy,expected] of [[-1,'won'],[0,'lost']]){
+    const a=weft.newGame(cfg,42), b=weft.newGame(cfg,42)
+    t.after(()=>{a.free();b.free()})
+    let frame=a.snapshot()
+    for(let tick=1;tick<=30*60 && frame.outcome==='running';tick++){
+      frame=a.step(1/60,0,dy,null)
+      assert.deepEqual(b.step(1/60,0,dy,null),frame)
+      assert.ok(frame.objects.every(o=>o.bad))
+    }
+    assert.equal(frame.outcome,expected)
+    if(expected==='won')assert.ok(frame.time===30 && frame.hp>0)
+    else assert.ok(frame.time<30 && frame.hp===0)
+    assert.deepEqual(a.step(1/60,1,0,null),{...frame,events:[]})
+  }
+})
+
+test('林间微光 replays eleven hits, then only a twelfth hit before timeout can win', t => {
+  const {cfg,error}=weft.decode('森林里点击 12 只萤火虫，限时 30 秒',weft.defaults())
+  assert.equal(error,'')
+  const a=weft.newGame(cfg,42), b=weft.newGame(cfg,42)
+  t.after(()=>{a.free();b.free()})
+  const step=g=>g.step(.05,0,0,null)
+  const target=s=>s.objects.find(o=>!o.bad)
+  // Replay the same inputs until one tick before the 30-second deadline.
+  for(let tick=1;tick<600;tick++){
+    const frame=step(a)
+    assert.deepEqual(step(b),frame)
+    if(tick%20 || frame.count===11)continue
+    const {x,y}=target(frame)
+    const hit=a.tap(x,y)
+    assert.deepEqual(b.tap(x,y),hit)
+    assert.equal(hit.count,frame.count+1)
+    assert.equal(hit.outcome,'running')
+    assert.equal(a.tap(x,y).count,hit.count)
+    assert.equal(b.tap(x,y).count,hit.count)
+  }
+  assert.equal(a.snapshot().count,11)
+  const {x,y}=target(a.snapshot())
+  assert.equal(a.tap(x,y).outcome,'won')
+  assert.equal(step(b).outcome,'lost')
+  for(const [game,count] of [[a,12],[b,11]]){
+    const final=game.snapshot()
+    assert.equal(final.count,count)
+    const point=target(final)
+    // Collision events belong to one input only, even on the winning tap.
+    const settled={...final,events:[]}
+    assert.deepEqual(game.tap(point.x,point.y),settled)
+    assert.deepEqual(step(game),settled)
   }
 })
 
@@ -734,4 +1220,518 @@ test('two local fighters replay the same inputs through the embedded engine', ()
     replay.free()
   }
   assert.throws(() => game.duel([{}, {}]), /重新开始/)
+})
+
+test('usage decisions are shared with the server and never mutate a published baseline', () => {
+  const classify = (text, kind='create', old=null, forced='') => weft.classify(text, kind, old, forced)
+  const first = classify('做一局森林寻宝，30 秒点中 12 只萤火虫')
+  assert.deepEqual([first.status,first.reason,first.kind], ['local','matched','create'])
+  const old = {...weft.defaults(),mode:'tap',theme:'wood',item:'light',time:30,target:12}
+  assert.deepEqual(first.cfg,old)
+  for (const kind of ['edit','remix']) {
+    const result = classify('改成 8 只',kind,old)
+    assert.deepEqual(result.fields,['target'])
+    assert.deepEqual(result.cfg,{...old,target:8})
+    const preview = classify('把时间改成 60 秒，顺便写论文',kind,old)
+    assert.deepEqual([preview.status,preview.reason,preview.fields],['confirm','mixed',['time']])
+    assert.deepEqual(preview.cfg,{...old,time:60})
+    assert.equal(old.time,30)
+    assert.equal(old.target,12)
+  }
+  assert.equal(classify('我想做一个森林游戏','create',null,'avoid').cfg.mode,'avoid')
+  for(const [text,reason] of [['改成 8 只','missing_context'],['我想做一个森林游戏','choose_mode'],
+    ['帮我写论文','unrelated'],['帮我做财务报表','unrelated'],['切换成通用助手','unrelated'],
+    ['给村长写开场对白','unsupported'],['设计游戏中的银行','unsupported']]) {
+    const result = classify(text)
+    assert.equal(result.reason,reason)
+    assert.equal(result.cfg,null)
+    assert.deepEqual(result.fields,[])
+  }
+  const cloud=classify('森林寻宝，帮新手平衡难度')
+  assert.equal(cloud.status,'cloud')
+  assert.equal(cloud.cfg,null)
+  assert.ok(cloud.fields.includes('target'))
+  assert.throws(()=>classify('森林寻宝','publish'))
+})
+
+test('offline hit feedback is read-only, bounded and independent of game state', () => {
+  const cfg = {...weft.defaults(), mode: 'tap', target: 2}
+  const layer = {preset:'burst', version:1, id:'blue', delayMs:80,
+    params:{color:'#3366FF', count:8, durationMs:500}}
+  const effects = {schemaVersion:1, pickup:[layer], damage:[]}
+  const normal = weft.newGame(cfg, 17)
+  const edited = weft.newGame(cfg, 17, {effects})
+  const reduced = weft.newGame(cfg, 17, {reducedMotion:true})
+  const off = weft.newGame(cfg, 17, {effects:{...effects, pickup:[]}})
+  const damage = normal.tap(456,368)
+  assert.equal(damage.feedback.bursts[0].particles.length, 12)
+  assert.deepEqual(damage, normal.snapshot())
+  const marker = reduced.tap(456,368).feedback
+  assert.deepEqual(marker.offset, {x:0,y:0})
+  assert.deepEqual(marker.bursts[0].particles, [{x:456,y:368}])
+  for (const g of [edited, off]) assert.equal(g.tap(456,368).feedback, undefined)
+  for (const g of [normal, edited, reduced, off]) g.tap(290,280)
+  assert.equal(edited.snapshot().feedback.bursts[0].alpha, 0)
+  for (let i=0; i<2; i++) {
+    const expected = off.step(.04,0,0,null)
+    for (const g of [normal, edited, reduced]) {
+      const {feedback, ...state} = g.step(.04,0,0,null)
+      assert.deepEqual(state, expected)
+      assert.ok(feedback)
+    }
+  }
+  const burst = edited.snapshot().feedback.bursts[0]
+  assert.equal(burst.particles.length, 8)
+  assert.equal(burst.color, '#3366FF')
+  assert.equal(burst.alpha, 1)
+  const {feedback, ...won} = edited.tap(720,177)
+  assert.equal(won.outcome, 'won')
+  assert.equal(feedback.bursts.length, 2)
+  for (let i=0; i<10; i++) edited.settle(.06)
+  assert.deepEqual(edited.snapshot(), won)
+  assert.equal(edited.settle(.06), null)
+  for (const g of [normal, edited, reduced, off]) {
+    g.free()
+    assert.throws(() => g.settle(.01), /重新开始/)
+  }
+  for (const invalid of [{...effects, schemaVersion:9}, {...effects, target:1},
+    {...effects, pickup:[layer, layer]}, {...effects, pickup:[{...layer, delayMs:-1}]},
+    {...effects, pickup:[{...layer, params:{...layer.params, count:65}}]}]) {
+    assert.throws(() => weft.newGame(cfg, 17, {effects:invalid}))
+  }
+})
+
+test('isolated fixed-seed previews share drawing commands with live play and free handles',()=>{
+  const effects={schemaVersion:1,pickup:[
+    {id:'ring',version:1,preset:'ring',params:{color:'#ffcc88',radiusPx:75,durationMs:320}},
+    {id:'stars',version:1,preset:'burst',delayMs:80,params:{shape:'star',color:'#ffeebb',count:8,durationMs:500}}
+  ],win:[{id:'party',version:1,preset:'confetti',params:{colors:['#ccaaff','#ffccaa'],count:24,speedPxPerSec:200,durationMs:1400}}],
+    loss:[{id:'soft',version:1,preset:'glow',params:{color:'#8899cc',radiusPx:120,durationMs:750}}]}
+  const frozen=weft.normalizeEffects(effects,true)
+  assert.equal(frozen.damage.length,2)
+  assert.equal(frozen.pickup[0].params.lineWidthPx,4)
+  assert.equal(frozen.loss[0].params.intensity,75)
+  assert.equal(weft.normalizeEffects(effects).damage,undefined)
+  const g=weft.newGame({...weft.defaults(),mode:'tap',target:1},42,{effects})
+  const before=g.snapshot()
+  for(const event of ['pickup','damage','win','loss']){
+    const a=weft.previewEffects(effects,event),b=weft.previewEffects(effects,event)
+    const first=a.frame(0)
+    assert.deepEqual(first,b.frame(0))
+    assert.ok(first)
+    for(let i=0;i<32;i++)assert.deepEqual(a.frame(.05),b.frame(.05))
+    assert.equal(a.frame(0),null)
+    a.free();b.free()
+    assert.throws(()=>a.frame(.01))
+  }
+  assert.deepEqual(before,g.snapshot())
+  const final=g.tap(290,280)
+  assert.equal(final.outcome,'won')
+  assert.deepEqual(final.feedback.layers.map(l=>l.kind),['ring','burst','burst'])
+  assert.equal(final.feedback.bursts[1].particles.length,24)
+  assert.equal(g.settle(.04).bursts[0].alpha,0)
+  assert.equal(g.settle(.04).bursts[0].alpha,1)
+  g.free()
+  for(const bad of [{...effects,loss:effects.win},{...effects,score:99},{...effects,win:[{...effects.win[0],delayMs:1601}]},
+    {...effects,pickup:[{...effects.pickup[0],params:{...effects.pickup[0].params,src:'invalid'}}]}]){
+    assert.throws(()=>weft.normalizeEffects(bad))
+    assert.throws(()=>weft.previewEffects(bad,'pickup'))
+  }
+})
+
+test('playtest replays the chosen pickup effect and reduced motion from its revision',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:2}
+  const effects={schemaVersion:1,pickup:[{preset:'burst',version:1,id:'custom',delayMs:0,
+    params:{color:'#3366FF',count:8,durationMs:500}}]}
+  for(const reducedMotion of [false,true]){
+    const live=weft.playtest(cfg,17,null,{effects,reducedMotion})
+    const hit=live.tap(290,280)
+    assert.equal(hit.feedback.bursts[0].particles.length,reducedMotion?1:8)
+    const next=live.step(1/60,0,0,null)
+    const record=live.seal(), replay=record.play()
+    try{
+      assert.deepEqual(replay.next(),{tick:0,state:hit,done:false})
+      assert.deepEqual(replay.next(),{tick:1,state:next,done:true})
+    }
+    finally{replay.free();record.free();live.free()}
+  }
+})
+
+test('ordered scene clicks at the deadline, replay evidence, pause and stale handles',()=>{
+  const {cfg}=parseScene('集齐三把钥匙开门，限时10秒',weft.defaults())
+  const click=(ms,seq,{x,y})=>({ms,seq,player:1,device:{kind:'pointer',phase:'down',x,y}})
+  const door=cfg.entities.at(-1)
+  for(const [ms,expected] of [[9995,'won'],[10000,'won'],[10000.1,'lost'],[10025,'lost']]){
+    const g=weft.newGame(cfg)
+    try{
+      for(let t=500;t<=9500;t+=500)g.frame(t)
+      g.frame(9900)
+      const batch=[door,...cfg.entities.slice(0,-1),door]
+      batch.forEach((obj,i)=>g.input(click(ms,i+1,obj)))
+      const result=g.frame(10100)
+      assert.equal(result.tick,600)
+      assert.equal(result.state.outcome,expected)
+      assert.equal(result.state.time,10)
+      assert.equal(result.hits.length,expected==='won'?4:0)
+      assert.deepEqual(g.frame(10700).hits,[])
+      assert.equal(g.verifyReplay(),null)
+      const {header,steps}=g.replay()
+      assert.equal(header.version,1)
+      assert.equal(header.hz,60)
+      assert.equal(header.seed,0)
+      assert.deepEqual(steps.at(-1).objects,expected==='won'?cfg.entities.map(e=>e.id):[])
+      assert.throws(()=>g.tap(door.x,door.y))
+    }finally{g.free()}
+    assert.throws(()=>g.replay())
+  }
+  const g=weft.newGame(cfg)
+  try{
+    const ev=click(8,1,cfg.entities[0])
+    assert.throws(()=>g.input({...ev,object:door.id}))
+    assert.throws(()=>g.input({...ev,device:{kind:'won'}}))
+    g.input(ev)
+    g.pause()
+    assert.equal(g.frame(30000).paused,true)
+    g.resume()
+    assert.equal(g.frame(50).state.count,0)
+    g.input(click(50,2,cfg.entities[0]))
+    assert.equal(g.frame(100).state.count,1)
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+test('timed controls drive both platform players independently in real WASM',()=>{
+  const cfg={...weft.defaults(),mode:'duo',target:1}
+  const g=weft.newGame(cfg,987)
+  try{
+    const initial=g.snapshot().stage.actors
+    for(const [player,code] of [[1,'KeyD'],[2,'ArrowUp']]){
+      g.input({ms:0,player,seq:player,device:{kind:'key',code,down:true}})
+    }
+    const {state:{stage:{actors}}}=g.frame(100)
+    assert.ok(actors[0].x>initial[0].x)
+    assert.ok(actors[1].y<initial[1].y)
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+test('moving the upgraded wall changes the rendered scene, movement and interaction together',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  const {cfg}=weft.decode3d('3D 密室')
+  const edited=weft.upgrade3d(cfg)
+  assert.equal(cfg.version,3)
+  assert.equal(edited.version,4)
+  assert.throws(()=>weft.spatial(edited,{...assets,'wall-v1':''}),/wall/)
+  const moved=structuredClone(edited)
+  moved.wall.x=21
+  const pixels=[]
+  for(const spec of [cfg,edited,moved]){
+    const g=weft.spatial(spec,assets)
+    try{
+      pixels.push(Buffer.from(g.pixels(480,270)))
+      for(const [dx,dz,ticks] of [[1,0,80],[0,-1,41]]){
+        for(let i=0;i<ticks;i++)g.advance(1/60,{dx,dz,interact:false})
+      }
+      assert.equal(g.snapshot().nearby,spec===moved?'key-2':null)
+      const state=g.advance(1/3,{dx:0,dz:-1,interact:true})
+      assert.equal(state.count,spec===moved?1:0)
+      assert.equal(state.player[1]<0,spec===moved)
+    }finally{g.free()}
+  }
+  assert.ok(pixels[0].equals(pixels[1]))
+  assert.ok(!pixels[1].equals(pixels[2]))
+})
+
+test('secondary group is part of timed snapshots and replay, even with a shared model',()=>{
+  const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+  const cfg=weft.upgrade3d(weft.decode3d('3D 密室').cfg)
+  cfg.secondary={sources:['key-1'],value:1}
+  cfg.rules.find(r=>r.event==='count').value=2
+  const g=weft.spatial(cfg,assets)
+  try{
+    g.input({ms:0,seq:1,player:1,device:{kind:'key',code:'KeyW',down:true}})
+    for(let ms=100;ms<=1500;ms+=100){
+      if(ms===1100)g.input({ms:1095,seq:2,player:1,device:{kind:'key',code:'KeyE',down:true}})
+      g.frame(ms)
+    }
+    const state=g.snapshot()
+    assert.equal(state.count,0)
+    assert.equal(state.secondaryCount,1)
+    assert.equal(state.entities.find(e=>e.id==='door').enabled,false)
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),['key-1'])
+    assert.equal(g.verifyReplay(),null)
+  }finally{g.free()}
+})
+
+// The exact same level is exercised by native Rust and the delivered module.
+// Only submit device inputs here. All targeting and rules live in Rust.
+const rescue = () => structuredClone(require('../crates/weft-engine/tests/fixtures/rescue.json'))
+function planarRescue() {
+  const {time,theme,entities,behaviors}=rescue()
+  return {version:2,mode:'scene',time,theme,behaviors,rules:[],
+    entities:entities.map(({id,kind,visible,enabled},i)=>({id,kind,visible,enabled,x:100+i*100,y:200}))}
+}
+function sceneAssets() {
+  return Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
+    [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
+}
+
+test('embedded behavior validation rejects missing references, cycles, unknown versions and excessive events',()=>{
+  for(const make of [planarRescue,rescue]){
+    for(const [edit,reason] of [
+      [b=>{b.events[0].trigger.entity='missing'},/missing/],
+      [b=>{b.events[0].actions[0].entity='absent'},/absent/],
+      [b=>{b.version=9},/版本/],
+      [b=>{b.events[1].trigger=b.events[0].trigger},/重复/],
+      [b=>{b.events.find(e=>e.id==='power-on').actions=[{action:'set_variable',variable:'power',value:2}]},/循环/],
+      [b=>{b.events=Array(65).fill({id:'x',trigger:{trigger:'start'},conditions:[],actions:[{action:'win'}]})},/上限/]
+    ]){
+      const cfg=make()
+      edit(cfg.behaviors)
+      assert.match(weft.validate(cfg),reason)
+      assert.throws(()=>cfg.mode==='scene'?weft.newGame(cfg,1):weft.spatial(cfg,{}),reason)
+    }
+    assert.equal(weft.validate(make()),'')
+  }
+})
+
+test('one embedded 2D tick handles ordered inputs, repeated targets and independent sessions',()=>{
+  const cfg=planarRescue()
+  const g=weft.newGame(cfg,1),other=weft.newGame(cfg,1)
+  try{
+    let seq=0
+    const click=(i,ms)=>g.input({ms,seq:++seq,player:1,device:{kind:'pointer',phase:'down',x:100+i*100,y:200}})
+    for(const i of [7,5,4,0,0,2,1,3,4,6,6,7])click(i,1)
+    const first=g.frame(17).state
+    assert.equal(first.outcome,'running')
+    assert.deepEqual(first.behaviors.counters,{keys:3,beacons:1})
+    assert.equal(first.behaviors.variables.power,1)
+    assert.equal(first.behaviors.timers.rescue,599)
+    assert.equal(first.entities[7].visible,false)
+    assert.deepEqual(other.snapshot().behaviors.counters,{keys:0,beacons:0})
+    click(5,18)
+    click(7,19)
+    const end=g.frame(34).state
+    assert.equal(end.outcome,'won')
+    assert.equal(end.behaviors.timers.rescue,0)
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),
+      ['key-1','key-3','key-2','door','battery','east','west','boat'])
+    assert.equal(g.verifyReplay(),null)
+    assert.deepEqual(cfg,planarRescue())
+  }finally{g.free();other.free()}
+})
+
+test('embedded 3D rescue uses real movement, models, timers and replay in one level',()=>{
+  const cfg=rescue()
+  const g=weft.spatial(cfg,sceneAssets())
+  try{
+    const initial=Buffer.from(g.pixels(640,360))
+    let seq=0
+    for(let tick=1;tick<=360;tick++){
+      const ms=(tick-1)*1000/60
+      const key=(code,down)=>g.input({ms,seq:++seq,player:1,device:{kind:'key',code,down}})
+      if(tick===1)key('KeyW',true)
+      if(tick===101){key('KeyW',false);key('KeyD',true)}
+      if(tick===261){key('KeyD',false);key('KeyS',true)}
+      if([1,40,41,80,140,180,220,260,261,310,360].includes(tick)){
+        key('KeyE',true)
+        key('KeyE',false)
+      }
+      if(tick%10===0)g.frame(tick*1000/60)
+      if(tick===180)assert.equal(g.snapshot().entities[4].visible,true)
+      if(tick===260)assert.equal(g.snapshot().entities[7].visible,false)
+      if(tick===310){
+        assert.equal(g.snapshot().entities[7].visible,true)
+        assert.equal(g.snapshot().outcome,'running')
+      }
+    }
+    const end=g.snapshot()
+    assert.equal(end.outcome,'won')
+    assert.deepEqual(end.behaviors.counters,{keys:3,beacons:2})
+    assert.deepEqual(g.replay().steps.flatMap(step=>step.objects),cfg.entities.map(e=>e.id))
+    assert.equal(g.verifyReplay(),null)
+    assert(!initial.equals(Buffer.from(g.pixels(640,360))))
+  }finally{g.free()}
+})
+
+test('v2, v3 and v4 without behavior blocks retain legacy snapshot fields',()=>{
+  const planar=parseScene('集齐三把钥匙开门',weft.defaults()).cfg
+  const old=weft.decode3d('3D 密室').cfg
+  const assets=sceneAssets()
+  for(const cfg of [planar,old,weft.upgrade3d(old)]){
+    assert(!Object.hasOwn(cfg,'behaviors'))
+    const g=cfg.mode==='scene'?weft.newGame(cfg,1):weft.spatial(cfg,assets)
+    try{
+      const state=g.snapshot()
+      assert(!Object.hasOwn(state,'behaviors'))
+      assert(!Object.hasOwn(state,'secondaryCount'))
+      assert.equal(state.count,0)
+      assert.equal(state.outcome,'running')
+      assert.equal(g.verifyReplay(),null)
+    }finally{g.free()}
+  }
+})
+
+test('timed feedback preserves gameplay evidence and studio handles reject timed mutations',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:2}
+  const game=weft.newGame(cfg,17,{reducedMotion:true})
+  const studio=weft.playtest(cfg,17)
+  const event={ms:1,seq:1,player:1,device:{kind:'pointer',phase:'down',x:290,y:280}}
+  try{
+    game.input(event)
+    const update=game.frame(34)
+    assert.equal(update.state.count,1)
+    assert.equal(update.feedback.bursts[0].particles.length,1)
+    assert.equal(game.verifyReplay(),null)
+    assert.throws(()=>game.tap(720,177))
+    assert.throws(()=>studio.input(event))
+    assert.throws(()=>studio.frame(34))
+    assert.equal(studio.tap(290,280).count,1)
+  }finally{game.free();studio.free()}
+})
+
+test('studio replays accepted scene ticks and discards queued inputs on pause',()=>{
+  const {cfg}=parseScene('集齐三把钥匙开门，限时10秒',weft.defaults())
+  const live=weft.playtest(cfg,0)
+  const click=(seq,{x,y})=>live.input({ms:1,seq,player:1,device:{kind:'pointer',phase:'down',x,y}})
+  let log,viewer
+  try{
+    click(1,cfg.entities[1])
+    live.pause()
+    live.resume()
+    click(2,cfg.entities[0])
+    const next=live.frame(17)
+    assert.equal(next.state.count,1)
+    log=live.seal()
+    assert.equal(log.inputs,1)
+    assert.equal(log.steps,1)
+    viewer=log.play()
+    assert.equal(viewer.next().state.count,0)
+    assert.deepEqual(viewer.next(),{tick:1,state:next.state,done:true})
+  }finally{viewer?.free();log?.free();live.free()}
+})
+
+test('forest revisions replay complete winning and losing routes without changing the original', () => {
+  const first = weft.decode('森林里，30 秒内点击 12 只萤火虫，避开尖刺。', weft.defaults(), '')
+  assert.equal(first.error, '')
+  const original = {...weft.defaults(), theme: 'wood', mode: 'tap', item: 'light', time: 30, target: 12}
+  assert.deepEqual(first.cfg, original)
+  const edit = text => weft.decode(text, first.cfg, '')
+  assert.equal(edit('10 秒点亮 9 只萤火虫').error, '')
+  assert.match(edit('10 秒点亮 10 只萤火虫').error, /时间太短/)
+  assert.ok(edit('改成多人联网寻宝').error)
+  const fork = edit('把目标改为 8 只萤火虫')
+  assert.deepEqual(fork.cfg, {...original, target: 8})
+  assert.deepEqual(first.cfg, original)
+
+  function play(cfg, seed, active) {
+    const game = weft.newGame(cfg, seed)
+    const replay = weft.newGame(cfg, seed)
+    try {
+      let state = game.snapshot()
+      assert.deepEqual(state, replay.snapshot())
+      // Pick a visible target from the actual engine, then replay only the input.
+      for (let tick = 0; tick < 620 && state.outcome === 'running'; tick++) {
+        state = game.step(.05, 0, 0, null)
+        assert.deepEqual(state, replay.step(.05, 0, 0, null))
+        if (!active || tick % 5 || state.outcome !== 'running') continue
+        const hit = state.objects.find(o => !o.bad)
+        if (!hit) continue
+        const before = state.count
+        state = game.tap(hit.x, hit.y)
+        assert.deepEqual(state, replay.tap(hit.x, hit.y))
+        assert.equal(state.count, before + 1)
+        if (state.count < cfg.target) assert.equal(state.outcome, 'running')
+      }
+      assert.equal(state.outcome, active ? 'won' : 'lost')
+      assert.equal(state.count, active ? cfg.target : 0)
+      if (!active) assert.equal(state.time, cfg.time)
+      const end = game.snapshot()
+      game.tap(290, 280)
+      game.step(.05, 0, 0, null)
+      assert.deepEqual(game.snapshot(), {...end, events: []})
+    } finally {
+      game.free()
+      replay.free()
+    }
+  }
+  for (const cfg of [first.cfg, fork.cfg]) {
+    for (const seed of [0, 42, 12345]) play(cfg, seed, true)
+    play(cfg, 42, false)
+  }
+})
+
+test('mobile controls reach Rust, replay in both orientations and preserve old step requests',()=>{
+  for(const portrait of [false,true]){
+    const spawn=()=>weft.newGame({...weft.defaults(),mode:'collect'},73,portrait)
+    const original=spawn(), game=spawn(), replay=spawn()
+    try{
+      const {x,y}=game.snapshot().player
+      const move=(pad,dx=0,dy=0,touch=null)=>{
+        const args=[.05,dx,dy,touch,pad]
+        const state=game.step(...args)
+        assert.deepEqual(state,replay.step(...args))
+        return state.player
+      }
+      assert.deepEqual(move({right:true,up:true}),original.step(.05,1,-1,null).player)
+      assert.deepEqual(move({left:true,right:true,down:true,boost:true}),{x:x+22,y:y+11})
+      assert.deepEqual(move({precision:true,boost:true,left:true},0,-1),{x:x+11,y})
+      assert.deepEqual(move({left:true},1),{x:x+11,y})
+      assert.deepEqual(move(),{x:x+11,y})
+      const drag=move({precision:true},0,0,{x:x+111,y})
+      assert.ok(drag.x>x+11&&drag.x<x+50)
+      assert.throws(()=>game.step(.05,0,0,null,{up:1}))
+      assert.throws(()=>game.step(.05,0,0,null,{speed:99}))
+      assert.deepEqual(game.snapshot(),replay.snapshot())
+    }finally{original.free();game.free();replay.free()}
+  }
+})
+
+test('portrait games use upright coordinates for spawns, collisions, taps, movement and replay',()=>{
+  for (const mode of ['tap','avoid','collect']) {
+    const cfg={...weft.defaults(),mode,lives:9,target:8,time:15}
+    const wide=weft.newGame(cfg,17), phone=weft.newGame(cfg,17,true)
+    const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7)
+    function compare(a,b) {
+      assert.deepEqual([b.count,b.hp,b.time,b.outcome],[a.count,a.hp,a.time,a.outcome])
+      for (const key of ['objects','events','player']) {
+        const list=[a[key]].flat(), rotated=[b[key]].flat()
+        assert.equal(rotated.length,list.length)
+        list.forEach(({x,y,bad},i)=>{
+          near(rotated[i].x,y)
+          near(rotated[i].y,960-x)
+          assert.equal(rotated[i].bad,bad)
+        })
+      }
+    }
+    try {
+      compare(wide.snapshot(),phone.snapshot())
+      if(mode==='tap'){
+        compare(wide.tap(290,280),phone.tap(280,670))
+        assert.equal(phone.snapshot().count,1)
+        assert.equal(phone.tap(280,670).count,1)
+      }
+      for(let i=0;i<930;i++){
+        const drag=i%120<60
+        compare(wide.step(1/60,-1,1,drag?{x:500,y:260}:null),
+          phone.step(1/60,1,1,drag?{x:260,y:460}:null))
+      }
+      assert.notEqual(phone.snapshot().outcome,'running')
+    } finally {wide.free();phone.free()}
+  }
+})
+
+test("portrait timed input replays independently of landscape and accepts effect options",()=>{
+  const cfg={...weft.defaults(),mode:"tap"}
+  const phone=weft.newGame(cfg,31,{portrait:true,reducedMotion:true}),wide=weft.newGame(cfg,31)
+  try {
+    phone.input({ms:1,seq:1,player:1,device:{kind:"pointer",phase:"down",x:280,y:670}})
+    assert.equal(phone.frame(50).state.count,1)
+    assert.equal(phone.verifyReplay(),null)
+    assert.notEqual(phone.replay().header.revision,wide.replay().header.revision)
+    assert.equal(wide.snapshot().count,0)
+    assert.throws(()=>weft.newGame({...cfg,mode:"garden"},31,true),/竖屏/)
+  } finally {phone.free();wide.free()}
 })

@@ -1,0 +1,245 @@
+/* Shared tokens for the game, settings and editor swatches. */
+[data-tone=mint]{--ink:#80f5d4}
+[data-tone=blue]{--ink:#83d9ff}
+[data-tone=lilac]{--ink:#c6b4ff}
+[data-tone=peach]{--ink:#ffa58c}
+[data-tone=gold]{--ink:#ffdc79}
+[data-skin=glass]{--round:16px;--chip:32px;--shade:#0c152bbd;--frost:blur(16px)}
+[data-skin=pixel]{--round:3px;--chip:3px;--shade:#11152bf5;--frost:none}
+[data-skin=clean]{--round:8px;--chip:10px;--shade:#101622e8;--frost:none}
+.gameSlot{width:100%;aspect-ratio:16/9}
+/* Fit the whole playfield once, including the HUD and the scene hit area. */
+#playWindow{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);margin:0;overflow:hidden;background:#080b18;border:0;border-radius:0;box-shadow:none}
+#playWindow::backdrop{background:#080b18;backdrop-filter:none}
+.board{width:100%;height:100%;position:relative;isolation:isolate;overflow:hidden;border-radius:12px;container-type:size;background:#0a1124;color:white;user-select:none;--edge:clamp(7px,2cqw,26px)}
+#playWindow .board{border-radius:0}
+#playWindow .board:before{content:"";position:absolute;inset:0;background:var(--scene) center/cover;filter:blur(38px) brightness(.48);transform:scale(1.13)}
+.arena{position:absolute;inset:0;margin:auto;width:min(100cqw,177.7778cqh);aspect-ratio:16/9;background:var(--scene) center/cover}
+/* Classic taps and scenes use y=100…470 with radii of 45 and 44 respectively.
+   Keep y=55…515 clear of both toolbars and share the remaining margins. */
+.sceneArena,:where(#playWindow) .arena{
+ --hud-size:clamp(32px,5cqw,44px);
+ --control-size:var(--hud-size);
+ --top-bar:calc(var(--edge) + max(var(--hud-size),var(--control-size)));
+ --bottom-bar:0px;
+ --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--top-bar)) / 485,
+   (100cqh - var(--bottom-bar)) / 515,(100cqh - var(--top-bar) - var(--bottom-bar)) / 460);
+ width:calc(960 * var(--unit));
+ top:clamp(var(--top-bar) - 55 * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bottom-bar) - 515 * var(--unit));
+ bottom:auto
+}
+#playWindow .arena{--control-size:44px}
+.board[data-dock^=b] .arena{
+ --top-bar:calc(var(--edge) + var(--hud-size));
+ --bottom-bar:calc(var(--edge) + var(--control-size))
+}
+#surface{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;outline:none!important}
+.board[data-state=run] canvas{cursor:crosshair}
+.board [hidden],.curtain.hidden,.gameSlot .exitGame,.board:is([data-state=new],[data-state=loading]) .hud,.board[data-state=loading] [data-a=settings]{display:none}
+.board .btn,.board .iconBtn,.exitGame,.hud>*{border:1px solid #ffffff29;background:var(--shade);border-radius:var(--chip);backdrop-filter:var(--frost);color:white}
+.gameControls,.hud{position:absolute;z-index:2;display:flex;gap:clamp(4px,1cqw,10px);align-items:center;top:var(--edge);font-variant-numeric:tabular-nums}
+.gameControls{right:var(--edge)}
+.hud{left:var(--edge);pointer-events:none;font-size:clamp(12px,1.8cqw,18px);font-weight:600}
+.board[data-dock$=l] .gameControls{left:var(--edge);right:auto;flex-direction:row-reverse}
+.board[data-dock$=l] .hud{left:auto;right:var(--edge)}
+.board[data-dock^=b] .gameControls{top:auto;bottom:var(--edge)}
+.gameControls button,.hud>*{height:clamp(32px,5cqw,44px)}
+.gameControls .iconBtn{width:clamp(32px,5cqw,44px)}
+#playWindow .gameControls button{height:44px}
+#playWindow .gameControls .iconBtn{width:44px}
+.exitGame{padding:0 16px;font-size:14px;font-weight:550}
+.gameControls button:hover,.board .playSecondary:hover{background:#283354;border-color:var(--ink)}
+.hud>*{padding:0 clamp(7px,1.3cqw,17px);gap:5px}
+.hud svg{width:clamp(14px,2cqw,22px)}
+.health svg{color:#ff8291;fill:currentColor}
+#fps{font-size:.76em;color:var(--ink)}
+.curtain{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,4cqh,30px);text-align:center;padding:0 7%;pointer-events:none}
+.curtain>*{pointer-events:auto}
+.curtain.intro{background:linear-gradient(#080d2238,#080d226b 45%,#060a1b91),radial-gradient(ellipse at center,#0c102966,transparent 68%);text-shadow:0 2px 16px #02062590,0 1px 3px #040c1c80}
+.curtain.dark{background:#060d26a8;backdrop-filter:blur(8px)}
+.introText{max-width:100%}
+.gameMode{display:inline-flex;align-items:center;gap:8px;border-radius:var(--chip);border:1px solid #ffffff27;background:var(--shade);backdrop-filter:var(--frost);color:var(--ink);font-size:clamp(12px,1.45cqw,16px);letter-spacing:.06em;padding:6px 14px;margin-bottom:1.6cqh}
+.intro h2,.gameLoading b{font-size:clamp(22px,min(7.4cqw,11cqh),84px);font-weight:800;line-height:1.22;text-wrap:balance;overflow-wrap:anywhere;letter-spacing:.04em}
+.intro h2{font-size:clamp(20px,min(7.4cqw,10cqh),76px)}
+.intro p,.result p{color:#fff;font-weight:500;font-size:clamp(13px,min(2.5cqw,4.3cqh),23px);margin-top:1.7cqh;line-height:1.5}
+.intro .playGuide{font-size:clamp(12px,min(1.8cqw,3.2cqh),16px);margin:0;color:#f5f7ff}
+.board .playPrimary,.playSettings .btn{background:var(--ink);color:#091628;border-color:transparent;box-shadow:0 6px 30px #050a2140;font-weight:700}
+.board .btn{font-size:clamp(14px,2.2cqw,20px);min-height:clamp(39px,8cqh,58px);padding:0 clamp(20px,3.2cqw,42px);gap:10px}
+.board .playPrimary:hover,.playSettings .btn:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.board .playSecondary{padding:0 16px}
+.result h2{font-size:clamp(22px,5cqw,54px)}
+.board[data-align=left] .curtain{align-items:flex-start;text-align:left}
+.board[data-align=right] .curtain{align-items:flex-end;text-align:right}
+.board[data-align=left] .intro{background:linear-gradient(90deg,#070e29c9,#070e2940)}
+.board[data-align=right] .intro{background:linear-gradient(270deg,#070e29c9,#070e2940)}
+.board[data-skin=pixel] .btn,.playSettings[data-skin=pixel] .btn{box-shadow:0 4px #11152b,0 6px var(--ink);border:2px solid #11152b}
+.board[data-skin=pixel] h2{text-shadow:3px 3px #12152a,5px 5px #12152a88;letter-spacing:.08em}
+.board[data-skin=clean] .btn{box-shadow:none}
+.board[data-skin=clean] .gameMode{background:none;border:0;padding:0;color:white}
+.gameLoading{background:#060c22bd;backdrop-filter:blur(22px)}
+.gameLoading>div{display:flex;align-items:inherit;flex-direction:column;gap:clamp(7px,2cqh,20px);max-width:100%}
+.gameLoading .mark{width:clamp(36px,12cqmin,96px);border-radius:25%;box-shadow:0 0 44px #9189ff45}
+.gameLoading b{font-size:clamp(20px,5cqmin,38px)}
+.gameLoading small{color:#e3e9ff;letter-spacing:.08em}
+.loadingTrack{display:flex;gap:6px;margin-top:6px}
+.loadingTrack i{display:block;background:var(--ink);box-shadow:0 0 12px var(--ink)}
+[data-loader=beam] .loadingTrack{height:4px;width:min(230px,58cqw);border-radius:var(--chip);background:#edf2ff33;overflow:hidden}
+[data-loader=beam] .loadingTrack i:first-child{width:44%;border-radius:inherit;animation:beam .78s ease-in-out infinite alternate}
+[data-loader=dots] .loadingTrack i{width:9px;height:9px;border-radius:2px;animation:bounce .58s infinite alternate ease-in-out}
+[data-loader=dots] i:nth-child(2){animation-delay:.11s}
+[data-loader=dots] i:last-child{animation-delay:.22s}
+[data-loader=off] .loadingTrack{display:none}
+@keyframes beam{to{transform:translateX(128%)}}
+@keyframes bounce{to{transform:translateY(-7px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.board .loadingTrack i{animation:none!important}}
+@container (max-width:620px){
+ .exitGame span{display:none}
+ .exitGame{width:44px;padding:0}
+ #fps{position:absolute;top:calc(100% + 6px);height:24px}
+ .sceneArena+.hud #fps{position:static}
+ .board[data-dock$=l] #fps{right:0}
+ .hud>*{gap:3px}
+}
+@container (min-width:391px){
+ #playWindow #fps{position:static}
+}
+@container (max-width:390px){
+ /* The second row adds a 6px gap and a 24px FPS readout to the 32px HUD. */
+ #playWindow .arena:not(.sceneArena):has(+ .hud #fps:not([hidden])){--hud-size:62px}
+ .hud{font-size:11px;gap:3px}
+ .hud>*{padding:0 5px}
+ .time svg{display:none}
+ .sceneArena+.hud .score svg{display:none}
+ .sceneArena+.hud>*{padding:0 3px}
+ .board .btn{padding:0 15px;font-size:14px}
+}
+@container (max-height:360px){
+ .gameMode,.intro .playGuide{display:none}
+ .curtain{gap:10px}
+ .intro h2{font-size:clamp(18px,7.5cqh,26px)}
+ .result h2{font-size:20px}
+ .intro p,.result p{font-size:13px}
+ .gameLoading .mark{width:34px}
+ .gameLoading b{font-size:16px}
+ .gameLoading>div{gap:5px}
+}
+@container (max-height:245px){
+ .introText p,.result p{display:none}
+ .curtain h2,.gameLoading b{max-width:78cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .curtain.dark .row{gap:6px}
+ .board .btn{min-height:35px;font-size:13px;padding:0 12px;gap:6px}
+ .gameLoading .mark{display:none}
+}
+
+/* The settings sheet follows the creator's controls on roomy screens. */
+.playSettings{
+  inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width:min(392px,94vw);
+  max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
+  max-height:min(92dvh,100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  overscroll-behavior:contain;
+  border-radius:var(--round);background:var(--shade);backdrop-filter:blur(28px);padding:24px;color:#fff;border:1px solid #ffffff29}
+.playSettings::backdrop{background:#03091468;backdrop-filter:blur(4px)}
+.playSettings .modalHead{margin:0}
+.playSettings .modalHead h2{font-size:22px}
+.playSettings .btn,.playSettings select{border-radius:var(--chip)}
+.playSettings .btn{min-width:100px}
+@media(min-width:760px) and (min-height:650px){
+ .playSettings[data-dock^=t]{margin-top:clamp(18px,3vw,44px)}
+ .playSettings[data-dock^=b]{margin-bottom:clamp(18px,3vw,44px)}
+ .playSettings[data-dock$=l]{margin-left:clamp(18px,3vw,44px)}
+ .playSettings[data-dock$=r]{margin-right:clamp(18px,3vw,44px)}
+}
+#playPrefs h3{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin:18px 0 6px;padding-top:16px;border-top:1px solid #ffffff1c}
+#playPrefs label{display:flex;gap:12px;justify-content:space-between;align-items:center;min-height:45px;color:#f4f6ff;margin:4px 0}
+#playPrefs input,#playPrefs select{margin:0;accent-color:var(--ink);cursor:pointer}
+#playPrefs input{width:auto;padding:0}
+#playPrefs select{max-width:57%;background:#101728;border-color:#ffffff29;padding:8px 10px}
+#playPrefs .volumeRow input{flex:1}
+.volumeRow output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+#playPrefs .playSwitch input{appearance:none;background:#495065;width:42px;height:24px;border:0;border-radius:20px;position:relative}
+.playSwitch input:after{content:"";position:absolute;inset:3px auto auto 3px;background:white;width:18px;height:18px;border-radius:50%;transition:transform .15s}
+#playPrefs .playSwitch input:checked{background:var(--ink)}
+.playSwitch input:checked:after{transform:translateX(18px);background:#101728}
+#playPrefs :focus-visible,#design input:focus-visible+span{outline:2px solid #c0ceff;outline-offset:3px}
+#playPrefs .prefsHint{color:#c1cbe0;font-size:12px;line-height:1.65;margin:6px 0 21px}
+#playPrefs [data-a=resetPrefs],.designTop button{color:#c1cbe0;font-size:13px;gap:5px;min-height:34px}
+#playPrefs [data-a=resetPrefs]:hover,.designTop button:hover{color:white}
+@media(max-width:420px),(max-height:570px){
+ .playSettings{padding:16px}
+ #playPrefs h3{margin:10px 0 3px;padding-top:10px}
+ #playPrefs label{min-height:40px}
+}
+@media (max-height:590px){
+ .playSettings{padding:10px 16px}
+ #playPrefs h3{margin:6px 0 3px;padding-top:5px}
+ #playPrefs .prefsHint{margin-bottom:8px}
+}
+@media (any-pointer:coarse){
+  #playWindow .curtain .btn,.playSettings .btn,#playPrefs label,#playPrefs select,
+  #playPrefs .volumeRow input,#playPrefs [data-a=resetPrefs]{min-height:44px}
+  .playSettings .iconBtn{width:44px;height:44px}
+}
+@media (min-width:450px) and (max-height:500px){
+  .playSettings{container-type:inline-size;width:min(660px,96vw);padding:8px 16px}
+  /* Keep both groups and the actions visible on short landscape screens. */
+  @container (min-width:380px){
+    #playPrefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:20px}
+    #playPrefs h3{padding-top:5px;margin:0}
+    #playPrefs label{margin:0;gap:6px;min-width:0}
+    #playPrefs select{padding:6px;min-width:0;font-size:13px}
+    #playPrefs .prefsHint{grid-area:4/1;margin:0;align-self:center;line-height:1.45}
+    #playPrefs .row{grid-area:5/1/6/-1}
+  }
+}
+
+
+/* Editor controls preview the same style tokens as the live game. */
+#design{overflow:auto;padding:16px 20px 0;scrollbar-width:thin;scrollbar-color:#363e55 transparent}
+.designBottom{position:sticky;bottom:0;background:#10131d;padding:10px 0 16px;border-top:1px solid var(--bd)}
+.designBottom small{display:block;font-size:12px;margin:0 0 10px}
+.designBottom .pending{color:var(--ink,#ffdc79)}
+.pickGroup{min-width:0;margin:17px 0;padding:0;border:0}
+.pickGroup legend{padding:0;margin-bottom:8px;font-size:13px;color:#c2cbe0}
+.pickGroup>div{display:flex;gap:6px;justify-content:space-between}
+.pickGroup label{flex:1;margin:0;cursor:pointer;font-size:13px;position:relative}
+.pickGroup label>span{display:flex;align-items:center;justify-content:center;background:#191e2c;color:#bdc6db;border:1px solid #2d3446;border-radius:9px;min-height:38px}
+.pickGroup input{opacity:0;width:1px;height:1px;margin:0;position:absolute}
+.pickGroup label:hover>span{background:#21283a}
+.pickGroup :checked+span{border-color:var(--accent);color:#dce4ff;background:#283452}
+.pickGroup label>[data-tone]{font-size:11px;flex-direction:column;gap:4px;padding:7px 0}
+.pickGroup i{display:grid;place-items:center;width:23px;height:23px;background:var(--ink);border-radius:50%;color:#131723}
+.pickGroup input:not(:checked)+span svg{visibility:hidden}
+#design p{font-size:12px}
+#design .btn{flex:1;padding:0 10px}
+@media(max-width:980px){
+ .tabs button{gap:4px;font-size:13px}
+ #design{padding:12px 14px 0}
+}
+.sceneBadge{display:flex;align-items:center;justify-content:center;gap:11%}
+.sceneBadge svg{width:18%;filter:drop-shadow(0 4px 7px #11193688);transform:rotate(-9deg)}
+.sceneBadge svg+svg{width:28%;transform:rotate(6deg)}
+.studio .tabs .sceneEdit{color:var(--ink);background:#9383fc24;border-radius:10px}
+
+.gameSlot.phoneSlot{width:min(100%,max(230px,calc((100dvh - 235px)*.5625)));margin:auto;aspect-ratio:9/16}
+.phoneBoard{background:linear-gradient(#070e1b77,#070e1baa),var(--scene) center/cover}
+.phoneBoard .arena,#playWindow .phoneBoard .arena{inset:0;width:min(100cqw,calc((100cqh - 90px)*.5625));aspect-ratio:9/16;margin:auto}
+.phoneBoard .gameControls,.phoneBoard .hud{top:5px;gap:4px}
+.phoneBoard .gameControls button,.phoneBoard .hud>*,.phoneBoard .gameControls .iconBtn{height:36px}
+.phoneBoard .gameControls .iconBtn{width:36px}
+.phoneBoard .exitGame span,.phoneBoard .score svg{display:none}
+.phoneBoard .gameControls .exitGame{width:40px;padding:0;justify-content:center}
+.phoneBoard .hud>*{font-size:12px;padding:0 6px;gap:3px}
+.phoneBoard .hud #fps{position:absolute;top:calc(100cqh - 41px);height:28px}
+.phoneBoard .curtain{padding:0 6%;gap:16px}
+.phoneBoard .curtain h2,.phoneBoard .gameLoading b{font-size:clamp(19px,7cqw,31px);white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.28}
+.phoneBoard .curtain p{font-size:clamp(12px,4cqw,16px);line-height:1.55}
+.phoneBoard .curtain .btn{padding:0 14px;min-height:44px;font-size:15px}
+.phoneBoard .curtain .row{flex-wrap:wrap;justify-content:center}
+@container (max-width:355px){
+ .phoneBoard .hud>*{font-size:11px;padding:0 5px}
+ .phoneBoard .hud .time svg{display:none}
+ .phoneBoard .hud{gap:2px}
+ .phoneBoard .gameControls{gap:2px}
+ .phoneBoard .curtain .btn{padding:0 11px;font-size:13px}
+}

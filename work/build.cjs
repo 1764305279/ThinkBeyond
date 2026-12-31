@@ -32,7 +32,7 @@ function build(wasm, solo = '') {
       .replace('/*__SOURCE__*/', () => source)
   }
   const art = {}
-  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole', 'classic-fish']) {
+  for (const k of ['hero', 'sky', 'wood', 'neon', 'sea', 'hellas', 'modern', 'palace', 'ink', 'orbit', 'egypt', 'aurora', 'gothic', 'classic-snake', 'classic-bricks', 'classic-memory', 'classic-mole', 'classic-fish']) {
     art[k] = webp('art/' + k + '.webp')
   }
   // The export scaffold removes this entire catalog, including its artwork.
@@ -42,11 +42,12 @@ function build(wasm, solo = '') {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'offline-games.js', 'app.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'effects.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('__LOGO__', () => fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('spatial.css'))
+    .replace('__STARTUP__', () => read('startup.html'))
+    .replaceAll('__LOGO__', fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('effects.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('spatial.css') + read('creation.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(offlineGames).replace(/</g,'\\u003c'))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__MODELS__', () => JSON.stringify(models))
@@ -65,6 +66,7 @@ if (require.main === module) {
   const out = process.argv[2] || standard
   const wasm = compile()
   const html = build(wasm)
+  require('./build-clients.cjs')(wasm)
   const solo = path.relative(standard, path.resolve(out)) === '' && build(wasm, 'fish')
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)

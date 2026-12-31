@@ -1,0 +1,20 @@
+.pocket{padding:calc(22px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));max-width:960px}
+.pocket .brand{font-size:clamp(15px,4.2vw,22px);gap:6px;display:flex;align-items:center}
+.pocket .brand img{width:28px;height:28px}
+.pocket .openRelease{font-size:14px;min-height:44px;display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff32;padding:8px 12px;border-radius:12px}
+.pocket .openRelease span{display:inline}
+.pocket h1{font-size:clamp(24px,5vw,36px);margin:28px 0 16px;overflow-wrap:anywhere}
+.pocket p{margin:8px 0 16px;color:#b9c5db;overflow-wrap:anywhere}
+.pocket .gameSlot{margin:20px 0}
+.pocketGames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
+.pocketGames .card{min-width:0;width:100%;text-align:left}
+.pocketGames .poster{aspect-ratio:1.15}
+.pocketGames .card strong,.pocketGames .card small{display:block;margin-top:8px}
+.pocketGames .card small{margin-top:4px;color:#b9c5db;font-size:13px}
+.pocketGames .playDot{opacity:1;transform:none}
+@media(min-width:670px){.pocketGames{grid-template-columns:repeat(4,minmax(0,1fr))}.pocketGames .poster{aspect-ratio:1.4}}
+@media(max-height:450px){.pocket{padding-top:10px}.pocket h1{margin:8px 0;font-size:20px}.pocketGames .poster{aspect-ratio:1.65}}
+
+#playerUpdate{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;color:#c4cce0;font-size:14px;line-height:1.55}
+#playerUpdate span{flex:1 1 145px}
+#playerUpdate [hidden]{display:none}

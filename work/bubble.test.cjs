@@ -143,6 +143,12 @@ test('create, play to completion, export an immutable edition and republish a cr
   const prompt='做一个泡泡对战，限时45秒，每人一条命'
   await p.fill('#idea',prompt)
   await nav(p,'create')
+  const accept=p.getByRole('button',{name:'仅用已覆盖部分创建',exact:true})
+  if(await accept.isVisible()){
+    assert.match(await p.innerText('#dialog'),/45 秒对战，每人 1 条命/)
+    await accept.click()
+  }
+  assert.deepEqual(await p.evaluate(()=>{const {mode,time,lives}=newest(project());return {mode,time,lives}}),{mode:'bubble',time:45,lives:1})
   await p.click(ui('duel'))
   await running(p)
   await p.keyboard.press('Enter')
@@ -172,10 +178,13 @@ test('create, play to completion, export an immutable edition and republish a cr
   await nav(q,'remix')
   await q.fill('#forkidea','换成森林，每人两条命')
   await q.click('#fork button[type=submit]')
-  await q.tap(ui('single'))
+  await nav(q,'publish')
+  await q.waitForSelector('[data-a="tryRevision"]')
+  await nav(q,'tryRevision')
   await running(q)
   await q.tap('.bbP0 .bbDrop')
   await q.waitForFunction(()=>framesSeen.at(-1)?.arena.bubbles.some(b=>b.owner===0))
+  await q.waitForFunction(()=>playtested.has(project().versions[0]))
   const second=await publish(q,false)
   assert.deepEqual(second.cfg,{...first.cfg,theme:'wood',lives:2})
   assert.deepEqual(second.line,[{id:first.id,title:first.title,v:1,author:first.author}])

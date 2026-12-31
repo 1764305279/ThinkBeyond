@@ -16,4 +16,5 @@ const seeds = Object.fromEntries(seedData.map(row => {
   return [id, { id, title, author, allow: row.at(-1), v: 1, line: [] }]
 }))
 write('ThinkBeyond-Service.html', online)
-write('service-catalog.json', JSON.stringify({ seeds, designOptions }))
+const {roles,skills,settings,leadSkills} = require('../agent-catalog.cjs')
+write('service-catalog.json', JSON.stringify({ seeds, designOptions, agents:{roles,skills,settings,leadSkills} }))

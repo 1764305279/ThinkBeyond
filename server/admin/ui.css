@@ -131,6 +131,34 @@ main:has(>#mail)>.title{grid-column:1/-1}
 @media(max-width:1050px){main:has(>#mail){grid-template-columns:minmax(0,1fr)}}
 @media(max-width:620px){.mail-row{grid-template-columns:minmax(0,1fr)}.mail-actions .btn,#mail-test .btn{width:100%}}
 .settings h2{padding-bottom:14px;margin:0 0 18px;border-bottom:1px solid var(--rule)}
+.agentPanel{margin-bottom:20px;overflow-wrap:anywhere}
+.agentPanel .head>div,.agentFields>*,.agentFields label,.agentRow>*{min-width:0}
+#agentSettings{padding:0 22px 22px}
+.agentFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.agentFields label{grid-template-rows:auto 1fr}
+.agentText{resize:vertical;min-width:0;width:100%;padding:11px 13px;border:1px solid #d6dcea;border-radius:8px;font:inherit;font-size:14px;font-weight:400;line-height:1.65;color:inherit}
+.agentRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 18px;border-top:1px solid var(--rule);padding:16px 22px}
+.agentRow p{margin:5px 0 2px}
+.agentRow .tools{gap:18px}
+#agentSettings:not([data-dirty]) [data-do=agent-discard]{display:none}
+.agentRow .text{min-height:38px}
+.agentRow a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.agentPreview dd{white-space:pre-wrap;overflow-wrap:anywhere}
+dialog:has(.agentPreview){width:min(94%,740px)}
+dialog:has(.agentText) h2,dialog:has(.agentPreview) h2{overflow-wrap:anywhere}
+@media(max-width:720px){
+  .agentFields,.agentRow{grid-template-columns:minmax(0,1fr)}
+  #agentSettings{padding:0 16px 16px}
+  .agentRow{padding:14px 16px}
+  .agentRow .tools{gap:24px}
+  .agentRow .text{min-height:44px}
+  .agentPreview dl div{grid-template-columns:minmax(0,1fr)}
+}
+#risk-groups,#risk-members,#risk-members+.panel{margin-bottom:18px}
+#risk-members>.head{padding-bottom:0}
+#risk-groups p,#risk-members+.panel p{font-size:13px;line-height:1.7;color:var(--sub)}
+#risk-models:disabled{opacity:.55}
+#risk-models legend{margin-bottom:12px}
 #updates .proxy-endpoint,#updates .proxy-login{display:grid;gap:0 14px;grid-template-columns:126px minmax(0,1fr) 112px}
 #updates .proxy-login{grid-template-columns:repeat(2,minmax(0,1fr))}
 #updates p:not(.callout){color:var(--sub);font-size:13px;margin-bottom:18px}
@@ -220,6 +248,13 @@ main:has(>#updates)>.title{grid-column:1/-1}
 .release-card>.tools{padding:0;gap:12px}
 .release-card p{font-size:13px;line-height:1.7;margin:0 0 14px}
 .release-card #update-status:empty{display:none}
+.update-progress:not([hidden]){display:flex;align-items:center;gap:10px;margin:0 0 16px;color:var(--brand);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.update-progress progress{display:block;flex:1;min-width:0;height:12px;accent-color:var(--brand)}
+.update-progress span:empty{display:none}
+.cli-help{border-top:1px solid var(--rule);margin-top:18px;padding-top:14px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.cli-help summary{color:var(--brand);font-weight:600;cursor:pointer}
+.cli-help p{margin:10px 0 0}
+.cli-help>code{display:block;margin-top:8px;padding:8px 10px;background:var(--tint);border-radius:6px;user-select:all}
 .settings label{min-width:0;overflow-wrap:anywhere}
 .settings .check{align-items:flex-start;line-height:22px}
 .settings .check input{flex:none;margin-top:2px}

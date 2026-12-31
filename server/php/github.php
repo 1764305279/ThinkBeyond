@@ -74,16 +74,18 @@ function updateRequest(string $url, array $headers, array $policy, int $limit): 
 {
     $curl = curl_init($url);
     $data = '';
+    $onDownload = $policy['onDownload'] ?? null;
     $options = [
         CURLOPT_HTTPHEADER=>$headers, CURLOPT_USERAGENT=>'ThinkBeyond-Updater/1',
         CURLOPT_FOLLOWLOCATION=>false, CURLOPT_CONNECTTIMEOUT=>8, CURLOPT_TIMEOUT=>90,
         CURLOPT_SSL_VERIFYHOST=>2, CURLOPT_SSL_VERIFYPEER=>true,
         CURLOPT_PROXY=>$policy['proxy_host'], CURLOPT_NOPROXY=>'',
-        CURLOPT_WRITEFUNCTION=>static function ($handle, string $chunk) use (&$data,$limit) {
+        CURLOPT_WRITEFUNCTION=>static function ($handle, string $chunk) use (&$data,$limit,$onDownload) {
             if (strlen($data)+strlen($chunk)>$limit) {
                 return 0;
             }
             $data .= $chunk;
+            $onDownload?->__invoke(strlen($data));
             return strlen($chunk);
         },
     ];
@@ -141,7 +143,7 @@ function github(string $path, array $policy, callable $send, ?array $asset=null)
     return $bytes;
 }
 
-function latestRelease(array $current, array $policy, callable $send): array
+function verifiedRelease(array $policy, callable $send): array
 {
     $release = github('/releases/latest',$policy,$send);
     $sha = $release['target_commitish'] ?? '';
@@ -151,6 +153,14 @@ function latestRelease(array $current, array $policy, callable $send): array
         '未找到有效正式版',502);
     $ref = github('/git/ref/tags/'.$tag,$policy,$send);
     check(($ref['object']['sha'] ?? null) === $sha, '正式版标签与提交不符',502);
+    return $release;
+}
+
+function latestRelease(array $current, array $policy, callable $send): array
+{
+    $release = verifiedRelease($policy,$send);
+    $sha = $release['target_commitish'];
+    $tag = $release['tag_name'];
     $result = ['available'=>false,'revision'=>$current['revision'],'sha'=>$sha,'tag'=>$tag];
     if ($sha === $current['sha']) {
         return $result;
@@ -193,15 +203,30 @@ function latestRelease(array $current, array $policy, callable $send): array
     $ahead = $comparison['ahead_by'] ?? null;
     check($status === 'ahead' && is_int($ahead) && $ahead>0 && $ahead<=1000000,
         '无法确认正式版的提交历史，已停止升级。',502);
+    // Keep release metadata inside the server-only field removed before API responses.
+    $assets['release'] = $release;
     return [...$result,'available'=>true,'revision'=>$current['revision']+$ahead,'assets'=>$assets];
 }
 
-function fetchPackage(array $assets, array $policy, callable $send): string
+function fetchPackage(array $assets, array $policy, callable $send, ?\Closure $progress=null): string
 {
-    $download = fn($a)=>github('/releases/assets/'.$a['id'],$policy,$send,$a);
-    $checks = $download($assets[CHECKSUMS]);
+    $list = $assets[CHECKSUMS];
+    $checks = github('/releases/assets/'.$list['id'],$policy,$send,$list);
     $matches = preg_grep('/  ThinkBeyond-Admin\.zip$/D',explode("\n",str_replace("\r",'',$checks)));
     check(count($matches) === 1 && reset($matches) === substr($assets[ADMIN_ASSET]['digest'],7).'  '.ADMIN_ASSET,
         '发布清单与升级包摘要不符',502);
-    return $download($assets[ADMIN_ASSET]);
+    $package = $assets[ADMIN_ASSET];
+    if ($progress) {
+        // Weight the archive by actual bytes received, emitting at most one frame per percent.
+        $last = 25;
+        $progress($last,'正在下载更新包…');
+        $policy['onDownload'] = static function(int $bytes) use ($progress,$package,&$last): void {
+            $percent = 25 + intdiv(45 * min($bytes,$package['size']),$package['size']);
+            if ($percent > $last) {
+                $last = $percent;
+                $progress($percent,'正在下载更新包…');
+            }
+        };
+    }
+    return github('/releases/assets/'.$package['id'],$policy,$send,$package);
 }

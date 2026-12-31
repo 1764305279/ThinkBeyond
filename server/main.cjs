@@ -7,11 +7,14 @@ const {check, Problem, integer} = require('./common.cjs')
 const {openStore, ttl} = require('./store.cjs')
 const {routes, makeAdapter, directory} = require('./providers.cjs')
 const {jobService} = require('./jobs.cjs')
-const {overview, list, costs, costCsv} = require('./reports.cjs')
+const {overview, list, costs, costCsv, riskReport} = require('./reports.cjs')
+const risk = require('./risk.cjs')
 const {Readable} = require('node:stream')
 const {pipeline} = require('node:stream/promises')
+const {configure,budgets,reconcile} = require('./budget.cjs')
 const {pricing,currentPrice} = require('./pricing.cjs')
 const {moderation} = require('./moderation.cjs')
+const {serveDownload} = require('./downloads.cjs')
 
 const root = join(__dirname, '..')
 const read = file => readFileSync(join(root, file), 'utf8')
@@ -21,13 +24,13 @@ function loadEngine(html) {
   return new Function(read('work/src/bridge.js').replace('/*__WASM__*/', () => wasm) + '\nreturn weft')()
 }
 
-async function bodyOf(req) {
+async function bodyOf(req, limit) {
   check(req.headers['content-type']?.split(';')[0] === 'application/json', '需要 JSON 请求。', 415)
   const chunks = []
   let size = 0
   for await (const part of req) {
     size += part.length
-    check(size <= 16384, '请求过长。', 413)
+    check(size <= limit, '请求过长。', 413)
     chunks.push(part)
   }
   let obj
@@ -57,6 +60,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   const cookie = demo ? 'wa_demo' : publicOrigin ? '__Host-weft' : 'wa_local'
   const files = new Map([
     ['/', ['text/html', online]],
+    ['/download', ['text/html', read('server/php/download.php')]],
+    ['/download/', ['text/html', read('server/php/download.php')]],
     ['/admin', ['text/html', read('server/admin/index.html')]],
     ['/admin/', ['text/html', read('server/admin/index.html')]],
     ['/admin/ThinkBeyond.svg', ['image/svg+xml', read('work/art/ThinkBeyond.svg')]],
@@ -76,8 +81,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     finally { hashing-- }
   }
   function catalog(user) {
-    const {registration,online,daily,gift} = store.config()
-    return {user, models: store.catalog(), demo, setup: store.needsAdmin(), registration, online, daily, gift}
+    const settings = store.config()
+    const {registration,online,gift} = settings
+    return {user, ...risk.catalog(store,user,settings), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port
@@ -87,6 +93,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(req.headers.host === new URL(expected).host && url.origin === origin, '请求来源无效。', 403)
     const get = req.method === 'GET'
     const path = url.pathname
+    if ((get || req.method === 'HEAD') && path.startsWith('/download/') && path !== '/download/') {
+      return serveDownload(res, env.TB_DOWNLOAD_DIR, path.slice(10), !get)
+    }
     const play = get && path.match(/^\/play\/(shared-[0-9a-f-]{36})$/)
     const preview = get && path.match(/^\/admin\/preview\/(\d+)$/)
     const raw = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(cookie + '='))?.slice(cookie.length + 1)
@@ -102,14 +111,16 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       res.setHeader('Content-Type', type + '; charset=utf-8')
       res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; " +
         "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-        "script-src 'self'" + (path === '/' || play || preview ? " 'unsafe-inline' 'wasm-unsafe-eval'" : ''))
+        "script-src 'self'" + (path === '/' || play || preview ? " 'unsafe-inline' 'wasm-unsafe-eval'" :
+          path.startsWith('/download') ? " 'unsafe-inline'" : ''))
       res.end(text)
       return
     }
     check(path.startsWith('/api/'), '没有此页面。', 404)
     check(get || req.method === 'POST', '不支持的操作。', 405)
     if (!get) check(req.headers.origin === expected, '请从本站提交操作。', 403)
-    const body = get ? null : await bodyOf(req)
+    const agentForm = path === '/api/admin/agents/settings' || path === '/api/admin/agents/role'
+    const body = get ? null : await bodyOf(req, agentForm ? 128 * 1024 : 16384)
     const user = store.current(raw)
     const session = id => {
       store.signOut(raw)
@@ -118,6 +129,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         (id ? ttl : 0) + (publicOrigin ? '; Secure' : ''))
       return catalog(id ? store.account(id) : null)
     }
+    if (get && path === '/api/agent') return store.publicAgent()
     if (get && path === '/api/catalog') return catalog(user)
     if (get && path === '/api/v1/catalog') return reviews.gameCatalog(url.searchParams)
     if (!get && path === '/api/logout') return session(null)
@@ -135,6 +147,12 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     if (!get && path === '/api/reviews/report') return reviews.creator(user, 'report', body)
     if (!get && path === '/api/generate') {
       check(body.owner === actor, '登录账号已变化，请刷新后操作。', 409, 'account')
+      // Count submissions independently of the paid job quota, including refusals.
+      const key = 'generate:' + actor
+      const now = Date.now()
+      const recent = (attempts.get(key) || []).filter(t=>now-t<60000)
+      check(recent.length < 60, '提交过于频繁，请稍后重试。', 429, 'limited')
+      attempts.set(key, [...recent,now])
       return jobs.execute(actor, body)
     }
     if (get && path === '/api/history') return list(store, 'jobs', url.searchParams, actor)
@@ -157,6 +175,10 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         await pipeline(Readable.from(lines),res)
         return
       }
+      if (page === 'agents/context') return store.agentContext(url.searchParams.get('id'))
+      if (page === 'agents') return store.agentConfig()
+      if (page === 'budgets') return {policies:budgets(store),channels:Object.keys(channels)}
+      if (page === 'risk') return riskReport(store,url.searchParams)
       if (page === 'settings') return store.config()
       if (page === 'models') return {
         models: store.models().map(m=>({...m,purchase:currentPrice(store,m)})),
@@ -173,12 +195,21 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     return store.transaction(() => {
       switch (page) {
         case 'reviews': return reviews.decide(actor, body)
+        case 'risk': return risk.configure(store,body,actor)
+        case 'risk-account': return risk.review(store,body,actor)
+        case 'budgets': return configure(store,body,actor,channels)
+        case 'reconcile': return reconcile(store,body,actor)
         case 'preview-price': return pricing(store,body)
         case 'purchase': return pricing(store,body,actor)
         case 'preview-import': return store.importModels(body)
         case 'import': return store.importModels(body, actor)
         case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
+        case 'agents/settings': store.saveAgentSettings(actor, body); break
+        case 'agents/lead-skill': store.saveLeadSkill(actor, body); break
+        case 'agents/role': store.saveAgentRole(actor, body); break
+        case 'agents/role-status': store.changeAgentRoleStatus(actor, body); break
+        case 'agents/skill-status': store.changeAgentSkillStatus(actor, body); break
         case 'settings': store.updateSettings(actor, body); break
         case 'adjust': store.adjust(actor, body); break
         case 'status': store.changeUser(actor, body); break

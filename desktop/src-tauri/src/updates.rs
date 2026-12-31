@@ -1,5 +1,4 @@
-//! Read-only checks for the private GitHub release channel. Authentication
-//! stays in the user's GitHub CLI or Git installation, never in the webview.
+//! Read only the public installer manifest. The webview never supplies a URL.
 use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -11,9 +10,8 @@ use tokio::{
 
 const PERIOD: Duration = Duration::from_secs(10 * 60);
 const LIMIT: Duration = Duration::from_secs(30);
-const LATEST: &str = "https://github.com/1764305279/ThinkBeyond/releases/latest";
-const REMOTE: &str = "https://github.com/1764305279/ThinkBeyond.git";
-const ENDPOINT: &str = "/repos/1764305279/ThinkBeyond/releases/latest";
+const LATEST: &str = "https://tb.jihutuku.cn/download";
+const INDEX: &str = "https://tb.jihutuku.cn/download/index.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,7 +21,6 @@ enum Phase {
     Available,
     Local,
     Pending,
-    MissingClient,
     Unreachable,
 }
 
@@ -33,17 +30,23 @@ pub struct Status {
     version: String,
     current: Option<String>,
     latest: Option<String>,
+    latest_version: Option<String>,
 }
 
 impl Status {
-    fn finish(&mut self, result: Result<String, Phase>) {
+    fn finish(&mut self, result: Result<Release, Phase>) {
         self.phase = match result {
-            Ok(tag) => {
-                self.latest = Some(tag);
+            Ok(release) => {
+                let newer = match (version(&self.version), version(&release.version)) {
+                    (Some(current), Some(candidate)) => candidate > current,
+                    _ => false,
+                };
+                self.latest = Some(release.tag);
+                self.latest_version = Some(release.version);
                 match &self.current {
                     None => Phase::Local,
-                    Some(_) if self.current == self.latest => Phase::Current,
-                    Some(_) => Phase::Available,
+                    Some(_) if self.current != self.latest && newer => Phase::Available,
+                    Some(_) => Phase::Current,
                 }
             }
             // Keep the last confirmed release visible through a temporary outage.
@@ -62,43 +65,47 @@ fn tag(sha: &str) -> Option<String> {
         .then(|| format!("main-{}", &sha[..12]))
 }
 
-fn github_release(bytes: &[u8]) -> Option<String> {
-    let release: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-    let name = tag(release.get("target_commitish")?.as_str()?)?;
-    if release.get("draft")? != false
-        || release.get("prerelease")? != false
-        || release.get("tag_name")? != &name
-    {
+struct Release {
+    tag: String,
+    version: String,
+}
+
+fn version(value: &str) -> Option<[u32; 3]> {
+    let mut parts = value.split('.');
+    let mut number = || {
+        let field = parts.next()?;
+        if field.len() > 5
+            || !field.bytes().all(|b| b.is_ascii_digit())
+            || (field.len() > 1 && field.starts_with('0'))
+        {
+            return None;
+        }
+        field.parse().ok()
+    };
+    let result = [number()?, number()?, number()?];
+    parts.next().is_none().then_some(result)
+}
+
+fn manifest(bytes: &[u8]) -> Option<Release> {
+    let data: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let name = data["tag"].as_str()?;
+    let v = data["version"].as_str()?;
+    let hex =
+        |s: &str, len| s.len() == len && s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'));
+    if !hex(name.strip_prefix("main-")?, 12) || version(v)?[2] == 0 {
         return None;
     }
-    let assets = release.get("assets")?.as_array()?;
-    ["ThinkBeyond.exe", "ThinkBeyond.msi", "SHA256SUMS.txt"]
-        .iter()
-        .all(|&file| {
-            assets.iter().any(|a| {
-                a["name"] == file && a["state"] == "uploaded" && a["size"].as_u64().unwrap_or(0) > 0
-            })
-        })
-        .then_some(name)
-}
-
-// Main creates its matching tag only when the verified draft is published.
-// Never compare SHA prefixes lexicographically or treat an untagged push as ready.
-fn git_release(bytes: &[u8]) -> Option<String> {
-    let refs = std::str::from_utf8(bytes).ok()?;
-    let sha = refs
-        .lines()
-        .find_map(|line| line.strip_suffix("\trefs/heads/main"))?;
-    let name = tag(sha)?;
-    let expected = format!("{sha}\trefs/tags/{name}");
-    refs.lines().any(|line| line == expected).then_some(name)
-}
-
-fn executable(name: &str) -> Option<PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?)
-        .filter(|dir| dir.is_absolute())
-        .map(|dir| dir.join(name))
-        .find(|file| file.is_file())
+    for file in ["ThinkBeyond.exe", "ThinkBeyond.msi"] {
+        let item = &data["files"][file];
+        if !(1..=67_108_864).contains(&item["size"].as_u64()?) || !hex(item["sha256"].as_str()?, 64)
+        {
+            return None;
+        }
+    }
+    Some(Release {
+        tag: name.into(),
+        version: v.into(),
+    })
 }
 
 fn windows_dir() -> Option<PathBuf> {
@@ -107,51 +114,38 @@ fn windows_dir() -> Option<PathBuf> {
         .filter(|p| p.is_absolute())
 }
 
-async fn query(path: PathBuf, args: &[&str]) -> Option<Vec<u8>> {
-    let mut cmd = Command::new(path);
-    cmd.current_dir(windows_dir()?)
-        .args(args)
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GCM_INTERACTIVE", "Never")
+async fn latest() -> Result<Release, Phase> {
+    // Use the Windows system copy only. Ignore curlrc, disallow redirects and
+    // reject non-200 responses even when the body resembles a valid index.
+    let system = windows_dir().ok_or(Phase::Unreachable)?.join("System32");
+    let mut cmd = Command::new(system.join("curl.exe"));
+    cmd.current_dir(system)
+        .args([
+            "--disable",
+            "--silent",
+            "--fail",
+            "--max-time",
+            "15",
+            "--max-filesize",
+            "16384",
+            "--proto",
+            "=https",
+            "--write-out",
+            "%{http_code}",
+            INDEX,
+        ])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
-        .creation_flags(0x08000000); // CREATE_NO_WINDOW
-    let out = timeout(LIMIT, cmd.output()).await.ok()?.ok()?;
-    out.status.success().then_some(out.stdout)
-}
-
-async fn latest() -> Result<String, Phase> {
-    let gh = executable("gh.exe");
-    let git = executable("git.exe");
-    if gh.is_none() && git.is_none() {
-        return Err(Phase::MissingClient);
-    }
-    if let Some(path) = gh
-        && let Some(bytes) = query(path, &["api", "--hostname", "github.com", ENDPOINT]).await
-    {
-        return github_release(&bytes).ok_or(Phase::Pending);
-    }
-    if let Some(path) = git
-        && let Some(bytes) = query(
-            path,
-            &[
-                "-c",
-                "credential.interactive=false",
-                "ls-remote",
-                "--quiet",
-                "--refs",
-                REMOTE,
-                "refs/heads/main",
-                "refs/tags/main-*",
-            ],
-        )
+        .creation_flags(0x08000000);
+    let out = timeout(LIMIT, cmd.output())
         .await
-    {
-        return git_release(&bytes).ok_or(Phase::Pending);
+        .map_err(|_| Phase::Unreachable)?
+        .map_err(|_| Phase::Unreachable)?;
+    if !out.status.success() || out.stdout.len() > 16387 {
+        return Err(Phase::Unreachable);
     }
-    Err(Phase::Unreachable)
+    manifest(out.stdout.strip_suffix(b"200").ok_or(Phase::Unreachable)?).ok_or(Phase::Pending)
 }
 
 #[tauri::command]
@@ -188,6 +182,7 @@ pub fn start(app: &AppHandle) {
             current: option_env!("THINKBEYOND_RELEASE_SHA").and_then(tag),
             version: app.package_info().version.to_string(),
             latest: None,
+            latest_version: None,
             phase: Phase::Checking,
         }),
         manual: Notify::new(),
@@ -218,73 +213,66 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const SHA: &str = "1234567890abcdef1234567890abcdef12345678";
     const NAME: &str = "main-1234567890ab";
 
     #[test]
-    fn accepts_only_a_complete_stable_release() {
-        let assets = ["ThinkBeyond.exe", "ThinkBeyond.msi", "SHA256SUMS.txt"]
-            .map(|name| json!({"name":name, "state":"uploaded", "size":1}));
-        let good = json!({"target_commitish":SHA,"tag_name":NAME,"draft":false,
-            "prerelease":false,"assets":assets});
-        let parse = |value: &serde_json::Value| github_release(value.to_string().as_bytes());
-        assert_eq!(parse(&good).as_deref(), Some(NAME));
+    fn requires_both_windows_installers_and_complete_metadata() {
+        let file = json!({"size":1,"sha256":"a".repeat(64)});
+        let good = json!({"tag":NAME,"version":"0.3.10","files":{"ThinkBeyond.exe":file,"ThinkBeyond.msi":file}});
+        let parse = |value: &serde_json::Value| manifest(value.to_string().as_bytes());
+        assert_eq!(parse(&good).unwrap().tag, NAME);
         for (key, bad) in [
-            ("/prerelease", json!(true)),
-            ("/draft", json!(true)),
-            ("/target_commitish", json!("main")),
-            ("/tag_name", json!("main-aaaaaaaaaaaa")),
-            ("/assets/0/size", json!(0)),
-            ("/assets/1/state", json!("starter")),
-            ("/assets/2/name", json!("unused")),
-            ("/assets", json!([])),
+            ("/tag", json!("main-01234567890z")),
+            ("/version", json!("0.3.0")),
+            ("/version", json!("0.3.1.4")),
+            ("/version", json!("0.3.02")),
+            ("/version", json!("0.3.-1")),
+            ("/files/ThinkBeyond.exe", json!(null)),
+            ("/files/ThinkBeyond.msi/size", json!(0)),
+            ("/files/ThinkBeyond.exe/size", json!(67108865)),
+            ("/files/ThinkBeyond.msi/sha256", json!("z".repeat(64))),
+            ("/files/ThinkBeyond.exe/sha256", json!("a".repeat(63))),
         ] {
             let mut invalid = good.clone();
             *invalid.pointer_mut(key).unwrap() = bad;
-            assert_eq!(parse(&invalid), None);
+            assert!(parse(&invalid).is_none());
         }
-        assert_eq!(github_release(b"{"), None);
+        assert!(manifest(b"{").is_none());
+        assert_eq!(INDEX, format!("{LATEST}/index.json"));
     }
 
     #[test]
-    fn git_requires_a_tag_matching_the_full_main_commit() {
-        let head = format!("{SHA}\trefs/heads/main\n");
-        let release = format!("{SHA}\trefs/tags/{NAME}\r\n");
-        assert_eq!(
-            git_release(format!("{head}{release}").as_bytes()).as_deref(),
-            Some(NAME)
-        );
-        for incomplete in [
-            head.clone(),
-            release.clone(),
-            format!("{head}{}", release.replace("ef12", "0012")),
-            format!("{head}{}", release.replace(NAME, "main-ffffffffffff")),
-        ] {
-            assert!(git_release(incomplete.as_bytes()).is_none());
-        }
-        assert!(tag("000000000000").is_none());
-        assert!(tag(&"z".repeat(40)).is_none());
-    }
-
-    #[test]
-    fn distinguishes_current_available_local_and_offline() {
+    fn distinguishes_newer_from_equal_older_same_tag_local_and_offline() {
         let mut status = Status {
             phase: Phase::Checking,
             current: None,
             latest: None,
-            version: String::from("0.2.1"),
+            latest_version: None,
+            version: String::from("0.3.9"),
         };
-        status.finish(Ok(NAME.into()));
+        let release = |v: &str| {
+            Ok(Release {
+                tag: NAME.into(),
+                version: v.into(),
+            })
+        };
+        status.finish(release("0.3.10"));
         assert_eq!(status.phase, Phase::Local);
         status.current = Some(NAME.into());
-        status.finish(Ok(NAME.into()));
+        status.finish(release("0.3.10"));
         assert_eq!(status.phase, Phase::Current);
-        let new = "main-000000000000";
-        status.finish(Ok(new.into()));
-        assert_eq!(status.phase, Phase::Available);
+        status.current = Some("main-000000000000".into());
+        for v in ["0.3.9", "0.2.999", "0.3.8"] {
+            status.finish(release(v));
+            assert_eq!(status.phase, Phase::Current);
+        }
+        for v in ["0.3.10", "0.4.1", "1.0.1"] {
+            status.finish(release(v));
+            assert_eq!(status.phase, Phase::Available);
+        }
         status.finish(Err(Phase::Unreachable));
         assert_eq!(status.phase, Phase::Unreachable);
-        assert_eq!(status.latest.as_deref(), Some(new));
+        assert_eq!(status.latest.as_deref(), Some(NAME));
     }
 
     #[test]
