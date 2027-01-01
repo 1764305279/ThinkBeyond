@@ -237,6 +237,9 @@ async function load() {
       ({overview, models, channels, compute, settings, mail, updates, agents, budgets, risk}[page] || records)())
     if (draft && page==='agents') $('#agentSettings').replaceWith(draft)
     if (page==='updates' && updateTask) paintUpdate()
+    else if (page==='updates' && !info.demo && data.downloadsPending && attemptedBuild!==data.build.sha) {
+      resumeDownloads(data.build.sha)
+    }
     if (chart) draw()
   } catch(e) {
     if (t === ticket && page) {
@@ -575,6 +578,7 @@ function updates() {
     </details>
     <h2>网站下载</h2>
     <p>${data.downloadTag?'当前分发 '+safe(data.downloadTag):'尚未分发安装包'} · <a href="/download" target="_blank" rel="noopener">查看下载页 ↗</a></p>
+    ${data.downloadsPending?'<p>本版安装包尚未就绪。同步失败时可点击「同步安装包」重试。</p>':''}
     ${btn('syncDownloads','同步安装包','','btn',!!info.demo)}
     </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
     <div class="proxy-endpoint">
@@ -597,6 +601,25 @@ function updates() {
     ${warn}<button class="btn primary">保存升级设置</button></form>`
 }
 let updateTask=null
+let attemptedBuild=null
+// A legacy updater may switch the application before it knows how to publish installers.
+async function resumeDownloads(sha) {
+  attemptedBuild=sha
+  updateTask={percent:null,stage:'正在补齐当前版本的安装包…'}
+  paintUpdate()
+  try {
+    await api('admin/sync-downloads',{sha})
+    if (page==='updates') await load()
+    if ($('#update-status')) $('#update-status').textContent='当前版本的安装包已同步。'
+  } catch(e) {
+    const message='安装包同步未完成。'+e.message+' 请点击「同步安装包」重试。'
+    if ($('#update-status')) $('#update-status').textContent=message
+    else toast(message)
+  } finally {
+    updateTask=null
+    paintUpdate()
+  }
+}
 function paintUpdate() {
   const box=$('.update-progress')
   if (!box) return
@@ -623,10 +646,11 @@ async function requestUpdate(sha) {
   report(null,sha?'正在准备安装，请勿关闭页面…':'正在检查正式版…')
   try {
     const result=await api('admin/update-'+(sha?'install':'check'),sha?{sha}:{},sha?report:null)
-    if (result.status==='installed') {
+    if (result.status==='installed' || (result.status==='current' && result.downloadsSynced!==undefined)) {
+      attemptedBuild=sha
       if (result.downloadsSynced===false) {
         await load()
-        const message='后台已升级，安装包同步未完成。请点击「同步安装包」重试。'
+        const message='后台已是当前版本，安装包同步未完成。请点击「同步安装包」重试。'
         if ($('#update-status')) $('#update-status').textContent=message
         else toast(message)
         return

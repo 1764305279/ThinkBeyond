@@ -38,12 +38,26 @@ define('TB_SITE_ORIGIN', 'https://tb.jihutuku.cn');
 网站目录指向解压目录，运行目录为 `/public`。如启用 open_basedir，须允许该站点 PHP 读取同级应用目录并写入 private，不能把整个解压目录公开。使用 Nginx 时，在站点伪静态规则中配置以下转发并保留宝塔原有 PHP 处理规则。
 
 ```nginx
+rewrite ^/download(?:/|$) /index.php last;
 if (!-f $request_filename) {
     rewrite ^ /index.php last;
 }
 ```
 
-若首页未转发，请检查站点默认首页是否包含 index.php，移走面板自动生成的占位首页。若宝塔已有匹配静态资源的 location，请确保 `/admin/` 下的 JS、CSS 和图标也转发给入口。
+把上面的规则放在站点的 `server` 级别，在静态文件判断和其他提前返回 404 的规则之前。首行单独覆盖下载页、清单和所有下载文件。保留原始请求 URI、方法和查询参数。若首页未转发，请检查站点默认首页是否包含 index.php，移走面板自动生成的占位首页。若宝塔已有匹配静态资源的 location，请确保 `/admin/` 下的 JS、CSS 和图标也转发给入口。
+
+使用 Apache 2.4 时，在已启用 mod_rewrite 且允许覆盖的 `public/.htaccess` 中可使用以下规则。已配置其他应用路由时，保留对应规则并把下载规则移到静态文件限制之前。
+
+```apache
+RewriteEngine On
+RewriteRule ^download(?:/|$) index.php [END]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [END]
+```
+
+**下载页返回 404 时**，先确认运行目录指向独立包的 `public`，入口 `public/index.php` 按 `current` 加载生效版本。检查该版本的 `server/php/download.php` 和 `server/php/downloads.php`。升级只切换应用目录，不改站点或 CDN 规则。不要把安装目录或 `downloads` 直接映射为静态目录。反向代理、CDN 和后缀匹配规则也要将整个 `/download` 路径转发到 PHP，保留 GET、HEAD，避免缓存旧的 404。
+
+完成安装后，用 GET 和 HEAD 分别检查 `/download`、`/download/`、`/download/index.json`。页面应返回 200 和 HTML，清单应返回 200 和 JSON，HEAD 无正文。尚未同步时清单的 `tag` 为空，页面仍展示两个平台。若返回通用 HTML 404，请比对源站与入口访问记录，检查是否转发到了当前的 PHP 入口。同步后还要按清单中的标签逐个检查 `/download/<tag>/<文件名>` 和同目录的 `SHA256SUMS.txt`。页面会用 HEAD 检查下载地址，返回 404 或错误的内容类型时不开放链接。
 
 使用上一版网页包、尚未装完的站点，先停服并备份整个目录与数据库。将新包解压到别处，确认没有 `current` 指向在线升级版本后，将原 `app` 移到站点外备份，用新包的整个 `app` 替换。保留外层 `public/index.php` 的站点来源定义、`private`、`current` 和 `versions`。以前临时在 `app` 内改的入口和账号代码已由新版接管。重启 PHP 以刷新缓存，再按原安装码重试。已完成安装的站点不要重新安装，使用原升级流程。
 
@@ -118,7 +132,9 @@ if (!-f $request_filename) {
 
 ## 从本站分发安装包
 
-独立后台手动或定时升级成功后，服务器会自动从同一正式版拉取安装包。使用已保存的 GitHub 只读授权和网络设置，核对正式标签、后台提交、发布清单与每个文件的 SHA-256。仅公开分发 Windows EXE、MSI 和使用调试签名的 Android 测试版 APK。首次从不支持同步的旧后台升级，或同步失败时，管理员打开「系统管理 → 后台升级 → 同步安装包」，确认「同步并公开下载」。
+独立后台手动或定时升级成功后，服务器会自动从同一正式版拉取安装包。使用已保存的 GitHub 只读授权和网络设置，核对正式标签、后台提交、发布清单与每个文件的 SHA-256。仅公开分发 Windows EXE、MSI 和使用调试签名的 Android 测试版 APK。
+
+旧升级器只切换应用时，管理员首次打开新版「系统管理 → 后台升级」会自动补同步尚未分发的当前版本。若同步失败，后台继续使用已升级的应用，下载页保留上次完整的安装包。可点击「同步安装包」重试。已启用自动安装的站点，下次执行计划任务也会核对同版文件并补齐缺失或损坏的安装包，无需重装后台。仅「检查更新」不会写入安装包。若最新正式版与后台提交不同，先核对升级状态，不混用不同版本的文件。
 
 访客在 Web 首页点「下载」，或直接打开本站 `/download`。无需账号。校验清单仅列出这三个文件。站点安装目录下的 `downloads` 必须可写并置于公开目录之外，保留旧版目录以便排查。同步未完成时继续分发上一次成功的版本。客户端检查 `/download/index.json`，其中 `tag` 为正式版标签，`version` 为 Windows 三段版本号（末段为工作流运行编号），`files` 为各包字节数和摘要。离线版和导出的游戏无需连接下载站。
 

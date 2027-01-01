@@ -34,12 +34,20 @@ function downloadIndex(): ?array
     return compact('tag','version','dir','files');
 }
 
+function sendDownloadText(string $text, bool $head): never
+{
+    header('Content-Length: '.strlen($text));
+    if (!$head) {
+        echo $text;
+    }
+    exit;
+}
+
 function serveDownload(string $key, bool $head): never
 {
     $index = downloadIndex();
     if ($key === 'index.json') {
-        echo encode($index ? ['tag'=>$index['tag'],'version'=>$index['version'],'files'=>$index['files']] : ['tag'=>null]);
-        exit;
+        sendDownloadText(encode($index ? ['tag'=>$index['tag'],'version'=>$index['version'],'files'=>$index['files']] : ['tag'=>null]),$head);
     }
     check($index && str_starts_with($key,$index['tag'].'/'),'该下载版本不可用，请刷新下载页',404);
     $name = substr($key,strlen($index['tag'])+1);
@@ -47,10 +55,11 @@ function serveDownload(string $key, bool $head): never
     if ($name === CHECKSUMS) {
         header('Content-Type: text/plain; charset=utf-8');
         header('Content-Disposition: attachment; filename="'.CHECKSUMS.'"');
+        $text = '';
         foreach ($index['files'] as $file=>$info) {
-            echo $info['sha256'].'  '.$file."\n";
+            $text .= $info['sha256'].'  '.$file."\n";
         }
-        exit;
+        sendDownloadText($text,$head);
     }
     check(isset($index['files'][$name]),'没有此安装包',404);
     $file = TB_HOME.'/downloads/'.$index['dir'].'/'.$name;
@@ -88,7 +97,17 @@ function syncDownloads(int $actor, mixed $expected, ?callable $send=null): array
     }
 }
 
-// Called with the site update lock held, immediately after switching versions or on a manual repair.
+function downloadFilesIntact(array $active): bool
+{
+    foreach ($active['files'] as $name=>$info) {
+        if (@hash_file('sha256',TB_HOME.'/downloads/'.$active['dir'].'/'.$name) !== $info['sha256']) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Called with the site update lock held, immediately after switching versions or on a repair.
 function publishDownloads(array $release, array $policy, callable $send, ?int $actor, string $activePath): array
 {
     $root = TB_HOME.'/downloads';
@@ -124,14 +143,9 @@ function publishDownloads(array $release, array $policy, callable $send, ?int $a
             $files[$name] = ['sha256'=>$sha256,'size'=>$assets[$name]['size']];
         }
         $active = downloadIndex();
-        if ($active && $active['tag'] === $tag && $active['version'] === $version && $active['files'] === $files) {
-            $ok = true;
-            foreach ($files as $name=>$info) {
-                $ok = $ok && hash_file('sha256',$root.'/'.$active['dir'].'/'.$name) === $info['sha256'];
-            }
-            if ($ok) {
-                return ['tag'=>$tag];
-            }
+        if ($active && $active['tag'] === $tag && $active['version'] === $version &&
+            $active['files'] === $files && downloadFilesIntact($active)) {
+            return ['tag'=>$tag];
         }
         check(mkdir($stage,0750,true),'无法创建安装包目录',503);
         foreach ($files as $name=>$info) {

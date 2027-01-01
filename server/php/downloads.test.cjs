@@ -62,7 +62,41 @@ test('publish a complete verified installer set atomically and serve only those 
   await visitor.api('admin/sync-downloads',{sha},403)
   const sync=kind=>php(['-r',fixture,kind],{},0,site)
   const index=async()=>(await fetch(origin+'/download/index.json')).json()
+  async function checkRoute(path,type) {
+    const get=await fetch(origin+path)
+    assert.equal(get.status,200,'GET '+path)
+    assert.equal(get.headers.get('content-type').split(';')[0],type)
+    const bytes=await get.arrayBuffer()
+    const head=await fetch(origin+path,{method:'HEAD'})
+    assert.equal(head.status,200,'HEAD '+path)
+    for(const key of ['content-type','content-disposition','cache-control'])
+      assert.equal(head.headers.get(key),get.headers.get(key),key+' '+path)
+    assert.equal(head.headers.get('content-length'),String(bytes.byteLength))
+    assert.equal((await head.arrayBuffer()).byteLength,0)
+  }
+  for(const path of ['/download','/download/','/download?from=web'])await checkRoute(path,'text/html')
+  await checkRoute('/download/index.json','application/json')
   assert.deepEqual(await index(),{tag:null})
+  const browser=await launch()
+  t.after(()=>browser.close())
+  async function checkPlatforms(page,ready) {
+    await page.locator('#status').filter({hasText:ready?'安装包已就绪':'本站暂未提供安装包'}).waitFor({timeout:8000})
+    assert.deepEqual(await page.locator('nav a').evaluateAll(links=>links.map(a=>[a.textContent,a.getAttribute('href'),a.getAttribute('aria-current')])),
+      [['排行榜','/',null],['创作','/#create',null],['下载','/download','page']])
+    assert.ok(await page.getByRole('heading',{name:/Android.*测试版/}).isVisible())
+    assert.ok(await page.getByRole('heading',{name:/Windows PC/}).isVisible())
+    assert.equal(await page.locator('.actions a[aria-disabled="true"]').count(),ready?0:3)
+    assert.equal(await page.locator('a[download][href]').count(),ready?4:0)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    const boxes=await page.locator('article').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top))
+    assert.equal(boxes[0]===boxes[1],page.viewportSize().width>740)
+  }
+  for(const width of [1366,320]){
+    const page=await browser.newPage({viewport:{width,height:800},hasTouch:width===320})
+    await page.goto(origin+'/download/')
+    await checkPlatforms(page,false)
+    await page.close()
+  }
   for(const kind of ['missing','duplicate','wrong-tag','bad-list'])assert.equal(sync(kind),'502',kind)
   assert.equal(sync('ok'),tag)
   const pointer=()=>JSON.parse(readFileSync(join(root,'current.json'),'utf8'))
@@ -71,20 +105,34 @@ test('publish a complete verified installer set atomically and serve only those 
   assert.equal(sync('corrupt'),'502')
   assert.deepEqual(pointer(),before)
   assert.equal((await api('admin/updates')).downloadTag,tag)
-  const browser=await launch()
-  t.after(()=>browser.close())
   const url=origin+'/download/'+tag+'/'
   const data=await index()
   assert.deepEqual(data,{tag,version:'0.3.42',files:before.files})
+  await checkRoute('/download/index.json','application/json')
+  await checkRoute('/download/'+tag+'/SHA256SUMS.txt','text/plain')
   for(const width of [1366,360]){
     const page=await browser.newPage({viewport:{width,height:800},hasTouch:width===360})
     await page.goto(origin)
     await page.getByRole('link',{name:'下载客户端'}).waitFor({timeout:10000})
     assert.equal(await page.locator('.downloadLink').getAttribute('href'),'/download')
     await page.goto(origin+'/download')
-    await page.getByText('下载 APK',{exact:true}).waitFor({timeout:5000})
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
-    assert.equal(await page.locator('a[download][href]').count(),4)
+    await checkPlatforms(page,true)
+    assert.ok(await page.getByText('下载 APK',{exact:true}).isVisible())
+    assert.match(await page.locator('#windows').textContent(),/0\.3\.42/)
+    assert.match(await page.locator('#version').textContent(),new RegExp(tag))
+    for(const name of names)assert.equal(await page.locator('a[download="'+name+'"]').getAttribute('href'),'/download/'+tag+'/'+name)
+    if(width===360){
+      for(const path of ['**/download/index.json','**/ThinkBeyond.msi']){
+        await page.route(path,route=>route.fulfill(path.endsWith('.json')?
+          {json:{...data,files:{...data.files,'ThinkBeyond.msi':null}}}:{status:404}))
+        await page.reload()
+        await page.getByText(/暂时无法确认安装包/).waitFor({timeout:5000})
+        assert.equal(await page.locator('a[download][href]').count(),0)
+        await page.unroute(path)
+        await page.getByRole('button',{name:'重新检查'}).click()
+        await checkPlatforms(page,true)
+      }
+    }
     await page.close()
   }
   for(const name of names){
@@ -92,12 +140,13 @@ test('publish a complete verified installer set atomically and serve only those 
     assert.equal(res.status,200)
     assert.equal(res.headers.get('content-disposition'),'attachment; filename="'+name+'"')
     assert.equal(digest(Buffer.from(await res.arrayBuffer())),data.files[name].sha256)
-    assert.equal((await fetch(url+name,{method:'HEAD'})).status,200)
+    await checkRoute('/download/'+tag+'/'+name,'application/octet-stream')
   }
   assert.equal(await (await fetch(url+'SHA256SUMS.txt')).text(),
     names.map(n=>data.files[n].sha256+'  '+n+'\n').join(''))
   for(const name of ['ThinkBeyond-Admin.zip','ThinkBeyond-Source.zip','ThinkBeyond.html','current.json','unknown']){
     assert.equal((await fetch(url+name)).status,404)
+    assert.equal((await fetch(url+name,{method:'HEAD'})).status,404)
   }
   assert.equal((await fetch(url.replace(tag,'main-000000000000')+names[0])).status,404)
   writeFileSync(join(root,before.dir,names[0]),'damaged-exe')
