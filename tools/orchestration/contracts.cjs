@@ -31,7 +31,7 @@ const attempt = positive(Number.MAX_SAFE_INTEGER)
 const kind = oneOf('proposal', 'patch', 'tests', 'replay-fixture', 'test-report')
 const failure = oneOf('checks', 'timeout', 'unavailable', 'conflict', 'invalid-input')
 const checks = list(item => record(item, {
-  command: text, exitCode: Number.isSafeInteger
+  command: text, exitCode: code => code === null || Number.isSafeInteger(code)
 }, 'Check'), 1, item => item.command)
 
 function Goal(value) {

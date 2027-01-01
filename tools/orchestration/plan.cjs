@@ -97,7 +97,9 @@ function validatePlan(plan) {
     for (const path of task.allowedPaths) {
       const grant = parsePath(path, true)
       check(permitted(grant, role.roots), 'Invalid write scope')
-      const overlaps = other => contains(other, grant) || contains(grant, other)
+      // A declared file cannot also be the parent directory of another writer.
+      const overlaps = other => other.name === grant.name || other.name.startsWith(grant.name + '/') ||
+        grant.name.startsWith(other.name + '/')
       check(!writers.some(overlaps) && !reads.some(overlaps), 'Overlapping path grants')
       writers.push(grant)
     }

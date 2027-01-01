@@ -67,7 +67,10 @@ test('writer grants compare entire path segments and ignore case', () => {
   validatePlan(plan)
   checkPaths(editor, [parent + 'ui/page.js'])
   assert.throws(() => checkPaths(editor, [parent + 'ui2/page.js']))
-  for (const suffix of ['**', 'PANEL.js', 'UI/page.js', 'ui/**']) {
+  for (const suffix of ['../example', './child', '/double', 'example.', 'foo:bar', 'AUX.txt', 'page*', 'x\\y']) {
+    assert.throws(() => checkPaths(editor, [parent + 'ui/' + suffix]), /Unsafe path/)
+  }
+  for (const suffix of ['**', 'PANEL.js', 'panel.js/child', 'UI/page.js', 'ui/**']) {
     other.allowedPaths = [parent + suffix]
     assert.throws(() => validatePlan(plan), /Overlapping/)
   }

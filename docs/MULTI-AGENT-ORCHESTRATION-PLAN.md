@@ -1,6 +1,6 @@
 # 思无界 ThinkBeyond · 单一负责人 Agent 多 Agent 游戏创作编排方案
 
-> 状态：实施方案
+> 状态：阶段 0 已提供可运行的模拟调度器，阶段 1 及以后为规划
 >
 > 日期：2026-12-30
 >
@@ -275,6 +275,30 @@
 - 不接入真实模型，不引入新的游戏运行时。
 
 **进入下一阶段的证据**是可以从一个请求生成无循环任务图，模拟一个失败和一次重试，并恢复到同一 `jobId`。
+
+#### 在本机复验阶段 0
+
+在 Git 工作树根目录使用 Node.js 24 运行，无需安装依赖、启动服务或配置模型。
+
+```sh
+node tools/orchestration/demo.cjs forest
+node tools/orchestration/demo.cjs keys
+node tools/orchestration/demo.cjs forest snapshot
+node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs
+```
+
+前两条命令分别模拟森林寻宝和三把钥匙开门。规则任务通过后，引擎和编辑器并行。引擎第一次检查失败，调度器把计划和事件转成 JSON，再用同一作业和基线恢复。编辑器继续原尝试，引擎进行第二次尝试。两者都验证通过后，质量岗位才可开始。摘要中应看到 `simulation` 为 `true`、`state` 为 `completed`，只有引擎的 `attempt` 为 2。第三条命令输出完整计划和事件，便于逐项核对。
+
+| 入口 | 约束与可观察结果 |
+| --- | --- |
+| [请求夹具](../tools/orchestration/fixtures.cjs) 和 [六类契约](../tools/orchestration/contracts.cjs) | `planRequest` 只接受两条固定请求。每条验收用例绑定负责人和预期结果。示例并行上限为 2，每个任务最多尝试 2 次，每次 30 分钟。 |
+| [计划校验](../tools/orchestration/plan.cjs) | `validatePlan` 检查作业、基线、角色、命令和依赖，返回拓扑顺序。写入任务各自声明独立工作树。授权只允许相对文件名或以 `/**` 结尾的目录，按完整路径段比较并忽略大小写。质量岗位只读。 |
+| [调度和恢复](../tools/orchestration/job.cjs) | `createJob(plan)` 创建作业。`view().ready` 列出当前可调度的任务，`stopped` 列出耗尽尝试次数或需要重新规划的失败任务。`append(event)` 接收带 UTC 时间的事件。同一幂等键和相同操作重投返回 `false`，冲突、过期或乱序事件被拒绝。 |
+| [集成验证](../tools/orchestration/job.test.cjs) | 任务提交要提供改动路径、产物引用、命令与退出结果、风险和下一步。集成时比对允许操作和摘要，验证阶段再次检查命令结果和验收项。只有全部任务都为 `verified` 才能接受 `job.completed`。 |
+
+`restoreJob(snapshot, { jobId, baseRevision })` 从 `job.snapshot()` 的计划和追加事件重新计算状态，保留已确认的决策。时间由协调方提供，到达时限后由协调方报告超时，命令没有返回时用 `null` 记录退出码。冲突和输入错误停止自动重试，取消后保留已验证结果。
+
+**范围限制**　[演示程序](../tools/orchestration/demo.cjs) 只在内存中模拟产物、命令结果和验收。它不执行命令、创建实际工作树、读写玩家文件或授予发布权限。恢复示例使用 JSON 往返，未接入持久存储。真实工作区隔离、产物内容复核和试玩仍需单独验收。
 
 ### 阶段 1，本机编排最小闭环
 
