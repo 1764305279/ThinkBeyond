@@ -325,6 +325,7 @@ function home(){
  <h1>思无界，造万物</h1>
  <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
  <div class="composeTools">
+ ${cloud&&serviceActions.chooseModel?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
  ${modelBar('home')}
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
