@@ -8,6 +8,7 @@ const Zip = require('jszip')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file))
 const zip = new Zip()
+let phase = 'collect sources'
 
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
@@ -129,10 +130,12 @@ async function buildArchive() {
       if (file.endsWith('.jpg') && shots.test(path.basename(file, '.jpg'))) add('work/print-images/' + file)
     }
   }
+  phase = 'compress sources'
   return zip.generateAsync({type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: {level: 6}})
 }
 
 async function verify(data) {
+  phase = 'verify CRC and extract'
   const files = await Zip.loadAsync(data, {checkCRC32: true})
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-rebuild-'))
   try {
@@ -144,11 +147,20 @@ async function verify(data) {
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
     // Resolve the locked Three.js and esbuild packages from the existing pnpm store.
-    execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
-      {cwd: temp, stdio: 'inherit'})
+    phase = 'install locked dependencies offline'
+    try {
+      execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
+        {cwd: temp, stdio: 'pipe'})
+    } catch (error) {
+      const code = /\bERR_PNPM_[A-Z_]+\b/.exec(String(error.stdout) + '\n' + String(error.stderr))
+      throw new Error(code ? code[0] : 'pnpm install failed (exit ' + error.status + ')')
+    }
+    phase = 'rebuild HTML'
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
+    phase = 'start demo service'
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
+    phase = 'compare rebuilt pages'
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     for (const name of ['android/dist/index.html','desktop/src-tauri/dist/mobile.html','outputs/ThinkBeyond-Gallery.html']) {
@@ -170,8 +182,13 @@ async function verify(data) {
 ;(async () => {
   const data = await buildArchive()
   await verify(data)
+  phase = 'write verified archive'
   fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Source.zip'), data)
 })().catch(error => {
-  console.error('Packaging failed:', error.message.slice(0, 180))
+  const reason = /^(ERR_PNPM_[A-Z_]+|[\w.-]+ rebuild mismatch)$/.test(error.message) ? error.message : error.code
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    console.error('::error title=Source archive::' + phase + (reason ? ' (' + reason + ')' : ''))
+  }
+  console.error('Packaging failed:', phase, error.message.slice(0, 180))
   process.exitCode = 1
 })
