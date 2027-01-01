@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {build} from 'esbuild'
 import sharp from 'sharp'
 import JSZip from 'jszip'
+import {kaykitSets,kaykitTags} from './motions/kaykit.mjs'
 import launchBrowser from '../browser.cjs'
 
 const root = fileURLToPath(new URL('./motions/', import.meta.url))
@@ -59,6 +60,11 @@ const names = {
     '举盾冲刺 盾击 滑铲收势 滑铲 滑铲起势 持剑格挡 持剑突进 剑击甲 剑击甲收势 剑击乙 剑击乙收势 剑击丙 连续剑击 砍树 搬运行走 点头 僵尸待机 僵尸抓挠 僵尸行走').split(' ')
 }
 
+for (const {source,titles} of kaykitSets) {
+  sources.push(source)
+  names[source.key]=titles
+}
+
 async function input(source) {
   const path = join(cache,source.file)
   let data
@@ -85,15 +91,18 @@ async function run() {
   await mkdir(cache,{recursive:true})
   const bundle = await build({entryPoints:[join(root,'prepare.mjs')],globalName:'baker',bundle:true,write:false})
   const browser = await launchBrowser()
-  const catalog = [], inventory = []
+  const onlyKaykit = process.argv.includes('--kaykit')
+  const catalog = onlyKaykit ? JSON.parse(await readFile(join(root,'catalog.json'))).filter(c=>!c.id.startsWith('motion-kay-')) : []
+  const inventory = onlyKaykit ? JSON.parse(await readFile(join(root,'sources.json'))).filter(s=>!s.key.startsWith('kay-')) : []
   try {
     for (const source of sources) {
       const {key,label,pack} = source
+      if (onlyKaykit && !key.startsWith('kay-')) continue
       const raw = await input(source)
       const page = await browser.newPage()
       await page.context().setOffline(true)
       await page.addScriptTag({content:bundle.outputFiles[0].text})
-      const {binary,clips,stats} = await page.evaluate(([data,key]) => baker.prepare(data,key),[raw.toString('base64'),key])
+      const {binary,clips,poses,stats} = await page.evaluate(([data,key]) => baker.prepare(data,key),[raw.toString('base64'),key])
       const glb = 'motion-'+key+'-v1.glb', bytes = Buffer.from(binary,'base64')
       await writeFile(join(root,glb), bytes)
       inventory.push({...source,license:'CC0-1.0',glb,bytes:bytes.length,sha256:hash(bytes),...stats,clips:clips.length})
@@ -106,9 +115,10 @@ async function run() {
         const atlas = await sharp(Buffer.from(png,'base64')).resize(cols*112).webp({quality:76,alphaQuality:85,effort:4}).toBuffer()
         await writeFile(join(root,id+'.webp'),atlas)
         const group = names[key] || key==='humanoid' ? '人形 角色' : '动物 生物'
-        const tags = [group,clip.replace(/[-_]/g,' '),/剑|斩|刺|劈|格挡|瞄|射|枪|盾|击|拳|踢|反击|攻击/.test(title)?'战斗 武器':'',
+        const tags = [group,source.tags,key.startsWith('kay-') && kaykitTags(clip),clip.replace(/[-_]/g,' '),/剑|斩|刺|劈|格挡|瞄|射|枪|盾|击|拳|踢|反击|攻击/.test(title)?'战斗 武器':'',
           /跑|行|跳|走|闪|冲|攀|翻|游|飞/.test(title)?'移动':'',/施法|法术/.test(title)?'技能 魔法':''].filter(Boolean).join(' ')
-        catalog.push({id,name:label+' · '+title,pack,tags,frames,cols,fps,glb,clip})
+        catalog.push({id,name:label+' · '+title,pack,tags,frames,cols,fps,glb,clip,
+          ...(frames>1 && poses.includes(clip) ? {pose:true} : {})})
       }
       await page.close()
       console.log(key, clips.length, 'clips', bytes.length, 'GLB bytes')
@@ -126,6 +136,16 @@ async function verify() {
   const files = await readdir(root)
   assert.deepEqual(files.filter(f=>f.endsWith('.glb')).sort(), inventory.map(s=>s.glb).sort())
   assert.deepEqual(files.filter(f=>f.endsWith('.webp')).sort(), catalog.map(c=>c.id+'.webp').sort())
+  const kaykit = catalog.filter(c=>c.id.startsWith('motion-kay-'))
+  for (const [rig,count] of [['m',132],['l',29]]) {
+    const clips=kaykit.filter(c=>c.id.startsWith('motion-kay-'+rig+'-'))
+    assert.equal(clips.length,count)
+    assert.equal(new Set(clips.map(c=>c.clip)).size,count)
+    assert.equal(clips.filter(c=>c.clip==='T-Pose' && c.frames===1).length,1)
+  }
+  assert.equal(kaykit.filter(c=>c.frames>1).length,153)
+  assert.deepEqual(catalog.filter(c=>c.pose).map(c=>c.clip),
+    ['Pistol_Aim_Down','Pistol_Aim_Neutral','Pistol_Aim_Up'])
   let total=0
   for (const [i,{glb,digest,sha256,bytes,clips}] of inventory.entries()) {
     const file = await readFile(join(root,glb))
@@ -147,7 +167,7 @@ async function verify() {
   }
   for (const {id,frames,cols,glb,pack,fps} of catalog) {
     assert(inventory.some(s=>s.glb===glb && s.pack===pack))
-    assert(/^motion-[a-z0-9-]+$/.test(id))
+    assert(/^motion-[a-z0-9-]+$/.test(id) && id.length<=64,id)
     assert(Number.isInteger(frames) && frames>0 && frames<=16 && cols===Math.min(4,frames),id+' grid')
     assert(Number.isInteger(fps) && fps>0 && fps<=30,id+' fps')
     const file=await readFile(join(root,id+'.webp'))

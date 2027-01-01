@@ -106,8 +106,8 @@ async function buildArchive() {
   add('work/effects.test.cjs')
   add('work/spatial-effects.test.cjs')
   addFiles('work/media', /^import-[a-z]+\.[cm]js$/)
-  for (const kind of ['vfx','sprites','motions']) {
-    addFiles('work/media/'+kind, /^[\w-]+\.(webp|glb|mjs|json|md)$/)
+  for (const folder of ['vfx','sprites','motions','actors']) {
+    addFiles('work/media/'+folder, /^[\w-]+\.(webp|glb|mjs|json|md)$/)
   }
   add('work/mcp.test.cjs')
   add('desktop/MCP.md')

@@ -575,7 +575,10 @@ test('media packs paginate, filter and preview as editable event layers on touch
   await d.locator('[data-use]').tap()
   await click('apply')
   assert.equal((await history())[0].effects.pickup[0].params.asset,'fx-ps-coin-pickup-glint')
-  assert.equal(await page.evaluate(()=>mediaEntries().size),1251)
+  const counts=await page.evaluate(()=>Object.fromEntries(Object.entries(
+    Object.groupBy([...mediaEntries().values()],m=>m.kind)
+  ).map(([kind,entries])=>[kind,entries.length])))
+  assert.deepEqual(counts,{vfx:834,sprites:255,motions:697})
 })
 
 test('one selected motion survives offline play and remix with no unrelated atlases or source models',async t=>{

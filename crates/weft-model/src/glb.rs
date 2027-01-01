@@ -3,6 +3,10 @@
 use crate::{MAX_BYTES, Model, Vec3, Vertex};
 use serde::{Deserialize, de::IgnoredAny};
 
+#[cfg(test)]
+#[path = "motion_tests.rs"]
+mod motion_tests;
+
 const MAX_NODES: usize = 40;
 const MAX_VERTICES: usize = 128_000 * 3;
 const IDENTITY: [f32; 16] = [

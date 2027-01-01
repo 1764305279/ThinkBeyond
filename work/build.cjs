@@ -38,14 +38,15 @@ const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
 const bubbleScripts = ['bubble-art.js', 'bubble-ui.js']
 function mediaLibrary() {
   const entries = [], ids = new Set()
-  for (const kind of ['vfx', 'sprites', 'motions']) {
-    for (const {id, name, tags, pack, frames, cols, fps} of require('./media/' + kind + '/catalog.json')) {
+  for (const folder of ['vfx', 'sprites', 'motions', 'actors']) {
+    const kind = folder === 'actors' ? 'motions' : folder
+    for (const {id, name, tags, pack, frames, cols, fps, pose} of require('./media/' + folder + '/catalog.json')) {
       if (!/^[a-z0-9-]{1,64}$/.test(id) || ids.has(id) ||
           ![frames, cols, fps].every(n => Number.isInteger(n) && n > 0) || frames > 256) {
         throw new Error('Invalid media entry ' + id)
       }
       ids.add(id)
-      entries.push({kind, id, name, tags, pack, frames, cols, fps, src: webp('media/' + kind + '/' + id + '.webp')})
+      entries.push({kind, id, name, tags, pack, frames, cols, fps, pose, src: webp('media/' + folder + '/' + id + '.webp')})
     }
   }
   return JSON.stringify(entries).replace(/</g, '\\u003c')

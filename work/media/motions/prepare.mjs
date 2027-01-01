@@ -70,6 +70,12 @@ export async function prepare(input, key) {
   const source = await load(Uint8Array.fromBase64(input).buffer)
   const scene = new T.Scene()
   scene.add(...source.scene.children)
+  if (['barbarian','mage','rogue','rogue-hooded'].includes(key)) {
+    // Keep clothing and the skinned character, remove mutually exclusive hand props.
+    for (const node of objects(scene)) {
+      if (node.isMesh && !node.isSkinnedMesh && !/_(Hat|Cape)$/.test(node.name)) node.removeFromParent()
+    }
+  }
   if (key === 'knight') {
     // The source equips seven mutually exclusive accessories at once.
     for (const node of objects(scene)) {
@@ -77,7 +83,18 @@ export async function prepare(input, key) {
     }
   }
   scene.updateMatrixWorld(true)
-  const animations = source.animations.filter(clip => !/^(?:A_)?T-?Pose$/i.test(clip.name))
+  // Keep the two rigs legible at thumbnail size and distinguish the limbs.
+  if (key.startsWith('kay-')) {
+    const large = key.startsWith('kay-l-')
+    for (const mesh of objects(scene).filter(n=>n.isMesh)) {
+      mesh.material = mesh.material.clone()
+      mesh.material.color.set(mesh.name.includes('_Head') ? 0xffdfaa :
+        mesh.name.includes('_Leg') ? 0x46557b : mesh.name.includes('_Arm') ?
+        (large ? 0xffb458 : 0x6ee6d5) : (large ? 0xec634a : 0x2575b8))
+    }
+  }
+  const keepReference = /^kay-[ml]-general$/.test(key)
+  const animations = source.animations.filter(clip => keepReference || !/^(?:A_)?T-?Pose$/i.test(clip.name))
   for (const clip of animations) {
     check(clip.validate(), clip.name + ' malformed keys')
     for (const track of clip.tracks) {
@@ -100,7 +117,13 @@ export async function prepare(input, key) {
       near(track.values, out.values, track.name + ' keyframes', 0)
     }
   }
-  return {binary: new Uint8Array(binary).toBase64(), clips: animations.map(a => a.name), stats}
+  // A short clip may repeat a single pose. Keep its original frame grid for
+  // published projects, but let the editor distinguish it from an animation.
+  const poses = model.animations.filter(clip => clip.tracks.every(track => {
+    const stride = track.getValueSize()
+    return track.values.every((v,i) => Math.abs(v-track.values[i%stride]) < 1e-6)
+  })).map(clip=>clip.name)
+  return {binary: new Uint8Array(binary).toBase64(), clips: animations.map(a => a.name), poses, stats}
 }
 
 const size = 224
@@ -129,8 +152,11 @@ export function preview(index) {
   action.setLoop(T.LoopOnce, 1)
   action.clampWhenFinished = true
   action.play()
+  // The two spawn clips start at zero scale. Keep their original timing in
+  // the GLB, sampling from the first legible pose for the small atlas.
+  const start = /^Spawn_(Air|Ground)$/.test(clip.name) ? 0.125 : 0
   function sample(i) {
-    mixer.setTime(clip.duration * i / frames)
+    mixer.setTime(start ? clip.duration * (start + (1 - start) * i / frames) : clip.duration * i / frames)
     actor.updateMatrixWorld(true)
   }
   // Measure all sampled skinned vertices in camera space for a stable frame.
