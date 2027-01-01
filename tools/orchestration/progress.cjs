@@ -3,6 +3,7 @@
 const { readFileSync } = require('node:fs')
 const { check } = require('./contracts.cjs')
 const { restoreJob } = require('./job.cjs')
+const { loadCheckpoint, saveCheckpoint } = require('./checkpoint.cjs')
 
 function nextStep(state, groups, total) {
   if (state !== 'running') return null
@@ -59,31 +60,55 @@ function progress(job) {
   }
 }
 
+function readInput() {
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(0)))
+}
+
 function main(args) {
-  const [jobId, baseRevision, option] = args
-  if (!jobId || !baseRevision || process.stdin.isTTY ||
-    args.length > 3 || (args.length === 3 && option !== '--snapshot')) {
-    console.error('用法：从标准输入读取快照，node tools/orchestration/progress.cjs <jobId> <baseRevision> [--snapshot]')
+  const [jobId, baseRevision, ...options] = args
+  const outputSnapshot = options.at(-1) === '--snapshot'
+  if (outputSnapshot) options.pop()
+  const [mode, directory] = options
+  const stored = options.length === 2 && ['--save', '--load', '--append'].includes(mode) && directory
+  if (!jobId || !baseRevision || (options.length && !stored) || (mode !== '--load' && process.stdin.isTTY)) {
+    console.error('用法：node tools/orchestration/progress.cjs <jobId> <baseRevision> [--save DIR | --load DIR | --append DIR] [--snapshot]')
     process.exitCode = 2
     return
   }
+
+  const expected = { jobId, baseRevision }
   let phase = '读取 JSON 快照'
   try {
-    const input = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''))
-    const { deliveries = [], ...snapshot } = input
-    check(Object.keys(snapshot).every(key => ['version', 'plan', 'events'].includes(key)) &&
-      Array.isArray(deliveries), 'Invalid recovery input')
-    phase = '核对作业 ID、基线、计划和历史事件'
-    const job = restoreJob(snapshot, { jobId, baseRevision })
+    let job
+    let deliveries = []
+    if (mode === '--load' || mode === '--append') {
+      phase = '读取并核对本地检查点、作业 ID 和基线'
+      job = loadCheckpoint(directory, expected)
+      if (mode === '--append') {
+        phase = '读取待投递的事件数组'
+        deliveries = readInput()
+      }
+    } else {
+      const { deliveries: pending = [], ...snapshot } = readInput()
+      check(Object.keys(snapshot).every(key => ['version', 'plan', 'events'].includes(key)), 'Invalid recovery input')
+      phase = '核对作业 ID、基线、计划和历史事件'
+      job = restoreJob(snapshot, expected)
+      deliveries = pending
+    }
+    check(Array.isArray(deliveries), 'Invalid deliveries')
     // New deliveries can repeat an acknowledged event. Stored history must remain canonical.
     for (const [index, event] of deliveries.entries()) {
       phase = `追加第 ${index + 1} 条投递事件`
       job.append(event)
     }
+    if (mode === '--save' || mode === '--append') {
+      phase = '核对历史并保存检查点，请检查目录、并发更新和历史是否一致'
+      saveCheckpoint(directory, job)
+    }
     phase = '输出恢复结果'
-    console.log(JSON.stringify(option ? job.snapshot() : progress(job), null, 2))
+    console.log(JSON.stringify(outputSnapshot ? job.snapshot() : progress(job), null, 2))
   } catch {
-    // JSON parse errors can include untrusted input.
+    // Parse and filesystem errors can include untrusted input and local paths.
     console.error(`恢复作业失败，未能${phase}。`)
     process.exitCode = 1
   }

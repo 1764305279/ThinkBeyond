@@ -284,7 +284,7 @@
 node tools/orchestration/demo.cjs forest
 node tools/orchestration/demo.cjs keys
 node tools/orchestration/demo.cjs forest snapshot
-node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs tools/orchestration/progress.test.cjs
+node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs tools/orchestration/progress.test.cjs tools/orchestration/checkpoint.test.cjs
 ```
 
 前两条命令分别模拟森林寻宝和三把钥匙开门。规则任务通过后，引擎和编辑器并行。引擎第一次检查失败，调度器把计划和事件转成 JSON，再用同一作业和基线恢复。编辑器继续原尝试，引擎进行第二次尝试。两者都验证通过后，质量岗位才可开始。摘要中应看到 `simulation` 为 `true`、`state` 为 `completed`，只有引擎的 `attempt` 为 2。第三条命令输出完整计划和事件，便于逐项核对。
@@ -321,7 +321,28 @@ node tools/orchestration/demo.cjs keys snapshot | node tools/orchestration/progr
 
 如需继续同一作业，在快照顶层另加可选数组 `deliveries`，按顺序放入待投递的模拟事件。命令逐条调用 `append`，相同操作重投不增加历史。已保存的 `events` 仍须无重复。添加末尾参数 `--snapshot` 可输出更新后的标准快照供下次恢复。基线错配、历史无效或投递冲突时命令返回非零，不输出部分结果。将结果另存成功后再替换旧快照。
 
-**范围限制**　两条命令只处理本地模拟数据，不调用模型、不执行事件中的命令、不创建工作树或写入玩家文件。快照含内部计划与事件，保存在开发环境，不能随作品导出。真实持久存储、工作区隔离、产物内容复核和试玩仍需单独验收。
+#### 把模拟作业保存到本机，重启后继续
+
+[本机检查点](../tools/orchestration/checkpoint.cjs) 使用一个作业专属的目录。选用支持硬链接的本地文件系统，例如 NTFS。以下 PowerShell 7 示例在临时目录保存失败现场，从另一个进程读取，再投递后续模拟事件。最后一次投递重复相同批次，结果仍只有 28 条事件。将 `forest` 换成 `keys` 并重新执行整段即可复验另一条链路。
+
+```powershell
+$name = 'forest'
+$dir = Join-Path ([IO.Path]::GetTempPath()) ("thinkbeyond-" + [guid]::NewGuid())
+$cli = @('tools/orchestration/progress.cjs', "simulation-$name", 'example-r1')
+node tools/orchestration/demo.cjs $name checkpoint | node @cli --save $dir
+node @cli --load $dir
+$batch = node -e "const s = require('./tools/orchestration/demo.cjs').simulate(process.argv[1]).snapshot(); console.log(JSON.stringify(s.events.slice(s.events.findIndex(e => e.type === 'task.failed') + 1)))" $name
+$batch | node @cli --append $dir
+$batch | node @cli --append $dir
+node @cli --load $dir --snapshot
+```
+
+- `--save DIR` 从标准输入读取版本 1 快照，仍支持顶层 `deliveries`。首次保存会创建目录。再次保存要求计划一致且包含已保存的完整事件前缀。相同历史不新增文件，较短或分叉的历史会被拒绝。
+- `--load DIR` 从最新检查点恢复，无需标准输入。`--append DIR` 在恢复后从标准输入接收一个 JSON 事件数组。整批通过回放校验后才保存。三种模式默认输出进度，在末尾加 `--snapshot` 可输出能直接回放的标准快照。
+- 每次更新先写临时文件并刷盘，再用硬链接一次性创建新的 `checkpoint-N.json`。已有编号不会被覆盖。并发写入冲突后先重新加载，再核对待投递事件。若进程在保存确认前退出，重启时忽略 `.pending-*`，对已保存的投递按幂等键去重。
+- 编号中间缺失、最新文件损坏、作业或基线不符时停止恢复。不要删除最新记录来强行回退。保留原目录，核对备份与最后确认的事件后在新目录恢复。每一代包含完整历史，占用空间会随更新增长。校验和用于发现意外损坏，目录应由本机负责人保管。
+
+**范围限制**　命令只处理本地模拟数据，不调用模型、不执行事件中的命令、不创建工作树或写入玩家文件。检查点含内部计划与事件，不能提交或随作品导出。编辑器自动保存、跨设备同步、真实工作区隔离、产物内容复核和试玩仍需单独验收。
 
 ### 阶段 1，本机编排最小闭环
 
