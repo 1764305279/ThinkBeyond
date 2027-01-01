@@ -29,6 +29,7 @@ async function open(t,options={},url=editor) {
     await input.press('Tab')
   }
   const create=async()=>{
+    await page.click('[data-a=home]')
     await page.fill('#idea','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。')
     await press('create')
   }

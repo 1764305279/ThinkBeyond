@@ -23,6 +23,7 @@ async function studio(t,options={}){
 const click=(p,key)=>p.click('[data-a="'+key+'"]:visible')
 const draft=p=>p.evaluate(()=>({project:project(),saved:localStorage.getItem(dbkey)}))
 async function createTap(p){
+  await p.click('[data-a=home]')
   await p.fill('#idea','森林里点击 2 只萤火虫，限时 10 秒')
   await click(p,'create')
 }
@@ -131,6 +132,7 @@ test('timeout replays exactly and neither waiting nor replay qualifies for publi
 
 test('same-tick scene win and nested revision data survive replay',async t=>{
   const p=await studio(t)
+  await p.click('[data-a=home]')
   await p.fill('#idea','集齐三把钥匙开门，限时45秒')
   await click(p,'create')
   const original=await draft(p)

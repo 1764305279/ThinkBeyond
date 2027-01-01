@@ -79,6 +79,7 @@ test('offline 12 → 8 remix preserves both versions and credits in isolated pla
   }
 
   const creator = await open(path.resolve('outputs/ThinkBeyond.html'))
+  await creator.click('[data-a=home]')
   await creator.locator('#idea').fill('森林里，30 秒内点击 12 只萤火虫，避开尖刺。' + privateNotes[0])
   await action(creator, 'create')
   await creator.getByRole('button', {name:'仅用已覆盖部分创建'}).click()

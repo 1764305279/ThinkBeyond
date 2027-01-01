@@ -9,7 +9,6 @@ const {execFileSync} = require('node:child_process')
 const sharp = require('sharp')
 
 const root = path.resolve(__dirname, '..')
-const output = path.join(root, 'outputs', 'ThinkBeyond.html')
 const dist = path.join(root, 'desktop', 'src-tauri', 'dist')
 const index = path.join(dist, 'index.html')
 const iconDir = path.join(root, 'desktop', 'src-tauri', 'icons')
@@ -42,7 +41,6 @@ async function main() {
   ], {cwd: root, stdio: 'inherit'})
 
   fs.mkdirSync(dist, {recursive: true})
-  fs.copyFileSync(output, index)
   for (const {name} of require('./standalone.cjs')) {
     fs.copyFileSync(path.join(root, 'outputs', name), path.join(dist, name))
   }

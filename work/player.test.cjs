@@ -49,6 +49,7 @@ test('studio undo and redo append revisions, preserve published snapshots and re
   await freezePlayClock(p)
   const press=action=>p.click('[data-a='+action+']')
   const targets=()=>p.evaluate(()=>project().versions.map(v=>v.cfg.target))
+  await p.click('[data-a=home]')
   await p.fill('#idea','森林寻宝，30 秒内点击 12 只萤火虫')
   await press('create')
   assert.ok(await p.isDisabled('[data-a=undo]'))
@@ -81,7 +82,7 @@ test('studio undo and redo append revisions, preserve published snapshots and re
   assert.deepEqual(await targets(),[12,8,12,8,12])
   assert.deepEqual(await p.evaluate(()=>({versions:project().versions.slice(-2),release:current(project())})),before)
   await p.reload()
-  await press('catalog')
+  await press('rank')
   await p.locator('[data-a=open]').first().click()
   assert.deepEqual(await targets(),[12,8,12,8,12])
   assert.ok(await p.isDisabled('[data-a=undo]'))
@@ -93,6 +94,7 @@ test('studio history is per project, protects unapplied edits and restores desig
   const p=await player(t)
   const press=action=>p.locator('[data-a='+action+']').first().click()
   const state=()=>p.evaluate(()=>[newest(project()).time,project().versions[0].ui.skin,project().versions.length])
+  await p.click('[data-a=home]')
   await p.fill('#idea','森林寻宝，30 秒内点击 12 只萤火虫')
   await press('create')
   const first=await p.evaluate(()=>project().id)
@@ -216,7 +218,8 @@ test('water puzzle plays from the home card, pauses, retries the current level a
 })
 
 test('AI creation offers playable genre and theme combinations and preserves unfinished home input',async t=>{
-  const p=await player(t)
+  const p=await player(t,{},pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href)
+  await p.click('.workspaceSwitch [data-a=home]')
   await p.fill('#idea','收集 8 颗星星')
   await p.click('[data-a=aiCreate]')
   const {genres,styles,cases}=await p.evaluate(async()=>{
@@ -267,7 +270,7 @@ test('AI creation offers playable genre and theme combinations and preserves unf
 })
 
 test('AI creation plays a shooting draft and applies scene choices only after valid input',async t=>{
-  const p=await player(t,{reducedMotion:'reduce',viewport:{width:844,height:390}})
+  const p=await player(t,{reducedMotion:'reduce',viewport:{width:844,height:390}},pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href)
   const submit=()=>p.click('#creation [type=submit]')
   const select=(name,value)=>p.click('#creation label:has(input[name='+name+'][value='+value+'])')
   const cursor=()=>p.locator('#surface').evaluate(canvas=>getComputedStyle(canvas).cursor)
@@ -308,7 +311,7 @@ test('AI creation plays a shooting draft and applies scene choices only after va
 })
 
 test('touch creators can use an adventure preset without a supplement',async t=>{
-  const p=await player(t,{hasTouch:true,viewport:{width:390,height:844}})
+  const p=await player(t,{hasTouch:true,viewport:{width:390,height:844}},pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href)
   await p.tap('[data-a=aiCreate]')
   await p.tap('#creation [value=adventure]')
   await p.tap('#creation [value=aurora]')
@@ -320,6 +323,7 @@ test('touch creators can use an adventure preset without a supplement',async t=>
 test('water puzzle requires digging to publish and keeps the original rules and credits after an offline touch remix',async t=>{
   const author=await player(t,{reducedMotion:'reduce'})
   const browser=author.context().browser()
+  await author.click('[data-a=home]')
   await author.fill('#idea','小水獭泡温泉，每关 45 秒')
   await click(author,'create')
   await click(author,'params')
@@ -397,7 +401,6 @@ test('雾港信号室 requires a separate exit tap after three distinct signals 
   const desktop={reducedMotion:'reduce'}
   const author=await player(t,desktop)
   const browser=author.context().browser()
-  await author.click('.creationTools summary')
   await author.click('[data-a=ideas]')
   await author.locator('.samples').getByRole('button',{name:'雾港信号室'}).click()
   assert.match(await author.inputValue('#idea'),/集齐三枚信标后再点击出口/)
@@ -459,6 +462,7 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
     await p.clock.runFor(1000)
     await p.waitForSelector('#board[data-state=run]')
   }
+  await author.click('[data-a=home]')
   await author.fill('#idea','集齐三把钥匙开门，限时45秒')
   await click(author,'create')
   await click(author,'publish')
@@ -516,6 +520,7 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
   await run(second)
   await solve(second,edited,true)
   const island=await player(t,mobile,url,browser)
+  await island.click('[data-a=ideas]')
   await island.click('[data-a=sceneHint][data-id="1"]')
   await click(island,'create')
   const rescue=await island.evaluate(()=>newest(project()))
@@ -535,6 +540,7 @@ test('scene playtesting belongs to a revision, exported copies keep separate rul
 test('editing the room into a rescue game preserves IDs, playability and the original revision',async t=>{
   const p=await player(t,{reducedMotion:'reduce'})
   await freezePlayClock(p)
+  await p.click('[data-a=home]')
   await p.fill('#idea','集齐三把钥匙开门')
   await p.click('[data-a=create]')
   const room=await p.evaluate(()=>newest(project()))
@@ -591,6 +597,7 @@ test('editing the room into a rescue game preserves IDs, playability and the ori
 test('scene timeout, pause and restart restore the original objects and leave the draft untouched',async t=>{
   const p=await player(t,{reducedMotion:'reduce'})
   await freezePlayClock(p)
+  await p.click('[data-a=home]')
   await p.fill('#idea','点亮两座灯塔后出现救援船，限时10秒')
   await p.click('[data-a=create]')
   const before=await p.evaluate(()=>project())
@@ -630,6 +637,7 @@ test('assistant previews are private, cancellable, single-use and undo as a new 
   const p=await player(t,{viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   const click=action=>p.locator('[data-a="'+action+'"]').first().tap()
   const state=()=>p.evaluate(()=>({project:project(),stored:localStorage.getItem(dbkey)}))
+  await p.click('[data-a=home]')
   await p.fill('#idea','森林寻宝，点击12只萤火虫，限时30秒')
   await click('create')
   const before=await state()
@@ -670,6 +678,7 @@ test('assistant previews are private, cancellable, single-use and undo as a new 
 
 test('scene assistant uses the selected object or region and shares the local undo stack',async t=>{
   const p=await player(t)
+  await p.click('[data-a=home]')
   await p.fill('#idea','集齐三把钥匙开门')
   await p.click('[data-a=create]')
   const before=await p.evaluate(()=>project())
@@ -706,6 +715,7 @@ test('scene assistant uses the selected object or region and shares the local un
 
 test('classic mixed prompts keep the entire draft and invalid scene edits do not replace it',async t=>{
   const p=await player(t)
+  await p.click('[data-a=home]')
   await p.fill('#idea','森林里点击 8 只萤火虫，限时 30 秒')
   await p.click('[data-a=create]')
   const before=await p.evaluate(()=>project())
@@ -785,7 +795,7 @@ test('opening a game fills the app, loads without starting the timer and returns
 test('cards offer one-step access to the right version without starting a game',async t=>{
   const p=await player(t,{hasTouch:true,viewport:{width:320,height:568}})
   for(const page of ['.featured','#results']){
-    if(page==='#results')await p.tap('nav [data-a=discover]')
+    if(page==='#results')await p.tap('[data-a=discover]')
     const cards=p.locator(page)
     const expected=await cards.locator('.gameCard [data-a=play]:not([data-id=sea])').evaluateAll(nodes=>nodes.map(el=>el.dataset.id).sort())
     assert.ok(['sky','neon','wood'].every(id=>expected.includes(id)))
@@ -917,6 +927,7 @@ test('design-only versions survive publish, offline export and remix independent
   const p=await player(t)
   const click=action=>p.locator('[data-a='+action+']').first().click()
   const select=(k,v)=>p.locator('#design input[name='+k+'][value='+v+']+span').click()
+  await p.click('[data-a=home]')
   await p.fill('#idea','在森林中点击12只萤火虫，限时30秒')
   await click('create')
   await click('design')
@@ -1012,9 +1023,12 @@ const examples=[
 for(const {title,prompt,cfg,edited,patch} of examples)
 test(title+' fills an editable prompt and creates only the edited rules',async t=>{
   const p=await player(t,{hasTouch:true,isMobile:true,viewport:{width:375,height:667}})
+  await p.tap('nav [data-a=home]')
   await p.tap('[data-a=create]')
-  assert.equal(await p.getAttribute('#guided','data-step'),'mode')
-  await p.tap('#guided [data-a=cancel]')
+  assert.match(await p.innerText('#err'),/写下游戏想法/)
+  assert.equal(await p.locator('#guided').count(),0)
+  await p.tap('nav [data-a=rank]')
+  await p.tap('[data-a=ideas]')
   assert.equal(await p.evaluate(()=>db.projects.length),0)
   await p.locator('.samples').getByRole('button',{name:title}).tap()
   const idea=p.locator('#idea')
@@ -1179,10 +1193,7 @@ test(title+' keeps independent rules and credit in separately reopened offline r
     return pathToFileURL(file).href
   }
   const remixed={...cfg,...patch}
-  if(await author.locator('.pcCreate').count()){
-    await author.click('.creationTools summary')
-    await author.click('[data-a=ideas]')
-  }
+  await author.click('[data-a=ideas]')
   await author.locator('.samples').getByRole('button',{name:title}).click()
   assert.equal(await author.inputValue('#idea'),prompt)
   await click(author,'create')
@@ -1254,7 +1265,6 @@ test('damaged storage keeps the original bytes and still opens intact drafts',as
   for(const raw of ['{"projects":','null',JSON.stringify(mixed)]){
     await p.evaluate(raw=>localStorage.setItem(dbkey,raw),raw)
     await p.reload()
-    await p.click('[data-a=catalog]')
     await p.click('[data-a=mine]')
     if(raw===JSON.stringify(mixed)){
       assert.equal(await p.locator('[data-a=open]').count(),1)
@@ -1393,8 +1403,7 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
   })
   await p.reload()
   assert.deepEqual(await p.evaluate(()=>playerSettings),await p.evaluate(()=>playerDefaults))
-  await p.click('[data-a=catalog]')
-  await p.click('nav [data-a=mine]')
+  await p.click('[data-a=mine]')
   await p.click('[data-a=open]')
   assert.equal(await p.getAttribute('#board','data-skin'),'glass')
   await p.click('[data-a=run]')

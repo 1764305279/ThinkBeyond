@@ -124,7 +124,9 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
     return file
   }
 
-  const author=await open(resolve('outputs/ThinkBeyond.html'))
+  // The guided authoring flow is bundled with the desktop editor only.
+  const author=await open(resolve(guided?'desktop/src-tauri/dist/index.html':'outputs/ThinkBeyond.html'))
+  if(!guided)await author.tap('nav [data-a=home]')
   await author.fill('#idea',guided?'森林，'+privateMarker:'做一个森林寻宝游戏，限时 30 秒，点击十二只萤火虫。')
   await author.tap('[data-a=create]')
   if(guided){

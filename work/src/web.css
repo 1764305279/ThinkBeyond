@@ -1,0 +1,72 @@
+.webHeader .bar{display:flex;align-items:center;gap:clamp(16px,5vw,72px)}
+.webHeader nav{display:flex;align-items:stretch;gap:clamp(20px,3vw,46px);margin:0}
+.webHeader nav a{display:flex;align-items:center;color:#aeb5ca;text-decoration:none;font-weight:550;position:relative;white-space:nowrap}
+.webHeader nav a:hover,.webHeader nav [aria-current]{color:white}
+.webHeader nav [aria-current]::after{content:"";position:absolute;bottom:0;left:0;right:0;background:#b8c7ff;height:3px;border-radius:4px}
+.webHeader .tools{margin-left:auto;display:flex;align-items:center;gap:10px}
+.webCreate{display:grid;place-items:center;padding:48px 20px 11vh;min-height:calc(100dvh - 73px);background:radial-gradient(ellipse at 50% 40%,#222b4c80,transparent 65%)}
+.webCreate h1{font-size:clamp(29px,4vw,52px);letter-spacing:.03em;margin-bottom:28px}
+.webCreate .composer{background:#191d2b;border-color:#363e56;text-align:left}
+.webCreate .composeTools{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.webCreate .composeTools .modelBar.home{width:auto;min-width:0;max-width:min(60%,320px);justify-items:start}
+.webCreate .composer .btn{margin-left:auto;flex:none}
+.webCreate :is(.generationState,.error):empty{display:none}
+.rankPage{padding:38px 0 0;background:radial-gradient(ellipse 70% 600px at 30% 0,#1d2540aa,transparent)}
+.rankHeading{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;gap:8px}
+.rankHeading p{font-size:14px;color:#a1abc5;margin-top:4px}
+.rankBrowse{padding:10px 16px;border:1px solid #ffffff24;border-radius:12px;background:#ffffff08;font-size:14px}
+.rankBrowse:hover,.rankItem:hover{background:#ffffff12}
+.rankGrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:20px}
+.rankLead,.rankItem{border-radius:18px;overflow:hidden;white-space:normal;text-align:left;min-width:0;position:relative}
+.rankLead{min-height:clamp(350px,30vw,480px);border:1px solid #ffffff1c;isolation:isolate;align-items:stretch}
+.rankLead:only-child{grid-column:1/-1}
+.rankLead .poster{position:absolute;inset:0;width:100%;height:100%;z-index:-2;border-radius:0}
+.rankLead::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#06091ae8,transparent 95%),linear-gradient(0deg,#080c1bc9,transparent 80%)}
+.rankLead .poster,.rankItem .poster{transition:transform .3s;background-size:cover;background-position:center}
+.rankLead:hover .poster,.rankItem:hover .poster{transform:scale(1.04)}
+.leadBody{width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:clamp(24px,3vw,46px)}
+.rankNumber{font-weight:750;color:#b7c6f8;font-size:21px;font-variant-numeric:tabular-nums}
+.leadBody .rankNumber{font-size:clamp(38px,4.4vw,66px);line-height:1;color:#f5f6ff;font-style:italic;letter-spacing:-.06em;margin:0 0 auto}
+.leadBody small{color:#dce4ff;margin-top:18px;font-weight:550}
+.leadBody strong{font-weight:720;font-size:clamp(26px,2.7vw,42px);line-height:1.2;margin:8px 0;overflow-wrap:anywhere}
+.leadIntro{font-size:14px;line-height:1.7;color:#d6ddef;max-width:32em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.leadPlay{display:inline-flex;gap:8px;align-items:center;background:#e9edff;color:#11172d;font-size:15px;font-weight:650;padding:11px 20px;border-radius:12px;margin-top:20px}
+.rankList{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px}
+.rankItem{display:grid;grid-template-columns:2ch 27% minmax(0,1fr) 20px;padding:12px 16px;background:#161b29;gap:14px;border:1px solid #ffffff0d;min-height:80px}
+.rankItem .poster{width:100%;aspect-ratio:1.55;border-radius:10px}
+.rankItem .ico{color:#bbc4e1}
+.rankTitle{display:grid;min-width:0;gap:5px}
+.rankTitle strong,.rankTitle small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.rankTitle strong{font-size:16px}
+.rankItem .rankNumber{justify-self:center}
+@media(max-width:980px){
+ .rankGrid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .rankList{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rankItem{padding:10px 12px;gap:10px}
+ .webHeader .brand span,.webHeader .adminLink{display:none}
+}
+@media(max-width:720px){
+ .webHeader .bar{width:calc(100% - 28px);height:62px;gap:clamp(9px,3vw,20px)}
+ .webHeader nav{gap:clamp(13px,4vw,22px);font-size:14px;margin:0}
+ .webHeader .brand img{width:30px;height:30px}
+ .webHeader .tools{gap:4px}
+ .webHeader .tools .accountBtn{padding:0 8px;font-size:13px;min-height:36px;min-width:0}
+ .webHeader .accountBtn span{display:none}
+ .webCreate{min-height:calc(100dvh - 63px);padding-inline:14px}
+ .webCreate .composer .btn{font-size:14px;gap:5px;padding:0 12px}
+ .webCreate .composeTools .modelBar.home{flex:1}
+ .webCreate .modelNote{display:none}
+ .rankPage{padding-top:22px}
+ .rankHeading h1{font-size:26px}
+ .rankHeading p{font-size:12px}
+ .rankHeading{align-items:start;margin-bottom:14px;position:relative}
+ .rankBrowse{position:absolute;right:0;top:0;padding:7px 10px;font-size:13px}
+ .rankLead{min-height:290px}
+ .rankList{grid-template-columns:minmax(0,1fr);gap:8px}
+ .rankItem .poster{max-height:75px}
+ .rankTitle strong{font-size:15px}
+ .rankNumber{font-size:18px}
+ .leadBody{padding:20px}
+}
+.webCreate .modelPopup{left:0;transform:none;max-height:min(40vh,380px)}
+@media(max-width:720px){.webCreate .modelPopup{left:-12px;width:calc(100vw - 40px)}}

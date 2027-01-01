@@ -17,7 +17,7 @@ async function open(t, browser, file, options = {}) {
   t.after(() => assert.deepEqual(errors, []))
   page.setDefaultTimeout(6000)
   await page.context().setOffline(true)
-  await page.goto(pathToFileURL(file).href)
+  await page.goto(pathToFileURL(file).href,{timeout:30000})
   return page
 }
 
@@ -73,6 +73,7 @@ test('badminton drafts, two-player rallies and touch remixes preserve both offli
   const solo = {mode: 'badminton', players: 1, target: 5}
   const pair = {mode: 'badminton', players: 2, target: 1}
   const remix = {mode: 'badminton', players: 1, target: 3}
+  await author.click('[data-a=home]')
   await author.fill('#idea', idea)
   await click(author, 'create')
   await author.fill('#say', '抢七分，再加一个怪物')

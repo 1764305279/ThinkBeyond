@@ -37,7 +37,8 @@ test('the offline version panel works at phone and desktop sizes and preserves i
   page.setDefaultTimeout(8000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(pathToFileURL(pagePath).href)
+  await page.goto(pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href)
+  if(await page.locator('.gameCatalog').count())await page.click('.workspaceSwitch [data-a=home]')
   const btn=page.locator('[data-a="teamVersion"]').first()
   await page.fill('#idea','森林里找萤火虫')
   if(await page.locator('.pcCreate').count())await page.click('.creationTools summary')

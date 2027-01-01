@@ -6,7 +6,7 @@ const {resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
 const launchBrowser = require('./browser.cjs')
 
-const url = pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
+const url = pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href
 const command = name => '#modeling [data-cmd=' + name + ']'
 const ready = page => page.waitForSelector(command('export') + ':enabled')
 const project = page => page.evaluate(() => JSON.parse(localStorage.getItem('ThinkBeyond.model.v1')))

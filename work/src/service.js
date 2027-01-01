@@ -4,7 +4,7 @@ let generating=false
 const serviceActions={}
 
 function accountTools(){
- return `${btn('help','<i></i>本机离线','demo')}${ib('help','help','原型说明')}${btn('mine',avatar(),'user','','查看我的作品')}`
+ return `${desktopCreation?.accountHelp()||''}${btn('mine',avatar(),'user','','查看我的作品')}`
 }
 
 function modelBar(){return ''}

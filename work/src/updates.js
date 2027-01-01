@@ -40,7 +40,7 @@ const desktopUpdates=(()=>{
   }
   if(status.phase==='available'&&status.latest!==announced){
    announced=status.latest
-   if(!game&&!$('dialog[open]'))toast('思无界有新版本，在游戏目录顶部点「有新版本」查看。')
+   if(!game&&!$('dialog[open]'))toast('思无界有新版本，在「游戏」页顶部点「有新版本」查看。')
   }
  }
  function receive(value){

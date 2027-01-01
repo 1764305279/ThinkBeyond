@@ -9,7 +9,10 @@ const launch = require('./browser.cjs')
 const index = path.resolve(__dirname, '../desktop/src-tauri/dist/index.html')
 const url = pathToFileURL(index).href
 // Loading the embedded WASM and models has a separate budget from UI actions.
-const openEditor = page => page.goto(url, {timeout: 30000})
+const openEditor = async page => {
+  await page.goto(url, {timeout: 30000})
+  if(await page.locator('.gameCatalog').count())await page.click('.workspaceSwitch [data-a=home]')
+}
 const pick = action => '[data-a="' + action + '"]'
 
 test('Windows icon has valid small and large PNG frames', async()=>{
@@ -29,7 +32,9 @@ test('Windows icon has valid small and large PNG frames', async()=>{
 
 test('desktop preparation refreshes the editor, key preview and both standalone games', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond.html'))
-  assert.ok(fs.readFileSync(index).equals(html))
+  const desktop = fs.readFileSync(index,'utf8')
+  assert.ok(desktop.includes('id="modelScript"') && !html.toString().includes('id="modelScript"'))
+  assert.equal( /id="buildInfo">([^<]+)/.exec(desktop)[1], /id="buildInfo">([^<]+)/.exec(html.toString())[1])
   const key = fs.readFileSync(path.resolve(__dirname, '../outputs/ThinkBeyond-Key.html'))
   assert.ok(key.length > 0 && fs.readFileSync(path.join(path.dirname(index), 'key.html')).equals(key))
   for(const [game,source] of [['Fish','fish-ui.js'],['Bubble','bubble-ui.js']]){
@@ -464,6 +469,7 @@ test('only desktop subscribes, shows update details and preserves edits across b
     }
   })
   await page.reload()
+  await page.click('.workspaceSwitch [data-a=home]')
   const press=action=>page.locator(pick(action)).first().click()
   const available={phase:'available',latest_version:'0.2.10',latest:'main-222222222222'}
   await page.fill('#idea','森林里找到 12 只萤火虫')
@@ -529,11 +535,16 @@ test('PC workspaces separate the prompt from games and keep unfinished input', a
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     if(native)await page.addInitScript(()=>{window.__TAURI__={core:{invoke:async()=>null}}})
-    await openEditor(page)
+    await page.goto(url, {timeout:30000})
     const click=a=>page.locator(pick(a)).first().click()
     const area=page.locator('.workspaceSwitch')
-    assert.deepEqual(await area.locator('button').allTextContents(),['创作','游戏目录'])
-    assert.equal(await page.locator('.pcCreate main > *').count(),1)
+    assert.deepEqual(await area.locator('button').allTextContents(),['游戏','创作'])
+    assert.equal(await area.locator('[aria-pressed=true]').innerText(),'游戏')
+    assert.ok(await page.locator('.gameCatalog').isVisible())
+    assert.equal(await page.getByText('游戏目录').count(),0)
+    await click('home')
+    assert.equal(await page.innerText('.pcCreate h1'),'思无界，造万物')
+    assert.ok(await page.locator('.pcCreate').evaluate(el=>getComputedStyle(el).backgroundImage.includes('url(')))
     assert.equal(await page.locator('.pcCreate .composer').count(),1)
     assert.equal(await page.locator('.featured,.friendShelf,header,footer,.samples,.hero').count(),0)
     const box=await area.boundingBox()
@@ -545,9 +556,9 @@ test('PC workspaces separate the prompt from games and keep unfinished input', a
     assert.equal(await page.locator('#idea,.composer,.composeArea').count(),0)
     assert.equal(await page.locator('.gameCatalog > :first-child.friendShelf').count(),1)
     assert.ok(await page.locator('.friendPortrait').count()>=4)
-    assert.equal(await area.locator('[aria-pressed=true]').innerText(),'游戏目录')
+    assert.equal(await area.locator('[aria-pressed=true]').innerText(),'游戏')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowRight')
     assert.equal(await page.inputValue('#idea'),idea)
     assert.deepEqual(await page.locator('#idea').evaluate(el=>[el.selectionStart,el.selectionEnd,el===document.activeElement]),[3,6,true])
     await click('catalog')

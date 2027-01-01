@@ -34,6 +34,7 @@ const draft = p => p.evaluate(() => newest(project()))
 
 test('home prompts, suggestions, explicit templates and discovery use the same modes', async t => {
   const p = await offline(t)
+  await p.click('[data-a=home]')
   await p.fill('#idea', '森林双人闯关，60 秒过两关，5 条命')
   await action(p, 'create').click()
   const two = await draft(p)
@@ -51,7 +52,7 @@ test('home prompts, suggestions, explicit templates and discovery use the same m
   const traps = await draft(p)
   assert.deepEqual([traps.theme, traps.mode, traps.target], ['neon', 'traps', 3])
   await action(p, 'home').click()
-  await action(p, 'catalog').click()
+  await action(p, 'rank').click()
   await action(p, 'discover').click()
   await p.fill('#search', '横版跳跃')
   assert.equal(await p.locator('#results .card').count(), 1)
@@ -77,7 +78,7 @@ test('covers, template buttons, stage HUD and both sets of controls stay separat
         }
         if (document.documentElement.scrollWidth > innerWidth + 1) issues.push([which, 'overflow'])
       }
-      const shelf = pcHome() ? 'catalog' : 'home'
+      const shelf = 'rank'
       go(shelf)
       if ($$('.arcadeCard').length !== arcade.length) issues.push([shelf, 'missing cards'])
       inspect(shelf, '.arcadeRow .poster, .useTemplate, .arcadeCard .titleRow strong, .arcadeCard small')
@@ -100,6 +101,7 @@ test('covers, template buttons, stage HUD and both sets of controls stay separat
 
 test('changing mode preserves separate quantities and stages, including historical drafts', async t => {
   const p = await offline(t)
+  await p.click('[data-a=home]')
   await p.fill('#idea', '森林里点击12只萤火虫，30秒')
   await action(p, 'create').click()
   await action(p, 'params').click()
@@ -155,6 +157,7 @@ test('applying a mode without a visible goal never carries stages or strikes int
     ['剁鱼，30 秒命中 12 刀', 'avoid', 'snake', 10],
     ['森林里点击 12 只萤火虫，30 秒', 'avoid', 'collect', 12]
   ]) {
+    if(await p.locator('.rankPage').count())await action(p,'home').click()
     await p.fill('#idea', prompt)
     await action(p, 'create').click()
     await action(p, 'params').click()
@@ -340,7 +343,6 @@ async function verifyPlatformRemix(t, mode, title, edit, patch) {
     return file
   }
   const author = await offline(t)
-  await author.click('.creationTools summary')
   await action(author, 'ideas').click()
   await author.locator('.samples').getByRole('button', {name: title, exact: true}).click()
   assert.equal(await author.evaluate(() => db.projects.length), 0)

@@ -34,7 +34,7 @@ module.exports=async function checkLivePreview(browser,url) {
    const now=new Date('2026-01-01T00:00:00Z')
    await page.clock.install({time:now})
    await page.clock.pauseAt(new Date(now.getTime()+10000))
-   await page.goto(url,{timeout:30000})
+   await page.goto(url+'#create',{timeout:30000})
    const press=key=>page.click('[data-a="'+key+'"]')
    const choose=key=>page.click('[data-live="'+key+'"]')
    const send=async text=>{await page.fill('#say',text);await press('send')}
