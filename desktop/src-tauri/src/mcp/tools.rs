@@ -2,7 +2,9 @@ use super::runtime::Engine;
 use crate::project::{Project, Revision};
 use serde_json::{Value, json};
 use std::sync::OnceLock;
+use weft_rules::effect_library;
 use weft_spec::GameSpec;
+use weft_spec::effects::Effects;
 
 pub(super) type Reply = Result<Value, String>;
 
@@ -38,6 +40,17 @@ fn catalog() -> &'static [Tool] {
         let id = json!({"type":"integer","minimum":1,"maximum":u32::MAX,"description":"当前连接内 start 返回的游戏编号。"});
         let x = json!({"type":"number","minimum":0,"maximum":960});
         let y = json!({"type":"number","minimum":0,"maximum":540});
+        let effects = json!({"type":"object","description":"与 cfg 并列的 v1 特效绑定，可原样使用 thinkbeyond_effects 返回的 effects。省略则沿用旧版默认。"});
+        let revision_schema = json!({"type":"integer","minimum":1,"maximum":u32::MAX,"description":"当前草稿版本，新作传 1。"});
+        let event = json!({"type":"string","enum":["pickup","damage","win","loss"]});
+        let operation = json!({"oneOf":[
+            {"type":"object","required":["op"],"properties":{"op":{"const":"complete"}},"additionalProperties":false,
+             "description":"按主题补齐缺少的事件，保留手动设置和显式关闭。"},
+            {"type":"object","required":["op","event","id","version"],"properties":{"op":{"const":"usePreset"},"event":event,"id":{"type":"string"},"version":{"const":1}},"additionalProperties":false},
+            {"type":"object","required":["op","text"],"properties":{"op":{"const":"describe"},"event":event,"text":{"type":"string","maxLength":240}},"additionalProperties":false},
+            {"type":"object","required":["op","event","id","params"],"properties":{"op":{"const":"updateLayer"},"event":event,"id":{"type":"string"},"params":{"type":"object","additionalProperties":false,"required":["count"],"properties":{"count":{"type":"integer","minimum":1,"maximum":64}}}},"additionalProperties":false},
+            {"type":"object","required":["op","event","anchor","layers"],"properties":{"op":{"const":"setBinding"},"event":event,"anchor":{"enum":["hitPoint","screen"]},"layers":{"type":"array","maxItems":4,"items":{"type":"object"}}},"additionalProperties":false}
+        ]});
         vec![
             tool("thinkbeyond_decode","用本机中文模板生成或调整游戏规则，返回 cfg。示例「森林里点击 8 只萤火虫」。",true,&["text"],
                 json!({
@@ -48,11 +61,18 @@ fn catalog() -> &'static [Tool] {
                 }), |_,args| decode(args)),
             tool("thinkbeyond_validate","用桌面引擎校验一份规则。成功返回 valid 和 cfg。",true,&["cfg"],
                 json!({"cfg":cfg}), |_,args| Ok(json!({"valid":true,"cfg":revision(&args["cfg"])?}))),
+            tool("thinkbeyond_effect_catalog","查询飞行收集、点选寻宝或极限躲避可用的特效组合，返回预设 id、version、事件、锚点、推荐和可编辑图层。",true,&["cfg"],
+                json!({"cfg":cfg}), |_,args| Ok(json!({"presets":effect_library::catalog(&classic(args)?)?}))),
+            tool("thinkbeyond_effects","生成特效候选。新作传 revision=1，request 为 {\"schemaVersion\":1,\"baseRevision\":1,\"operations\":[{\"op\":\"complete\"}]}。续改传当前 effects。确认后将返回的 effects 用于试玩和工程。",true,&["cfg","revision","request"],
+                json!({"cfg":cfg,"effects":effects,"revision":revision_schema,
+                    "request":{"type":"object","required":["schemaVersion","baseRevision","operations"],"additionalProperties":false,
+                        "properties":{"schemaVersion":{"const":1},"baseRevision":revision_schema,
+                            "operations":{"type":"array","minItems":1,"maxItems":8,"items":operation}}}}), |_,args| plan(args)),
             tool("thinkbeyond_project","生成一个新作品的单版本工程。把 project 对象另存为 UTF-8 .thinkbeyond 文件，即可在桌面版打开。服务不写文件。",true,&["title","cfg"],
-                json!({"title":{"type":"string","minLength":1,"maxLength":24},"cfg":cfg}), |_,args| project(args)),
+                json!({"title":{"type":"string","minLength":1,"maxLength":24},"cfg":cfg,"effects":effects}), |_,args| project(args)),
             tool("thinkbeyond_start","从 cfg 开始独立试玩，返回 id、初始 snapshot 和每帧 input 示例。最多同时保留 8 局。",false,&["cfg"],
-                json!({"cfg":cfg,"seed":{"type":"integer","minimum":0,"maximum":u32::MAX,"default":1,"description":"七字段玩法的随机种子。"}}),
-                |engine,args| engine.start(revision(&args["cfg"])?,args.get("seed"))),
+                json!({"cfg":cfg,"effects":effects,"seed":{"type":"integer","minimum":0,"maximum":u32::MAX,"default":1,"description":"七字段玩法的随机种子。"}}),
+                |engine,args| engine.start(revision(&args["cfg"])?,args.get("seed"),bindings(args)?)),
             tool("thinkbeyond_snapshot","只读当前游戏快照。未调用 step 时游戏时间停止。",true,&["id"],
                 json!({"id":id}), Engine::snapshot),
             tool("thinkbeyond_step","按相同输入推进 1 至 120 帧，返回末帧快照。input 可省略或按 start 给出的示例填写。",false,&["id"],
@@ -173,11 +193,46 @@ fn decode(args: &Value) -> Reply {
     Ok(json!({"cfg":cfg}))
 }
 
+fn classic(args: &Value) -> Result<GameSpec, String> {
+    match revision(&args["cfg"])? {
+        Revision::Legacy(cfg) => Ok(cfg),
+        _ => Err("当前玩法不支持特效组合。".into()),
+    }
+}
+
+fn bindings(args: &Value) -> Result<Option<Effects>, String> {
+    let Some(raw) = args.get("effects") else {
+        return Ok(None);
+    };
+    effect_library::catalog(&classic(args)?)?;
+    let effects: Effects =
+        serde_json::from_value(raw.clone()).map_err(|_| "请使用有效的 v1 特效绑定。")?;
+    effects.validate()?;
+    Ok(Some(effects))
+}
+
+fn plan(args: &Value) -> Reply {
+    let revision =
+        serde_json::from_value(args["revision"].clone()).map_err(|_| "请指定草稿版本。")?;
+    let request = serde_json::from_value(args["request"].clone())
+        .map_err(|_| "特效操作无效，请按工具说明传入。")?;
+    let proposed = effect_library::plan(
+        &classic(args)?,
+        &bindings(args)?.unwrap_or_default(),
+        revision,
+        request,
+    )?;
+    Ok(json!(proposed))
+}
+
 fn project(args: &Value) -> Reply {
-    let data = json!({
+    let mut data = json!({
         "format":"ThinkBeyond","version":1,"title":args["title"],
         "line":[],"versions":[revision(&args["cfg"])?]
     });
+    if let Some(effects) = bindings(args)? {
+        data["effects"] = json!([effects]);
+    }
     let doc = Project::decode(data.to_string().as_bytes())?;
     Ok(json!({"fileName":doc.file_name(),"project":doc}))
 }

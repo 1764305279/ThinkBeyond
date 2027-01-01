@@ -7,6 +7,33 @@ const {pathToFileURL} = require('node:url')
 const launch = require('./browser.cjs')
 const games = require('./standalone.cjs')
 
+async function openLibrary(page, links) {
+  // A desktop viewport can replace the mobile home with the creation workspace.
+  if (await page.locator('.pcCreate').isVisible()) await page.click('[data-a=catalog]')
+  await links.nth(games.length - 1).waitFor({state: 'visible'})
+}
+
+async function coverLayout(page, links) {
+  // Switching between mobile and desktop can replace the list while images decode.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await openLibrary(page, links)
+    const ready = await links.evaluateAll(async cards => {
+      if (!cards.length) return null
+      await Promise.all(cards.map(card => card.querySelector('img').decode()))
+      if (cards.some(card => !card.isConnected)) return null
+      return cards.map(card => {
+        const img = card.querySelector('img')
+        const box = img.getBoundingClientRect()
+        return img.naturalWidth === 768 && img.naturalHeight === 432 &&
+          box.width > 120 && Math.abs(box.width * 9/16 - box.height) < 1 &&
+          box.left >= 0 && box.right <= innerWidth && card.scrollWidth <= card.clientWidth + 1
+      })
+    })
+    if (ready !== null) return ready
+  }
+  assert.fail('Offline game cards kept being replaced during image decoding')
+}
+
 test('bundled games open offline and close without leaving the library', async () => {
   const browser = await launch()
   try {
@@ -17,9 +44,8 @@ test('bundled games open offline and close without leaving the library', async (
     const root = path.resolve(__dirname,'../outputs')
     const home = pathToFileURL(path.join(root,'ThinkBeyond.html')).href
     await page.goto(home)
-    if(await page.locator('.pcCreate').count())await page.click('[data-a=catalog]')
     const links = page.locator('.offlineList a')
-    await links.first().waitFor()
+    await openLibrary(page, links)
     assert.equal(await links.count(), games.length)
     assert.equal(new Set(games.map(g => g.name)).size, games.length)
     const covers = games.map(game => 'data:image/webp;base64,' +
@@ -28,14 +54,9 @@ test('bundled games open offline and close without leaving the library', async (
     assert.equal(await page.evaluate(() => !!shell.querySelector('#offlineGames')), false)
     for (const width of [1440, 768, 320, 390]) {
       await page.setViewportSize({width, height:844})
-      const ready = await links.evaluateAll(async cards => Promise.all(cards.map(async card => {
-        const img = card.querySelector('img')
-        await img.decode()
-        const box = img.getBoundingClientRect()
-        return img.naturalWidth === 768 && img.naturalHeight === 432 &&
-          box.width > 120 && Math.abs(box.width * 9/16 - box.height) < 1 &&
-          box.left >= 0 && box.right <= innerWidth && card.scrollWidth <= card.clientWidth + 1
-      })))
+      // Let the resize event and the resulting render finish before choosing the view.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const ready = await coverLayout(page, links)
       assert.deepEqual(ready, games.map(() => true), 'cover layout at ' + width)
     }
     for (const [i, game] of games.entries()) {

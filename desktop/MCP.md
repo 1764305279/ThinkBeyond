@@ -36,7 +36,7 @@ cargo build --release --locked -p thinkbeyond-desktop
 pnpm run mcp:config
 ```
 
-也可以用 `pnpm run desktop:build` 构建含此入口的安装包。若已安装，请直接指定安装目录中的应用程序，不能用安装向导代替它。重载客户端后应能发现 10 个工具。手工运行时程序会等待标准输入，直到客户端断开。
+也可以用 `pnpm run desktop:build` 构建含此入口的安装包。若已安装，请直接指定安装目录中的应用程序，不能用安装向导代替它。重载客户端后应能发现 12 个工具。手工运行时程序会等待标准输入，直到客户端断开。
 
 ## 试一局
 
@@ -50,14 +50,35 @@ pnpm run mcp:config
 | --- | --- | --- |
 | `thinkbeyond_decode` | `{"text":"森林里点击 8 只萤火虫，限时 30 秒"}` | 返回 `cfg`。可传原规则 `old` 做增量调整 |
 | `thinkbeyond_validate` | `{"cfg":{"theme":"wood","mode":"tap","time":30,"target":8,"lives":3,"speed":2,"item":"light"}}` | 返回 valid 和 cfg，失败说明原因 |
-| `thinkbeyond_start` | 传入 cfg，七字段玩法可加 `"seed":42` | 返回 id、初始 snapshot 和当前玩法的 input 示例 |
+| `thinkbeyond_effect_catalog` | 传入 cfg | 返回当前玩法的 presets，含推荐项、事件、锚点和可编辑图层 |
+| `thinkbeyond_effects` | 传入 cfg、revision、request，可选 effects | 返回候选 effects、变化事件 changed 和 baseRevision |
+| `thinkbeyond_start` | 传入 cfg，七字段玩法可加 `"seed":42`，支持特效的玩法可加 effects | 返回 id、初始 snapshot 和当前玩法的 input 示例 |
 | `thinkbeyond_step` | `{"id":1,"frames":20}` | 保持同一输入推进，返回末帧 snapshot |
 | `thinkbeyond_tap` | `{"id":1,"x":300,"y":180}` | 点击 960 × 540 逻辑画布上的位置并返回快照 |
 | `thinkbeyond_snapshot` | `{"id":1}` | 只读快照，时间不前进 |
 | `thinkbeyond_dig` | `{"id":1,"x":345,"y":120,"toX":460,"toY":360}` | 挖土引水中挖一段水道 |
 | `thinkbeyond_next_level` | `{"id":1}` | 挖土引水过关后进入下一关 |
 | `thinkbeyond_close` | `{"id":1}` | 释放本局，编号失效 |
-| `thinkbeyond_project` | 传入 title 和 cfg | 返回建议的 fileName 和单版本 project 对象 |
+| `thinkbeyond_project` | 传入 title 和 cfg，可选 effects | 返回建议的 fileName 和单版本 project 对象 |
+
+### 为新作补齐反馈
+
+1. 用 `thinkbeyond_decode` 得到作品的 `cfg`。飞行收集、点选寻宝和极限躲避可以查询 `thinkbeyond_effect_catalog`。只使用该作品可用的事件，极限躲避没有拾取。
+2. 调用 `thinkbeyond_effects`，传入同一个 `cfg`、当前 `revision`（新作填 1）和下方的 `request`。改已有作品时另传它当前的 `effects`。先补齐未设置的事件，再按创作者明确要求替换胜利组合。只需自动搭配时，保留第一项即可。
+
+```json
+{
+  "schemaVersion": 1,
+  "baseRevision": 1,
+  "operations": [
+    {"op": "complete"},
+    {"op": "usePreset", "event": "win", "id": "stars", "version": 1}
+  ]
+}
+```
+
+3. 检查 `changed`，用相同 `cfg` 和返回的 `effects` 交给 `thinkbeyond_start` 试玩。继续预演时传上一轮结果和同一基线版本。例如用 `{"op":"describe","text":"星星减半，光圈保留","event":"pickup"}` 微调萤火绽放。也可用 `updateLayer` 按图层 ID 修改粒子数量，或用 `setBinding` 提交目录中的完整图层列表和锚点。每次 1 至 8 项，任一项无效则整次拒绝。
+4. 确认当前草稿仍与基线一致后，把选定的 `effects` 和 `cfg`、`title` 一起传给 `thinkbeyond_project`。工程中的 `effects[0]` 和 `versions[0]` 配对。MCP 不读取已打开的工程，调用方负责提供最新修订并在保存前复核。省略特效时保持旧工程格式。
 
 ### 在桌面继续编辑
 

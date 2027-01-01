@@ -126,8 +126,8 @@ function github(string $path, array $policy, callable $send, ?array $asset=null)
     if ($status !== 200) {
         [$message,$code] = match ($status) {
             401 => ['GitHub 授权失败，请检查令牌是否有效。','github_auth'],
-            403 => ['GitHub 拒绝访问，请检查私仓读取权限和访问限额。','github_access'],
-            404 => ['无法读取 GitHub 资源，请确认私仓读取权限和正式版是否可用。','github_access'],
+            403 => ['GitHub 拒绝访问，请检查仓库读取权限和访问限额。','github_access'],
+            404 => ['无法读取 GitHub 资源，请确认仓库读取权限和正式版是否可用。','github_access'],
             429 => ['已达到 GitHub 访问限额，请稍后重试。','github_limit'],
             default => ['GitHub 请求失败，请稍后重试。','github_http'],
         };

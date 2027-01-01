@@ -58,13 +58,13 @@
 
 ## 4. 如何用 Git 开发
 
-**ThinkBeyond 是 GitHub 私有仓库。** 本机以已授权的 Git 和系统凭据管理器访问。GitHub 插件、网页、`gh` 和 Git 的登录状态可能不同。遇到 404 或 `Repository not found`，先按下文用本机 Git 核对地址与读取权限。不要据此判断仓库已删除、重复克隆、改地址或改为公开。不得把令牌写入 URL、命令、配置示例、日志或交接单。
+**ThinkBeyond 是 GitHub 公开仓库。** 公开内容可匿名读取，推送仍需写入权限。本机推送使用已授权的 Git 和系统凭据管理器。仓库可见性以 GitHub 仓库页或仓库 API 的 `visibility` 字段为准。GitHub 插件、网页、`gh` 和 Git 的登录状态可能不同。遇到 404 或 `Repository not found`，先按下文用本机 Git 核对地址与读取权限。不要据此判断仓库已删除、重复克隆、改地址或更改仓库可见性。不得把令牌写入 URL、命令、配置示例、日志或交接单。
 
 **每个独立步骤验证通过后，自动提交并同步到 GitHub 同名分支。** 代码、测试、配置、文档和项目提示词都适用。只暂存本步骤的改动，在进入下一步或交付前执行 `git commit`。不要按保存次数提交，不要批量暂存整个工作区。
 
 - 用户明确要求本次不提交时，按当次要求执行。纯问答、只读检查或没有可提交差异时，不创建空提交。
 - 只提交本次任务的改动。遇到提交失败，先排查并修复，仍被阻塞时如实说明原因及尚未提交的内容，保留现场。
-- 本机已授权向 `origin` 对应的私有仓库 `https://github.com/1764305279/ThinkBeyond.git` 同步当前分支，无需逐次询问。限于收发地址均唯一且匹配、`git config --bool --get thinkbeyond.autoPush` 为 `true` 的工作树。其他仓库或已关闭同步时只做本地提交。若用户指定仅本地提交，使用 `git -c thinkbeyond.autoPush=false commit` 并提示后续推送会包含该提交。
+- 本机已授权向 `origin` 对应的公开仓库 `https://github.com/1764305279/ThinkBeyond.git` 同步当前分支，无需逐次询问。限于收发地址均唯一且匹配、`git config --bool --get thinkbeyond.autoPush` 为 `true` 的工作树。其他仓库或已关闭同步时只做本地提交。若用户指定仅本地提交，使用 `git -c thinkbeyond.autoPush=false commit` 并提示后续推送会包含该提交。
 - 本机 `post-commit` 和 `post-merge` 钩子负责推送。按下方步骤核对远端完整哈希，禁止绕过检查、强推或改写历史。
 - 自动同步不授权自行合入主线、添加其他远端或改变仓库可见性。合入 `main` 仍需用户明确授权。
 
@@ -85,7 +85,7 @@ git ls-remote --exit-code --refs origin refs/heads/main
 if ($LASTEXITCODE -ne 0) { throw '未能核对远端 main，先排查网络、登录和仓库权限' }
 ```
 
-3. 返回哈希只证明有读取权限。若 Git 也无法读取，先核对网络、凭据管理器所选账号及私仓访问权限。若只有插件失败，可继续使用已验证的本机 Git。核对发布资产时还需有权访问 Releases 的客户端。
+3. 返回哈希只能确认远端引用可读，不能证明当前账号有写入权限。若 Git 也无法读取，先核对网络和仓库地址。推送失败时再检查凭据管理器所选账号及其写入权限。若只有插件失败，可继续使用已验证的本机 Git。核对发布资产时还需有权访问 Releases 的客户端。
 
 #### 新克隆配置自动同步
 
@@ -109,7 +109,7 @@ if ($LASTEXITCODE -ne 0) { throw '未能核对远端 main，先排查网络、�
 
 ### 提交、推送与失败恢复
 
-1. **验证再提交。** 按「提交与集成」检查差异、逐项暂存和取号。普通提交例如 `git commit -m "docs(git): [r21] document private repository access"`，实际编号按下节重算。提交后用 `git log -1 --oneline --stat` 核对本地结果。
+1. **验证再提交。** 按「提交与集成」检查差异、逐项暂存和取号。普通提交例如 `git commit -m "docs(git): [r21] clarify public repository access"`，实际编号按下节重算。提交后用 `git log -1 --oneline --stat` 核对本地结果。
 2. **核对自动推送。** 在当前工作树重新执行 `$branch = git branch --show-current`，比较 `git rev-parse HEAD` 与 `git ls-remote --refs origin "refs/heads/$branch"` 首列完整哈希。只有相同才报告同步成功。新分支首次推送后再核对跟踪关系。
 3. **失败先查远端。** 本地提交已经存在时不要重新提交。网络中断或登录失效后，先恢复访问并重新取回引用。远端已一致就结束。确认仅本地领先或为预期新分支、同步授权和钩子有效后，在原分支执行 `git hook run post-commit` 补推并再次比对。遇到拒绝写入、分支保护、敏感文件或远端分叉时，保留本地提交并报告具体阻塞。不要反复重试、绕过钩子或重置工作区。
 

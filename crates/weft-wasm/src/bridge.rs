@@ -203,6 +203,16 @@ enum Request {
         old: GameSpec,
         forced: Option<Mode>,
     },
+    EffectCatalog {
+        cfg: GameSpec,
+    },
+    PlanEffects {
+        cfg: GameSpec,
+        #[serde(default)]
+        effects: Effects,
+        revision: u32,
+        request: weft_rules::effect_library::Request,
+    },
     NormalizeEffects {
         effects: Effects,
         resolve: bool,
@@ -881,6 +891,15 @@ impl Bridge {
                 let cfg = weft_rules::decode(&text, &old, forced)?;
                 encode(json!({ "cfg": cfg, "error": "" }))
             }
+            Request::EffectCatalog { cfg } => encode(weft_rules::effect_library::catalog(&cfg)?),
+            Request::PlanEffects {
+                cfg,
+                effects,
+                revision,
+                request,
+            } => encode(weft_rules::effect_library::plan(
+                &cfg, &effects, revision, request,
+            )?),
             Request::NormalizeEffects { effects, resolve } => {
                 if resolve {
                     encode(effects.resolved()?)
