@@ -33,7 +33,7 @@ function creationTools(){
  return `<details class="creationTools">
  <summary title="更多创作工具" aria-label="更多创作工具">${icon('plus',20)}</summary>
  <div class="creationMenu">
- ${btn('guided',icon('idea',16)+'带我做一局')}
+ ${firstCreation()?'':btn('guided',icon('idea',16)+'带我做一局')}
  ${btn('ideas',icon('dice',16)+'模板和灵感')}
  ${btn('mine',icon('folder',16)+'我的作品')}
  ${projectFiles.tools()}${desktopUpdates.button()}${btn('help',icon('help',16)+'使用说明')}
