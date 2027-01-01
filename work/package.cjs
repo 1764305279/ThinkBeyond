@@ -55,7 +55,8 @@ async function buildArchive() {
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','legacy.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
-  for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
+  for (const file of ['catalog.cjs','mapsynth.json','materials.mjs']) add('work/models/'+file)
+  for (const {file} of require('./models/catalog.cjs')()) add('work/models/generated/'+file)
   for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','tests/work-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'agent-catalog.cjs','teams.cjs','budget.cjs','compute.cjs','risk.cjs','downloads.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',

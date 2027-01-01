@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {copyFile, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {Box3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {buildModel, hairStyles, hatStyles} from './assets.mjs'
@@ -11,6 +14,25 @@ globalThis.FileReader ??= class {
     this.onloadend()
   }
 }
+
+test('a changed floor recipe cannot replace a registered GLB before verification', async t => {
+  const dir = await mkdtemp(new URL('./verify-', import.meta.url))
+  t.after(() => rm(dir, {recursive:true, force:true}))
+  for (const file of ['build.mjs','materials.mjs','catalog.json']) {
+    await copyFile(new URL(file, import.meta.url), join(dir,file))
+  }
+  const build = () => spawnSync(process.execPath, ['build.mjs'], {cwd:dir,encoding:'utf8'})
+  assert.equal(build().status, 0)
+  const model = join(dir,'generated','floor-v2.glb')
+  const before = await readFile(model)
+  const recipe = join(dir,'materials.mjs')
+  const source = await readFile(recipe,'utf8')
+  await writeFile(recipe,source.replace('tint:0xe1eef5','tint:0xffffff'))
+  const rejected = build()
+  assert.notEqual(rejected.status, 0)
+  assert.ok(rejected.stderr.includes('Unexpected GLB revision'))
+  assert.ok(before.equals(await readFile(model)), 'rejected bake replaced the old floor')
+})
 
 test('versioned projects reject malformed or ambiguous instances without sharing state', () => {
   assert.equal(validateProject(newProject()), '')

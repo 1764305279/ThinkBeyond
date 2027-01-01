@@ -4,12 +4,17 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
+import {glaze, grow, installImageIO, paving, recipes, synthCompiler, verifyMaps} from './materials.mjs'
 
+installImageIO()
+
+let reading=Promise.resolve()
 globalThis.FileReader = class {
   readAsArrayBuffer(blob) {
-    blob.arrayBuffer().then(data => { this.result = data; this.onloadend() })
+    reading=reading.then(()=>blob.arrayBuffer()).then(data => { this.result = data; this.onloadend() })
   }
 }
 
@@ -59,10 +64,11 @@ function key() {
 // Editable scenes draw the same two meshes at independent placements.
 function stage() { floor(); wall() }
 
-function floor() {
+function floor(textured=false) {
   box('ink',0,-.34,0,12,.50,8)
   box('amber',0,-.28,0,12.03,.05,8.03)
-  for(let ix=0;ix<12;ix++)for(let iz=0;iz<8;iz++){
+  if(textured)box('ink',0,-.055,0,12,.109,8)
+  else for(let ix=0;ix<12;ix++)for(let iz=0;iz<8;iz++){
     const x=ix-5.5,z=iz-3.5
     box((ix+iz)%2?'tile':'slate',x,-.055,z,.985,.11,.985)
   }
@@ -148,7 +154,8 @@ function boat(){
   box('red',.029,1.196,0,.279,.147,.04)
   for(const s of [-1,1])ring('gold',s*.402,.385,.426,.106,.032)
 }
-async function exportVerified(id, make, version=1) {
+async function exportVerified(id, make, tile) {
+  const version=tile?.version??1
   shapes.clear()
   make()
   const source = new T.Scene()
@@ -160,9 +167,10 @@ async function exportVerified(id, make, version=1) {
     mesh.name = id + '-' + name
     source.add(mesh)
   }
+  if(tile)source.add(paving(tile))
   const buffer = await new GLTFExporter().parseAsync(source, {binary:true})
   const file = id + '-v' + version + '.glb'
-  const dest = new URL('generated/' + file, import.meta.url)
+  const dest = join(staging,file)
   await writeFile(dest, new Uint8Array(buffer))
   const bytes = await readFile(dest)
   const { scene, animations, parser } = await new GLTFLoader().parseAsync(
@@ -170,7 +178,12 @@ async function exportVerified(id, make, version=1) {
   assert.equal(animations.length,0)
   const doc = parser.json
   assert.equal(doc.buffers.length,1)
-  assert(!doc.buffers[0].uri && !doc.images && !doc.textures && !doc.skins)
+  assert(!doc.buffers[0].uri && !doc.skins && bytes.length<=1024*1024)
+  if(tile){
+    assert.equal(doc.images.length,3)
+    assert.equal(doc.textures.length,3)
+    assert.ok(doc.images.every(img=>img.mimeType==='image/png'&&!img.uri))
+  }else assert(!doc.images&&!doc.textures)
   assert.equal(scene.children.length, source.children.length)
   let triangles = 0
   for (const [i, mesh] of scene.children.entries()) {
@@ -189,7 +202,10 @@ async function exportVerified(id, make, version=1) {
     assert(mat.color.equals(orig.material.color))
     assert.equal(mat.metalness, orig.material.metalness)
     assert.equal(mat.roughness, orig.material.roughness)
-    assert.equal(mat.map,null)
+    if(orig.material.map){
+      assert.deepEqual(mesh.geometry.attributes.uv.array,orig.geometry.attributes.uv.array)
+      verifyMaps(mat,orig.material)
+    }else assert.equal(mat.map,null)
   }
   const bounds = new T.Box3().setFromObject(scene)
   assert(bounds.equals(new T.Box3().setFromObject(source)))
@@ -198,17 +214,42 @@ async function exportVerified(id, make, version=1) {
   if (id==='key') assert(size[1]>.98 && size[1]<1.01 && size[0]>.46 && size[2]<.2)
   console.log(file, triangles, 'triangles', bytes.length, 'bytes', size)
   return {id, version, file, sha256:createHash('sha256').update(bytes).digest('hex'),
-    size, triangles, license:'ThinkBeyond original', axes:'metres / +Y up / +Z front'}
+    size, triangles, license:tile?.preset?'MapSynth / '+tile.preset+' · local bake':'ThinkBeyond original',
+    axes:'metres / +Y up / +Z front',...(tile?{label:tile.label}:{})}
 }
 
-await mkdir(new URL('generated/',import.meta.url), {recursive:true})
-const assets = []
-for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat,floor,wall})) {
-  assets.push(await exportVerified(id,make))
-}
-const catalog = new URL('catalog.json',import.meta.url)
-if (process.argv.includes('--update-catalog')) {
-  await writeFile(catalog,JSON.stringify(assets,null,2)+'\n')
-} else {
-  assert.deepEqual(assets,JSON.parse(await readFile(catalog,'utf8')), 'Unexpected GLB revision')
+// Re-import the actual files, but keep the last good bake intact if any recipe fails.
+const generated = new URL('generated/',import.meta.url)
+await mkdir(generated, {recursive:true})
+const staging = await mkdtemp(new URL('bake-',generated))
+try {
+  const assets = []
+  for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat,floor,wall})) {
+    assets.push(await exportVerified(id,make))
+  }
+  assets.push(await exportVerified('floor',()=>floor(true),glaze()))
+  const catalogs = [['catalog.json',assets]]
+  const index = process.argv.indexOf('--mapsynth')
+  if (index !== -1) {
+    assert.ok(process.argv[index+1],'请指定本机 MapSynth 源码目录')
+    const binary = synthCompiler(process.argv[index+1])
+    const extra = []
+    for (const recipe of recipes) {
+      extra.push(await exportVerified('floor',()=>floor(true),await grow(binary,recipe)))
+    }
+    catalogs.push(['mapsynth.json',extra])
+  }
+  for (const [name,entries] of catalogs) {
+    const manifest = new URL(name,import.meta.url)
+    if (process.argv.includes('--update-catalog')) {
+      await writeFile(manifest,JSON.stringify(entries,null,2)+'\n')
+    } else {
+      assert.deepEqual(entries,JSON.parse(await readFile(manifest,'utf8')), 'Unexpected GLB revision in '+name)
+    }
+  }
+  for (const [,entries] of catalogs) {
+    for (const {file} of entries) await rename(join(staging,file),new URL(file,generated))
+  }
+} finally {
+  await rm(staging,{recursive:true,force:true})
 }

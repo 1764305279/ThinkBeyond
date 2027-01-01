@@ -1,0 +1,47 @@
+[
+  {
+    "id": "floor",
+    "version": 3,
+    "file": "floor-v3.glb",
+    "sha256": "f708ce394d2f9c46207eca84a1087e3dd393eace1e5125c88aff32bcd13a37cd",
+    "size": [
+      12.03,
+      0.67948,
+      8.03
+    ],
+    "triangles": 182,
+    "license": "MapSynth / cobblestone_floor_01 · local bake",
+    "axes": "metres / +Y up / +Z front",
+    "label": "青石小径"
+  },
+  {
+    "id": "floor",
+    "version": 4,
+    "file": "floor-v4.glb",
+    "sha256": "1efff6a82b4eb0779d2683c9edaafa952af92c9ecfac75bb734094ef9677fea9",
+    "size": [
+      12.03,
+      0.67948,
+      8.03
+    ],
+    "triangles": 182,
+    "license": "MapSynth / forest_ground_04 · local bake",
+    "axes": "metres / +Y up / +Z front",
+    "label": "林间落叶"
+  },
+  {
+    "id": "floor",
+    "version": 5,
+    "file": "floor-v5.glb",
+    "sha256": "da0413e18ff8116b2a7b474c76b44fde1d5523578fbe41a644aee7cbe46ad1af",
+    "size": [
+      12.03,
+      0.67948,
+      8.03
+    ],
+    "triangles": 182,
+    "license": "MapSynth / coast_sand_01 · local bake",
+    "axes": "metres / +Y up / +Z front",
+    "label": "海岸细沙"
+  }
+]
