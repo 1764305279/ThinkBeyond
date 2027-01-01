@@ -101,6 +101,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             updates::update_status,
+            updates::download_installer,
             updates::open_release_page,
             files::open_game,
             files::save_game,

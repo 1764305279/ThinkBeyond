@@ -6,7 +6,9 @@
 
 **在线创作与试玩**　<https://tb.jihutuku.cn/>
 
-**[下载最新正式版](https://github.com/1764305279/ThinkBeyond/releases/latest)**　登录有仓库访问权限的 GitHub 账号，在发布页的 Assets 中下载 `ThinkBeyond.html` 在浏览器中打开，或选用 `ThinkBeyond.exe` 和 `ThinkBeyond.msi` 其中一种安装 [Windows 桌面版](desktop/README.md)。桌面版启动时和运行期间每 10 分钟读取一次[思无界更新清单](https://tb.jihutuku.cn/download/index.json)，无需登录，详见[检查更新](desktop/README.md#检查更新)。开发者可下载已验证能重建页面的 `ThinkBeyond-Source.zip`。每次 `main` 更新后自动构建，详见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
+**[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。首次安装一般选 EXE，升级时请选择与上次相同的 EXE 或 MSI。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
+
+仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
 团队直接使用同一份主线发布包。网页版点首页顶部的版本按钮，桌面版点「检查更新」，核对 `main`、r 编号和提交号。构建期间或构建失败时，下载页仍提供上一次成功发布的版本。曾使用独立测试安装包的用户请先保存工程，再用上面的安装包安装并打开工程。
 

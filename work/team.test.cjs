@@ -44,7 +44,7 @@ test('the offline version panel works at phone and desktop sizes and preserves i
   const panel=page.locator('dialog[open] .teamBuild')
   const info=await page.evaluate(()=>JSON.parse(document.querySelector('#buildInfo').textContent))
   assert.equal(await panel.locator('.teamIdentity b').innerText(),info.channel==='main'?'正式版':'本地构建')
-  assert.equal(await page.locator('dialog[open] .teamLink').getAttribute('href'),'https://github.com/1764305279/ThinkBeyond/releases/latest')
+  assert.equal(await page.locator('dialog[open] .teamLink').getAttribute('href'),'https://tb.jihutuku.cn/download')
   if(info.sha)assert.ok((await panel.innerText()).includes(info.sha.slice(0,12)))
   assert.equal(await panel.locator('li').count(),info.features.length)
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
