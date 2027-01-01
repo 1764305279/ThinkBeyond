@@ -58,7 +58,7 @@ function detail(r){
 let closeDetail
 function mountDetail(r){
  const page=$('.gameDetail'),gallery=page.querySelector('.gallery'),slot=page.querySelector('.inlineGame')
- const media=detailMedia(gallery,r.cfg)
+ const media=detailMedia(gallery,r.cfg,r.effects)
  const launch=page.querySelector('.playNow')
  const restore=()=>{
   if(slot.hidden)return
@@ -77,7 +77,7 @@ function mountDetail(r){
   mountGame(r.cfg,r.title,r.ui,()=>{
    countUp(r,'plays')
    page.querySelector('.detailStats span:last-child').innerHTML=icon('play',14)+number(stat(r,'plays'))+' 次游玩'
-  })
+  },null,null,r.effects)
   if(intro)game.expand()
   else game.start()
   // Only a direct fullscreen launch returns to the gallery. Expanding an

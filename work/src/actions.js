@@ -40,7 +40,7 @@ function error(msg){
  if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
 }
 
-function makeProject(q,c,r=null,receipt='',report='',preview=null){
+function makeProject(q,c,r=null,receipt='',report='',preview=null,initialEffects){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
@@ -49,6 +49,12 @@ function makeProject(q,c,r=null,receipt='',report='',preview=null){
  p.versions[0].ui=gameDesign(r?.ui??(!isForestDuo(c)&&isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
  if(report)p.versions[0].note+=' '+report
+ if(initialEffects){
+  p.versions[0].effects=initialEffects
+  if(!save({...db,projects:[p,...db.projects]}))return false
+  go('studio',p.id)
+  return true
+ }
  if(preview){
   if(!savePreview(preview,{...db,projects:[p,...db.projects]}))return
   return go('studio',p.id)
@@ -595,6 +601,7 @@ const actions={
  },
  suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
  effects:editEffects,
+ fxBrowse(id){browseEffects(id)},
  history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore',false,v)},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},

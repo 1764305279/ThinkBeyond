@@ -1451,6 +1451,10 @@ test('effect catalog and agent proposals are bounded, atomic and replayable in t
   assert.ok(weft.effectCatalog(avoid).every(p=>p.event!=='pickup'))
   assert.throws(()=>weft.planEffects(avoid,old,7,request([use])))
   for(const p of weft.effectCatalog(cfg)){
+    if(p.group){
+      assert.equal(p.id,'fx-'+p.layers[0].params.style)
+      assert.equal(p.layers[0].preset,'motif')
+    }
     const effects=plan({...use,id:p.id,event:p.event}).effects
     const preview=weft.previewEffects(effects,p.event)
     try {

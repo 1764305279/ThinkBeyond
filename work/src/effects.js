@@ -13,7 +13,8 @@ const effectFields={
  radiusPx:['半径（像素）',1,480],lineWidthPx:['线宽（像素）',1,24],
  amplitudePx:['幅度（像素）',1,12],intensity:['亮度（%）',1,100]
 }
-const effectName=l=>l.preset==='burst'&&l.params.shape==='square'?'方块散开':effectPresets[l.preset][0]
+const effectName=l=>l.preset==='motif'?fxByStyle[l.params.style].name:
+ l.preset==='burst'&&l.params.shape==='square'?'方块散开':effectPresets[l.preset][0]
 const effectDefaults=weft.normalizeEffects({schemaVersion:1},true)
 
 function effectPreview(root){
@@ -30,7 +31,9 @@ function effectPreview(root){
   if(frame)x.translate(frame.offset.x,frame.offset.y)
   x.fillStyle='#c3d5ff25'
   for(let a=0;a<=960;a+=48)for(let b=30;b<=540;b+=48)x.fillRect(a-2,b-2,4,4)
-  x.translate(480,270);x.fillStyle='#f4f7ff';x.fill(starPath);x.translate(-480,-270)
+  if(!frame?.layers.some(l=>l.kind==='motif')){
+   x.fillStyle='#f4f7ff';x.beginPath();x.arc(480,270,7,0,Math.PI*2);x.fill()
+  }
   drawEffects(x,frame)
   x.restore()
  }
@@ -61,11 +64,10 @@ function effectPreview(root){
  return {play,stop}
 }
 
-function editEffects(){
+function editEffects(initialPreset){
  const p=project(),base=p.versions[0],dialog=$('#dialog')
- const events={pickup:base.cfg.mode==='tap'?'点中目标':'拾取',damage:'受伤',win:'胜利',loss:'失败'}
- if(base.cfg.mode==='avoid')delete events.pickup
- let event=Object.keys(events)[0],selected=0,original,invalid=''
+ const events=fxEvents(base.cfg)
+ let event=initialPreset?.event||Object.keys(events)[0],selected=0,original,invalid=''
  try{original=weft.normalizeEffects(base.effects===undefined?{schemaVersion:1}:base.effects)}
  catch(err){invalid=err.message;original={schemaVersion:1}}
  // Hidden layers stay editable until confirmation. Never extend the Rust wire type.
@@ -197,7 +199,8 @@ function editEffects(){
    if(key==='colors')return `<div class="fxPalette"><span>彩纸配色</span>${value.map((c,i)=>`<input type="color" data-color="${i}" aria-label="彩纸颜色 ${i+1}" value="${c}">`).join('')}
     ${button('moreColor','＋',value.length===6,'增加颜色')}${button('lessColor','−',value.length===1,'减少颜色')}</div>`
    if(key==='shape')return `<label>形状<select name="shape">${options({star:'星形',square:'方块'},value)}</select></label>`
-   if(key==='color')return `<label>颜色<input type="color" name="color" value="${value}"></label>`
+   if(key==='style')return ''
+   if(key==='color'||key==='accent')return `<label>${key==='accent'?'辅色':'颜色'}<input type="color" name="${key}" value="${value}"></label>`
    const [label,min,max]=effectFields[key]
    return `<label>${label}<input type="number" required name="${key}" min="${min}" max="${max}" value="${value}"></label>`
   }).join('')
@@ -227,7 +230,7 @@ function editEffects(){
      ${button('reset','恢复默认',inherited&&!state.hidden[event]?.length)}${button('off','关闭特效',!inherited&&!list.length)}</div>
     <div class="fxRuler"><b>时间轴 ${list.length}/4</b><div><span>0</span><span>1</span><span>2</span><span>3 秒</span></div></div>
     ${list.map(track).join('')}
-    <div class="fxAdd">${presets.map(k=>button('add-'+k,'＋ '+effectPresets[k][0],list.length>=4||(k==='shake'&&list.some(l=>l.preset===k)))).join('')}</div>
+    <div class="fxAdd">${button('browse','特效预设库')}${presets.map(k=>button('add-'+k,'＋ '+effectPresets[k][0],list.length>=4||(k==='shake'&&list.some(l=>l.preset===k)))).join('')}</div>
     <small data-time>拖动圆点调整开始时间。每层须在 3000 毫秒内结束。</small>
    </section>
    <section>${controls(list[selected])}
@@ -244,6 +247,7 @@ function editEffects(){
   ${btn('cancel','取消','btn')}<button type="button" class="btn primary" data-fx="apply">应用到草稿</button></div>`
   if(previousFocus){
    const target=previousFocus.hasAttribute('data-delay')?root.querySelector('.selected [data-delay]'):
+    previousFocus.dataset.fx==='browse'?root.querySelector('[data-fx=browse]'):
     previousFocus.name?root.querySelector('[name="'+previousFocus.name+'"]'):
     previousFocus.id?root.querySelector('#'+previousFocus.id):null
    target?.focus({preventScroll:true})
@@ -290,6 +294,7 @@ function editEffects(){
   const bad=root.querySelector(':invalid')
   if(bad){bad.reportValidity();return}
   if(action==='apply')return apply()
+  if(action==='browse')return browseEffects(layers()[selected]?.params.style,item=>replace([copy(item.layer)]))
   if(action==='play')return play()
   if(action==='save')return saveCombo()
   if(action==='reuse')return reuse()
@@ -319,4 +324,5 @@ function editEffects(){
   edit(list)
  }
  renderEditor()
+ if(initialPreset)replace(initialPreset.layers)
 }

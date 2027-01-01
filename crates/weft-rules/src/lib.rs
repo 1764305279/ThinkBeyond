@@ -5,6 +5,7 @@ mod coverage;
 mod duel;
 pub mod effect_library;
 mod intent;
+mod motif_catalog;
 pub use intent::{IntentReport, analyze_intent};
 mod numbers;
 mod physics;
