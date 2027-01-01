@@ -6,6 +6,7 @@
 <title>思无界 ThinkBeyond · 游戏创作台</title>
 <link id="appIcon" rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,__LOGO__">
 <style>/*__STYLE__*/</style>
+<style data-modeling>/*__MODEL_STYLE__*/</style>
 </head>
 <body>
 <div id="app">__STARTUP__</div>
@@ -17,6 +18,8 @@
 <script type="application/json" id="gift">null</script>
 <script type="application/json" id="kitData">__KIT_DATA__</script>
 <script type="application/json" id="models">__MODELS__</script>
+<script type="application/octet-stream" id="modelWasm" data-modeling>/*__MODEL_WASM__*/</script>
+<script type="text/plain" id="modelScript" data-modeling>/*__MODEL_SCRIPT__*/</script>
 <script>
 'use strict';
 const art = /*__ART__*/{};

@@ -9,19 +9,34 @@ const read = file => fs.readFileSync(path.join(__dirname, 'src', file), 'utf8')
 function compile() {
   const target = 'wasm32-unknown-unknown'
   const args = ['build', '--locked', '--release', '--target', target,
-    '-p', 'weft-wasm', '--message-format=json-render-diagnostics']
+    '-p', 'weft-wasm', '-p', 'weft-model', '--message-format=json-render-diagnostics']
   const messages = execFileSync('cargo', args, {
     cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8'
   }).trim().split('\n').map(line => JSON.parse(line))
-  const file = messages.find(m => m.reason === 'compiler-artifact' &&
-    m.target.name === 'weft_wasm')?.filenames.find(f => f.endsWith('.wasm'))
-  if (!file) throw new Error('Cargo did not produce weft_wasm.wasm')
-  return fs.readFileSync(file)
+  function artifact(name) {
+    const file = messages.find(m => m.reason === 'compiler-artifact' &&
+      m.target.name === name)?.filenames.find(f => f.endsWith('.wasm'))
+    if (!file) throw new Error('Cargo did not produce ' + name + '.wasm')
+    return fs.readFileSync(file)
+  }
+  return {wasm: artifact('weft_wasm'), modelWasm: artifact('weft_model')}
+}
+
+function bundleModeler() {
+  const license = fs.readFileSync(path.join(root, 'node_modules/three/LICENSE'), 'utf8')
+  const {outputFiles} = require('esbuild').buildSync({
+    absWorkingDir: root, entryPoints: ['work/models/editor.mjs'],
+    bundle: true, write: false, format: 'iife', globalName: 'ThinkBeyondModeler',
+    minify: true, charset: 'utf8', legalComments: 'inline', banner: {js: '/*!\n' + license + '*/'}
+  })
+  const script = outputFiles[0].text
+  if (/<\/script/i.test(script)) throw new Error('Cannot inline modeling script')
+  return script
 }
 
 const fishScripts = ['fish-kitchen.js', 'fish-art.js', 'fish-ui.js']
 const bubbleScripts = ['bubble-art.js', 'bubble-ui.js']
-function build(wasm, solo = '') {
+function build(wasm, solo = '', modelWasm) {
   const bridge = read('bridge.js').replace('/*__WASM__*/', () => wasm.toString('base64'))
   if (solo) {
     const scripts = solo === 'bubble' ? bubbleScripts : fishScripts
@@ -57,6 +72,9 @@ function build(wasm, solo = '') {
       catalog: Object.fromEntries(require('./models/catalog.json').map(m=>[m.id+'-v'+m.version,{license:m.license}]))
     }))
     .replace('__MODELS__', () => JSON.stringify(models))
+    .replace('/*__MODEL_STYLE__*/', () => fs.readFileSync(path.join(__dirname, 'models/editor.css'), 'utf8'))
+    .replace('/*__MODEL_WASM__*/', () => modelWasm.toString('base64'))
+    .replace('/*__MODEL_SCRIPT__*/', bundleModeler)
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
     .replace('/*__SOURCE__*/', () => src)
 }
@@ -70,8 +88,8 @@ if (require.main === module) {
   if (!available) execFileSync(process.execPath, [path.join(__dirname, 'models/build.mjs')], {cwd:root, stdio:'inherit'})
   const standard = path.join(root, 'outputs', 'ThinkBeyond.html')
   const out = process.argv[2] || standard
-  const wasm = compile()
-  const html = build(wasm)
+  const {wasm, modelWasm} = compile()
+  const html = build(wasm, '', modelWasm)
   const solo = path.relative(standard, path.resolve(out)) === '' && build(wasm, 'fish')
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)

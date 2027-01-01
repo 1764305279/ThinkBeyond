@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
-const {execFileSync} = require('node:child_process')
+const {execFileSync, execSync} = require('node:child_process')
 const Zip = require('jszip')
 
 const root = path.resolve(__dirname, '..')
@@ -12,7 +12,7 @@ const zip = new Zip()
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
   const source = read(file)
-  if (/\.(js|cjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
+  if (/\.(js|cjs|mjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
       /(?:[A-Z]:[\\/]Users[\\/]|[\\/](?:\.codex|generated_images)[\\/])/i.test(source.toString('utf8'))) {
     throw new Error('Unexpected machine-specific path in ' + file)
   }
@@ -28,11 +28,11 @@ async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-ENGINE-PLAN.md',
-    'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
+    'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs', 'work/modeling.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
-    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
+    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
@@ -70,12 +70,15 @@ async function buildArchive() {
   addFiles('work/billiards', /^[\w.-]+\.(cjs|mjs|js|css|html|md)$/)
   addFiles('crates/weft-billiards/src', /^[\w-]+\.(vert|frag)$/)
   add('crates/weft-billiards/src/game/tests.rs')
-  add('crates/weft-model/examples/verify.rs')
   addFiles('work/ambervale', /^[\w.-]+\.(cjs|js|css|html|md)$/)
   addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
   addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
   add('work/models/shapes.mjs')
   add('work/models/assets.mjs')
+  add('crates/weft-model/examples/verify.rs')
+  for (const file of ['editor.mjs','editor.css','controls.mjs','preview.mjs','project.mjs','project.test.mjs','export.mjs']) {
+    add('work/models/' + file)
+  }
   add('work/startup.test.cjs')
   add('work/build-clients.cjs')
   addFiles('work/clients', /^[\w-]+\.(js|html|css)$/)
@@ -132,7 +135,8 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    // Rebuild with the documented explicit path in a clean directory, including the standalone fish game.
+    // Bundle the modeling tools with the same locked Three.js and esbuild packages.
+    execSync('pnpm install --offline --frozen-lockfile --ignore-scripts', {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
