@@ -7,6 +7,25 @@ const {pathToFileURL} = require('node:url')
 const launch = require('./browser.cjs')
 const games = require('./standalone.cjs')
 
+async function coverLayout(links) {
+  // Switching between mobile and desktop can replace the list while images decode.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ready = await links.evaluateAll(async cards => {
+      await Promise.all(cards.map(card => card.querySelector('img').decode()))
+      if (cards.some(card => !card.isConnected)) return null
+      return cards.map(card => {
+        const img = card.querySelector('img')
+        const box = img.getBoundingClientRect()
+        return img.naturalWidth === 768 && img.naturalHeight === 432 &&
+          box.width > 120 && Math.abs(box.width * 9/16 - box.height) < 1 &&
+          box.left >= 0 && box.right <= innerWidth && card.scrollWidth <= card.clientWidth + 1
+      })
+    })
+    if (ready !== null) return ready
+  }
+  assert.fail('Offline game cards kept being replaced during image decoding')
+}
+
 test('bundled games open offline and close without leaving the library', async () => {
   const browser = await launch()
   try {
@@ -28,14 +47,7 @@ test('bundled games open offline and close without leaving the library', async (
     assert.equal(await page.evaluate(() => !!shell.querySelector('#offlineGames')), false)
     for (const width of [1440, 768, 320, 390]) {
       await page.setViewportSize({width, height:844})
-      const ready = await links.evaluateAll(async cards => Promise.all(cards.map(async card => {
-        const img = card.querySelector('img')
-        await img.decode()
-        const box = img.getBoundingClientRect()
-        return img.naturalWidth === 768 && img.naturalHeight === 432 &&
-          box.width > 120 && Math.abs(box.width * 9/16 - box.height) < 1 &&
-          box.left >= 0 && box.right <= innerWidth && card.scrollWidth <= card.clientWidth + 1
-      })))
+      const ready = await coverLayout(links)
       assert.deepEqual(ready, games.map(() => true), 'cover layout at ' + width)
     }
     for (const [i, game] of games.entries()) {

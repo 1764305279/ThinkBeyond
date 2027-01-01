@@ -74,7 +74,7 @@ impl Server {
                     "protocolVersion": if PROTOCOLS.contains(&version) {version} else {PROTOCOLS[0]},
                     "capabilities":{"tools":{"listChanged":false}},
                     "serverInfo":{"name":"ThinkBeyond","version":env!("CARGO_PKG_VERSION")},
-                    "instructions":"先用 thinkbeyond_decode 生成 cfg，再用 thinkbeyond_start 取得本局 id 和输入示例。仅在调用时推进，结束后用 thinkbeyond_close 释放。"
+                    "instructions":"用 thinkbeyond_decode 生成 cfg。收集、点选、躲避可用 thinkbeyond_effect_catalog 查询组合，thinkbeyond_effects 补齐反馈。把确认后的 effects 与 cfg 一起传给 thinkbeyond_start 和 thinkbeyond_project。仅在调用时推进，结束后用 thinkbeyond_close 释放。"
                 })
             }
             "initialize" => return Some(error(id, -32600, "Already initialized")),
