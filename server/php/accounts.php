@@ -20,7 +20,7 @@ function catalog(?array $user): array
         $list[] = array_intersect_key($row, array_flip(['id','name','price','description','revision']))
             + ['provider' => $ch['name'] ?? '未配置', 'ready' => $ch['ready'] ?? false];
     }
-    return ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(), 'updates'=>!demo(), 'agents'=>true,
+    return ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(), 'updates'=>!demo(), 'agents'=>true, 'compute'=>true,
         'classifyLocally'=>true, 'teams'=>$cfg['online'] ? publicTeams($channels) : [],
         'registration' => (bool)$cfg['registration'], 'online' => (bool)$cfg['online'],
         'emailRegistration' => !demo(), 'mailReady' => !demo() && is_readable(privateDirectory().'/'.MAIL_FILE),

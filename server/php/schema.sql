@@ -108,6 +108,51 @@ CREATE TABLE IF NOT EXISTS agent_skills (
   id VARCHAR(48) PRIMARY KEY, pinned_commit CHAR(40) NOT NULL, enabled TINYINT NOT NULL,
   revision INT NOT NULL, updated BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS budgets (
+  currency CHAR(3) PRIMARY KEY, revision INT NOT NULL, limits_json TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS risk_policies (
+  revision INT PRIMARY KEY, rules MEDIUMTEXT NOT NULL, actor INT, note VARCHAR(160) NOT NULL, created BIGINT NOT NULL,
+  FOREIGN KEY(actor) REFERENCES accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS risk_decisions (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY, owner INT NOT NULL, request_hash CHAR(64) NOT NULL,
+  kind VARCHAR(32) NOT NULL, status VARCHAR(32) NOT NULL, reason VARCHAR(100) NOT NULL,
+  revision INT NOT NULL, created BIGINT NOT NULL, UNIQUE(owner,request_hash), INDEX(created), INDEX(owner,created),
+  FOREIGN KEY(owner) REFERENCES accounts(id), FOREIGN KEY(revision) REFERENCES risk_policies(revision)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS compute_accounts (
+  id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) COLLATE {{name_collation}} NOT NULL UNIQUE,
+  protocol ENUM('compatible','openai','deepseek') NOT NULL, url TEXT NOT NULL, api_key TEXT NOT NULL,
+  enabled TINYINT NOT NULL DEFAULT 1, revision INT NOT NULL DEFAULT 1, created BIGINT NOT NULL, updated BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS compute_pricing (
+  id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) COLLATE {{name_collation}} NOT NULL UNIQUE,
+  unit ENUM('call','token') NOT NULL, billing_event ENUM('success','response') NOT NULL,
+  price INT NOT NULL DEFAULT 0, input_rate BIGINT NOT NULL DEFAULT 0, output_rate BIGINT NOT NULL DEFAULT 0,
+  enabled TINYINT NOT NULL DEFAULT 1, revision INT NOT NULL DEFAULT 1, created BIGINT NOT NULL, updated BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS compute_groups (
+  id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) COLLATE {{name_collation}} NOT NULL UNIQUE,
+  description VARCHAR(240) NOT NULL DEFAULT '', account_id INT NOT NULL, upstream VARCHAR(100) NOT NULL,
+  pricing_id INT NOT NULL, enabled TINYINT NOT NULL DEFAULT 1, revision INT NOT NULL DEFAULT 1,
+  created BIGINT NOT NULL, updated BIGINT NOT NULL, FOREIGN KEY(account_id) REFERENCES compute_accounts(id),
+  FOREIGN KEY(pricing_id) REFERENCES compute_pricing(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS game_forks (
+  review INT PRIMARY KEY, parent_id VARCHAR(80) NOT NULL,
+  INDEX(parent_id,review), FOREIGN KEY(review) REFERENCES reviews(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS game_comments (
+  id INT AUTO_INCREMENT PRIMARY KEY, game VARCHAR(80) NOT NULL, owner INT NOT NULL,
+  byline VARCHAR(24) NOT NULL, body VARCHAR(500) NOT NULL, created BIGINT NOT NULL,
+  request_id VARCHAR(80) NOT NULL, UNIQUE(owner,request_id), INDEX(game,id),
+  FOREIGN KEY(owner) REFERENCES accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS work_versions (
+  review INT PRIMARY KEY, work_id VARCHAR(41) NOT NULL, group_key CHAR(64) NOT NULL, edition INT NOT NULL,
+  INDEX(group_key), INDEX(work_id,edition,review), FOREIGN KEY(review) REFERENCES reviews(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
 CREATE TABLE IF NOT EXISTS service_meta (
   id INT PRIMARY KEY, schema_version INT NOT NULL, mode VARCHAR(10) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};

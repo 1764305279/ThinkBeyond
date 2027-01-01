@@ -36,9 +36,17 @@ function validateGame(mixed $cfg, bool $published = false): void
     rules(compact('op','cfg'));
 }
 
-function provider(string $channel, ?array $payload, array &$usage): array
+function provider(string $channel, ?array $payload, array &$usage, ?array $group = null): array
 {
-    $options = channelOptions()[$channel] ?? null;
+    if ($group) {
+        // Fetch the exact approved revision only at dispatch time. Never put it into the prompt.
+        $route = one('SELECT protocol,url,api_key FROM compute_accounts WHERE id=? AND revision=? AND enabled=1',
+            [$group['account_id'],$group['accountRevision']]);
+        check($route,'算力账号已变更',409,'stale');
+        $options = [null,$route['protocol'],computeEndpoint($route['url']),$route['api_key'],null];
+    } else {
+        $options = channelOptions()[$channel] ?? null;
+    }
     check($options && !demo(), '渠道不可用', 409, 'unavailable');
     $url = $payload ? $options[2] : $options[4];
     check(secureUrl($url) && $options[3], '未配置该渠道或模型目录', 409, 'unavailable');
@@ -95,6 +103,12 @@ function generate(array $model, array $input, array &$usage): array
     if (demo()) {
         $result = rules(['op'=>'decode','text'=>$input['prompt'],'old'=>$input['base'],'forced'=>!empty($input['guided']) ? null : ($input['forced'] ?: null)]);
         $usage['structured'] = 1;
+        if (isset($model['group'])) {
+            // Demo has no upstream meter. Use deterministic synthetic counts only for group pricing.
+            $usage['input'] = 100;
+            $usage['output'] = 20;
+            $usage['complete'] = true;
+        }
         return $result['cfg'] ?? $result;
     }
     $instruction = '只输出一个游戏规则 JSON 对象。沿用 base 七个字段 theme、mode、time、target、lives、speed、item，'
@@ -105,7 +119,7 @@ function generate(array $model, array $input, array &$usage): array
     $result = provider($model['channel'], [
         'model'=>$model['upstream'], 'stream'=>false, 'response_format'=>['type'=>'json_object'],
         'messages'=>[['role'=>'system','content'=>$instruction], ['role'=>'user','content'=>encode($input)]],
-    ], $usage);
+    ], $usage, $model['group'] ?? null);
     $u = $result['usage'] ?? [];
     foreach (['input'=>$u['prompt_tokens'] ?? null, 'output'=>$u['completion_tokens'] ?? null,
         'read'=>$u['prompt_cache_hit_tokens'] ?? $u['prompt_tokens_details']['cached_tokens'] ?? null,
@@ -207,10 +221,11 @@ function reserve(int $owner, array $body, array $input, bool $probe): array
     $cfg = settings();
     check($probe || $cfg['online'], '生成服务暂停', 503, 'paused');
     $row = $team['model'] ?? one('SELECT * FROM models WHERE id=?', [$selection]);
+    $groups = $team['groups'] ?? [];
     $channel = $row ? channels()[$row['channel']] ?? null : null;
-    check($channel && ($probe ? $channel['configured'] : $row['enabled'] && $channel['ready']), '模型不可用', 409, 'unavailable');
+    check($groups || ($channel && ($probe ? $channel['configured'] : $row['enabled'] && $channel['ready'])), '模型不可用', 409, 'unavailable');
     check($team || $revision === $row['revision'], '价格已变动，请确认后重试', 409, 'stale');
-    $price = $probe ? 0 : $row['price'];
+    $price = $probe ? 0 : ($team['public']['price'] ?? $row['price']);
     check($user['balance'] - $user['held'] >= $price, '积分不足', 409, 'balance');
     check(!one("SELECT id FROM jobs WHERE owner=? AND status='pending'", [$owner])
         && scalar("SELECT COUNT(*) FROM jobs WHERE status='pending'") < 12, '已有任务生成中', 409, 'busy');
@@ -223,34 +238,44 @@ function reserve(int $owner, array $body, array $input, bool $probe): array
     $stages = $team['stages'] ?? [null];
     sql("INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created,quote_revision,team,team_revision)
         VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)", [$owner,$request,$fingerprint,$input['kind'],$row['id'],$name,
-            $row['channel'],$row['upstream'],$price,$time,$row['revision'],$teamId,$team['public']['revision'] ?? null]);
+            $groups ? 'compute:'.$groups[0]['id'] : $row['channel'],$groups[0]['upstream'] ?? $row['upstream'],
+            $price,$time,$row['revision'],$teamId,$team['public']['revision'] ?? null]);
     $id = (int)db()->lastInsertId();
-    $call = startCall($id,1,$row,$stages[0]);
+    $call = startCall($id,1,$row,$stages[0],$groups[0] ?? null);
     if ($probe) {
         audit($owner, '测试渠道', $row['name']." #$id");
     }
-    return compact('id','time','price','row','name','stages','input','decision','call','teamId','revision');
+    return compact('id','time','price','row','name','stages','groups','input','decision','call','teamId','revision');
 }
 
-function startCall(int $id, int $attempt, array $row, ?array $agent): array
+function startCall(int $id, int $attempt, array $row, ?array $agent, ?array $group): array
 {
-    $purchase = currentPrice($row);
+    if ($group) {
+        $row['channel'] = 'compute:'.$group['id'];
+        $row['upstream'] = $group['upstream'];
+        $row['group'] = $group;
+    }
+    $purchase = $group ? null : currentPrice($row);
     $started = now();
-    sql("INSERT INTO calls(job,attempt,started,status,purchase,currency,agent_role) VALUES(?,?,?,'pending',?,?,?)",
-        [$id,$attempt,$started,$purchase['id'] ?? null,$purchase['terms']['currency'] ?? null,$agent['id'] ?? null]);
-    return compact('id','attempt','purchase','started');
+    sql("INSERT INTO calls(job,attempt,started,status,purchase,currency,agent_role,compute_group,compute_upstream,compute_rule)
+        VALUES(?,?,?,'pending',?,?,?,?,?,?)",
+        [$id,$attempt,$started,$purchase['id'] ?? null,$purchase['terms']['currency'] ?? null,$agent['id'] ?? null,
+         $group['id'] ?? null,$group['upstream'] ?? null,$group ? encode($group['pricing']) : null]);
+    return compact('id','attempt','purchase','started','row');
 }
 
 function finishCall(array $call, array $usage, ?string $reason): void
 {
     $status = $reason === null ? 'success' : 'failed';
     $cost = estimate($call['purchase']['terms'] ?? null, $usage, $status);
+    $rule = $call['row']['group']['pricing'] ?? null;
+    $points = $rule ? stagePoints($rule,$usage,$status) : null;
     sql("UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
-        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,compute_points=?
         WHERE job=? AND attempt=? AND status='pending'",
         [$status,$reason,now()-$call['started'],$usage['input'],$usage['output'],$usage['connected'] ?? null,$usage['structured'] ?? null,
         $usage['validated'] ?? null,$usage['read'] ?? null,$usage['write'] ?? null,$usage['response_model'] ?? null,
-        $usage['response_id'] ?? null,(int)($usage['invalid'] ?? false),$cost,$call['id'],$call['attempt']]);
+        $usage['response_id'] ?? null,(int)($usage['invalid'] ?? false),$cost,$points,$call['id'],$call['attempt']]);
 }
 
 function checkActiveTeam(int $owner, array $job): void
@@ -315,6 +340,7 @@ function executeJob(int $owner, array $body, bool $probe = false): array
     $call = $job['call'];
     $input = $job['input'];
     $cfg = null;
+    $charge = $job['groups'] ? 0 : $job['price'];
     try {
         foreach ($job['stages'] as $index=>$agent) {
             $usage = ['input'=>null,'output'=>null];
@@ -326,27 +352,32 @@ function executeJob(int $owner, array $body, bool $probe = false): array
                     $stage['proposal'] = $cfg;
                     $call = transaction(function () use ($owner,$job,$index,$agent) {
                         checkActiveTeam($owner,$job);
-                        return startCall($job['id'],$index+1,$job['row'],$agent);
+                        return startCall($job['id'],$index+1,$job['row'],$agent,$job['groups'][$index] ?? null);
                     });
                 }
             }
-            $cfg = generate($job['row'],$stage,$usage);
+            $cfg = generate($call['row'],$stage,$usage);
             $usage['validated'] = 0;
             validateProposal($cfg,$input,$job['decision']);
             $usage['validated'] = 1;
+            if ($job['groups']) {
+                $points = stagePoints($job['groups'][$index]['pricing'],$usage,'success');
+                check($points !== null,'上游未提供有效的 Token 用量',502,'usage');
+                $charge += $points;
+            }
             if ($index+1 < count($job['stages'])) {
                 transaction(fn()=>finishCall($call,$usage,null));
                 $call = null;
             }
         }
-        transaction(function () use ($owner,$job,$cfg,$usage,$call,$probe) {
+        transaction(function () use ($owner,$job,$cfg,$usage,$call,$probe,$charge) {
             checkActiveTeam($owner,$job);
-            $changed = sql("UPDATE jobs SET status='success',result=?,duration=?,input=?,output=? WHERE id=? AND status='pending'",
-                [encode($cfg),now()-$job['time'],$usage['input'],$usage['output'],$job['id']])->rowCount();
+            $changed = sql("UPDATE jobs SET status='success',result=?,price=?,duration=?,input=?,output=? WHERE id=? AND status='pending'",
+                [encode($cfg),$charge,now()-$job['time'],$usage['input'],$usage['output'],$job['id']])->rowCount();
             check($changed === 1,'任务已中断',409,'interrupted');
             finishCall($call,$usage,null);
             if (!$probe) {
-                post($owner,-$job['price'],'generate',$job['name'],$owner,$job['id']);
+                post($owner,-$charge,'generate',$job['name'],$owner,$job['id']);
             }
         });
     } catch (Throwable $e) {

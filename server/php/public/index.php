@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents','teams'] as $module) {
+foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents','compute','teams'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -79,6 +79,7 @@ function adminGet(string $page): array
         return ['models'=>$models,'channels'=>array_values(channels())];
     }
     return match ($page) {
+        'compute'=>computeConfig(),
         'agents'=>agentConfig() + adminTeams(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'mail'=>mailSettings(),
         'updates'=>updateSettings(),
@@ -128,6 +129,7 @@ function adminWrite(string $page, array $user, array $body): array
         return savePolicy($body,$id);
     }
     return transaction(fn()=>match ($page) {
+        'compute/account','compute/pricing','compute/group'=>saveCompute($page,$body,$id),
         'agents/team'=>saveTeam($body,$id),
         'agents/settings','agents/role','agents/role-status','agents/lead-skill','agents/skill-status'=>saveAgent($page,$body,$id),
         'adjust','settings','status'=>changeAccount($page,$body,$id),
