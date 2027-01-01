@@ -26,6 +26,10 @@
 
 独立游戏也可以直接打开或单独分享各自的 HTML 文件。进度保存在游玩设备上。独立页面没有编辑器的发布和二创功能。
 
+### 独立离线游戏《夜幕台球》
+
+运行 `node work/billiards/build.cjs` 后，用新版 Edge 或 Chrome 打开 [夜幕台球](outputs/ThinkBeyond-Billiards.html)。支持第一人称与俯视瞄准、击打点和力度调整、人机对战及本机双人轮流击球。详见[玩法、模型和重建说明](work/billiards/README.md)。
+
 ### 拾灯谷
 
 在仓库根目录运行 `node work/ambervale/build.cjs`，打开 `outputs/拾灯谷.html`。种植、钓鱼、探索山谷，帮爷爷找回灯火。详见[拾灯谷玩法、存档和离线重建](work/ambervale/README.md)。

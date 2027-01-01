@@ -37,6 +37,12 @@ impl Model {
         })
     }
 
+    /// Pack a named object's validated triangle stream for GPU upload.
+    pub fn vertex_buffer(&self, name: &str) -> Option<Vec<f32>> {
+        let node = self.names.iter().position(|id| id == name)?;
+        Some(self.triangles(node)?.flatten().collect())
+    }
+
     pub fn node_names(&self) -> &[String] {
         &self.names
     }

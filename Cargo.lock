@@ -3760,6 +3760,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "weft-billiards"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "weft-model",
+]
+
+[[package]]
 name = "weft-camera"
 version = "0.1.0"
 dependencies = [

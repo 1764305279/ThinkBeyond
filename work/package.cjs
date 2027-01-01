@@ -61,12 +61,16 @@ async function buildArchive() {
     'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-model', 'weft-camera']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-billiards', 'weft-model', 'weft-camera']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.rs$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  addFiles('work/billiards', /^[\w.-]+\.(cjs|mjs|js|css|html|md)$/)
+  addFiles('crates/weft-billiards/src', /^[\w-]+\.(vert|frag)$/)
+  add('crates/weft-billiards/src/game/tests.rs')
+  add('crates/weft-model/examples/verify.rs')
   addFiles('work/ambervale', /^[\w.-]+\.(cjs|js|css|html|md)$/)
   addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
   addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
