@@ -3944,6 +3944,7 @@ dependencies = [
 name = "weft-engine"
 version = "0.1.0"
 dependencies = [
+ "png",
  "serde",
  "serde_json",
  "sha2 0.11.3",
