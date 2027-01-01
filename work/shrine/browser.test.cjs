@@ -66,8 +66,8 @@ test('offline selection, switching, withdrawal, replay and responsive touch targ
 test('embedded shrine returns to the original unsaved idea and stays out of gifts',async t => {
   const p = await browser.newPage({offline:true})
   t.after(() => p.close())
-  p.setDefaultTimeout(5000)
   await p.goto(url('ThinkBeyond.html'))
+  p.setDefaultTimeout(5000)
   await p.fill('#idea','森林寻宝')
   await p.locator('.offlineList a').filter({hasText:'众智神殿'}).click()
   const frame = p.frameLocator('iframe')
