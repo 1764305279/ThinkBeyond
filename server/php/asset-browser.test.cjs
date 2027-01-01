@@ -3,23 +3,22 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
-const {createApp} = require('../main.cjs')
+const {lab} = require('./lab.cjs')
 const launch = require('../../work/browser.cjs')
 const {png} = require('./asset-cases.cjs')
 
 test('admin navigates all four libraries, edits, retrieves and disables complete UI sets',async t=>{
-  const {server}=createApp({demo:true})
-  await new Promise(r=>server.listen(0,'127.0.0.1',r))
+  const {php,serve}=await lab(t)
+  php(['server/php/install.php'],{TB_DEMO:'1',TB_DB_NAME:'tb_demo_asset_browser'})
+  const {origin:base}=await serve({TB_DEMO:'1',TB_DB_NAME:'tb_demo_asset_browser'})
   const browser=await launch()
   t.after(async()=>{
     await browser.close()
-    await new Promise(r=>server.close(r))
   })
   const p=await browser.newPage({locale:'zh-CN',viewport:{width:1366,height:860}})
   p.setDefaultTimeout(6000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.name))
-  const base='http://127.0.0.1:'+server.address().port
   await p.goto(base+'/admin#asset-ui')
   await p.click('#access button')
   await p.waitForSelector('.assetPanel')
