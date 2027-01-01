@@ -558,7 +558,7 @@ function updates() {
   const build=data.build
   if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
   const auth = data.tokenSource === 'environment' ? '已配置 GitHub 授权（环境变量优先）' :
-    data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 私仓授权'
+    data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 仓库授权'
   return `<section class="settings panel release-card"><h2>当前版本 · r${build.revision}</h2>
     <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
@@ -588,7 +588,7 @@ function updates() {
     </div>
     ${data.proxyAuthenticated?check('clearProxyAuth','清除已保存的代理账号和密码',false):''}
     <p>${data.proxyAuthenticated?'已保存代理认证。两项留空可保留，更换协议、主机或端口需重新填写。':''}代理仅用于后台升级。清空主机和端口并保存可恢复直连，同时清除代理认证。</p>
-    <label>GitHub 私仓授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
+    <label>GitHub 仓库授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
     <p class="token-link"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">前往 GitHub 获取令牌 ↗</a>　仅为目标仓库授予 Contents 只读权限。</p>
     <p>令牌只保存在站点 private 目录，页面不会回显。填写新令牌可更换授权。${data.tokenSource==='environment'?'当前使用环境变量 TB_GITHUB_TOKEN，后台令牌仍可保存。':''}</p>
     ${check('clearToken','清除后台保存的 GitHub 授权令牌',false)}
