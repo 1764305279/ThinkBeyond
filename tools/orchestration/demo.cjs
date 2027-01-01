@@ -5,7 +5,7 @@ const { forest, keys, planRequest } = require('./fixtures.cjs')
 const { createJob, restoreJob } = require('./job.cjs')
 
 // A deterministic coordinator for two fixtures. No filesystem, process or network adapter.
-function simulate(name) {
+function simulate(name, { stopAfterFailure = false } = {}) {
   const request = new Map([['forest', forest], ['keys', keys]]).get(name)
   const scope = { jobId: 'simulation-' + name, baseRevision: 'example-r1' }
   const plan = planRequest({ ...scope, request })
@@ -57,6 +57,7 @@ function simulate(name) {
     checks: [{ command: taskFor('engine').requiredChecks[0], exitCode: 1 }],
     failure: 'checks', risks: ['注入一次模拟失败'], nextStep: '恢复后重试'
   })
+  if (stopAfterFailure) return job
   job = restoreJob(JSON.parse(JSON.stringify(job.snapshot())), scope)
   for (const id of job.view().ready) send('task.started', id)
   complete('editor')
@@ -70,17 +71,17 @@ function simulate(name) {
 if (require.main === module) {
   const name = process.argv[2] || 'forest'
   const format = process.argv[3] || 'summary'
-  if (!['forest', 'keys'].includes(name) || !['summary', 'snapshot'].includes(format) || process.argv.length > 4) {
-    console.error('用法：node tools/orchestration/demo.cjs [forest|keys] [summary|snapshot]')
+  if (!['forest', 'keys'].includes(name) || !['summary', 'snapshot', 'checkpoint'].includes(format) || process.argv.length > 4) {
+    console.error('用法：node tools/orchestration/demo.cjs [forest|keys] [summary|snapshot|checkpoint]')
     process.exitCode = 2
   } else {
-    const job = simulate(name)
+    const job = simulate(name, { stopAfterFailure: format === 'checkpoint' })
     const { goal, tasks, state, acceptance, artifacts } = job.view()
     const summary = {
       simulation: true, goal, state, tasks: tasks.map(({ taskId, attempt, state }) => ({ taskId, attempt, state })),
       cases: acceptance.length, artifacts: artifacts.length, events: job.snapshot().events.length
     }
-    console.log(JSON.stringify(format === 'snapshot' ? job.snapshot() : summary, null, 2))
+    console.log(JSON.stringify(format === 'summary' ? summary : job.snapshot(), null, 2))
   }
 }
 

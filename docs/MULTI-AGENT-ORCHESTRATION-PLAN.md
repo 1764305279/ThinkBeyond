@@ -284,7 +284,7 @@
 node tools/orchestration/demo.cjs forest
 node tools/orchestration/demo.cjs keys
 node tools/orchestration/demo.cjs forest snapshot
-node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs
+node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs tools/orchestration/progress.test.cjs
 ```
 
 前两条命令分别模拟森林寻宝和三把钥匙开门。规则任务通过后，引擎和编辑器并行。引擎第一次检查失败，调度器把计划和事件转成 JSON，再用同一作业和基线恢复。编辑器继续原尝试，引擎进行第二次尝试。两者都验证通过后，质量岗位才可开始。摘要中应看到 `simulation` 为 `true`、`state` 为 `completed`，只有引擎的 `attempt` 为 2。第三条命令输出完整计划和事件，便于逐项核对。
@@ -298,7 +298,30 @@ node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs
 
 `restoreJob(snapshot, { jobId, baseRevision })` 从 `job.snapshot()` 的计划和追加事件重新计算状态，保留已确认的决策。时间由协调方提供，到达时限后由协调方报告超时，命令没有返回时用 `null` 记录退出码。冲突和输入错误停止自动重试，取消后保留已验证结果。
 
-**范围限制**　[演示程序](../tools/orchestration/demo.cjs) 只在内存中模拟产物、命令结果和验收。它不执行命令、创建实际工作树、读写玩家文件或授予发布权限。恢复示例使用 JSON 往返，未接入持久存储。真实工作区隔离、产物内容复核和试玩仍需单独验收。
+#### 负责人从事件恢复进度
+
+[演示程序](../tools/orchestration/demo.cjs) 的 `checkpoint` 模式在引擎首次失败后立即输出版本 1 快照。`snapshot` 模式仍输出完整历史。用以下命令把快照通过 UTF-8 管道交给另一个 Node.js 进程，在 Windows 上可用 PowerShell 7。
+
+```sh
+node tools/orchestration/demo.cjs forest checkpoint | node tools/orchestration/progress.cjs simulation-forest example-r1
+node tools/orchestration/demo.cjs keys snapshot | node tools/orchestration/progress.cjs simulation-keys example-r1
+```
+
+[进度命令](../tools/orchestration/progress.cjs) 的两个参数是负责人预期的 `jobId` 和 `baseRevision`。它从标准输入读取一个 JSON 对象，调用 `restoreJob` 回放 `version`、`plan` 和 `events`，只按已确认的事件计算状态。第一条命令应显示 10 条事件，规则已验证，编辑器仍在第 1 次尝试，引擎可重试第 2 次，质量任务还要等引擎和编辑器。第二条应显示 28 条事件，7 项模拟验收全部通过。
+
+| 进度字段 | 负责人如何判断 |
+| --- | --- |
+| `ready` 可执行 | 以调度器的 `view().ready` 为准。`attempt` 是已启动的尝试次数，`nextAttempt` 是下一次编号。 |
+| `running` 进行中 | 保留当前尝试，恢复本身不会重新派发。 |
+| `blocked` 受阻 | `reason` 区分待决策、停止重试、等待依赖和等待并行名额，分别为 `decision`、`stopped`、`dependencies` 和 `capacity`。`waitingFor` 列出未验证的直接依赖。 |
+| `awaitingReview` 等待验收 | `ready_for_review` 待复核产物，`integrated` 待检查集成结果。两个阶段都不计入已通过的验收项。 |
+| `finished` 已结束 | 保留 `verified` 和 `cancelled` 的区别。只有已验证任务负责的验收项计入 `verifiedCases`。 |
+
+每个任务只出现一次，保留实际 `state`。用 `lastEvent` 核对最后确认的位置。`nextStep` 优先提示处理决策和停止重试的任务，再提示复核、调度或等待。全部验证后仍需明确记录 `job.completed`。已完成或取消的作业没有下一步，返回 `null`。
+
+如需继续同一作业，在快照顶层另加可选数组 `deliveries`，按顺序放入待投递的模拟事件。命令逐条调用 `append`，相同操作重投不增加历史。已保存的 `events` 仍须无重复。添加末尾参数 `--snapshot` 可输出更新后的标准快照供下次恢复。基线错配、历史无效或投递冲突时命令返回非零，不输出部分结果。将结果另存成功后再替换旧快照。
+
+**范围限制**　两条命令只处理本地模拟数据，不调用模型、不执行事件中的命令、不创建工作树或写入玩家文件。快照含内部计划与事件，保存在开发环境，不能随作品导出。真实持久存储、工作区隔离、产物内容复核和试玩仍需单独验收。
 
 ### 阶段 1，本机编排最小闭环
 
