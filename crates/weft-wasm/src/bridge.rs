@@ -96,6 +96,10 @@ enum Request {
         dt: f64,
         input: Intent,
     },
+    Camera3d {
+        id: u32,
+        action: weft_engine::spatial::CameraAction,
+    },
     Pause3d {
         id: u32,
     },
@@ -749,6 +753,10 @@ impl Bridge {
                     Session::View(cfg, slot) if cfg.model == key => *slot = Some(asset),
                     _ => return Err(format!("资源 {} 与此场景不匹配。", key.id)),
                 }
+                encode(())
+            }
+            Request::Camera3d { id, action } => {
+                self.game(id)?.play()?.spatial()?.adjust_camera(action);
                 encode(())
             }
             Request::Draw {
