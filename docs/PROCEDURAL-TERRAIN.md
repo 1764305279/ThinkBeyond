@@ -33,9 +33,21 @@ fn main() -> Result<(), String> {
 
 [水流回归](../crates/weft-engine/tests/water.rs) 固定种子 42、第三关、20 秒和 40 滴目标。先挖土并等到超时，再重读存档。第 1 步和第 16 步前分别打开两条水道，逐步比较重开与直接开局的快照。原版在第 56 个水流步获胜，共挖开 335 格。
 
+### 引水关卡实际采样范围
+
+[引水引擎](../crates/weft-engine/src/water.rs) 在创建第 2 版关卡时，先按原顺序从存档种子与关卡号派生一次地形种子。两次采样共用同一份 80×45 的世界配置和全部 80 列，尺度为 12，粗糙度为 36。
+
+| 用途 | 世界行范围 | 块内行号 | 高度值个数 |
+| --- | --- | --- | --- |
+| 地表起伏 | `0..1` | 0 | 80 |
+| 岩石判定 | `13..39` | 世界行号减 13 | 2,080 |
+
+每关生成 2,160 个高度值，较整图的 3,600 个减少 40%。这个比例只描述采样数量。游戏仍保留全部 80×45 格泥土和水流状态。第 12 行与第 39 行均在岩石范围外，水道保护和第二关的岩台判定仍使用世界坐标。第 1 版固定关卡不生成高度图。
+
 在工作树根目录运行以下命令，复验[地形接缝、边界和旧版高度样本](../crates/weft-engine/tests/terrain.rs)及水流回放。
 
 ```sh
+cargo test --locked -p weft-engine --lib seeded_hillsides
 cargo test --locked -p weft-engine --test terrain --test water
 cargo test --locked -p weft-engine --doc terrain
 ```

@@ -108,7 +108,14 @@ fn all_levels_work_at_the_largest_goal_and_shortest_deadline() {
     };
     let mut game = WaterGame::new(spec).unwrap();
     for level in 1..=3 {
-        let fresh = WaterGame::new(WaterSpec { level, ..spec }).unwrap();
+        let save = json!({
+            "version": 1, "mode": "water", "theme": "wood",
+            "level": level, "time": 20, "target": 40
+        });
+        let restored: WaterSpec = serde_json::from_value(save.clone()).unwrap();
+        assert_eq!(restored.terrain_seed, None);
+        assert_eq!(json!(restored), save);
+        let fresh = WaterGame::new(restored).unwrap();
         assert_eq!(game.snapshot(), fresh.snapshot());
         match level {
             1 => channel(&mut game, &[(264., 100.), (660., 420.)]),

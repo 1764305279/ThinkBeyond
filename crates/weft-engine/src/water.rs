@@ -9,6 +9,7 @@ const CELL: usize = 12;
 const BRUSH: f64 = 32.;
 const FLOW_HZ: f64 = 30.;
 const INTAKE_ROW: usize = 36;
+const ROCK_ROWS: std::ops::Range<usize> = 13..39;
 const HALF_WIDTH: usize = 7;
 
 // Geometry is in cells. A pool is (center column, half-width, depth) and a
@@ -56,22 +57,32 @@ const LEVELS: [Level<'static>; 3] = [
 struct Hillside {
     bath: usize,
     pools: Vec<Pool>,
-    relief: HeightMap,
+    surface: HeightMap,
+    rock_heights: HeightMap,
     level: i32,
 }
 
 impl Hillside {
     fn generate(seed: u32, level: i32) -> Self {
         let mut rng = Random((u64::from(seed) << 32) | level as u64);
-        let relief = HeightMap::generate(TerrainSpec {
+        let terrain = TerrainSpec {
             version: 1,
             seed: rng.next_u64() as u32,
             width: COLS as u16,
             height: ROWS as u16,
             scale: 12,
             roughness: 36,
-        })
-        .expect("water grid fits the terrain limits");
+        };
+        // Only row zero shapes the surface. Rocks use a separate band of
+        // the same world, without drawing another seed for the second map.
+        let surface = HeightMap::generate_region(terrain, 0..terrain.width, 0..1)
+            .expect("surface fits the water grid");
+        let rock_heights = HeightMap::generate_region(
+            terrain,
+            0..terrain.width,
+            ROCK_ROWS.start as u16..ROCK_ROWS.end as u16,
+        )
+        .expect("rock rows fit the water grid");
         let mut pick = |choices| (rng.next_u64() % choices) as usize;
         let (bath, pools) = if level == 3 {
             let bath = 34 + pick(13);
@@ -89,13 +100,14 @@ impl Hillside {
         Self {
             bath,
             pools,
-            relief,
+            surface,
+            rock_heights,
             level,
         }
     }
 
     fn rock(&self, x: usize, y: usize) -> bool {
-        if !(13..=38).contains(&y) {
+        if !ROCK_ROWS.contains(&y) {
             return false;
         }
         // Reserve a downhill band of diggable soil around each route. Cell
@@ -122,14 +134,14 @@ impl Hillside {
                 return true;
             }
         }
-        self.relief.heights()[y * COLS + x] >= 159
+        self.rock_heights.heights()[(y - ROCK_ROWS.start) * COLS + x] >= 159
     }
 }
 
 impl Level<'_> {
     fn terrain(&self, x: usize, y: usize, hills: Option<&Hillside>) -> char {
         let surface = match hills {
-            Some(h) => 4 + usize::from(h.relief.heights()[x]) / 40,
+            Some(h) => 4 + usize::from(h.surface.heights()[x]) / 40,
             None => [6, 5, 6, 7, 6, 6, 5, 6][(x / 4) % 8],
         };
         let lip = self
@@ -434,6 +446,44 @@ impl WaterGame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seeded_hillsides_sample_only_the_original_surface_and_rock_rows() {
+        for seed in [0, 42, 111111, 0x8000_0000, u32::MAX] {
+            for level in 1..=3 {
+                let hills = Hillside::generate(seed, level);
+                // Reproduce the full map used by existing v2 saves.
+                let mut rng = Random((u64::from(seed) << 32) | level as u64);
+                let full = HeightMap::generate(TerrainSpec {
+                    version: 1,
+                    seed: rng.next_u64() as u32,
+                    width: 80,
+                    height: 45,
+                    scale: 12,
+                    roughness: 36,
+                })
+                .unwrap();
+                assert_eq!(hills.surface.heights(), &full.heights()[..COLS]);
+                assert_eq!(
+                    hills.rock_heights.heights(),
+                    &full.heights()[13 * COLS..39 * COLS]
+                );
+
+                // The outer columns are clear of the protected digging routes.
+                for x in [0, COLS - 1] {
+                    assert!(!hills.rock(x, 12));
+                    assert!(!hills.rock(x, 39));
+                    for y in 13..=38 {
+                        assert_eq!(
+                            hills.rock(x, y),
+                            full.elevation(x, y).unwrap() >= 159,
+                            "seed {seed}, level {level}, world ({x}, {y})"
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn last_drop_at_the_deadline_counts_only_inside_the_bath_rim() {
