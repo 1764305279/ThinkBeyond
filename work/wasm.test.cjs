@@ -107,6 +107,43 @@ test('ski course metadata stays separate from fixed-step state and released hand
   b.free()
 })
 
+test('textured floors change only pixels and survive resize, replay and failed replacement',()=>{
+  const assets=JSON.parse(html.split('id="models">')[1].split('</script>')[0])
+  const floors=Object.keys(assets).filter(k=>k.startsWith('floor-v')&&k!=='floor-v1')
+  assert.ok(floors.includes('floor-v2'))
+  for(const name of ['3D 密室','3D 灯塔救援']){
+    const original=weft.decode3d(name).cfg
+    const cfg=weft.upgrade3d(original)
+    const run=game=>{
+      const states=[]
+      for(let i=0;i<90;i++)states.push(game.advance(1/60,{dx:0,dz:-1,interact:false}))
+      states.push(game.advance(1/60,{dx:0,dz:0,interact:true}))
+      game.free()
+      return states
+    }
+    const base=weft.spatial(cfg,assets)
+    const before=Buffer.from(base.pixels(640,360)), expected=run(base)
+    const frames=[before]
+    for(const file of floors){
+      const stage={id:'floor',version:Number(file.slice(7))}
+      const next={...cfg,stage}
+      assert.equal(weft.validate(next),'')
+      assert.throws(()=>weft.spatial(next,{...assets,[file]:''}),/floor/)
+      const game=weft.spatial(next,assets)
+      const after=Buffer.from(game.pixels(640,360))
+      assert.ok(frames.every(frame=>!after.equals(frame)))
+      frames.push(after)
+      const bad=Buffer.from(assets[file],'base64')
+      bad[bad.length-1]^=1
+      assert.throws(()=>game.load(stage,bad),/损坏/)
+      assert.deepEqual(Buffer.from(game.pixels(640,360)),after)
+      game.pixels(480,270)
+      assert.deepEqual(Buffer.from(game.pixels(640,360)),after)
+      assert.deepEqual(run(game),expected)
+      assert.equal(original.version,3)
+    }
+  }
+})
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))

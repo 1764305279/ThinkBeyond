@@ -16,17 +16,28 @@ function spatialPad(){
  return '<div class="spatialPad" hidden><div class="directions">'+
   [['w','↑','上'],['a','←','左'],['s','↓','下'],['d','→','右']].map(([k,arrow,title])=>
     '<button type="button" data-move="'+k+'" aria-label="向'+title+'移动">'+arrow+'</button>').join('')+
-  '</div><button type="button" data-move="use">交互</button></div>'
+  '</div><div class="spatialTools">'+
+  '<div class="orbitPanel" role="group" aria-label="调整视角" hidden>'+
+  [['left','↶','左转'],['right','↷','右转'],['farther','−','拉远'],['closer','＋','拉近'],['reset','复位','恢复默认视角']].map(([action,label,title])=>
+    '<button type="button" data-orbit="'+action+'" aria-label="'+title+'" title="'+title+'">'+label+'</button>').join('')+
+  '</div><button type="button" data-orbit-toggle aria-expanded="false">视角</button>'+
+  '<button type="button" data-move="use">交互</button></div></div>'
 }
-function connectSpatial(board,canvas,active,input){
+function connectSpatial(board,canvas,active,input,onCamera){
  const pad=board.querySelector('.spatialPad')
  const use=pad.querySelector('[data-move=use]')
+ const toggle=pad.querySelector('[data-orbit-toggle]')
+ const panel=pad.querySelector('.orbitPanel')
+ const showCamera=open=>{
+  panel.hidden=!open
+  toggle.setAttribute('aria-expanded',String(open))
+ }
  const pointers=new Map()
  const padKey=(key,down)=>{
   input({kind:'pad',code:'Key'+(key==='use'?'E':key.toUpperCase()),down})
  }
  pad.onpointerdown=e=>{
-  const button=e.target.closest('button')
+  const button=e.target.closest('[data-move]')
   if(!button||!active())return
   e.preventDefault()
   button.setPointerCapture(e.pointerId)
@@ -39,11 +50,19 @@ function connectSpatial(board,canvas,active,input){
   if(pointers.delete(e.pointerId)&&![...pointers.values()].includes(key))padKey(key,false)
  }
  pad.onclick=e=>{
-  if(active()&&e.detail===0&&e.target===use){padKey('use',true);padKey('use',false)}
+  if(!active())return
+  if(e.target===toggle){showCamera(panel.hidden);return}
+  const action=e.target.closest('[data-orbit]')?.dataset.orbit
+  if(action){
+   onCamera(action)
+   if(e.detail)canvas.focus({preventScroll:true})
+   return
+  }
+  if(e.detail===0&&e.target===use){padKey('use',true);padKey('use',false)}
  }
  return {
   reset(){pointers.clear()},
-  visible(value){pad.hidden=!value},
+  visible(value){pad.hidden=!value;if(!value)showCamera(false)},
   draw(session,state){
    if(!session)return
    const {width,height}=canvas
@@ -80,6 +99,9 @@ function openSpatialEditor(cfg,onApply){
  const options=entities.map((e,i)=>opt(String(i),sceneNames[e.kind]+' · '+esc(e.id))).join('')
  // Shared files only contain the models used by their published snapshot.
  const models=['key','beacon','door','boat'].filter(id=>assets[id+'-v1'])
+ const catalog=JSON.parse($('#kitData')?.textContent||'{}').catalog||{}
+ const floors=Object.keys(assets).filter(key=>/^floor-v[1-9]\d*$/.test(key)&&assets['wall-v1'])
+ const floorLabel=key=>key==='floor-v1'?'经典蓝砖':catalog[key]?.label||'随作品提供的地面 · '+key.slice(6)
  modal('编辑三维场景',`<form id="spatialEditor" novalidate><button type="button" class="btn" id="openKit">组件与预制件</button>
   <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
   <label>移动对象<select name="entity">${options}<option value="wall">矮墙</option></select></label>
@@ -87,6 +109,7 @@ function openSpatialEditor(cfg,onApply){
   <label id="groupAssignment"><input type="checkbox" name="group2"> 将所选对象计入第二组</label>
   <label id="groupThreshold" hidden>第二组达标数量<input type="number" name="secondary" min="1" max="11" step="1"></label>
   <canvas width="480" height="270" aria-label="场地预览"></canvas>
+  ${floors.length?`<label>地面材质<select name="floor"${floors.length===1?' disabled':''}>${floors.map(key=>opt(key,esc(floorLabel(key)))).join('')}</select></label>`:''}
   <fieldset class="propertyGroup" data-group="appearance"><legend>外观</legend>
    <div class="spatialSelection"><label>对象模型<select name="model">${models.map(id=>opt(id,sceneNames[id]+' · v1')).join('')}</select></label>
     <button type="button" class="btn" data-spatial-asset aria-controls="spatialAssetInfo" aria-expanded="false">素材信息</button></div>
@@ -156,6 +179,7 @@ function openSpatialEditor(cfg,onApply){
   return [{message:problem,object,field:object?'x':null}]
  }
  function display(){
+  if(fields.floor)fields.floor.value=draft.wall?'floor-v'+draft.stage.version:'floor-v1'
   const group=draft.secondary
   $('#groupAssignment').hidden=editingWall()||current().id===sceneGoal(draft).target
   fields.group2.checked=group?.sources.includes(current().id)??false
@@ -231,6 +255,16 @@ function openSpatialEditor(cfg,onApply){
  canvas.addEventListener('dblclick',assetInfo)
  form.onchange=e=>{
   if(e.target===fields.entity)return display()
+  if(e.target===fields.floor){
+   const key=fields.floor.value
+   if(!floors.includes(key))return display()
+   const version=Number(key.slice(7))
+   if(version===(draft.wall?draft.stage.version:1))return
+   record(snapshot())
+   upgradeDraft()
+   draft.stage={id:'floor',version}
+   return display()
+  }
   if(e.target===fields.group2){
    const id=current().id
    record(snapshot())

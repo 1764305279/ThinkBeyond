@@ -1,6 +1,6 @@
 //! Orthographic CPU renderer shared by native and WASM hosts. Coordinates in metres,
 //! +Y up. The host only presents the resulting RGBA pixels.
-use crate::model::{Model, Vec3};
+use crate::model::{Model, Surface, TILE, Vec3};
 
 #[derive(Default)]
 pub struct Frame {
@@ -10,7 +10,7 @@ pub struct Frame {
     depth: Vec<f32>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     pub focus: Vec3,
     pub height: f32,
@@ -32,6 +32,51 @@ struct Vertex {
     y: f32,
     z: f32,
     color: Vec3,
+    uv: [f32; 2],
+}
+
+// The paving is horizontal and the camera orthographic. Shade one repeat of the
+// maps, then bilinearly sample it at each covered pixel of the cached floor.
+struct LitTile(Vec<Vec3>);
+
+impl LitTile {
+    fn new(surface: &Surface, camera: Camera, yaw: f32) -> Option<Self> {
+        let maps = surface.paving.as_ref()?;
+        let rotation = (camera.yaw + yaw).sin_cos();
+        let (s, c) = camera.pitch.sin_cos();
+        let mut texels = Vec::with_capacity(TILE * TILE);
+        for i in (0..maps.color.len()).step_by(4) {
+            // MapSynth OpenGL tangent space: +u faces +X and image rows run toward +Z.
+            let channel = |k: usize| maps.normal[i + k] as f32 / 127.5 - 1.;
+            let normal = [channel(0), channel(2), -channel(1)];
+            let len = normal.iter().map(|n| n * n).sum::<f32>().sqrt().max(0.01);
+            let [nx, ny, nz] = rotate(normal.map(|v| v / len), rotation);
+            let (up, front) = (ny * c - nz * s, nz * c + ny * s);
+            let diffuse = (-0.42 * nx + 0.74 * up + 0.52 * front).max(0.);
+            let half = (-0.24 * nx + 0.43 * up + 0.87 * front).clamp(0., 1.);
+            let occlusion = maps.orm[i] as f32 / 255.;
+            let rough = maps.orm[i + 1] as f32 / 255. * surface.rough;
+            let sheen = half.powi(16) * (1. - rough) * 0.085;
+            texels.push(std::array::from_fn(|j| {
+                let albedo = maps.color[i + j] as f32 / 255.;
+                let base = albedo * albedo * surface.color[j] * (0.33 + 0.84 * diffuse);
+                ((base + sheen) * occlusion).sqrt() * 255.
+            }));
+        }
+        Some(Self(texels))
+    }
+
+    fn sample(&self, uv: [f32; 2]) -> Vec3 {
+        let [x, y] = uv.map(|v| v * TILE as f32 - 0.5);
+        let (tx, ty) = (x - x.floor(), y - y.floor());
+        let (ix, iy) = (x.floor() as i32 as usize, y.floor() as i32 as usize);
+        let get = |i: usize, j: usize| self.0[(j % TILE) * TILE + i % TILE];
+        let (u, v) = (ix.wrapping_add(1), iy.wrapping_add(1));
+        let (a, b, c, d) = (get(ix, iy), get(u, iy), get(ix, v), get(u, v));
+        std::array::from_fn(|j| {
+            (a[j] * (1. - tx) + b[j] * tx) * (1. - ty) + (c[j] * (1. - tx) + d[j] * tx) * ty
+        })
+    }
 }
 
 fn rotate([x, y, z]: Vec3, (s, c): (f32, f32)) -> Vec3 {
@@ -104,6 +149,7 @@ impl Frame {
         let px = self.height as f32 / cam.height;
         let (mid_x, mid_y) = (self.width as f32 * 0.5, self.height as f32 * 0.5);
         for surface in &model.surfaces {
+            let tile = LitTile::new(surface, cam, at.yaw);
             let vertex = |i: usize| {
                 let local = rotate(surface.positions[i], rotation);
                 let world =
@@ -121,6 +167,7 @@ impl Frame {
                     (base + glint + glow + rim * [0.38, 0.72, 1.][j]).sqrt() * 255.
                 });
                 Vertex {
+                    uv: surface.paving.as_ref().map_or([0.; 2], |p| p.uv[i]),
                     x: mid_x + x * px,
                     y: mid_y + (s * z - c * y) * px,
                     z: z * c + y * s,
@@ -128,12 +175,12 @@ impl Frame {
                 }
             };
             for i in (0..surface.positions.len()).step_by(3) {
-                self.triangle(vertex(i), vertex(i + 1), vertex(i + 2));
+                self.triangle(vertex(i), vertex(i + 1), vertex(i + 2), tile.as_ref());
             }
         }
     }
 
-    fn triangle(&mut self, a: Vertex, b: Vertex, c: Vertex) {
+    fn triangle(&mut self, a: Vertex, b: Vertex, c: Vertex, tile: Option<&LitTile>) {
         let (bx, by, cx, cy) = (b.x - a.x, b.y - a.y, c.x - a.x, c.y - a.y);
         let det = bx * cy - by * cx;
         if det >= -0.0001 {
@@ -159,6 +206,13 @@ impl Frame {
                     continue;
                 }
                 self.depth[index] = z;
+                if let Some(tile) = tile {
+                    let color = tile.sample(std::array::from_fn(|j| {
+                        a.uv[j] * w + b.uv[j] * u + c.uv[j] * v
+                    }));
+                    self.pixels[4 * index..4 * index + 3].copy_from_slice(&color.map(|v| v as u8));
+                    continue;
+                }
                 for j in 0..3 {
                     self.pixels[4 * index + j] =
                         (a.color[j] * w + b.color[j] * u + c.color[j] * v) as u8;
@@ -179,14 +233,26 @@ mod tests {
             frame.begin(64, 64).unwrap();
             for z in order {
                 let v = |x, y| Vertex {
+                    uv: [0.; 2],
                     x,
                     y,
                     z,
                     color: [z * 255., 0., 0.],
                 };
-                frame.triangle(v(0., 0.), v(0., 50.), v(50., 0.));
+                frame.triangle(v(0., 0.), v(0., 50.), v(50., 0.), None);
             }
             assert_eq!(&frame.pixels()[..4], &[255, 0, 0, 255]);
         }
+    }
+
+    #[test]
+    fn tile_interpolates_across_both_wrap_seams() {
+        let mut texels = vec![[0.; 3]; TILE * TILE];
+        texels[0] = [100.; 3];
+        let tile = LitTile(texels);
+        for uv in [[0., 0.], [-1., 2.], [1., 1.]] {
+            assert_eq!(tile.sample(uv), [25.; 3]);
+        }
+        assert_eq!(tile.sample([0.5 / TILE as f32; 2]), [100.; 3]);
     }
 }

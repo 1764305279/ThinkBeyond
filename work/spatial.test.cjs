@@ -178,7 +178,7 @@ async function share(p,name,allow,models){
  assert(!html.includes('GLTFExporter r180')&&!html.includes('私有测试文字'))
  const assets=Object.keys(json('models')).sort()
  const expected=models??(name==='rescue3d'?['actor','beacon','boat','marker','stage']:['actor','door','key','marker','stage'])
- assert.deepEqual(assets,expected.map(s=>s+'-v1'))
+ assert.deepEqual(assets,expected.map(s=>s==='floor'?'floor-v'+gift.cfg.stage.version:s+'-v1'))
  return {url:pathToFileURL(file).href,gift}
 }
 
@@ -305,6 +305,54 @@ test('same spatial controls light two beacons, then reach a newly visible boat',
  await play(p,{rescue:true,photo:'rescue3d'})
  const release=await share(p,'rescue3d',true)
  await play(await offline(b,t,release.url,true),{rescue:true,touch:true})
+})
+
+test('floor material selection, undo and only the selected GLB survive offline remix',async t=>{
+ mkdirSync('work/shots',{recursive:true})
+ const b=await launch()
+ t.after(()=>b.close())
+ const p=await offline(b,t)
+ await p.fill('#idea','3D 密室')
+ await click(p,'create')
+ const initial=await p.evaluate(()=>newest(project()))
+ await click(p,'sceneEdit')
+ const field=p.locator('#spatialEditor [name=floor]')
+ const choices=await field.locator('option').evaluateAll(options=>options.map(o=>o.value))
+ const selected=choices.includes('floor-v3')?'floor-v3':'floor-v2'
+ const preview=p.locator('#spatialEditor canvas')
+ const frame=()=>preview.evaluate(c=>c.toDataURL())
+ const classic=await frame()
+ await field.selectOption(selected)
+ const surface=await frame()
+ assert.notEqual(surface===classic,true)
+ await p.click('#spatialEditor [name=undo]')
+ assert.equal(await field.inputValue(),'floor-v1')
+ assert.ok(await frame()===classic)
+ await p.click('#spatialEditor [name=redo]')
+ assert.ok(await frame()===surface)
+ assert.deepEqual(await p.evaluate(()=>newest(project())),initial)
+ await p.click('#spatialEditor [type=submit]')
+ const stage=await p.evaluate(()=>newest(project()).stage)
+ assert.deepEqual(stage,{id:'floor',version:Number(selected.slice(7))})
+ await play(p,{photo:'textured-room'})
+ const models=['actor','door','floor','key','marker','wall']
+ const original=await share(p,'textured-room',true,models)
+ const guest=await offline(b,t,original.url,true)
+ await play(guest,{touch:true})
+ await click(guest,'remix')
+ await guest.fill('#forkidea','目标改为两把')
+ await guest.click('#fork [type=submit]')
+ await click(guest,'sceneEdit')
+ const floor=guest.locator('#spatialEditor [name=floor]')
+ assert.equal(await floor.inputValue(),selected)
+ assert.equal(await floor.locator('option').count(),1)
+ await guest.click('#dialog [data-a=cancel]')
+ await play(guest,{touch:true,skip:true})
+ const child=await share(guest,'textured-remix',false,models)
+ assert.deepEqual(child.gift.cfg.stage,stage)
+ assert.equal(child.gift.line[0].id,original.gift.id)
+ const reopened=await offline(b,t,child.url)
+ await play(reopened,{skip:true})
 })
 
 test('wall editor upgrades only on edit, rejects overlap and preserves undo history offline',async t=>{
@@ -486,5 +534,48 @@ test('island escape: publish, remix three keys to two offline and finish both is
    }
    await escapeIsland(reopened,keys)
    await reopened.close()
+ }
+})
+
+test('3D orbit redraws the entire stage, restores exact pixels and works with touch',async t=>{
+ const b=await launch()
+ t.after(()=>b.close())
+ for(const touch of [false,true]){
+  const p=await offline(b,t,url,touch)
+  await p.fill('#idea','做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去')
+  await click(p,'create')
+  await startSpatial(p,touch)
+  const image=()=>p.locator('#board canvas').first().evaluate(c=>c.toDataURL())
+  const press=async selector=>{
+   const control=p.locator(selector)
+   if(touch)await control.tap()
+   else await control.click()
+  }
+  const turn=action=>press('[data-orbit='+action+']')
+  const home=await image()
+  await press('[data-orbit-toggle]')
+  await turn('left')
+  assert.ok(await image()!==home,'rotation changes the board')
+  await turn('right')
+  assert.ok(await image()===home,'the opposite step exactly restores the board')
+  await turn('closer')
+  assert.ok(await image()!==home,'zoom in changes the projection')
+  await turn('reset')
+  assert.ok(await image()===home,'reset restores the original colour and depth')
+  await turn('farther')
+  assert.ok(await image()!==home,'zoom out changes the projection')
+  await press('[data-orbit-toggle]')
+  assert.equal(await p.locator('.orbitPanel').isVisible(),false)
+  // Repeated camera input must not starve the simulation and trigger a long-frame pause.
+  await p.evaluate(()=>{
+   document.querySelector('[data-orbit-toggle]').click()
+   for(let i=0;i<6;i++){
+    document.querySelector('[data-orbit=left]').click()
+    ticks(6)
+   }
+   ticks(1)
+  })
+  assert.equal(await p.locator('#board').getAttribute('data-state'),'run')
+  await p.close()
  }
 })

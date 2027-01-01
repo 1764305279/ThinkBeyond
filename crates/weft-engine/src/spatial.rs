@@ -1,4 +1,4 @@
-//! Fixed-camera 3D diorama. World units are metres. Actor motion
+//! 3D diorama with an optional orbit view. World units are metres. Actor motion
 //! stays on the XZ plane until the player steps off the platform.
 use crate::{
     Outcome,
@@ -12,8 +12,13 @@ use weft_spec::{ModelRef, Scene3dSpec, SpatialEntity, SpatialWall};
 
 #[path = "collisions.rs"]
 mod collisions;
+#[path = "orbit.rs"]
+mod orbit;
+pub use orbit::CameraAction;
+use orbit::Orbit;
 const SPAWN: [f32; 2] = [-4., 2.5];
 const CHECKPOINT: [f32; 2] = [-3., 0.];
+const STAGE_HALF: [f32; 2] = [6., 4.];
 const WALL_HALF: [f32; 2] = [1.8, 0.2];
 const RADIUS: f32 = 0.23;
 #[cfg(test)]
@@ -202,7 +207,8 @@ pub struct SpatialGame {
     tick: u32,
     legacy_clock: crate::fixed::Clock,
     pending: u32,
-    stage_cache: std::cell::RefCell<Frame>,
+    orbit: Orbit,
+    stage_cache: std::cell::RefCell<(Option<Camera>, Frame)>,
 }
 
 impl SpatialGame {
@@ -223,6 +229,7 @@ impl SpatialGame {
             tick: 0,
             legacy_clock: crate::fixed::Clock::default(),
             pending: 0,
+            orbit: Orbit::default(),
             stage_cache: std::cell::RefCell::default(),
         })
     }
@@ -389,7 +396,7 @@ impl SpatialGame {
             if distance(self.player, CHECKPOINT) < 0.52 {
                 self.checkpoint = true;
             }
-            if self.player[0].abs() > 6. || self.player[1].abs() > 4. {
+            if self.player[0].abs() > STAGE_HALF[0] || self.player[1].abs() > STAGE_HALF[1] {
                 self.falling = 24;
             }
             if self.falling == 0 {
@@ -408,17 +415,17 @@ impl SpatialGame {
         self.state.finish_tick();
     }
 
+    /// Presentation only. Camera commands never enter the input or replay stream.
+    pub fn adjust_camera(&mut self, action: CameraAction) {
+        self.orbit.adjust(action);
+    }
+
     pub fn draw(&self, frame: &mut Frame) -> Result<(), String> {
-        let camera = Camera {
-            focus: [0., 0.4, 0.],
-            height: 8.35,
-            pitch: 0.93,
-            yaw: 0.,
-        };
-        // The immutable floor (or v3 baked stage) is cached separately.
-        // Keep a single size per game and discard it with the model on free.
-        let mut stage = self.stage_cache.borrow_mut();
-        if stage.size() != frame.size() {
+        let camera = self.orbit.camera(self.player);
+        // Reuse colour AND depth only for an identical projection and viewport.
+        let mut cache = self.stage_cache.borrow_mut();
+        let (projection, stage) = &mut *cache;
+        if *projection != Some(camera) || stage.size() != frame.size() {
             let key = &self.cfg.stage;
             let model = self
                 .models
@@ -435,8 +442,9 @@ impl SpatialGame {
                 },
             );
             stage.copy_from(frame);
+            *projection = Some(camera);
         } else {
-            frame.copy_from(&stage);
+            frame.copy_from(stage);
         }
         let mut draw = |key: &ModelRef, position, yaw, scale, lit| {
             let model = self

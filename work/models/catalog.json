@@ -124,5 +124,20 @@
     "triangles": 216,
     "license": "ThinkBeyond original",
     "axes": "metres / +Y up / +Z front"
+  },
+  {
+    "id": "floor",
+    "version": 2,
+    "file": "floor-v2.glb",
+    "sha256": "34d6427e9500e42832ad92f8f9a82050562b91a07f09d1c3e9aefcd573451db6",
+    "size": [
+      12.03,
+      0.67948,
+      8.03
+    ],
+    "triangles": 182,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front",
+    "label": "菱花釉砖"
   }
 ]
