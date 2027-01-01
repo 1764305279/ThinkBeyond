@@ -144,9 +144,17 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    // Resolve the locked Three.js and esbuild packages from the existing pnpm store.
+    // Windows runners can put the checkout and the temp directory on different
+    // drives. pnpm defaults to a separate store per drive. Its CLI reports the
+    // versioned directory, while store-dir expects the parent.
+    const store = execSync('pnpm store path', {cwd: root, encoding: 'utf8'}).trim()
+    if (!path.isAbsolute(store) || !/^v\d+$/.test(path.basename(store))) {
+      throw new Error('Cannot determine the versioned pnpm store for the offline rebuild')
+    }
+    const storeDir = path.dirname(store)
     execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
-      {cwd: temp, stdio: 'inherit'})
+      {cwd: temp, stdio: 'inherit', env: {...process.env,
+        PNPM_CONFIG_STORE_DIR: storeDir, npm_config_store_dir: storeDir}})
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
