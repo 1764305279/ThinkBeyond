@@ -84,10 +84,10 @@ async function lab(t) {
   }
   rmSync(init)
   assert.equal(query('SELECT 1',{TB_DB_NAME:'information_schema'}),'[[1]]')
-  async function serve(extra={}, cwd=process.cwd(), router='server/php/public', args=[]) {
+  async function serve(extra={}, cwd=process.cwd(), router='server/php/public', args=[], entry=router+'/index.php') {
     const host = '127.0.0.1:'+await port()
     const origin = 'http://'+host
-    const child = spawn('php',[...args,'-S',host,'-t',router,router+'/index.php'],
+    const child = spawn('php',[...args,'-S',host,'-t',router,entry],
       {cwd,env:{...env,...extra},windowsHide:true,stdio:['ignore','ignore','pipe']})
     services.push(child)
     const [msg] = await once(child.stderr,'data')

@@ -116,15 +116,21 @@ function saveAsset(array $body, int $actor): array
             VALUES(?,?,?,?,?,?,?,?,?,1)',[...$values,$category]);
         $id = (int)db()->lastInsertId();
     }
-    // Stay below the default packet limit even with MySQL 5.7 and a large GLB.
     foreach ($contents as $slot=>$bytes) {
-        for ($i=0; $i*1048576 < strlen($bytes); ++$i) {
-            sql('INSERT INTO asset_parts(asset_id,slot,part_no,content) VALUES(?,?,?,?)',
-                [$id,$slot,$i,substr($bytes,$i*1048576,1048576)]);
-        }
+        storeAssetParts($id,$slot,$bytes);
     }
     audit($actor,$old ? '编辑素材' : '新增素材',$category.' #'.$id.' · v'.$revision.($enabled ? ' · 启用' : ' · 停用'));
     return compact('id','revision');
+}
+
+// Keep both uploads and SQLite imports below MySQL 5.7's default packet limit.
+function storeAssetParts(int $id, int $slot, string $bytes): void
+{
+    check(strlen($bytes) > 0 && strlen($bytes) <= ASSET_LIMIT, '素材文件大小不符合要求');
+    for ($i=0; $i*1048576 < strlen($bytes); ++$i) {
+        sql('INSERT INTO asset_parts(asset_id,slot,part_no,content) VALUES(?,?,?,?)',
+            [$id,$slot,$i,substr($bytes,$i*1048576,1048576)]);
+    }
 }
 
 function assetManifest(array $row): array

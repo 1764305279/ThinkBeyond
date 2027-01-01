@@ -28,11 +28,10 @@ async function player(t, options={}, file=url, browser=null) {
   const faults=[]
   p.on('pageerror', e=>faults.push(e.message))
   t.after(()=>assert.deepEqual(faults,[]))
-  await p.context().setOffline(true)
   // Browser input and rendering can stall on shared Windows runners. Game time
   // in timing-sensitive tests is advanced separately from this action budget.
   p.setDefaultTimeout(15000)
-  await p.goto(file,{timeout:30000})
+  await launchBrowser.gotoOffline(p,file,{timeout:30000})
   return p
 }
 

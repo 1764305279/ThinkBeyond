@@ -10,18 +10,27 @@ function setupNeeded(): bool
 function catalog(?array $user): array
 {
     $cfg = settings();
+    $rule = null;
+    $limits = [];
     if ($user) {
         $user['email'] = scalar('SELECT email FROM account_emails WHERE owner=?', [$user['id']]) ?: null;
+        [,$member,$rule] = riskContext($user['id']);
+        $limits = ['daily'=>min($cfg['daily'],$rule['daily']),'minute'=>$rule['minute'],
+            'chars'=>$rule['chars'],'tasks'=>$rule['tasks'],'restriction'=>riskRestriction($member,now())];
     }
     $list = [];
     $channels = channels();
     foreach (sql('SELECT * FROM models WHERE enabled=1 ORDER BY price,id') as $row) {
+        if ($rule && !riskAllowed($rule,$row)) {
+            continue;
+        }
         $ch = $channels[$row['channel']] ?? null;
         $list[] = array_intersect_key($row, array_flip(['id','name','price','description','revision']))
             + ['provider' => $ch['name'] ?? '未配置', 'ready' => $ch['ready'] ?? false];
     }
-    return ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(), 'updates'=>!demo(), 'agents'=>true,
-        'classifyLocally'=>true, 'teams'=>$cfg['online'] ? publicTeams($channels) : [],
+    $available = $cfg['online'] && (!$rule || ($rule['tasks'] && !$limits['restriction']));
+    return $limits + ['user' => $user, 'models' => $list, 'demo' => demo(), 'setup' => setupNeeded(), 'updates'=>!demo(), 'agents'=>true, 'compute'=>true,
+        'usagePolicy'=>true, 'classifyLocally'=>true, 'teams'=>$available ? publicTeams($channels,$rule) : [],
         'registration' => (bool)$cfg['registration'], 'online' => (bool)$cfg['online'],
         'emailRegistration' => !demo(), 'mailReady' => !demo() && is_readable(privateDirectory().'/'.MAIL_FILE),
         'daily' => $cfg['daily'], 'gift' => $cfg['gift']];

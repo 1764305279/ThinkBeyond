@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,6 +38,24 @@ jobs:
           pnpm run package
       - run: pnpm test
       - run: pnpm run test:browser
+        env:
+          NODE_OPTIONS: --test-reporter=./tools/release-reporter.cjs
       - run: pnpm run test:multiplayer
+      - name: Prepare PHP for isolated service tests
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.6'
+          extensions: pdo_mysql, pdo_sqlite, mbstring, ctype, bcmath, curl, zip
+          coverage: none
+          tools: none
+      - name: Find MySQL 8 for the temporary test databases
+        shell: pwsh
+        run: |
+          $server = Get-ChildItem "$env:ProgramFiles\MySQL\MySQL Server 8.*\bin\mysqld.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$server) { throw 'MySQL 8 is required for the PHP tests' }
+          $server.DirectoryName >> $env:GITHUB_PATH
       - run: pnpm run test:service
+        env:
+          NODE_OPTIONS: --test-reporter=./tools/release-reporter.cjs
       - run: pnpm run test:team

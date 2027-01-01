@@ -2,21 +2,35 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {createApp} = require('../main.cjs')
+const {lab} = require('./lab.cjs')
 const launch = require('../../work/browser.cjs')
 
 test('creator keeps the team quote distinct from the same model ID through login, refresh and generation',async t=>{
-  const {server,store}=createApp({demo:true,send:()=>assert.fail('unexpected upstream call')})
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
-  t.after(()=>new Promise(resolve=>server.close(resolve)))
+  const {php,serve}=await lab(t)
+  const demo={TB_DEMO:'1',TB_DB_NAME:'tb_demo_test'}
+  php(['server/php/install.php'],demo)
+  const {api,origin}=await serve(demo)
+  await api('demo',{})
+  const model=(await api('admin/models')).models.find(m=>m.id===1)
+  await api('admin/agents/team',{name:'轻量协作组',model:model.id,roles:['game-designer'],enabled:true})
+  const {teams}=await api('catalog')
+  const team=teams.find(t=>t.id===model.id)
+  assert.ok(team)
+  const balance=async()=> (await api('catalog')).user.balance
   const browser=await launch()
   t.after(()=>browser.close())
   const page=await browser.newPage()
   page.setDefaultTimeout(10000)
   const orders=[]
   page.on('request',r=>{if(r.url().endsWith('/api/generate'))orders.push(r.postDataJSON())})
-  const team=store.agentConfig().teams.find(t=>t.id===1)
-  await page.goto('http://127.0.0.1:'+server.address().port)
+  // Exercise the original combined picker against PHP. The current team-only UI is covered in teams.test.cjs.
+  await page.route(/\/api\/(catalog|demo)$/,async route=>{
+    const response=await route.fetch()
+    const catalog=await response.json()
+    delete catalog.classifyLocally
+    await route.fulfill({response,json:catalog})
+  })
+  await page.goto(origin)
   await page.click('.modelTrigger')
   assert.ok(await page.isVisible('#homeModels [data-model="1"]'))
   const option=page.locator('#homeModels [data-model="team:1"]')
@@ -29,11 +43,11 @@ test('creator keeps the team quote distinct from the same model ID through login
   await page.waitForSelector('.accountBtn span')
   assert.ok((await page.innerText('.modelTrigger')).includes(team.name))
   assert.equal(orders.length,0)
-  store.saveModel({...store.model(team.model),price:7,enabled:true},1)
+  await api('admin/models',{...model,price:7,enabled:true})
   await create()
   await page.waitForSelector('#err:has-text("价格已变动")')
   assert.match(await page.innerText('.modelTrigger'),/7 积分/)
-  assert.equal(store.account(1).balance,120)
+  assert.equal(await balance(),120)
   await create()
   await page.click('[data-live=apply]')
   await page.waitForSelector('.receipt:has-text("7 积分")')
@@ -44,7 +58,7 @@ test('creator keeps the team quote distinct from the same model ID through login
     assert.ok(!('model' in order))
   }
   assert.notEqual(orders[0].revision,orders[1].revision)
-  assert.equal(store.account(1).balance,113)
+  assert.equal(await balance(),113)
   assert.equal(await page.inputValue('.modelSelector'),'team:1')
   await page.selectOption('.modelSelector','1')
   assert.equal(await page.inputValue('.modelSelector'),'1')

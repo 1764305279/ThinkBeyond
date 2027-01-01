@@ -6,6 +6,7 @@ use PDO;
 use Pdo\Sqlite;
 
 require_once __DIR__.'/agents.php';
+require_once __DIR__.'/assets.php';
 
 // Fresh installs, old MySQL databases and SQLite imports share the same defaults.
 // All seeding and the version change commit together, after the additive DDL.
@@ -63,6 +64,61 @@ function seed(): void
     }
 }
 
+// MySQL 5.7 has no ADD COLUMN IF NOT EXISTS. Every DDL operation can be resumed
+// after a partial upgrade. Apply the same shape before importing a SQLite backup.
+const EXTENSIONS = [
+    4=>['calls'=>['budget_revision'=>'INT','reserved_pico'=>'DECIMAL(50,0)','posted_pico'=>'DECIMAL(50,0)',
+        'anomaly'=>'TINYINT NOT NULL DEFAULT 0','reviewed'=>'BIGINT','pause_revision'=>'INT']],
+    5=>['accounts'=>['risk_group'=>"VARCHAR(32) NOT NULL DEFAULT 'default'",'risk_version'=>'INT NOT NULL DEFAULT 0',
+        'cooldown_until'=>'BIGINT NOT NULL DEFAULT 0','suspended'=>'TINYINT NOT NULL DEFAULT 0','risk_reset'=>'BIGINT NOT NULL DEFAULT 0'],
+        'jobs'=>['policy_revision'=>'INT','policy_group'=>'VARCHAR(32)']],
+    8=>['jobs'=>['team'=>'INT','team_revision'=>'CHAR(64)'],'calls'=>['agent_role'=>'VARCHAR(48)']],
+    9=>['agent_teams'=>['bindings'=>"VARCHAR(1024) NOT NULL DEFAULT '[]'"],
+        'calls'=>['compute_group'=>'INT','compute_upstream'=>'VARCHAR(100)','compute_points'=>'INT','compute_rule'=>'TEXT']],
+];
+
+function extendSchema(array $versions): void
+{
+    foreach ($versions as $version) {
+        foreach (EXTENSIONS[$version] as $table=>$fields) {
+            $existing = sql("SHOW COLUMNS FROM $table")->fetchAll(PDO::FETCH_COLUMN);
+            $clauses = [];
+            foreach ($fields as $column=>$type) {
+                if (!in_array($column,$existing,true)) {
+                    $clauses[] = "ADD COLUMN $column $type";
+                }
+            }
+            if ($clauses) {
+                mysqlStep('扩展业务字段', fn()=>db()->exec("ALTER TABLE $table ".implode(',', $clauses)));
+            }
+        }
+    }
+}
+
+function createTables(string $ddl, array $tables): void
+{
+    foreach (explode(';', $ddl) as $statement) {
+        if (preg_match('/CREATE TABLE IF NOT EXISTS (\w+)/', $statement, $match)
+            && in_array($match[1],$tables,true)) {
+            mysqlStep('建表', fn()=>db()->exec($statement));
+        }
+    }
+}
+
+function seedRiskPolicy(): void
+{
+    if (one('SELECT revision FROM risk_policies LIMIT 1')) {
+        return;
+    }
+    $groups = [];
+    foreach (['default'=>[10,10000],'free'=>[3,10],'standard'=>[10,100],'premium'=>[10,300]] as $name=>[$minute,$daily]) {
+        $groups[$name] = ['minute'=>$minute,'daily'=>$daily,'chars'=>240,'tasks'=>['create','edit','remix'],
+            'models'=>$name === 'default' ? null : []];
+    }
+    sql("INSERT INTO risk_policies(revision,rules,actor,note,created) VALUES(1,?,NULL,'保留原账号上限',0)",
+        [encode(['threshold'=>4,'cooldown'=>5,'groups'=>$groups])]);
+}
+
 function legacyRows(Sqlite $old, string $table, array $fields, int $version): array
 {
     $source = $old->query("SELECT * FROM `$table`");
@@ -100,17 +156,75 @@ function importLegacy(string $path): void
     $old->exec('PRAGMA trusted_schema=OFF');
     $old->beginTransaction();
     $version = $old->query('PRAGMA user_version')->fetchColumn();
-    check($version >= 0 && $version <= 5 && $old->query('PRAGMA quick_check')->fetchColumn() === 'ok'
+    check($version >= 0 && $version <= 10 && $old->query('PRAGMA quick_check')->fetchColumn() === 'ok'
         && !$old->query('PRAGMA foreign_key_check')->fetch(), '旧库版本或完整性异常');
     // Read only business tables in foreign-key order. Never import sessions.
-    $tables = ['settings'=>0,'accounts'=>0,'models'=>0,'retail_quotes'=>3,'channel_state'=>2,
-        'purchase_prices'=>3,'jobs'=>0,'calls'=>1,'ledger'=>0,'audit'=>0,'reviews'=>0,'reports'=>0,
-        'agent_roles'=>4,'agent_settings'=>4,'agent_lead_skills'=>5];
-    foreach ($tables as $table=>$since) {
-        if ($version < $since) {
+    $present = $old->query("SELECT name FROM sqlite_schema WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
+    $has = fn($name)=>in_array($name,$present,true);
+    // Agent-only v4/v5 predate the budget and risk branches that reused those numbers.
+    $agentOnly = in_array($version,[4,5],true) && $has('agent_roles') && !$has('budgets');
+    $layout = $agentOnly ? 3 : $version;
+    $agents = $agentOnly || $version >= 6;
+    $tables = ['settings','accounts','models'];
+    if ($layout >= 3) {
+        array_push($tables,'retail_quotes','purchase_prices');
+    }
+    if ($layout >= 2) {
+        $tables[] = 'channel_state';
+    }
+    if ($layout >= 4) {
+        $tables[] = 'budgets';
+    }
+    if ($layout >= 5) {
+        array_push($tables,'risk_policies','risk_decisions');
+    }
+    if ($agents) {
+        array_push($tables,'agent_roles','agent_settings');
+        if ($version === 5 || $version >= 7) {
+            $tables[] = 'agent_lead_skills';
+        }
+    }
+    if ($layout >= 8) {
+        $tables[] = 'agent_teams';
+    }
+    if ($layout >= 9) {
+        array_push($tables,'compute_accounts','compute_pricing','compute_groups');
+    }
+    if ($layout >= 10) {
+        array_push($tables,'asset_catalog','asset_parts');
+    }
+    $tables[] = 'jobs';
+    if ($layout >= 1) {
+        $tables[] = 'calls';
+    }
+    array_push($tables,'ledger','audit','reviews','reports');
+    foreach (['work_versions','game_forks','game_comments'] as $name) {
+        if ($has($name)) {
+            $tables[] = $name;
+        }
+    }
+    // Do not silently drop data from a mixed-version backup. Only empty leftover tables are harmless.
+    foreach (['budgets','risk_policies','risk_decisions','agent_roles','agent_settings','agent_lead_skills',
+        'agent_teams','compute_accounts','compute_pricing','compute_groups','asset_catalog','asset_parts'] as $name) {
+        if ($has($name) && !in_array($name,$tables,true)) {
+            check(!$old->query("SELECT 1 FROM $name LIMIT 1")->fetchColumn(), '旧库版本与业务表不匹配，请保留备份');
+        }
+    }
+    foreach ($tables as $table) {
+        check($has($table),'旧库缺少业务表，请核对版本');
+        if ($table === 'asset_parts') {
+            [, $source] = legacyRows($old,$table,['asset_id','slot','content'],$version);
+            while ($part = $source->fetch(PDO::FETCH_ASSOC)) {
+                storeAssetParts($part['asset_id'],$part['slot'],$part['content']);
+            }
             continue;
         }
         $fields = sql("SHOW COLUMNS FROM `$table`")->fetchAll(PDO::FETCH_COLUMN);
+        foreach (EXTENSIONS as $since=>$extensions) {
+            if ($layout < $since) {
+                $fields = array_diff($fields,array_keys($extensions[$table] ?? []));
+            }
+        }
         [$columns, $source] = legacyRows($old, $table, $fields, $version);
         $names = '`'.implode('`,`',$columns).'`';
         $marks = implode(',',array_fill(0,count($columns),'?'));
@@ -119,7 +233,10 @@ function importLegacy(string $path): void
             $insert->execute($row);
         }
     }
-    if ($version >= 4) {
+    if ($layout >= 5) {
+        check(one('SELECT revision FROM risk_policies LIMIT 1'), '旧库缺少风控策略');
+    }
+    if ($agents) {
         // Keep approvals only for the same pinned source. Never import external content or URLs.
         $trusted = array_column(agentDefaults()['skills'],null,'id');
         foreach ($old->query('SELECT id,role_id,pinned_commit,enabled,revision,updated FROM agent_skills') as $row) {
@@ -290,6 +407,16 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         && $meta['schema_version'] <= SCHEMA_VERSION, '数据库版本或运行模式不匹配');
     $version = $meta['schema_version'];
     $mailTables = ['account_emails','mail_attempts'];
+    $assetTables = ['asset_catalog','asset_parts'];
+    $serviceTables = ['budgets','risk_policies','risk_decisions','compute_accounts','compute_pricing','compute_groups'];
+    // Two v7 releases introduced different tables. Resume only the missing side.
+    if ($version === 7) {
+        if (!array_diff($assetTables,$tables) && !in_array('compute_groups',$tables,true)) {
+            $version = 6;
+        } elseif (!array_diff($serviceTables,$tables) && !in_array('asset_parts',$tables,true)) {
+            $version = 6;
+        }
+    }
     // Earlier mail releases used v3/v4 before the team tables were introduced.
     if (in_array($version,[3,4],true) && !array_diff($mailTables,$tables) && !in_array('agent_teams',$tables,true)) {
         $version = in_array('agent_settings',$tables,true) ? 3 : 2;
@@ -301,6 +428,7 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
                 mysqlStep('建表', fn()=>db()->exec($statement));
             }
         }
+        extendSchema(array_keys(EXTENSIONS));
         transaction(function () use ($legacy,$mode) {
             if ($legacy === null) {
                 seed();
@@ -314,7 +442,9 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         check($legacy === null, '已安装，禁止再次导入');
         $required = array_filter($known[1],fn($table)=>match (true) {
             in_array($table,$mailTables,true) => false,
-            str_starts_with($table,'asset_') => $version >= 7,
+            in_array($table,$serviceTables,true) || in_array($table,$assetTables,true) => $version >= 7,
+            in_array($table,['game_forks','game_comments'],true) => $version >= 5,
+            $table === 'work_versions' => $version >= 6,
             $table === 'agent_teams' => $version >= 4,
             str_starts_with($table,'agent_') => $version >= 3,
             default => true,
@@ -352,15 +482,7 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
                 mysqlStep('建表', fn()=>db()->exec($statement));
             }
         }
-        // Same additive path after new installs and legacy imports. MySQL 5.7 has no ADD COLUMN IF NOT EXISTS.
-        foreach (['jobs'=>['team'=>'INT','team_revision'=>'CHAR(64)'],'calls'=>['agent_role'=>'VARCHAR(48)']] as $table=>$fields) {
-            $existing = sql("SHOW COLUMNS FROM $table")->fetchAll(PDO::FETCH_COLUMN);
-            foreach ($fields as $column=>$type) {
-                if (!in_array($column,$existing,true)) {
-                    mysqlStep('扩展团队字段', fn()=>db()->exec("ALTER TABLE $table ADD COLUMN $column $type NULL"));
-                }
-            }
-        }
+        extendSchema([8]);
         sql('UPDATE service_meta SET schema_version=4 WHERE id=1');
         $version = 4;
     }
@@ -376,17 +498,7 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
     sql('SELECT email,owner FROM account_emails LIMIT 0');
     sql('SELECT id,recipient,ip_hash,created,digest,failures FROM mail_attempts LIMIT 0');
     if ($version === 4) {
-        $engine = "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}";
-        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS game_forks (
-            review INT PRIMARY KEY, parent_id VARCHAR(80) NOT NULL,
-            INDEX(parent_id,review), FOREIGN KEY(review) REFERENCES reviews(id)
-        ) $engine"));
-        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS game_comments (
-            id INT AUTO_INCREMENT PRIMARY KEY, game VARCHAR(80) NOT NULL, owner INT NOT NULL,
-            byline VARCHAR(24) NOT NULL, body VARCHAR(500) NOT NULL, created BIGINT NOT NULL,
-            request_id VARCHAR(80) NOT NULL, UNIQUE(owner,request_id), INDEX(game,id),
-            FOREIGN KEY(owner) REFERENCES accounts(id)
-        ) $engine"));
+        createTables($ddl,['game_forks','game_comments']);
         transaction(function () {
             sql("INSERT IGNORE INTO game_forks(review,parent_id)
                 SELECT id, JSON_UNQUOTE(JSON_EXTRACT(snapshot,CONCAT('$.line[',JSON_LENGTH(snapshot,'$.line')-1,'].id')))
@@ -396,19 +508,26 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         $version = 5;
     }
     if ($version === 5) {
-        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS work_versions (
-            review INT PRIMARY KEY, work_id VARCHAR(41) NOT NULL, group_key CHAR(64) NOT NULL, edition INT NOT NULL,
-            INDEX(group_key), INDEX(work_id,edition,review), FOREIGN KEY(review) REFERENCES reviews(id)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        createTables($ddl,['work_versions']);
         sql('UPDATE service_meta SET schema_version=6 WHERE id=1');
         $version = 6;
     }
     if ($version === 6) {
-        foreach (explode(';', $ddl) as $statement) {
-            if (str_starts_with(trim($statement),'CREATE TABLE IF NOT EXISTS asset_')) {
-                mysqlStep('创建素材表', fn()=>db()->exec($statement));
+        extendSchema([4,5,9]);
+        $indexes = sql('SHOW INDEX FROM calls')->fetchAll(PDO::FETCH_COLUMN,2);
+        foreach (['calls_period'=>'currency,started','calls_anomaly'=>'anomaly'] as $index=>$columns) {
+            if (!in_array($index,$indexes,true)) {
+                mysqlStep('扩展计量索引', fn()=>db()->exec("ALTER TABLE calls ADD INDEX $index ($columns)"));
             }
         }
+        // Finish the columns and backfill before the last table in either layout appears.
+        createTables($ddl,['risk_policies']);
+        transaction(function () {
+            seedRiskPolicy();
+            sql('UPDATE calls SET posted_pico=cost_pico WHERE posted_pico IS NULL AND cost_pico IS NOT NULL
+                 AND budget_revision IS NULL AND anomaly=0 AND reviewed IS NULL');
+        });
+        createTables($ddl,[...$serviceTables,...$assetTables]);
         sql('UPDATE service_meta SET schema_version=7 WHERE id=1');
     }
     ready($mode);
