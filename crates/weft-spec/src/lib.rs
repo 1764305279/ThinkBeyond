@@ -1,5 +1,7 @@
 //! Stable wire format shared by the editor, game and published snapshots.
 pub mod effects;
+mod terrain;
+pub use terrain::TerrainSpec;
 
 mod behavior;
 pub use behavior::*;

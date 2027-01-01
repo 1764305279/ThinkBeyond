@@ -138,6 +138,7 @@ function createWeft(source) {
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
     decodeBadminton: (text, old) => call({op: 'decodeBadminton', text, old}),
     validate: cfg => call(specRequest('validate', cfg)).error,
+    generateTerrain: cfg => checked({op:'generateTerrain', cfg}),
     newCowRun(seed) {
       const {id} = checked({op: 'newCowRun', seed: seed >>> 0})
       return {

@@ -11,6 +11,26 @@ assert.ok(payload, 'The offline file must include a WebAssembly engine')
 const bridge = src.replace('/*__WASM__*/', () => payload)
 assert.ok(html.includes(bridge), 'Release uses the current JS bridge')
 const weft = new Function(bridge + '\nreturn weft')()
+test('terrain v1 matches the native fixture and does not mutate a live game', () => {
+  const cfg = {version:1, seed:42, width:5, height:3, scale:4, roughness:50}
+  const game = weft.newGame(weft.defaults(), 1)
+  try {
+    const before = game.snapshot()
+    const map = weft.generateTerrain(cfg)
+    assert.deepEqual(map, {width:5, height:3, heights:[
+      206,186,123,118,122,180,181,136,117,126,149,146,159,141,126
+    ]})
+    const max = weft.generateTerrain({...cfg, seed:0xffffffff, width:256, height:256})
+    assert.equal(max.heights.length, 65536)
+    for (const change of [{seed:-1},{seed:0x100000000},{width:257},{height:0},{scale:2.5},
+      {roughness:101},{version:2},{heights:[]}]) {
+      assert.throws(() => weft.generateTerrain({...cfg, ...change}))
+    }
+    assert.deepEqual(weft.generateTerrain(cfg), map)
+    assert.deepEqual(game.snapshot(), before)
+  } finally { game.free() }
+})
+
 test('live previews separate button styles from validated game rules',()=>{
   const plan=weft.splitPreview('把开场按钮换成薄荷绿，目标改成 8 只，时间别动。',12)
   assert.deepEqual(plan,{tone:'mint',rules:'目标改成 8 只',keepTime:true,keepTarget:false})

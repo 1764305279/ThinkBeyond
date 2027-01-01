@@ -161,6 +161,9 @@ enum Request {
         id: u32,
         inputs: [BadmintonInput; 2],
     },
+    GenerateTerrain {
+        cfg: weft_spec::TerrainSpec,
+    },
     ValidateWater {
         cfg: WaterSpec,
     },
@@ -827,6 +830,9 @@ impl Bridge {
                     return Err(INVALID_INPUT.into());
                 };
                 encode(game.step(inputs))
+            }
+            Request::GenerateTerrain { cfg } => {
+                encode(weft_engine::terrain::HeightMap::generate(cfg)?)
             }
             Request::ValidateWater { cfg } => {
                 cfg.validate()?;
