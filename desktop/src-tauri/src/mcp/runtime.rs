@@ -152,12 +152,20 @@ impl Engine {
         Ok((id, *controls))
     }
 
-    pub(super) fn start(&mut self, cfg: Revision, seed: Option<&Value>) -> Reply {
+    pub(super) fn start(
+        &mut self,
+        cfg: Revision,
+        seed: Option<&Value>,
+        effects: Option<weft_spec::effects::Effects>,
+    ) -> Reply {
         if self.games.len() >= 8 {
             return Err("已有 8 局试玩，请先用 thinkbeyond_close 释放一局。".into());
         }
         let (op, controls) = Controls::game(&cfg);
         let mut request = json!({"op":op,"cfg":cfg});
+        if let Some(effects) = effects {
+            request["effects"] = json!(effects);
+        }
         if matches!(cfg, Revision::Legacy(_)) {
             let seed = seed
                 .map_or(Some(1), Value::as_u64)

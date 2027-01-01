@@ -3,6 +3,7 @@ mod badminton;
 pub mod behavior;
 mod coverage;
 mod duel;
+pub mod effect_library;
 mod intent;
 pub use intent::{IntentReport, analyze_intent};
 mod numbers;
