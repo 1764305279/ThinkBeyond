@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS reports (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS open_reports ON reports(review,id) WHERE resolved IS NULL;
 
+-- Private grouping index. Legacy releases without a row remain standalone works.
+CREATE TABLE IF NOT EXISTS work_versions (
+  review INTEGER PRIMARY KEY REFERENCES reviews(id),
+  work_id TEXT NOT NULL, group_key TEXT NOT NULL, edition INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS work_versions_group ON work_versions(group_key);
+CREATE INDEX IF NOT EXISTS work_versions_latest ON work_versions(work_id,edition,review);
 CREATE TABLE IF NOT EXISTS game_forks (
   review INTEGER PRIMARY KEY REFERENCES reviews(id), parent_id TEXT NOT NULL
 );

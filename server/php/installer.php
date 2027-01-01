@@ -63,6 +63,36 @@ function seed(): void
     }
 }
 
+function legacyRows(Sqlite $old, string $table, array $fields, int $version): array
+{
+    $source = $old->query("SELECT * FROM `$table`");
+    $columns = [];
+    for ($i=0; $i<$source->columnCount(); ++$i) {
+        $columns[] = $source->getColumnMeta($i)['name'];
+    }
+    // A v5 backup may retain empty columns from a later compute migration.
+    // Only project a complete, unused extension. Reject partial schemas and live usage.
+    if ($version === 5 && $table === 'calls' && array_diff($columns, $fields)) {
+        $metering = ['compute_group','compute_upstream','compute_points','compute_rule'];
+        $extra = array_diff($columns, $fields);
+        check(!array_diff($extra, $metering) && !array_diff($metering, $extra)
+            && !array_diff($fields, $columns), '旧库字段不匹配，请核对版本');
+        check(!$old->query('SELECT 1 FROM calls WHERE compute_group IS NOT NULL OR compute_upstream IS NOT NULL
+            OR compute_points IS NOT NULL OR compute_rule IS NOT NULL LIMIT 1')->fetchColumn(),
+            '旧库含算力计量记录，无法无损迁移，请保留原库');
+        $columns = $fields;
+        $source = $old->query('SELECT `'.implode('`,`',$fields).'` FROM calls');
+    }
+    $optional = match ($table) {
+        'jobs'=>$version < 1 ? ['quote_revision'] : [],
+        'calls'=>array_merge($version < 2 ? ['connected','validated','structured'] : [],
+            $version < 3 ? ['purchase','cache_read','cache_write','response_model','response_id','usage_invalid'] : []),
+        default=>[],
+    };
+    check(!array_diff($fields, $columns, $optional) && !array_diff($columns, $fields), '旧库字段不匹配，请核对版本');
+    return [$columns, $source];
+}
+
 function importLegacy(string $path): void
 {
     check(!demo() && extension_loaded('pdo_sqlite') && is_file($path), '请指定停服备份的 SQLite 文件并启用 pdo_sqlite');
@@ -81,18 +111,7 @@ function importLegacy(string $path): void
             continue;
         }
         $fields = sql("SHOW COLUMNS FROM `$table`")->fetchAll(PDO::FETCH_COLUMN);
-        $source = $old->query("SELECT * FROM `$table`");
-        $columns = [];
-        for ($i=0; $i<$source->columnCount(); ++$i) {
-            $columns[] = $source->getColumnMeta($i)['name'];
-        }
-        $optional = match ($table) {
-            'jobs'=>$version < 1 ? ['quote_revision'] : [],
-            'calls'=>array_merge($version < 2 ? ['connected','validated','structured'] : [],
-                $version < 3 ? ['purchase','cache_read','cache_write','response_model','response_id','usage_invalid'] : []),
-            default=>[],
-        };
-        check(!array_diff($fields, $columns, $optional) && !array_diff($columns, $fields), '旧库字段不匹配，请核对版本');
+        [$columns, $source] = legacyRows($old, $table, $fields, $version);
         $names = '`'.implode('`,`',$columns).'`';
         $marks = implode(',',array_fill(0,count($columns),'?'));
         $insert = db()->prepare("INSERT INTO `$table` ($names) VALUES ($marks)");
@@ -373,6 +392,14 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
                 FROM reviews WHERE JSON_LENGTH(snapshot,'$.line')>0");
             sql('UPDATE service_meta SET schema_version=5 WHERE id=1');
         });
+        $version = 5;
+    }
+    if ($version === 5) {
+        mysqlStep('建表', fn()=>db()->exec("CREATE TABLE IF NOT EXISTS work_versions (
+            review INT PRIMARY KEY, work_id VARCHAR(41) NOT NULL, group_key CHAR(64) NOT NULL, edition INT NOT NULL,
+            INDEX(group_key), INDEX(work_id,edition,review), FOREIGN KEY(review) REFERENCES reviews(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
+        sql('UPDATE service_meta SET schema_version=6 WHERE id=1');
     }
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');

@@ -53,10 +53,10 @@ async function buildArchive() {
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
-    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
+    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','legacy.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
-  for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+  for (const file of ['library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','tests/work-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'agent-catalog.cjs','teams.cjs','budget.cjs','compute.cjs','risk.cjs','downloads.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)

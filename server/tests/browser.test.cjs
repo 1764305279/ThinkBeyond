@@ -1177,3 +1177,60 @@ test('late cloud result leaves a newer saved draft intact and history saves a se
   assert.deepEqual(await saved(),[8,6])
   assert.equal(store.account(1).balance,118)
 })
+
+test('cloud work discovery searches defaults, opens immutable editions and falls back after withdrawal',async t=>{
+  const {ctx,url}=await setup(t,{demo:true})
+  ctx.setDefaultTimeout(18000)
+  const api=async(path,data)=>{
+    const r=await ctx.request.post(url+'/api/'+path,{data,headers:{origin:url}})
+    assert.equal(r.status(),200,path)
+    return r.json()
+  }
+  const {user:{id:owner}}=await api('demo',{})
+  async function publish(v,target,title){
+    const release={id:'visible-game-'+v,workKey:'local-work-01',v,title,intro:'轻点林间的微光',author:'白夜',
+      cfg:{mode:'tap',theme:'wood',item:'light',time:30,target,lives:3,speed:2},allow:v===1,listed:true}
+    const {id}=await api('reviews',{owner,release})
+    await api('admin/reviews',{id,action:'approve'})
+    return id
+  }
+  await publish(1,12,'寻找十二只')
+  const latest=await publish(2,8,'微光八只')
+  const p=await ctx.newPage()
+  await p.goto(url)
+  await p.waitForSelector('.platformShelf .card:has-text("微光八只")')
+  assert.equal(await p.locator('.platformShelf .card').count(),1)
+  await p.click('.platformShelf [data-a=discover]')
+  const form=p.locator('.workSearch')
+  await form.locator('input').fill('寻找十二只')
+  await form.locator('button[type=submit]').click()
+  await p.waitForSelector('.shelfNotice:has-text("没有匹配")')
+  await form.locator('input').fill('白夜')
+  await form.locator('[name=mode]').selectOption('tap')
+  await p.waitForSelector('[data-work]')
+  await form.locator('[name=remix]').selectOption('1')
+  await p.waitForSelector('.shelfNotice:has-text("没有匹配")')
+  await form.locator('button[type=reset]').click()
+  await p.waitForSelector('[data-work]')
+  await layout(p,'works',360)
+  await p.click('[data-work]')
+  await p.waitForSelector('.workHistory a:has-text("寻找十二只")')
+  const versions=p.locator('.workHistory a')
+  assert.equal(await versions.count(),2)
+  await layout(p,'work history',360)
+  const old=await versions.filter({hasText:'寻找十二只'}).getAttribute('href')
+  const fresh=await versions.filter({hasText:'微光八只'}).getAttribute('href')
+  assert.notEqual(old,fresh)
+  const player=await ctx.newPage()
+  for(const [href,target] of [[old,12],[fresh,8]]){
+    assert.equal((await player.goto(url+href)).status(),200)
+    assert.equal(await player.locator('#gift').evaluate(el=>JSON.parse(el.textContent).cfg.target),target)
+  }
+  await api('reviews/withdraw',{owner,id:latest,status:'approved'})
+  assert.equal((await player.goto(url+fresh)).status(),404)
+  await p.click('#dialog [data-a=cancel]')
+  await p.click('.platformShelf [data-refresh]')
+  await p.waitForSelector('.platformShelf .card:has-text("寻找十二只")')
+  assert.equal(await p.locator('[data-work]').count(),0)
+  assert.equal(await p.getAttribute('.platformShelf .card','href'),old)
+})
