@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>拾灯谷 · 思无界 ThinkBeyond</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="world" aria-label="拾灯谷可探索世界"></canvas>
+<div id="hud">
+<section id="stats" class="frame">
+<button id="portrait" data-do="1" title="角色与背包 B"><i class="art" data-icon="21"></i><strong id="lv"></strong></button>
+<div class="bars">
+<div class="bar hp"><b></b><span></span><i class="heart">♥</i></div>
+<div class="bar en"><b></b><span></span><i class="bolt">ϟ</i></div>
+<div class="xp"><b></b></div></div></section>
+<button id="place" class="wood" data-do="2" title="地图 M"><span class="pin"></span><span id="region"></span></button>
+<div id="calendar"><div class="frame"><i id="weather" class="art" data-icon="25"></i><div><em id="day"></em><strong id="clock"></strong></div></div>
+<div class="wood wallet"><i class="art" data-icon="23"></i><b id="gold"></b></div></div>
+<button id="quest" class="wood" data-do="3" title="任务日志 J"><i class="art" data-icon="26"></i><div><small id="tag"></small><span id="goal"></span></div><span class="chev">›</span></button>
+<div id="boss" class="wood" hidden>暮影鹿王<div class="hp bar"><b></b></div></div>
+<nav><button data-do="2" class="frame" title="山谷地图 M" aria-label="地图"><i class="art" data-icon="24"></i></button>
+<button data-do="1" class="frame" title="背包 B" aria-label="背包"><i class="art" data-icon="22"></i></button>
+<button data-do="7" class="frame" id="pause" title="暂停与帮助 Esc" aria-label="暂停与帮助"><span></span></button></nav>
+<div id="float"></div>
+<button id="hint" class="wood" data-do="101" hidden></button>
+<div id="tools" class="frame"></div>
+<div id="tips" class="wood">WASD 移动　 E 互动　 空格 攻击　 Shift 闪避　 B 背包</div>
+<div id="pad"><div></div></div><div id="touch">
+<button class="frame" data-do="104">闪</button><button class="frame" data-do="101">互动</button><button id="atk" class="frame" data-do="102"><i class="art" data-icon="0"></i></button>
+</div>
+</div>
+<div id="veil" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading">
+<header><h1 id="heading"></h1><button data-do="0" title="返回游戏" aria-label="关闭">×</button></header>
+<div id="content"></div></section></div>
+<div id="toast" class="wood" role="status" hidden></div>
+<input id="file" type="file" accept=".json" hidden>
+<script>/*CLIENT*/</script>
+</body></html>

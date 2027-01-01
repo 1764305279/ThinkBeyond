@@ -26,6 +26,10 @@
 
 独立游戏也可以直接打开或单独分享各自的 HTML 文件。进度保存在游玩设备上。独立页面没有编辑器的发布和二创功能。
 
+### 拾灯谷
+
+在仓库根目录运行 `node work/ambervale/build.cjs`，打开 `outputs/拾灯谷.html`。种植、钓鱼、探索山谷，帮爷爷找回灯火。详见[拾灯谷玩法、存档和离线重建](work/ambervale/README.md)。
+
 ## 兔子快跑！谁把我挂上外卖了？
 
 在首页的「独立游戏」选《兔子快跑！》，或单独打开 `outputs/ThinkBeyond-Rabbit.html`。左右换道，上跳下滑，踩绿垫越过高墙。手机可滑动或点按钮。详见[玩法、离线分享与模型重建](work/rabbit/README.md)。
