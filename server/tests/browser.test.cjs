@@ -682,9 +682,11 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   await click(admin,'review')
   const preview=await ctx.newPage()
   await preview.goto(url+await admin.getAttribute('.trial','href'))
-  await press(preview,'previewFull')
-  await preview.waitForSelector('#board')
+  // The private review link opens the standalone player without the public gallery.
+  await press(preview,'run')
+  await preview.waitForSelector('#board[data-state=run]')
   assert.equal(await preview.textContent('.meta h1'),'星际邮局')
+  assert.equal(await preview.locator('[data-a=report]').count(),0)
   await preview.close()
   await admin.selectOption('dialog [name=action]','reject')
   await field(admin,'reason').fill('请写清收集目标')
@@ -753,8 +755,9 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
 })
 
 test('live UI with a virtual provider: first run, new creator, quota grant, usage and administrator scope',async t=>{
-  let served
-  const {ctx,url}=await setup(t,{env:{WEFT_DEEPSEEK_KEY:'fictional-example'},send:async(url,req)=>{
+  let served, calls=0
+  const {ctx,url,store}=await setup(t,{env:{WEFT_DEEPSEEK_KEY:'fictional-example'},send:async(url,req)=>{
+    calls++
     served=JSON.parse(req.body).model
     return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(
       {theme:'sea',mode:'tap',time:60,target:6,item:'gem',speed:2,lives:4}
@@ -806,11 +809,23 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await p.waitForSelector('#err:has-text("采购预算不足")')
   assert.equal(await p.inputValue('#say'),'帮新手平衡难度')
   assert.equal(await p.evaluate(()=>project().versions.length),1)
+  assert.equal(await p.locator('.livePanel').count(),0)
   await p.selectOption('.modelSelector','')
   await p.fill('#say','改成 8 只')
   await press(p,'send')
   await p.waitForFunction(()=>newest(project()).target===8)
   assert.equal(await p.evaluate(()=>project().versions.length),2)
+  assert.equal(await p.evaluate(()=>project().versions[1].cfg.target),6)
+  await p.selectOption('.modelSelector','3')
+  await p.fill('#say','目标改为 10 颗宝石，帮新手平衡难度')
+  await press(p,'send')
+  await p.waitForSelector('.liveStatus:has-text("采购预算不足")')
+  assert.equal(await p.innerText('.liveDiff label:has([data-field=target]) strong'),'10 个')
+  assert.ok(await p.isEnabled('[data-live=apply]'))
+  await p.click('[data-live=discard]')
+  assert.deepEqual(await p.evaluate(()=>project().versions.map(v=>v.cfg.target)),[8,6])
+  assert.equal(calls,1)
+  assert.equal(store.account(await p.evaluate(()=>cloud.user.id)).balance,12)
   await p.goto(url+'/admin')
   await p.waitForSelector('h1:has-text("需要管理员权限")')
 })
