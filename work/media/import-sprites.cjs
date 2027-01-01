@@ -96,7 +96,9 @@ async function fighters() {
       ['jump', '腾空出拳', [0, 12, 13, 13, 12, 0]], ['fall', '倒地', [3, 4, 5, 6, 7, 8]],
       ['armed', '拳套前进', [15, 16, 17, 16]], ['power', '蓄力重拳', [15, 24, 24, 24, 25, 25, 15]],
       ['uppercut', '拳套连击', [15, 19, 15, 20, 15, 21, 21, 15]],
-      ['air', '拳套空袭', [15, 22, 23, 23, 22, 15]], ['win', '欢呼', [26, 27, 26, 28]]
+      ['air', '拳套空袭', [15, 22, 23, 23, 22, 15]], ['win', '欢呼', [26, 27, 26, 28]],
+      ['throw', '投掷', [0, 1, 14, 14, 2, 0]], ['hit', '受击', [0, 3, 3, 0]],
+      ['armed-hit', '拳套受击', [15, 18, 18, 15]]
     ]],
     ['fistbot', '铁拳机器人', [
       ['walk', '巡逻', [0, 1, 2, 1]], ['punch', '直拳', [0, 1, 4, 4, 1, 0]], ['hit', '受击', [0, 3, 3, 0]]
@@ -116,18 +118,41 @@ async function fighters() {
       await sheet('Beat em Up', actor + '-' + key, title + '·' + label,
         '像素 格斗 横版 ' + key, 10, sequence.map(i => sprites[i]), true);
     }
+    assert.equal(new Set(moves.flatMap(([, , sequence]) => sequence)).size, sprites.length, stem);
   }
+}
+
+// Match the hammer in the item row to the far hand, behind the gripping fingers.
+// The white-cap sprite sits four pixels lower in its cell than the others.
+async function hammerSwing(sprites, row, hammer, horizontal) {
+  const poses = [
+    [8, horizontal, 54, 48], [4, hammer, 58, 24], [5, hammer, 58, 20], [6, horizontal, 58, 36]
+  ];
+  const cells = [];
+  for (const [index, tool, left, top] of poses) {
+    const { input, x, y } = sprites[index];
+    const frame = await sharp({ create: { width: side, height: side, channels: 4, background: '#00000000' } })
+      .composite([{ input: tool, left, top: top + (row === 6 ? 4 : 0) }, { input, left: x, top: y }])
+      .png().toBuffer();
+    cells.push({ input: frame });
+  }
+  return [0, 1, 2, 2, 3, 3, 1, 0].map(i => cells[i]);
 }
 
 async function urban() {
   const image = sharp(await original('urban'));
   // In the transparent sheet, extended arms use wider cells. Anchor each pose at the torso.
-  const columns = [[16, 36], [64, 36], [112, 36], [160, 36], [208, 48], [268, 48], [328, 48], [388, 56]];
+  const columns = [[16, 36], [64, 36], [112, 36], [160, 36], [208, 48], [268, 48], [328, 48], [388, 56], [456, 36]];
+  const hammer = await image.clone().extract({ left: 644, top: 2008, width: 12, height: 20 }).png().toBuffer();
+  const horizontal = await sharp(hammer).rotate(90).png().toBuffer();
   const costumes = [
     [3, '青绿衫'], [6, '白帽客'], [7, '紫衣客'], [8, '黄衫客'],
     [10, '卡其衫'], [12, '白领客'], [13, '粉衫客'], [15, '赤衣客'],
     [19, '绿发客'], [20, '红发客'], [21, '粉衣客'], [22, '银发客'],
-    [23, '条纹衫'], [24, '薄荷衫'], [25, '红外套'], [28, '蓝衫客']
+    [23, '条纹衫'], [24, '薄荷衫'], [25, '红外套'], [28, '蓝衫客'],
+    [5, '灰紫夹克'], [9, '红棕衫'], [11, '粉领结'], [14, '紫围巾'],
+    [16, '绿夹克'], [17, '黑衣客'], [18, '金发客'], [26, '红帽客'],
+    [27, '绿衣客'], [29, '浅蓝衫'], [30, '宽檐帽']
   ];
   for (const [row, character] of costumes) {
     const sprites = [];
@@ -144,6 +169,9 @@ async function urban() {
       await sheet('Urban Character Pack', 'urban-' + row + '-' + key, character + '·' + label,
         '街头 像素 横版 ' + key, 8, sequence.map(i => sprites[i]), true);
     }
+    await sheet('Urban Character Pack', 'urban-' + row + '-hammer', character + '·挥锤',
+      '街头 像素 横版 持物 攻击 举锤 hold hammer swing', 10,
+      await hammerSwing(sprites, row, hammer, horizontal), true);
   }
 }
 
