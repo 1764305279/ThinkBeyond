@@ -80,6 +80,9 @@ function openSpatialEditor(cfg,onApply){
  const options=entities.map((e,i)=>opt(String(i),sceneNames[e.kind]+' · '+esc(e.id))).join('')
  // Shared files only contain the models used by their published snapshot.
  const models=['key','beacon','door','boat'].filter(id=>assets[id+'-v1'])
+ const catalog=JSON.parse($('#kitData')?.textContent||'{}').catalog||{}
+ const floors=Object.keys(assets).filter(key=>/^floor-v[1-9]\d*$/.test(key)&&assets['wall-v1'])
+ const floorLabel=key=>key==='floor-v1'?'经典蓝砖':catalog[key]?.label||'随作品提供的地面 · '+key.slice(6)
  modal('编辑三维场景',`<form id="spatialEditor" novalidate><button type="button" class="btn" id="openKit">组件与预制件</button>
   <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
   <label>移动对象<select name="entity">${options}<option value="wall">矮墙</option></select></label>
@@ -87,6 +90,7 @@ function openSpatialEditor(cfg,onApply){
   <label id="groupAssignment"><input type="checkbox" name="group2"> 将所选对象计入第二组</label>
   <label id="groupThreshold" hidden>第二组达标数量<input type="number" name="secondary" min="1" max="11" step="1"></label>
   <canvas width="480" height="270" aria-label="场地预览"></canvas>
+  ${floors.length?`<label>地面材质<select name="floor"${floors.length===1?' disabled':''}>${floors.map(key=>opt(key,esc(floorLabel(key)))).join('')}</select></label>`:''}
   <fieldset class="propertyGroup" data-group="appearance"><legend>外观</legend>
    <div class="spatialSelection"><label>对象模型<select name="model">${models.map(id=>opt(id,sceneNames[id]+' · v1')).join('')}</select></label>
     <button type="button" class="btn" data-spatial-asset aria-controls="spatialAssetInfo" aria-expanded="false">素材信息</button></div>
@@ -156,6 +160,7 @@ function openSpatialEditor(cfg,onApply){
   return [{message:problem,object,field:object?'x':null}]
  }
  function display(){
+  if(fields.floor)fields.floor.value=draft.wall?'floor-v'+draft.stage.version:'floor-v1'
   const group=draft.secondary
   $('#groupAssignment').hidden=editingWall()||current().id===sceneGoal(draft).target
   fields.group2.checked=group?.sources.includes(current().id)??false
@@ -231,6 +236,16 @@ function openSpatialEditor(cfg,onApply){
  canvas.addEventListener('dblclick',assetInfo)
  form.onchange=e=>{
   if(e.target===fields.entity)return display()
+  if(e.target===fields.floor){
+   const key=fields.floor.value
+   if(!floors.includes(key))return display()
+   const version=Number(key.slice(7))
+   if(version===(draft.wall?draft.stage.version:1))return
+   record(snapshot())
+   upgradeDraft()
+   draft.stage={id:'floor',version}
+   return display()
+  }
   if(e.target===fields.group2){
    const id=current().id
    record(snapshot())

@@ -56,7 +56,8 @@ async function buildArchive() {
   addFiles('crates/weft-camera/src', /^[\w-]+\.(glsl|vert|frag)$/)
   add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
-  for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
+  for (const file of ['catalog.cjs','mapsynth.json','materials.mjs']) add('work/models/'+file)
+  for (const {file} of require('./models/catalog.cjs')()) add('work/models/generated/'+file)
   for (const file of ['agent-catalog.cjs','budget.cjs','downloads.cjs','risk.cjs','teams.cjs',
     'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',

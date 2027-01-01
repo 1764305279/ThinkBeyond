@@ -16,6 +16,36 @@
 
 **独立建模区**　[3D 建模](../work/README.md#3d-建模)支持制作静态人物和营地场景、保存参数工程、导出和回读 GLB。`weft-model` 通过独立 WASM 模块加载模型，使用 Rust 软件渲染绘制预览并拾取可见物件。建模工程与可发布的关卡草稿分别保存。
 
+## 从 MapSynth 制作地面
+
+在思无界工作树根目录安装锁定依赖，把最后一个参数换成本机 MapSynth 源码目录。该目录应包含 Cargo.toml、Cargo.lock 和 presets。制材时需要 Rust 1.95 或更高版本和 MapSynth 的构建依赖。首次编译可能联网获取依赖。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run models:mapsynth ../Mapsynth
+pnpm run build
+node --test --test-name-pattern="textured floors" work/wasm.test.cjs
+node --test --test-name-pattern="floor material selection" work/spatial.test.cjs
+```
+
+打开 outputs/ThinkBeyond.html，新建 3D 密室或 3D 灯塔救援，进入「编辑场景」选择地面。未制材的工作树仍可使用经典蓝砖和菱花釉砖。缺少对应资源时，请在原构建中打开草稿或补齐同版 GLB，避免覆盖旧作品。
+
+| 地面 | 数据来源 | 场景资源 | 每块纹理覆盖 |
+| --- | --- | --- | --- |
+| 经典蓝砖 | 旧版几何着色 | floor v1 | 无贴图 |
+| 菱花釉砖 | 思无界自制图案 | floor v2 | 2 米 |
+| 青石小径 | cobblestone_floor_01 | floor v3 | 3 米 |
+| 林间落叶 | forest_ground_04 | floor v4 | 3 米 |
+| 海岸细沙 | coast_sand_01 | floor v5 | 4 米 |
+
+[材质配方](../work/models/materials.mjs)调用本机 MapSynth 的 preset 命令。256 × 256 的颜色、OpenGL 法线、粗糙度和高度图缩至 128 × 128，高度转为凹处暗化，与粗糙度和非金属标记合并为一张贴图。Three.js 为水平地面生成 UV，将三张 PNG 嵌入 GLB 并回读验证。原始贴图在 target/mapsynth/tiles，自包含模型在 work/models/generated。原始贴图、模型和工具程序均不提交。
+
+Rust 先核对资源版本、摘要和 1 MiB 大小上限，再解析三张固定尺寸的不透明 RGBA 图。软件渲染器根据法线、粗糙度和遮蔽计算地面光照，按 UV 平铺并做双线性采样，缓存静态深度与颜色。材质不改变地形高度、碰撞、遮挡规则或交互距离。旧版 v3 场景的组合模型与独立的 floor v1 均保留原样。
+
+[可选材质清单](../work/models/mapsynth.json)固定了这批 GLB 的哈希。正常构建先在临时目录回读整批模型，再核对清单。若制材工具、配方或平台导致摘要变化，构建会报错并保留原版模型。可运行 `node --test work/models/project.test.mjs` 复验。更改配方时请新增资源版本，复核后再更新清单。
+
+MapSynth 按本机外部工具使用，未随项目分发。所用副本未见明确的代码许可证，公开发布前请核对工具和相关素材的授权。
+
 ## 下一步验收
 
 1. **可交换的回放文件。** 保存工程修订、资源版本、引擎版本和输入顺序。先重跑移动与交互意图，比较命中的对象 ID，再逐步比较规则状态，报告首个分歧。保留旧局的种子与原始步长。
