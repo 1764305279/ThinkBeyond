@@ -380,3 +380,12 @@ nav{gap:10px}nav button{font-size:12px}.brand .mark{width:24px}.tools .demo i{di
  .studio .boardBar:has([data-a=replay]:not([hidden])) [data-a=togglePanel] span{display:none}
  .studio .boardBar:has([data-a=replay]:not([hidden])) [data-a=togglePanel] svg{display:block}
 }
+
+.studio #previewDevice{flex:none;width:auto;font-size:12px;height:26px;padding:0 5px;border-radius:6px}
+.studio[data-device] .ratio{display:none}
+.studio:not([data-device]) #deviceSize{display:none}
+.studio[data-device] #deviceSize{color:var(--green)}
+.studio[data-device] .gameSlot{margin-inline:auto;zoom:var(--device-zoom,1);border-radius:16px;box-shadow:0 0 0 4px #343d52,0 0 0 5px #596781}
+.studio[data-device=portrait] .gameSlot{width:390px;height:844px;aspect-ratio:390/844}
+.studio[data-device=landscape] .gameSlot{width:844px;height:390px;aspect-ratio:844/390}
+.studio[data-device] .stageIn{width:100%}

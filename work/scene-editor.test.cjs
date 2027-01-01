@@ -296,3 +296,34 @@ test('touch selection and controls stay usable in narrow portrait and landscape 
  assert.equal(cfg.entities[2].x,605)
  assert.equal(cfg.entities.length,4)
 })
+
+test('object search by name or ID leaves the draft and selection intact',async t=>{
+  const p=await editor(t)
+  const search='#sceneEditor input[type=search]'
+  await p.fill(search,'KEY_2')
+  assert.equal(await p.locator('[data-select]:visible').count(),1)
+  await p.click('[data-select="key_2"]')
+  await p.fill(search,'大门')
+  assert.ok(await p.isVisible('[data-select="door"]'))
+  await p.fill(search,'无结果')
+  assert.ok(await p.isVisible('.sceneEmpty'))
+  await p.press(search,'Enter')
+  assert.equal(await p.inputValue(field('x')),'490')
+  assert.ok(await p.isDisabled(submit))
+  assert.ok(await p.isDisabled(cmd('undo')))
+})
+
+test('search keys stay in the field and picking a filtered object reveals its row',async t=>{
+ const p=await editor(t)
+ const search='#sceneEditor input[type=search]'
+ await p.fill(field('x'),'220')
+ await p.fill(search,'door')
+ await p.press(search,'Enter')
+ assert.deepEqual(await p.evaluate(()=>applied),[])
+ await p.press(search,'Control+z')
+ assert.equal(await p.inputValue(field('x')),'220')
+ await p.fill(search,'door')
+ await p.click('[data-entity="key_2"]')
+ assert.equal(await p.inputValue(search),'')
+ assert.ok(await p.isVisible('[data-select="key_2"][aria-pressed=true]'))
+})

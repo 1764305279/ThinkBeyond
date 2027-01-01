@@ -446,11 +446,12 @@ impl SpatialGame {
         } else {
             frame.copy_from(stage);
         }
-        let mut draw = |key: &ModelRef, position, yaw, scale, lit| {
+        let mut draw = |key: &ModelRef, position, yaw, scale, lit, object| {
             let model = self
                 .models
                 .get(&key.id)
                 .ok_or_else(|| format!("资源 {} 尚未加载。", key.id))?;
+            frame.set_object(object);
             frame.draw(
                 model,
                 camera,
@@ -465,7 +466,7 @@ impl SpatialGame {
         };
         if let Some(wall) = &self.cfg.wall {
             let [x, z] = self.wall.center;
-            draw(&wall.model, [x, 0., z], 0., 1., false)?;
+            draw(&wall.model, [x, 0., z], 0., 1., false, 0)?;
         }
         draw(
             &self.cfg.marker,
@@ -473,9 +474,10 @@ impl SpatialGame {
             0.,
             1.,
             self.checkpoint,
+            0,
         )?;
         let time = self.tick as f32 / 60.;
-        for e in &self.cfg.entities {
+        for (index, e) in self.cfg.entities.iter().enumerate() {
             let s = self.state.entity(&e.id);
             if !s.visible {
                 continue;
@@ -493,7 +495,14 @@ impl SpatialGame {
                 0.
             };
             let (offset, scale) = e.components.as_ref().map_or((0., 1.), collisions::pose);
-            draw(&e.model, [x, y, z], yaw + offset, scale, s.active)?;
+            draw(
+                &e.model,
+                [x, y, z],
+                yaw + offset,
+                scale,
+                s.active,
+                index as u8 + 1,
+            )?;
         }
         let fall = if self.falling > 0 {
             (24 - self.falling) as f32 / 60.
@@ -506,6 +515,7 @@ impl SpatialGame {
             self.facing[0].atan2(self.facing[1]),
             1.,
             false,
+            0,
         )
     }
 }
