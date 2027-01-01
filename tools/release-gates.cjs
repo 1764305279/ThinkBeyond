@@ -28,11 +28,32 @@ function checkRules(binary, standalone, run = execFileSync) {
 
 // The publish job checks out only the release scripts and the project markers.
 // Reuse the publisher's exact file selection and canonical checksum format.
-function releaseDigest(root) {
-  const desktop = existsSync(join(root, 'desktop/src-tauri/tauri.conf.json'))
+function releaseDigest(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) {
+  const config = join(root, 'desktop/src-tauri/tauri.conf.json')
+  const desktop = existsSync(config)
   const android = existsSync(join(root, 'android/AndroidManifest.xml'))
-  const files = collect(join(root, 'outputs'), desktop, android, true)
-  return sha256(files.get('SHA256SUMS.txt'))
+  const dir = join(root, 'outputs')
+  const sums = collect(dir, desktop, android, true).get('SHA256SUMS.txt')
+  const manifest = join(dir, 'SHA256SUMS.txt')
+  // The publisher normally generates this file. Never silently replace a conflicting copy.
+  if (existsSync(manifest) && !sums.equals(readFileSync(manifest))) {
+    throw Error('SHA256SUMS.txt does not match the canonical release manifest')
+  }
+
+  // Local digest-only transfers have no workflow run. In CI both jobs know the
+  // target and the build number, even after the installers lose their versioned names.
+  if (run === undefined) return sha256(sums)
+  if (!/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*$/.test(run)) {
+    throw Error('Invalid release build identity')
+  }
+  let installerVersion = null
+  if (desktop) {
+    const {version} = JSON.parse(readFileSync(config, 'utf8'))
+    const match = typeof version === 'string' && /^(\d+\.\d+)\.(\d+)$/.exec(version)
+    if (!match || (match[2] !== '0' && match[2] !== run)) throw Error('Windows installer version mismatch')
+    installerVersion = match[1] + '.' + run
+  }
+  return sha256(JSON.stringify([commit, run, installerVersion, sha256(sums)]))
 }
 
 async function checkAdmin(bytes, commit, binaries) {
@@ -68,10 +89,10 @@ async function main(action, program) {
         'thinkbeyond-rules': process.env.LINUX_RULES_SHA256,
         'thinkbeyond-rules.exe': sha256(readFileSync(windows))
       })
-      output(releaseDigest(process.cwd()))
+      output(releaseDigest(process.cwd(), process.env))
       break
     case 'verify':
-      checkDigest(releaseDigest(process.cwd()), process.env.RELEASE_SHA256)
+      checkDigest(releaseDigest(process.cwd(), process.env), process.env.RELEASE_SHA256)
       break
     default:
       throw Error('Unknown release check')
