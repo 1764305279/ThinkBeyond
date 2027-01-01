@@ -110,6 +110,8 @@ function drawEffects(x,feedback){
      x.fill(starPath??=new Path2D('M0 -10 L2.8 -3.5 L10 -3 L4.5 2 L6 9 L0 5 L-6 9 L-4.5 2 L-10 -3 L-2.8 -3.5 Z'));x.restore()
     }else x.fillRect(p.x,p.y,6,6)
    }
+  }else if(layer.kind==='motif'){
+   if(layer.alpha)drawMotif(x,layer)
   }else if(layer.alpha){
    const {x:a,y:b}=layer.center,r=layer.radius
    x.globalAlpha=layer.alpha
@@ -122,6 +124,31 @@ function drawEffects(x,feedback){
     x.fillStyle=gradient;x.fillRect(a-r,b-r,2*r,2*r)
    }
   }
+ }
+ x.restore()
+}
+// Only paint engine commands. The same frame is used by the library, editor and game.
+function drawMotif(x,layer){
+ x.save()
+ x.translate(layer.center.x,layer.center.y)
+ x.scale(layer.radius/100,layer.radius/100)
+ x.lineCap=x.lineJoin='round'
+ const palette=[layer.color,layer.accent,'#ffffff','#101426']
+ for(const {path,ink,opacity,width,at,angle,scale} of layer.marks){
+  x.save()
+  x.translate(...at);x.rotate(angle);x.scale(scale,scale)
+  x.globalAlpha=layer.alpha*opacity
+  const color=palette[ink]
+  if(!path){
+   const g=x.createRadialGradient(0,0,0,0,0,1)
+   g.addColorStop(0,color);g.addColorStop(.4,color+'66');g.addColorStop(1,color+'00')
+   x.globalCompositeOperation='lighter';x.fillStyle=g;x.fillRect(-1,-1,2,2)
+  }else{
+   const p=new Path2D(path)
+   if(width){x.lineWidth=width;x.strokeStyle=color;x.stroke(p)}
+   else{x.fillStyle=color;x.fill(p)}
+  }
+  x.restore()
  }
  x.restore()
 }
