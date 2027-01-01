@@ -244,3 +244,39 @@ fn timeout_on_later_level_preserves_the_level_for_retry() {
     .unwrap();
     assert_eq!(json!(retry.snapshot()), initial);
 }
+
+#[test]
+fn seeded_last_level_replays_both_springs_after_timeout_and_restart() {
+    let save = json!({
+        "version": 2, "mode": "water", "theme": "wood", "level": 3,
+        "time": 20, "target": 40, "terrainSeed": 42
+    });
+    let spec: WaterSpec = serde_json::from_value(save.clone()).unwrap();
+    assert_eq!(json!(spec), save);
+    let mut game = WaterGame::new(spec).unwrap();
+    let mut reference = WaterGame::new(spec).unwrap();
+    game.dig(0., 300., 960., 300.);
+    game.step(20.);
+    let lost = game.snapshot();
+    assert!(lost.dug > 0);
+    assert_eq!((lost.outcome, lost.time), (WaterOutcome::Lost, 20.));
+    assert!(!lost.drained);
+
+    let mut retry = WaterGame::new(serde_json::from_value(save).unwrap()).unwrap();
+    assert_eq!(retry.snapshot(), reference.snapshot());
+    // Recorded on the original v2 board. Never derive the replay inputs
+    // from the regenerated pools, which could hide a change in placement.
+    for (ticks, source) in [(1..=15, 204.), (16..=56, 708.)] {
+        reference.dig(420., 420., source, 72.);
+        retry.dig(420., 420., source, 72.);
+        for tick in ticks {
+            reference.step(1. / 30.);
+            retry.step(0.);
+            retry.step(1. / 30.);
+            assert_eq!(retry.snapshot(), reference.snapshot(), "flow tick {tick}");
+        }
+    }
+    let end = retry.snapshot();
+    assert_eq!((end.outcome, end.count), (WaterOutcome::Won, 40));
+    assert_eq!((end.time, end.dug), (56. / 30., 335));
+}
