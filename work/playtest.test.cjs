@@ -176,3 +176,53 @@ test('custom arcade boards share the studio lock and replay lifecycle',async t=>
     assert.deepEqual(await draft(p),before)
   }
 })
+
+test('phone preview scales input and pauses on rotation',async t=>{
+  const p=await studio(t,{hasTouch:true,viewport:{width:390,height:844}})
+  await createTap(p)
+  const device=value=>p.selectOption('#previewDevice',value)
+  await device('portrait')
+  assert.match(await p.innerText('#deviceSize'),/390.*844/)
+  await click(p,'testPlay')
+  await p.waitForSelector('#board[data-state=run]')
+  const r=await p.locator('#surface').boundingBox()
+  const board=await p.locator('#board').boundingBox()
+  assert.ok(Math.abs(board.width/board.height-390/844)<.01,JSON.stringify({r,board}))
+  await p.touchscreen.tap(r.x+290*r.width/960,r.y+280*r.height/540)
+  assert.match(await p.innerText('#score'),/1.*2/)
+  await device('landscape')
+  assert.equal(await p.getAttribute('#board','data-state'),'pause')
+  await p.clock.runFor(1500)
+  assert.equal(await p.innerText('#time'),'10s')
+  await click(p,'stop')
+  await device('fit')
+  assert.equal(await p.locator('.studio[data-device]').count(),0)
+})
+
+test('3D touch selects the rendered object by ID after scaling',async t=>{
+  const p=await studio(t,{hasTouch:true,viewport:{width:390,height:844}})
+  const point=await p.evaluate(()=>{
+    const cfg=decode(sceneExamples[3]).cfg
+    makeProject(sceneExamples[3],cfg)
+    const session=weft.spatial(cfg,spatialAssets())
+    const view=session.editorView(480,270)
+    session.free()
+    const i=cfg.entities.findIndex((e,n)=>n>0 && e.visible)
+    const pixels=[]
+    view.slots.forEach((s,k)=>{if(s===i+1) pixels.push(k)})
+    return {i,k:pixels[Math.floor(pixels.length/2)]}
+  })
+  assert.ok(point.k>=0)
+  await click(p,'sceneEdit')
+  const search='#spatialEditor input[type=search]'
+  await p.fill(search,'missing')
+  assert.ok(await p.isVisible('#spatialEditor .sceneEmpty'))
+  await p.press(search,'Enter')
+  const canvas=p.locator('#spatialEditor canvas')
+  await canvas.scrollIntoViewIfNeeded()
+  const r=await canvas.boundingBox()
+  await p.touchscreen.tap(r.x+(point.k%480+.5)*r.width/480,r.y+(Math.floor(point.k/480)+.5)*r.height/270)
+  assert.equal(await p.inputValue('#spatialEditor [name=entity]'),String(point.i))
+  assert.equal(await p.inputValue(search),'')
+  assert.ok(await p.isVisible('#spatialEditor [data-spatial-select][aria-pressed=true]'))
+})

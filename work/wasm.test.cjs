@@ -174,6 +174,18 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
     assert.throws(()=>weft.spatial(cfg,{...assets,'stage-v1':''}),/stage/)
     const game=weft.spatial(cfg,assets)
     const initial=Buffer.from(game.pixels(640,360))
+    const before=game.snapshot()
+    const view=game.editorView(640,360)
+    assert.deepEqual(game.snapshot(),before)
+    assert(initial.equals(Buffer.from(view.pixels)))
+    assert.equal(view.pick(0,0),null)
+    assert.equal(view.pick(640,0),null)
+    assert.equal(view.pick(-1,1),null)
+    for(const [index,obj] of cfg.entities.entries()){
+      const pixel=view.slots.indexOf(index+1)
+      assert.equal(pixel!==-1,obj.visible)
+      if(obj.visible)assert.equal(view.pick(pixel%640,Math.floor(pixel/640)),obj.id)
+    }
     assert.equal(initial.length,640*360*4)
     assert(new Set(initial).size>140)
     assert(initial.equals(Buffer.from(game.pixels(640,360))))
@@ -187,6 +199,8 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
     assert.deepEqual(game.snapshot(),one)
     game.free()
     assert.throws(()=>game.pixels(640,360),/结束/)
+    assert(initial.equals(Buffer.from(view.pixels)))
+    assert.throws(()=>game.editorView(640,360))
     assert.throws(()=>game.snapshot(),/结束/)
   }
 })

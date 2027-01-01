@@ -103,6 +103,11 @@ enum Request {
     Pause3d {
         id: u32,
     },
+    EditorView {
+        id: u32,
+        width: usize,
+        height: usize,
+    },
     NewView {
         cfg: ModelView,
     },
@@ -675,6 +680,10 @@ impl Bridge {
         self.frame.pixels()
     }
 
+    pub fn selection(&self) -> &[u8] {
+        self.frame.selection()
+    }
+
     pub fn call(&mut self, bytes: &[u8]) -> String {
         let result = if bytes.len() > MAX_INPUT {
             Err("输入过长，请缩短描述。".into())
@@ -771,6 +780,17 @@ impl Bridge {
             }
             Request::Camera3d { id, action } => {
                 self.game(id)?.play()?.spatial()?.adjust_camera(action);
+                encode(())
+            }
+            Request::EditorView { id, width, height } => {
+                let Some(Session::Play(run)) = self.games.get(&id) else {
+                    return Err(INVALID_INPUT.into());
+                };
+                let World::Spatial(game) = run.world() else {
+                    return Err(INVALID_INPUT.into());
+                };
+                self.frame.begin_editor(width, height)?;
+                game.draw(&mut self.frame)?;
                 encode(())
             }
             Request::Draw {
