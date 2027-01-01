@@ -343,7 +343,9 @@ pnpm run test:service
 pnpm run package
 ```
 
-`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局、场景编辑与闯关。构建后可用 `node --test work/platform.test.cjs` 单独复验闯关。`pnpm run package` 会重新构建离线页面，在临时目录解压源码，校验 CRC，并用相同工具链重建出逐字节相同的 HTML 后写入 `outputs/ThinkBeyond-Source.zip`。
+`pnpm test` 会先构建离线页面并生成桌面资源，再运行 Rust 和真实内嵌引擎测试。浏览器测试依次覆盖离线创作和发布、移动端交互、规则回归、窗口布局、场景编辑与闯关。构建后可用 `node --test work/platform.test.cjs` 单独复验闯关。
+
+打包前在项目根目录运行 `pnpm install --frozen-lockfile`，备齐锁定版本的依赖。`pnpm run package` 会校验源码包的 CRC，在临时目录解压并从项目使用的 pnpm 存储中离线安装依赖。即使 Windows 临时目录位于另一块盘，也会复用这份存储。重建的 HTML 与原文件逐字节一致后，脚本才会写入 `outputs/ThinkBeyond-Source.zip`。
 
 ## 协作与范围
 
