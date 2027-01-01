@@ -479,17 +479,17 @@ test('only desktop subscribes, shows update details and preserves edits across b
   assert.match(await info.innerText(),/v0\.2\.10/)
   assert.match(await info.innerText(),/tb\.jihutuku\.cn/)
   const download=info.locator(pick('downloadInstaller'))
-  assert.deepEqual(await download.allInnerTexts(),['下载 EXE','下载 MSI'])
-  await download.first().click()
-  assert.ok(await download.last().isDisabled())
+  assert.deepEqual(await download.allInnerTexts(),['下载 EXE'])
+  await download.click()
+  assert.ok(await download.isDisabled())
   assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
   await page.evaluate(()=>window.completeDownload(true))
   await info.getByText(/已校验并保存/).waitFor()
-  await download.last().click()
+  await download.click()
   await page.evaluate(()=>window.completeDownload(false))
   await info.getByText(/已取消/).waitFor()
   await page.evaluate(()=>{window.failDownload=true})
-  await download.last().click()
+  await download.click()
   await info.getByText(/校验失败/).waitFor()
   await press('refreshUpdate')
   assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
@@ -502,9 +502,9 @@ test('only desktop subscribes, shows update details and preserves edits across b
   await press('releasePage')
   assert.deepEqual(await page.evaluate(()=>window.calls),[
     ['update_status',{refresh:false}],
-    ['download_installer',{format:'exe',tag:available.latest}],
-    ['download_installer',{format:'msi',tag:available.latest}],
-    ['download_installer',{format:'msi',tag:available.latest}],
+    ['download_installer',{tag:available.latest}],
+    ['download_installer',{tag:available.latest}],
+    ['download_installer',{tag:available.latest}],
     ['update_status',{refresh:true}],['open_release_page',undefined]
   ])
   await press('cancel')

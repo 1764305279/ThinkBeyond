@@ -6,7 +6,7 @@
 
 **在线创作与试玩**　<https://tb.jihutuku.cn/>
 
-**[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。首次安装一般选 EXE，升级时请选择与上次相同的 EXE 或 MSI。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
+**[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。新版只提供 EXE。旧客户端若未提示升级，请从下载页手动下载一次。升级前请保存工程并退出思无界。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
 
 仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
@@ -60,6 +60,19 @@
 在首页「社区精选」打开《小水獭泡温泉》，点「开始游戏」。用鼠标或手指拖动挖开泥土，让泉水绕过岩石流进小水獭的木桶。默认每关限时 60 秒，接到 30 滴就能过关。第三关有两处泉眼。
 
 想自己创作时，选择「本地规则」，点击「挖土引水」示例，或输入「挖土引水，从第 2 关开始，每关 45 秒，接满 20 滴水」。可在「参数调节」中更换场景、起始关、限时和水量。详见[挖土引水试玩和二创](work/README.md#挖土引水试玩和二创)。
+
+输入「挖土引水，随机地形」即可换一组三关。想复现一张图，输入「挖土引水，地形种子 42」。在已有引水作品中输入「随机地形」可重新生成，输入「恢复固定地形」可回到原版三关。重试、改限时、发布和离线打开都会保留所选地形。
+
+### 在引擎中生成地形
+
+Rust 使用 `weft_engine::terrain::HeightMap::generate(weft_spec::TerrainSpec { seed: 42, ..Default::default() })` 生成高度图，按 `elevation(x, y)` 读单格，越界返回 `None`。离线编辑器可通过同一套 WASM 接口调用。
+
+```js
+const map = weft.generateTerrain({version: 1, seed: 42, width: 80, height: 45, scale: 16, roughness: 50})
+const elevation = map.heights[10 * map.width + 20] // 从左上角起，第 20 列、第 10 行，均从 0 开始
+```
+
+宽高各为 1 至 256 格，种子为 0 至 4294967295 的整数。尺度 `scale` 为 2 至 128 格，越大起伏越宽。粗糙度 `roughness` 为 0 至 100，越高保留的细节越多。返回的高度为 0 至 255，按行排列。相同版本和参数可重现同一张图，单独改变宽高时重叠区域保持一致。生成只返回数据，不推进游戏时间或局内随机序列。
 
 ### 海滨羽毛球
 
@@ -243,7 +256,7 @@
 
 ### 在 Windows 上保存闯关工程
 
-运行 `pnpm install --frozen-lockfile` 和 `pnpm run desktop:dev` 打开桌面版。选择《双灯渡桥》并二创，输入「只玩一关」。按 **Ctrl+S** 保存工程，再用 **Ctrl+O** 打开，检查副本仍为一关。通过版本记录可恢复三关，原文件不变。需要安装包时运行 `pnpm run desktop:build`，在 `target/release/bundle/` 中选择安装程序。详见[桌面说明](desktop/README.md)。
+运行 `pnpm install --frozen-lockfile` 和 `pnpm run desktop:dev` 打开桌面版。选择《双灯渡桥》并二创，输入「只玩一关」。按 **Ctrl+S** 保存工程，再用 **Ctrl+O** 打开，检查副本仍为一关。通过版本记录可恢复三关，原文件不变。需要安装包时运行 `pnpm run desktop:build`，在 `target/release/bundle/nsis/` 中找到 EXE。详见[桌面说明](desktop/README.md)。
 
 横版跳跃、躲机关和双人闯关使用本地规则。若在服务版中使用，请先切换到本地规则。服务端的模拟演示与配置见[服务说明](server/README.md)。
 

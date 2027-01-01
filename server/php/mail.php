@@ -111,7 +111,72 @@ function smtpFailure(int $error, int $status): string
     return $reason.($status >= 400 && $status < 600 ? "（SMTP {$status}）" : "（cURL {$error}）");
 }
 
-function deliverMail(array $config, string $recipient, string $subject, string $body): void
+// Track only protocol milestones. Never retain reply lines, message content or addresses.
+final class MailDeliveryProgress
+{
+    private const STEPS = ['dns','connect','tls','login','submit'];
+    private int $step = -1;
+    private bool $greeted = false;
+
+    public function advance(int $step): void
+    {
+        $this->step = max($this->step, $step);
+    }
+
+    public function reply(string $line, bool $implicit): int
+    {
+        if (preg_match('/^([0-9]{3}) /D', $line, $matches)) {
+            $code = (int)$matches[1];
+            // With STARTTLS the second 220 is the invitation to negotiate TLS.
+            if ($code === 220) {
+                if ($implicit) {
+                    $this->advance(3);
+                } elseif ($this->greeted) {
+                    $this->advance(2);
+                }
+                $this->greeted = true;
+            } elseif ($code === 334 || ($code === 250 && $this->step === 2)) {
+                $this->advance(3);
+            } elseif (!$implicit && $this->greeted && $code === 250 && $this->step === 1) {
+                $this->advance(2);
+            } elseif ($code === 235 || $code === 354) {
+                $this->advance(4);
+            }
+        }
+        return strlen($line);
+    }
+
+    public function finish(int $error, int $status, bool $ok, bool $implicit, bool $connected, bool $encrypted): void
+    {
+        if ($ok && $status === 250) {
+            $this->advance(5);
+        } elseif ($error === 6) {
+            $this->step = 0;
+        } elseif ($this->step >= 4) {
+            // A refusal after login belongs to the envelope or message transfer.
+            return;
+        } elseif ($error === 67 || in_array($status, [534,535,538], true)) {
+            $this->advance(3);
+        } elseif (in_array($error, [35,51,58,59,60,64,66,77,80,82,83,90,91], true)) {
+            $this->step = 2;
+        } elseif ($encrypted) {
+            $this->advance(3);
+        } elseif ($implicit && $connected) {
+            $this->advance(2);
+        }
+    }
+
+    public function report(): array
+    {
+        $steps = [];
+        foreach (self::STEPS as $index => $name) {
+            $steps[$name] = $index < $this->step ? 'passed' : ($index === $this->step ? 'failed' : 'skipped');
+        }
+        return $steps;
+    }
+}
+
+function deliverMail(array $config, string $recipient, string $subject, string $body, ?MailDeliveryProgress $progress = null): void
 {
     $protocol = $config['security'] === 'tls' ? 'smtps' : 'smtp';
     $curlInfo = curl_version();
@@ -119,7 +184,9 @@ function deliverMail(array $config, string $recipient, string $subject, string $
         '请启用 cURL 的 SMTP 和 TLS 支持', 503, 'mail');
     $host = $config['host'];
     $port = $config['port'];
+    $progress?->advance(0);
     $addresses = smtpAddresses($host);
+    $progress?->advance(1);
     $from = $config['from'];
     $header = fn(string $value) => '=?UTF-8?B?'.base64_encode($value).'?=';
     $payload = implode("\r\n", [
@@ -148,8 +215,18 @@ function deliverMail(array $config, string $recipient, string $subject, string $
             return $part;
         },
     ]), '无法配置 SMTP 连接，请检查 cURL 扩展', 503);
+    if ($progress !== null) {
+        $implicit = $protocol === 'smtps';
+        check(curl_setopt($curl, CURLOPT_HEADERFUNCTION,
+            static fn($handle, string $line) => $progress->reply($line, $implicit)
+        ), '无法启用邮件诊断，请检查 cURL 扩展', 503, 'mail');
+    }
     $ok = curl_exec($curl) !== false;
     $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    if ($progress !== null) {
+        $progress->finish(curl_errno($curl), $status, $ok, $implicit,
+            curl_getinfo($curl, CURLINFO_CONNECT_TIME) > 0, curl_getinfo($curl, CURLINFO_APPCONNECT_TIME_T) > 0);
+    }
     if (!$ok || $status !== 250) {
         throw new Problem(502, smtpFailure(curl_errno($curl), $status), 'mail');
     }
@@ -198,8 +275,17 @@ function testMail(array $body, int $actor): array
         audit($actor, '测试发件邮箱', '请求发送测试邮件');
         return $config;
     });
-    deliverMail($config, $email, '思无界 · 发件测试', '这是一封来自思无界管理后台的测试邮件。收到此邮件表示发信通道可用。');
-    return ['ok'=>true];
+    $progress = ($body['diagnose'] ?? false) === true ? new MailDeliveryProgress() : null;
+    try {
+        deliverMail($config, $email, '思无界 · 发件测试', '这是一封来自思无界管理后台的测试邮件。收到此邮件表示发信通道可用。', $progress);
+    } catch (Problem $problem) {
+        if ($progress === null) {
+            throw $problem;
+        }
+        // Only locally generated messages from deliverMail are safe to show here.
+        return ['ok'=>false, 'steps'=>$progress->report(), 'error'=>$problem->getMessage()];
+    }
+    return $progress === null ? ['ok'=>true] : ['ok'=>true, 'steps'=>$progress->report()];
 }
 
 function sendRegistrationCode(array $body): array

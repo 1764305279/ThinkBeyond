@@ -45,7 +45,7 @@ code{display:block;overflow-wrap:anywhere;color:#b7bdd3;margin:.3em 0 1em}
 <div id="cards">
 <article>
 <svg aria-hidden="true" viewBox="0 0 34 34"><path d="M1 5l13-2v13H1zm15-2.3L33 0v16H16zM1 18h13v13L1 29zm15 0h17v16l-17-2.7z"/></svg>
-<h2>Windows</h2><p>在电脑上创作、试玩和保存工程。一般选择 EXE，需要集中部署时选择 MSI，安装其中一个即可。</p>
+<h2>Windows</h2><p>在电脑上创作、试玩和保存工程。下载 EXE 安装程序，按提示完成安装。</p>
 <div class="actions"><a download="ThinkBeyond.exe">下载 EXE</a><a download="ThinkBeyond.msi">下载 MSI</a></div>
 </article>
 <article>
@@ -69,6 +69,7 @@ async function load(){
   if(!/^main-[a-f0-9]{12}$/.test(tag))throw Error()
   for(const link of document.querySelectorAll('a[download]')){
    const name=link.download
+   if(name==='ThinkBeyond.msi'&&!(name in files)){link.remove();continue}
    link.href='/download/'+tag+'/'+name
    if(name==='SHA256SUMS.txt')continue
    const {size,sha256}=files[name]

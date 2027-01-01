@@ -58,7 +58,7 @@ pnpm run desktop:dev
 pnpm run desktop:build
 ```
 
-安装包会出现在仓库根目录的 `target/release/bundle`。首次构建需要 Rust、Windows WebView2 Runtime 和 Tauri 所需的 Windows 构建工具。
+Windows 只构建 NSIS 安装包。生成的 EXE 位于仓库根目录的 `target/release/bundle/nsis/`。首次构建需要 Rust、Windows WebView2 Runtime 和 Tauri 所需的 Windows 构建工具。
 
 ## 可选的联网创作
 
@@ -75,10 +75,10 @@ pnpm run desktop:build
 
 ## 检查更新
 
-Windows 版只从思无界平台获取版本和安装包，无需登录。启动时和运行期间每 10 分钟，系统自带的 `curl.exe` 会读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。点击顶部「检查更新」可查看当前版本和平台版本，点「立即检查」可手动刷新。只有正式版标签不同、三段版本号更高、EXE 和 MSI 的大小与 SHA-256 信息齐全时，才会提示升级。本地构建只展示可查看的版本。
+Windows 版只从思无界平台获取版本和安装包，无需登录。启动时和运行期间每 10 分钟，系统自带的 `curl.exe` 会读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。点击顶部「检查更新」可查看当前版本和平台版本，点「立即检查」可手动刷新。只有正式版标签不同、三段版本号更高、EXE 的大小与 SHA-256 信息齐全时，才会提示升级。本地构建只展示可查看的版本。
 
-1. 先保存工程，点击「有新版本」。选择与原安装方式相同的「下载 EXE」或「下载 MSI」，指定新的文件名和保存位置。
+1. 先保存工程，点击「有新版本」。点击「下载 EXE」，指定新的文件名和保存位置。
 2. 客户端从平台下载所示版本的安装包，校验字节数与 SHA-256 后才保存，保留 Windows 的网络文件安全提示。校验失败不会覆盖原有文件。
 3. 看到「已校验并保存」后，退出思无界，手动运行安装包。客户端不会静默下载或启动安装。
 
-仍使用 GitHub 更新的旧客户端需要从[平台下载页](https://tb.jihutuku.cn/download)手动升级一次。通过网页下载时，请自行对照平台公布的 SHA-256。平台未就绪、网络中断或系统缺少 `curl.exe` 时，客户端稍后会自动重试，只显示上次确认的版本，不会转向 GitHub。检查不上传工程，离线仍可创作和试玩。网页版和导出作品不检查软件更新。
+旧客户端若要求同时提供 EXE 和 MSI，会把单包版本显示为尚未就绪。使用这些版本或仍从 GitHub 更新的用户，请从[平台下载页](https://tb.jihutuku.cn/download)手动下载 EXE 升级一次。如果此前用 MSI 安装，请先备份工程并退出应用，检查 Windows 的「已安装的应用」，避免保留两份安装。通过网页下载时，请自行对照平台公布的 SHA-256。平台未就绪、网络中断或系统缺少 `curl.exe` 时，客户端稍后会自动重试，只显示上次确认的版本，不会转向 GitHub。检查不上传工程，离线仍可创作和试玩。网页版和导出作品不检查软件更新。

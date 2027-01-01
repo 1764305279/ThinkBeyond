@@ -647,7 +647,7 @@ async function requestUpdate(sha) {
     const install=document.createElement('button')
     install.className='btn'
     install.textContent='安装更新'
-    install.onclick=()=>{if(confirm('请确认已备份数据库。现在升级后台并在本站公开分发该版本的 EXE、MSI 和测试版 APK？'))requestUpdate(result.sha)}
+    install.onclick=()=>{if(confirm('请确认已备份数据库。现在升级后台并在本站公开分发该版本的 Windows EXE 和测试版 APK？'))requestUpdate(result.sha)}
     action.append(install)
   } catch (err) {
     const status=$('#update-status')
@@ -830,6 +830,16 @@ async function previewAgent(id) {
   modal(c.name+' · 上下文预览',`<div class="agentPreview">${details(fields)}</div>`)
 }
 
+const mailStages = {dns:'DNS 解析',connect:'服务器连接',tls:'TLS 握手',login:'登录认证',submit:'邮件提交'}
+function showMailStages(form,steps) {
+  const list=form.querySelector('.mail-stages')
+  list.hidden=!steps
+  for (const item of list.children) {
+    const status=steps?.[item.dataset.stage]
+    item.dataset.result=status || ''
+    item.lastElementChild.textContent=({passed:'通过',failed:'失败',skipped:'未执行'})[status] || ''
+  }
+}
 function mail() {
   const ready=data.configured
   return `<form id="mail" class="panel settings" autocomplete="off">
@@ -851,10 +861,14 @@ function mail() {
   </form>
   <div class="mail-side">
     <form id="mail-test" class="panel settings">
-      <h2>发送测试邮件</h2>
-      <p>使用已保存的配置发送一封测试邮件。请在收件箱或垃圾邮件中确认送达。</p>
+      <h2>邮件发送诊断</h2>
+      <p>使用已保存的设置发送一封测试邮件，检查从域名解析到服务器接收的五个阶段。</p>
       ${input('email','收件邮箱','','type="email" required maxlength="254" placeholder="you@example.com"')}
-      ${warn}<button class="btn" ${ready?'':'disabled'}>${icon('mail',16)}发送测试邮件</button>
+      <button class="btn" ${ready?'':'disabled'}>${icon('mail',16)}发送测试邮件</button>
+      <ol class="mail-stages" aria-label="邮件发送诊断结果" hidden>
+        ${Object.entries(mailStages).map(([key,label])=>`<li data-stage="${key}"><span>${label}</span><strong></strong></li>`).join('')}
+      </ol>
+      ${warn}
       <p role="status"></p>
     </form>
     <section class="panel settings"><h2>创作者注册</h2>
@@ -1356,7 +1370,7 @@ const commands = {
   checkUpdate(){return requestUpdate()},
   syncDownloads(){
     const sha=data.build.sha
-    modal('同步安装包','<p>从当前正式版获取 Windows EXE、MSI 和 Android 测试版 APK。校验通过后，所有访客都能从本站下载这三个安装包和校验清单。同步期间请保持页面打开。</p>','同步并公开下载',
+    modal('同步安装包','<p>从当前正式版获取 Windows EXE 和 Android 测试版 APK，旧版如含 MSI 也会同步。校验通过后，所有访客都能从本站下载该版本的安装包和校验清单。同步期间请保持页面打开。</p>','同步并公开下载',
       async()=>{const result=await api('admin/sync-downloads',{sha});return '已分发 '+result.tag})
   },
   'agent-lead-skill'(id){
@@ -1517,15 +1531,18 @@ el.addEventListener('submit',e=>{
       if (form.isConnected) await load()
     } else if (form.id==='mail-test') {
       const state=form.querySelector('[role=status]')
+      showMailStages(form,null)
       state.textContent=''
       const settings=new FormData($('#mail'))
       if ([...settings].some(([name,value])=>value!==String(data[name]??''))) {
         throw new Error('发件设置有未保存的修改，请先保存邮箱设置再测试。')
       }
-      state.textContent='正在发送…'
+      state.textContent='正在发送测试邮件并检查各阶段…'
       try {
-        await api('admin/mail-test',{email:b.email,revision:data.revision})
-        state.textContent='邮件服务器已接收，请查收测试邮件。'
+        const result=await api('admin/mail-test',{email:b.email,revision:data.revision,diagnose:true})
+        showMailStages(form,result.steps)
+        if (!result.ok) throw new Error(result.error || '未能确认投递，请检查邮件设置。')
+        state.textContent='邮件服务器已接收，请查收测试邮件，并检查垃圾邮件。'
       } catch (error) {
         state.textContent=''
         throw error
