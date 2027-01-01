@@ -135,6 +135,51 @@ test('ski course metadata stays separate from fixed-step state and released hand
   b.free()
 })
 
+test('3D previews and studio replay keep the selected atlas and motion preference outside gameplay inputs',()=>{
+  const {cfg}=weft.decode3d('3D 密室')
+  const {asset}=cfg.fx3d.interact
+  const assets=sceneAssets(),live=weft.playtest(cfg,0,assets)
+  const sheet=new Uint8ClampedArray(288*48*4).fill(255)
+  const preview=(t=.4,reduced=false)=>Buffer.from(live.previewEffect('interact',t,reduced,480,270))
+  let log,viewer
+  try{
+    const start=live.snapshot(),fallback=preview()
+    assert.throws(()=>live.installEffect(asset,288,new Uint8Array(5*1024*1024+1)))
+    assert.throws(()=>live.installEffect('missing',288,sheet))
+    live.installEffect(asset,288,sheet)
+    const full=preview()
+    assert.equal(full.length,480*270*4)
+    assert.ok(!full.equals(fallback))
+    assert.throws(()=>live.installEffect(asset,288,sheet.subarray(4)))
+    assert.throws(()=>live.previewEffect('bogus',.5,false,480,270))
+    assert.throws(()=>preview(1.1))
+    assert.ok(full.equals(preview()))
+    assert.ok(preview(.1,true).equals(preview(.8,true)))
+    assert.deepEqual(live.snapshot(),start)
+    live.input({ms:0,seq:1,player:1,device:{kind:'key',code:'KeyW',down:true}})
+    for(let ms=100;ms<=1400;ms+=100){
+      if(ms===1100)live.input({ms:1095,seq:2,player:1,device:{kind:'key',code:'KeyE',down:true}})
+      live.frame(ms)
+    }
+    const end=live.snapshot(),animated=Buffer.from(live.pixels(480,270))
+    assert.equal(end.count,1)
+    live.setReducedMotion(true)
+    const still=Buffer.from(live.pixels(480,270))
+    assert.ok(!animated.equals(still))
+    assert.equal(live.verifyReplay(),null)
+    log=live.seal()
+    assert.equal(log.inputs,2)
+    sheet.fill(0)
+    assert.throws(()=>preview(),/结束/)
+    viewer=log.play()
+    log.free()
+    let frame
+    do{frame=viewer.next()}while(!frame.done)
+    assert.deepEqual(frame.state,end)
+    assert.ok(still.equals(Buffer.from(viewer.pixels(480,270))))
+  }finally{viewer?.free();log?.free();live.free()}
+})
+
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))

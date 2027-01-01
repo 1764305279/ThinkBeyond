@@ -27,6 +27,12 @@ function createWeft(source) {
       verifyReplay: () => checked({op:'verifyReplay',id})
     }
   }
+  // Valid until the next call into WASM. Present immediately.
+  function pixels(request) {
+    checked(request)
+    const start=wasm.pixels()
+    return new Uint8ClampedArray(wasm.memory.buffer,start,request.width*request.height*4)
+  }
   function graphics(id) {
     return {
       load(key, data) {
@@ -35,12 +41,7 @@ function createWeft(source) {
         new Uint8Array(wasm.memory.buffer, start, data.length).set(data)
         checked({op:'loadModel',id,key})
       },
-      // Valid until the next call into WASM. Present immediately.
-      pixels(width,height,yaw=0) {
-        checked({op:'draw',id,width,height,yaw})
-        const start=wasm.pixels()
-        return new Uint8ClampedArray(wasm.memory.buffer,start,width*height*4)
-      },
+      pixels: (width,height,yaw=0) => pixels({op:'draw',id,width,height,yaw}),
       free: () => checked({op:'free', id})
     }
   }
@@ -73,15 +74,35 @@ function createWeft(source) {
       free: () => checked({op: 'free', id})
     }
   }
-  function spatialSession(id,cfg,assets) {
+  function spatialSession(id,cfg,assets,visuals) {
     const renderer=graphics(id)
+    function upload(asset,width,rgba){
+      const start=wasm.prepare_atlas(rgba.length)
+      if(!start)throw new Error('特效图集缺失、格式不符或超过 5 MiB。')
+      new Uint8Array(wasm.memory.buffer,start,rgba.length).set(rgba)
+      checked({op:'installEffect',id,asset,width})
+    }
     try {
       for(const [name,key] of modelRefs(cfg)){
         const data=assets[name]
         if(!data)throw new Error('资源 '+name+' 缺失。')
         renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
       }
+      if(visuals){
+        if(visuals.reduced)checked({op:'setReducedMotion',id,reduced:true})
+        for(const [asset,{width,rgba}] of visuals.atlases)upload(asset,width,rgba)
+      }
       return {...renderer,...timed(id),
+        installEffect(asset,width,rgba){
+          upload(asset,width,rgba)
+          if(visuals)visuals.atlases.set(asset,{width,rgba:new Uint8Array(rgba)})
+        },
+        setReducedMotion(reduced){
+          checked({op:'setReducedMotion',id,reduced})
+          if(visuals)visuals.reduced=reduced
+        },
+        previewEffect:(event,progress,reduced,width,height)=>
+          pixels({op:'previewEffect',id,event,progress,reduced,width,height}),
         advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
     } catch(err) {
       renderer.free()
@@ -94,11 +115,17 @@ function createWeft(source) {
       const start=spatial?{op:'new3d',cfg}:specRequest('new',cfg,seed)
       if(start.op==='newGame')Object.assign(start,{effects,reducedMotion})
       const {id}=checked({op:'playtest',start})
-      const open=handle=>spatial?spatialSession(handle,cfg,assets):controls(handle)
+      // Keep the selected sheets with the recording, outside the gameplay input log.
+      const visuals=spatial?{reduced:reducedMotion,atlases:new Map()}:null
+      const open=handle=>spatial?spatialSession(handle,cfg,assets,visuals):controls(handle)
       const live=open(id)
+      function release(){
+        visuals?.atlases.clear()
+        live.free()
+      }
       let sealed=false
       return {...live,
-        free(){if(!sealed)live.free()},
+        free(){if(!sealed)release()},
         takeFeedback(){
           const tail=checked({op:'takeFeedback',id}).id
           return {
@@ -109,8 +136,8 @@ function createWeft(source) {
         seal(){
           const info=checked({op:'seal',id})
           sealed=true
-          if(!info)return null
-          return Object.freeze({...info,free:live.free,
+          if(!info){visuals?.atlases.clear();return null}
+          return Object.freeze({...info,free:release,
             play(){
               const copy=checked({op:'replay',id}).id
               const viewer=open(copy)

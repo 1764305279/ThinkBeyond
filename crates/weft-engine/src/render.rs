@@ -2,6 +2,8 @@
 //! +Y up. The host only presents the resulting RGBA pixels.
 use crate::model::{Model, Vec3};
 
+mod spatial_effect;
+
 #[derive(Default)]
 pub struct Frame {
     width: usize,
@@ -36,6 +38,38 @@ struct Vertex {
 
 fn rotate([x, y, z]: Vec3, (s, c): (f32, f32)) -> Vec3 {
     [c * x + s * z, y, c * z - s * x]
+}
+
+/// Both solid meshes and translucent effects use the same coordinates and depth.
+struct Projection {
+    focus: Vec3,
+    pitch: (f32, f32),
+    orbit: (f32, f32),
+    scale: f32,
+    center: [f32; 2],
+}
+
+impl Projection {
+    fn new(cam: Camera, frame: &Frame) -> Self {
+        Self {
+            focus: cam.focus,
+            pitch: cam.pitch.sin_cos(),
+            orbit: cam.yaw.sin_cos(),
+            scale: frame.height as f32 / cam.height,
+            center: [frame.width as f32 * 0.5, frame.height as f32 * 0.5],
+        }
+    }
+
+    fn point(&self, position: Vec3) -> Vec3 {
+        let relative = std::array::from_fn(|j| position[j] - self.focus[j]);
+        let [x, y, z] = rotate(relative, self.orbit);
+        let (s, c) = self.pitch;
+        [
+            self.center[0] + x * self.scale,
+            self.center[1] + (s * z - c * y) * self.scale,
+            z * c + y * s,
+        ]
+    }
 }
 
 impl Frame {
@@ -98,18 +132,15 @@ impl Frame {
     }
 
     pub fn draw(&mut self, model: &Model, cam: Camera, at: Placement) {
-        let (s, c) = cam.pitch.sin_cos();
+        let view = Projection::new(cam, self);
+        let (s, c) = view.pitch;
         let rotation = at.yaw.sin_cos();
-        let orbit = cam.yaw.sin_cos();
-        let px = self.height as f32 / cam.height;
-        let (mid_x, mid_y) = (self.width as f32 * 0.5, self.height as f32 * 0.5);
         for surface in &model.surfaces {
             let vertex = |i: usize| {
                 let local = rotate(surface.positions[i], rotation);
-                let world =
-                    std::array::from_fn(|j| local[j] * at.scale + at.position[j] - cam.focus[j]);
-                let [x, y, z] = rotate(world, orbit);
-                let [nx, ny, nz] = rotate(rotate(surface.normals[i], rotation), orbit);
+                let world = std::array::from_fn(|j| local[j] * at.scale + at.position[j]);
+                let [x, y, z] = view.point(world);
+                let [nx, ny, nz] = rotate(rotate(surface.normals[i], rotation), view.orbit);
                 let (up, front) = (ny * c - nz * s, nz * c + ny * s);
                 let diffuse = (-0.42 * nx + 0.74 * up + 0.52 * front).max(0.);
                 let half = (-0.24 * nx + 0.43 * up + 0.87 * front).clamp(0., 1.);
@@ -120,12 +151,7 @@ impl Frame {
                     let glow = if at.lit { [0.04, 0.65, 0.39][j] } else { 0. };
                     (base + glint + glow + rim * [0.38, 0.72, 1.][j]).sqrt() * 255.
                 });
-                Vertex {
-                    x: mid_x + x * px,
-                    y: mid_y + (s * z - c * y) * px,
-                    z: z * c + y * s,
-                    color,
-                }
+                Vertex { x, y, z, color }
             };
             for i in (0..surface.positions.len()).step_by(3) {
                 self.triangle(vertex(i), vertex(i + 1), vertex(i + 2));

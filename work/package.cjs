@@ -50,6 +50,7 @@ async function buildArchive() {
     'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
   add('crates/weft-engine/tests/fixtures/rescue.json')
+  add('crates/weft-engine/src/render/spatial_effect.rs')
   add('crates/weft-engine/src/run/replay.rs')
   add('crates/weft-engine/src/scene/behavior.rs')
   add('crates/weft-wasm/src/bridge/playtest.rs')

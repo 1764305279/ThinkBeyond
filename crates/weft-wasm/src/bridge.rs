@@ -109,6 +109,23 @@ enum Request {
         id: u32,
         key: ModelRef,
     },
+    InstallEffect {
+        id: u32,
+        asset: String,
+        width: usize,
+    },
+    SetReducedMotion {
+        id: u32,
+        reduced: bool,
+    },
+    PreviewEffect {
+        id: u32,
+        event: spatial::Cue,
+        progress: f32,
+        reduced: bool,
+        width: usize,
+        height: usize,
+    },
     Draw {
         id: u32,
         width: usize,
@@ -553,6 +570,7 @@ pub struct Bridge {
     assistant: Assistant,
     playtests: playtest::Playtests,
     binary: Vec<u8>,
+    atlas: Vec<u8>,
     frame: Frame,
     games: BTreeMap<u32, Session>,
     previews: BTreeMap<u32, Preview>,
@@ -666,6 +684,16 @@ impl Bridge {
         Some(&mut self.binary)
     }
 
+    /// Decoded RGBA is larger than a GLB. Keep the two upload limits independent.
+    pub fn prepare_atlas(&mut self, len: usize) -> Option<&mut [u8]> {
+        self.atlas.clear();
+        if !(1..=spatial::MAX_ATLAS_BYTES).contains(&len) || !len.is_multiple_of(4) {
+            return None;
+        }
+        self.atlas.resize(len, 0);
+        Some(&mut self.atlas)
+    }
+
     pub fn pixels(&self) -> &[u8] {
         self.frame.pixels()
     }
@@ -678,6 +706,8 @@ impl Bridge {
                 .map_err(|_| INVALID_INPUT.to_owned())
                 .and_then(|req| self.dispatch_input(req, bytes))
         };
+        // Only the immediately following request can adopt staged RGBA.
+        self.atlas = Vec::new();
         result.unwrap_or_else(|error| json!({ "error": error }).to_string())
     }
 
@@ -763,6 +793,39 @@ impl Bridge {
                     Session::View(cfg, slot) if cfg.model == key => *slot = Some(asset),
                     _ => return Err(format!("资源 {} 与此场景不匹配。", key.id)),
                 }
+                encode(())
+            }
+            Request::InstallEffect { id, asset, width } => {
+                let rgba = std::mem::take(&mut self.atlas);
+                self.game(id)?
+                    .play()?
+                    .spatial()?
+                    .install_effect(asset, width, rgba)?;
+                encode(())
+            }
+            Request::SetReducedMotion { id, reduced } => {
+                self.game(id)?
+                    .play()?
+                    .spatial()?
+                    .set_reduced_motion(reduced);
+                encode(())
+            }
+            Request::PreviewEffect {
+                id,
+                event,
+                progress,
+                reduced,
+                width,
+                height,
+            } => {
+                let Session::Play(run) = self.games.get(&id).ok_or(GAME_MISSING)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                let World::Spatial(game) = run.world() else {
+                    return Err(INVALID_INPUT.into());
+                };
+                self.frame.begin(width, height)?;
+                game.preview_effect(&mut self.frame, event, progress, reduced)?;
                 encode(())
             }
             Request::Draw {
@@ -1381,6 +1444,31 @@ mod tests {
 
     fn run(bridge: &mut Bridge, value: Value) -> Value {
         serde_json::from_str(&bridge.call(value.to_string().as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn atlas_staging_is_separate_bounded_and_consumed_once() {
+        let b = &mut Bridge::default();
+        assert!(b.prepare_model(model::MAX_MODEL + 1).is_none());
+        assert!(b.prepare_atlas(0).is_none());
+        assert!(b.prepare_atlas(spatial::MAX_ATLAS_BYTES).is_some());
+        assert!(b.prepare_atlas(spatial::MAX_ATLAS_BYTES + 1).is_none());
+        assert_eq!(MAX_INPUT, 16 * 1024);
+        let cfg = weft_rules::spatial::preset(false);
+        let id = run(b, json!({"op":"new3d","cfg":cfg}))["id"].clone();
+        assert!(id.is_number());
+        let install = json!({"op":"installEffect","id":id,"width":288,
+            "asset":cfg.fx3d.unwrap().interact.unwrap().asset});
+        b.prepare_model(4).unwrap().copy_from_slice(b"glTF");
+        b.prepare_atlas(288 * 48 * 4).unwrap().fill(255);
+        assert!(run(b, install.clone()).is_null());
+        assert_eq!(b.binary, b"glTF");
+        assert!(run(b, install.clone())["error"].is_string());
+        b.prepare_atlas(288 * 48 * 4).unwrap();
+        let mut wrong = install.clone();
+        wrong["id"] = json!(0);
+        assert_eq!(run(b, wrong)["error"], GAME_MISSING);
+        assert!(run(b, install)["error"].is_string());
     }
 
     #[test]
