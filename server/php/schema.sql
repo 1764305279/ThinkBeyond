@@ -108,6 +108,16 @@ CREATE TABLE IF NOT EXISTS agent_skills (
   id VARCHAR(48) PRIMARY KEY, pinned_commit CHAR(40) NOT NULL, enabled TINYINT NOT NULL,
   revision INT NOT NULL, updated BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS asset_catalog (
+  id INT AUTO_INCREMENT PRIMARY KEY, category VARCHAR(12) NOT NULL, name VARCHAR(80) NOT NULL,
+  tags TEXT NOT NULL, description TEXT NOT NULL, usage_notes TEXT NOT NULL, files TEXT NOT NULL,
+  search_text TEXT NOT NULL, enabled TINYINT NOT NULL, revision INT NOT NULL, updated BIGINT NOT NULL,
+  INDEX asset_order(category,updated,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS asset_parts (
+  asset_id INT NOT NULL, slot INT NOT NULL, part_no INT NOT NULL, content MEDIUMBLOB NOT NULL,
+  PRIMARY KEY(asset_id,slot,part_no), FOREIGN KEY(asset_id) REFERENCES asset_catalog(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
 CREATE TABLE IF NOT EXISTS service_meta (
   id INT PRIMARY KEY, schema_version INT NOT NULL, mode VARCHAR(10) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};

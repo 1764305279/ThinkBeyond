@@ -47,6 +47,28 @@ const sub = {
   ledger:'按入账时间排列，已预留的积分暂不计入流水。',audit:'查看管理员操作与账号创建记录。',settings:'配置新用户权益和全站生成限制。'
 }
 sub.risk = '限制云端生成，复核异常账号。本地规则、试玩和已发布作品仍可使用。'
+const assetTypes = {
+  effects:{title:'特效库', hint:'标注特效的视觉风格、触发时机和持续时间。', formats:'PNG、JPG、WebP、GIF、JSON',
+    path:'M10 3l2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5L10 3ZM19 2v6m-3-3h6m-2 12v4m-2-2h4',
+    example:'萤火散开', tags:'微光，森林，收集', usage:'拾取成功时在物品中心播放一次，持续 0.6 秒。'},
+  actions:{title:'动作库', hint:'记录动作适用的角色、骨架和衔接条件。', formats:'GLB、JSON',
+    path:'M14 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0ZM4 10l4-3 5 2 3 4h5M13 9l-4 6 5 2-1 5M9 15l-4 5H2',
+    example:'起跳', tags:'人形，跳跃，单次', usage:'使用人形骨架，离地时播放一次，随后接下落动作。'},
+  models:{title:'模型库', hint:'记录模型的比例、朝向和适用场景，上传自包含的 GLB。', formats:'GLB',
+    path:'M12 2l9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+    example:'海岸灯塔', tags:'低多边形，海岛，建筑', usage:'底面中心对齐地面，高 8 米，入口朝向正 Z 轴。'},
+  ui:{title:'UI 库', hint:'按套保存、启用和下载 UI。为每个组件标注用途，方便 Agent 成套选用。', formats:'PNG、JPG、WebP',
+    path:'M3 4h18v16H3zM3 9h18M10 9v11M14 13h3M14 16h2',
+    example:'海岛探险', tags:'海洋，卡通，主菜单', usage:'主菜单统一使用本套组件，主按钮和按下状态保持同一尺寸。'}
+}
+const assetPages = Object.keys(assetTypes).map(k=>'asset-'+k)
+const assetCategory = () => assetPages.includes(page) ? page.slice(6) : ''
+for (const key of assetPages) {
+  const type = assetTypes[key.slice(6)]
+  titles[key] = type.title
+  sub[key] = type.hint
+  paths[key] = type.path
+}
 const kinds = {probe:'渠道测试',create:'新建',edit:'修改',remix:'二创',gift:'开户赠送',adjust:'人工调整',generate:'生成扣费'}
 const reasons = {format:'响应格式错误',network:'无法连接上游',upstream:'上游服务异常',timeout:'上游超时',limited:'上游繁忙',
   unsupported:'超出支持范围',auth:'渠道授权失败',rules:'规则校验未通过',unchanged:'无有效改动',disabled:'账号已停用',interrupted:'任务中断',internal:'服务异常'}
@@ -150,6 +172,7 @@ function mount() {
   el.innerHTML = `<div class="frame">
     <button class="shade" data-do="menu" aria-label="收起菜单"></button>
     <aside>${logo}<nav>${group('运营中心',info.usagePolicy?['overview','reviews','jobs','costs','budgets','risk']:['overview','reviews','jobs','costs'])}${group('模型服务',[...(info.agents?['agents']:[]),'models','channels',...(info.compute?['compute']:[])])}
+    ${group('素材管理库',assetPages)}
     ${group('用户与积分',['users','ledger'])}${group('系统管理',['audit','settings',...(info.emailRegistration?['mail']:[]),...(info.updates?['updates']:[])])}</nav><div class="grow"></div>
     <div class="account"><span class="avatar">${safe(info.user.name[0])}</span><div><b>${safe(info.user.name)}</b><small>管理员</small></div>
     <button data-do="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></aside>
@@ -167,8 +190,12 @@ function navigate() {
   const job = new URLSearchParams(location.hash.split('?')[1]).get('job')
   query = {q:/^\d+$/.test(job)?'#'+job:'',filter:'',days:'',page:1}
   document.title = titles[page]+' · ThinkBeyond 管理后台'
-  $('#crumb').textContent = titles[page]
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page))
+  $('#crumb').textContent = (assetCategory()?'素材管理库 / ':'')+titles[page]
+  document.querySelectorAll('nav a').forEach(a=>{
+    a.classList.toggle('active',a.hash==='#'+page)
+    if (a.hash==='#'+page) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  })
   $('main').innerHTML = '<p role="status">正在读取…</p>'
   scrollTo(0,0)
   load()
@@ -185,10 +212,13 @@ async function load() {
   try {
     const fetchPage = k=>api('admin/'+k)
     const result = page === 'overview' ? await Promise.all([fetchPage('overview?days='+period),fetchPage('jobs?size=6'),fetchPage('models'),fetchPage('settings')]) :
-      await fetchPage(page==='channels'?'models':page+'?'+new URLSearchParams(query))
+      assetCategory() ? await fetchPage('assets?'+new URLSearchParams({...query,category:assetCategory()})) :
+        await fetchPage(page==='channels'?'models':page+'?'+new URLSearchParams(query))
     if (t !== ticket || !page) return
     data = result
     let ops = ''
+    if (assetCategory()) ops = btn('assetManifest','Agent 清单','','btn')+
+      btn('assetEdit',icon('add',16)+(assetCategory()==='ui'?'新增 UI 套件':'新增素材'),'','btn primary')
     if (page==='overview') ops = `<div class="tabs">${[7,14,30].map(n=>btn('period','近 '+n+' 天',n,'tab'+(period===n?' active':''))).join('')}</div>`
     if (page==='users') ops = btn('create-user',icon('add',16)+'创建账号','','btn primary')
     if (page==='budgets') ops = btn('newBudget','新增币种','','btn primary')
@@ -203,7 +233,8 @@ async function load() {
     chart = null
     // Keep unsaved lead edits and their base revision across role and skill updates.
     const draft = main.querySelector('#agentSettings[data-dirty]')
-    main.innerHTML = title + ({overview, models, channels, compute, settings, mail, updates, agents, budgets, risk}[page] || records)()
+    main.innerHTML = title + (assetCategory() ? assetLibrary.render() :
+      ({overview, models, channels, compute, settings, mail, updates, agents, budgets, risk}[page] || records)())
     if (draft && page==='agents') $('#agentSettings').replaceWith(draft)
     if (page==='updates' && updateTask) paintUpdate()
     if (chart) draw()
@@ -527,7 +558,7 @@ function updates() {
   const build=data.build
   if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
   const auth = data.tokenSource === 'environment' ? '已配置 GitHub 授权（环境变量优先）' :
-    data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 私仓授权'
+    data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 仓库授权'
   return `<section class="settings panel release-card"><h2>当前版本 · r${build.revision}</h2>
     <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
@@ -557,7 +588,7 @@ function updates() {
     </div>
     ${data.proxyAuthenticated?check('clearProxyAuth','清除已保存的代理账号和密码',false):''}
     <p>${data.proxyAuthenticated?'已保存代理认证。两项留空可保留，更换协议、主机或端口需重新填写。':''}代理仅用于后台升级。清空主机和端口并保存可恢复直连，同时清除代理认证。</p>
-    <label>GitHub 私仓授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
+    <label>GitHub 仓库授权令牌<input name="githubToken" value="" type="password" maxlength="255" autocomplete="new-password" placeholder="${data.tokenSource?'留空保持当前授权':'粘贴只读授权令牌'}"></label>
     <p class="token-link"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">前往 GitHub 获取令牌 ↗</a>　仅为目标仓库授予 Contents 只读权限。</p>
     <p>令牌只保存在站点 private 目录，页面不会回显。填写新令牌可更换授权。${data.tokenSource==='environment'?'当前使用环境变量 TB_GITHUB_TOKEN，后台令牌仍可保存。':''}</p>
     ${check('clearToken','清除后台保存的 GitHub 授权令牌',false)}
@@ -1077,7 +1108,196 @@ async function reports(id,n=1){
     (result.more?btn('moreReports','下一页',n+1):'')+btn('review','查看作品与下架',id,'btn'))
   dialog.dataset.review=id
 }
+// A library row is always a complete asset. File bytes are loaded only on demand.
+const assetLibrary = (() => {
+  const size = n => n<1024 ? n+' B' : n<1048576 ? Math.ceil(n/1024)+' KB' : (n/1048576).toFixed(1)+' MB'
+  const total = r => size(r.files.reduce((n,f)=>n+f.size,0))
+  const isSet = r => r.category==='ui'
+  const find = id => data.rows.find(r=>r.id===id)
+  const version = r => '#'+r.id+' · v'+r.revision
+  const tags = r => '<div class="assetTags">'+r.tags.map(t=>pill(safe(t),'info')).join('')+'</div>'
+  const fileKind = r => isSet(r) ? r.files.length+' 个组件' : safe(r.files[0].name.split('.').pop().toUpperCase())
+  const image = f => {
+    const ext = f.name.split('.').pop().toLowerCase()
+    const mime = {png:'png',jpg:'jpeg',jpeg:'jpeg',gif:'gif',webp:'webp'}[ext]
+    return f.data && typeof mime==='string' && /^[A-Za-z0-9+/]+=*$/.test(f.data) ?
+      `<img src="data:image/${mime};base64,${f.data}" alt="${safe(f.name)}">` : icon(page,26)
+  }
+  function render() {
+    const category=assetCategory(), type=assetTypes[category], unit=category==='ui'?'套':'项'
+    const pages=Math.max(1,Math.ceil(data.total/data.size))
+    const filtered=query.q || query.filter
+    const card = r => `<article class="assetCard">
+      <div class="assetTop"><span class="assetSymbol">${icon(page,23)}</span>
+        <div><h2>${safe(r.name)}</h2><small>${version(r)} · ${fileKind(r)} · ${total(r)}</small></div>
+        ${agentStatus(r.enabled)}</div>
+      <p>${safe(r.description)}</p>${tags(r)}
+      <div class="assetBottom"><small title="最近更新">${date(r.updated)}</small><div class="tools">
+        ${btn('assetDetail','查看',r.id)}${btn('assetEdit','编辑',r.id)}${btn('assetToggle',r.enabled?'停用':'启用',r.id,r.enabled?'text red':'text')}
+      </div></div></article>`
+    return `<section class="panel assetPanel" data-kind="${category}">
+      <form class="tools" id="search">
+        <input type="search" name="q" value="${safe(query.q)}" aria-label="搜索素材" maxlength="80"
+          placeholder="搜索名称、标签、说明或${category==='ui'?'组件':'文件名'}">
+        ${select('filter',{'':'全部状态',1:'已启用',0:'已停用'},query.filter,'素材状态')}
+        <button class="btn primary">查询</button>${btn('reset','重置')}
+      </form>
+      ${data.rows.length ? '<div class="assetGrid">'+data.rows.map(card).join('')+'</div>' :
+        `<div class="assetEmpty"><span class="assetSymbol">${icon(page,36)}</span>
+          <h2>${filtered?'没有匹配的素材':category==='ui'?'还没有 UI 套件':'还没有'+type.title.slice(0,-1)+'素材'}</h2>
+          <p>${filtered?'请尝试其他关键词或重置筛选。':
+            (category==='ui'?'选择同一套的 2 至 32 张图片，逐个标注后整套保存。':'上传 '+type.formats+' 文件，填写标签与说明后即可供 Agent 检索。')}</p>
+          ${filtered?btn('reset','清除筛选','','btn'):btn('assetEdit',icon('add',16)+(category==='ui'?'添加第一套 UI':'添加第一项素材'),'','btn')}</div>`}
+      <div class="pager"><span>共 ${num(data.total)} ${unit}</span><div class="flex">
+        ${btn('page','上一页',data.page-1,'btn',data.page<=1)}${data.page} / ${pages}
+        ${btn('page','下一页',data.page+1,'btn',data.page>=pages)}</div></div></section>`
+  }
+
+  function fileData(file) {
+    return new Promise((resolve,reject)=>{
+      const reader = new FileReader()
+      reader.onload=()=>resolve({name:file.name,size:file.size,data:reader.result.split(',')[1]})
+      reader.onerror=()=>reject(new Error('文件读取失败，请重新选择。'))
+      reader.readAsDataURL(file)
+    })
+  }
+  function edit(id) {
+    const r = id ? find(id) : null
+    const category=assetCategory(), type=assetTypes[category], ui=category==='ui'
+    const unit=ui?'UI 套件':'素材'
+    const allowBundle=ui && !r
+    const accept=type.formats.toLowerCase().replace('jpg','jpg、jpeg').split('、').map(x=>'.'+x).join(',')+(allowBundle?',.json':'')
+    const textArea = (name,label,placeholder) => `<label>${label}
+      <textarea class="agentText" name="${name}" rows="2" required maxlength="500" placeholder="${placeholder}">${safe(r?.[name])}</textarea></label>`
+    const formFields = `<div class="assetEditor">
+      <div class="assetPair">${input('name',unit+'名称',r?.name,'required maxlength="80" placeholder="例如，'+type.example+'"')}
+      ${input('tags','标签（用逗号分隔，最多 12 个）',r?.tags.join('，'),'required maxlength="320" placeholder="'+type.tags+'"')}</div>
+      ${textArea('description','用途说明','描述外观、功能和适用场景。')}
+      ${textArea('usage','Agent 编排说明',type.usage)}
+      <label class="assetUpload">${r?'替换':'选择'}${ui?'整套组件':'素材文件'}
+        <small>${type.formats} · ${ui?'一次选择 2 至 32 个组件，合计':'单文件'}不超过 12 MiB。${r?'不选择则保留原文件。':''}</small>
+        ${allowBundle?'<small>也可单选本库下载的整套 JSON，导入文件、标签和说明，另存为新套件。</small>':''}
+        <input type="file" name="upload" accept="${accept}" ${ui?'multiple':''} ${r?'':'required'}>
+      </label>
+      <div class="assetComponents"></div>
+      ${check('enabled','启用后允许 Agent 检索'+(ui?'整套 UI':''),r?r.enabled:true)}</div>`
+    let files=r?.files || [], generation=0
+    modal((r?'编辑':'新增')+unit,formFields,ui?'保存整套':'保存素材',async body=>{
+      if (!files.length) throw new Error('请先选择有效的素材文件。')
+      const payload={category,name:body.name,tags:body.tags.split(/[,，、]/).map(s=>s.trim()).filter(Boolean),
+        description:body.description,usage:body.usage,enabled:!!body.enabled,
+        files:files.map((f,i)=>ui?{...f,role:body['role'+i],description:body['note'+i]}:f)}
+      if (r) Object.assign(payload,{id:r.id,revision:r.revision})
+      await api('admin/assets',payload)
+      if (!r && page==='asset-'+category) query={page:1,q:'',filter:''}
+      return unit+'已保存'
+    })
+    const form=dialog.querySelector('form'), picker=form.elements.upload
+    const components=form.querySelector('.assetComponents'), error=form.querySelector('.warn')
+    const save=form.querySelector('button:not([type=button])')
+    function renderFiles() {
+      components.innerHTML = files.map((f,i)=>`<div class="assetPart">
+        <div class="assetPartName"><span class="assetPreview">${image(f)}</span><b>${safe(f.name)}</b><small>${size(f.size)}</small></div>
+        ${ui?`<div class="assetRoles">${input('role'+i,'组件标识',f.role,'required maxlength="40" placeholder="如 primary_button"')}
+          ${input('note'+i,'组件说明',f.description,'required maxlength="160" placeholder="如 主按钮默认状态"')}</div>`:''}</div>`).join('')
+    }
+    renderFiles()
+    picker.onchange=async()=>{
+      const choice=Array.from(picker.files), gen=++generation
+      error.textContent=''
+      if (!choice.length) { files=r?.files || []; renderFiles(); save.disabled=false; return }
+      save.disabled=true
+      files=[]
+      components.textContent='正在读取文件…'
+      try {
+        if (allowBundle && choice.length===1 && /\.json$/i.test(choice[0].name)) {
+          if (choice[0].size>17*1048576) throw new Error('套件包太大，请核对内容。')
+          const kit=JSON.parse(await choice[0].text())
+          if (gen!==generation || !form.isConnected) return
+          if (kit?.category!=='ui' || !Array.isArray(kit.files) || kit.files.length<2 || kit.files.length>32 ||
+              !Array.isArray(kit.tags) || !kit.tags.every(t=>typeof t==='string') ||
+              ![kit.name,kit.description,kit.usage].every(v=>typeof v==='string') ||
+              !kit.files.every(f=>[f?.name,f?.data,f?.description,f?.role].every(v=>typeof v==='string' && v) &&
+                /\.(png|webp|jpe?g)$/i.test(f.name))) throw new Error('请选择本库下载的完整 UI 套件。')
+          files=kit.files.map(({name,role,description,data})=>({name,role,description,data,size:atob(data).length}))
+          for (const key of ['name','description','usage']) form.elements[key].value=kit[key]
+          form.elements.tags.value=kit.tags.join('，')
+          form.elements.enabled.checked=false
+          renderFiles()
+          save.disabled=false
+          return
+        }
+        if (ui && (choice.length<2 || choice.length>32)) throw new Error('请一次选择整套 UI 的 2 至 32 个组件。')
+        if (choice.some(f=>!f.size) || choice.reduce((n,f)=>n+f.size,0)>12*1048576) throw new Error('文件不能为空，总大小不能超过 12 MiB。')
+        const selected=await Promise.all(choice.map(fileData))
+        if (gen!==generation || !form.isConnected) return
+        files=selected.map(f=>{
+          const old=r?.files.find(v=>v.name===f.name)
+          return ui ? {...f,role:old?.role || f.name.replace(/\.[^.]+$/,'').slice(0,40),description:old?.description} : f
+        })
+        renderFiles()
+        save.disabled=false
+      } catch(e) {
+        if (gen!==generation) return
+        components.textContent=''
+        error.textContent=e instanceof SyntaxError || e instanceof DOMException ? '无法读取套件，请检查 JSON 文件。' : e.message
+        picker.value=''
+      }
+    }
+  }
+
+  function toggle(id) {
+    const r=find(id), label=r.enabled?'停用':'启用'
+    modal(label+(isSet(r)?'整套 UI':'素材'),'<p>确认'+label+'「'+safe(r.name)+'」？'+
+      (r.enabled?'将从 Agent 清单移除，保留文件和标注。':'将重新出现在 Agent 清单中。')+'</p>','确认'+label,async()=>{
+        await api('admin/assets',{...r,enabled:!r.enabled})
+        return '已'+label
+      },r.enabled)
+  }
+  function download(blob,name) {
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(blob)
+    a.download=name
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  async function detail(id) {
+    const row=find(id), current=ticket
+    const r=await api('admin/assets/item?'+new URLSearchParams({id,revision:row.revision}))
+    if (current!==ticket || dialog.open || !page) return
+    const parts=r.files.map(f=>`<div class="assetPart"><span class="assetPreview">${image(f)}</span>
+      <div><b>${safe(f.role || f.name)}</b>${f.role?'<p>'+safe(f.description)+'</p>':''}
+      <small>${safe(f.name)} · ${size(f.size)}</small></div></div>`).join('')
+    modal(r.name,`<div class="assetDetail">
+      <div class="flex">${agentStatus(r.enabled)}<small>${version(r)} · ${fileKind(r)} · ${total(r)}</small></div>
+      ${tags(r)}${details([['用途说明',r.description],['Agent 编排说明',r.usage]])}
+      ${parts}<button type="button" class="btn" id="assetDownload">${icon('export',16)}${isSet(r)?'下载整套 UI（JSON）':'下载文件'}</button></div>`)
+    $('#assetDownload').onclick=()=>{
+      if (isSet(r)) return download(new Blob([JSON.stringify(r)],{type:'application/json'}),'ui-'+id+'-v'+r.revision+'.json')
+      const file=r.files[0], bytes=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0))
+      download(new Blob([bytes],{type:'application/octet-stream'}),file.name)
+    }
+  }
+  async function manifest() {
+    const current=ticket, category=assetCategory()
+    const result=await api('admin/agents/assets?'+new URLSearchParams({category,q:query.q,page:data.page}))
+    if (current!==ticket || dialog.open || !page) return
+    modal('Agent 清单 · '+titles[page],`<div class="assetManifest">
+      <p>仅显示匹配当前关键词的已启用素材，共 ${result.total} ${category==='ui'?'套':'项'}。按 ID 和版本引用${category==='ui'?'整套 UI，组件按标识定位':''}。</p>
+      <label>第 ${result.page} 页 · 不含文件内容<textarea class="agentText" rows="12" readonly>${safe(JSON.stringify(result,null,2))}</textarea></label>
+      <button type="button" class="btn" id="assetExport">${icon('export',16)}下载本页清单</button></div>`)
+    $('#assetExport').onclick=()=>download(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),category+'-manifest-'+result.page+'.json')
+  }
+  return {render,commands:{assetEdit:edit,assetToggle:toggle,assetDetail:detail,assetManifest:manifest}}
+})()
+
+// Release data URLs and selected files as soon as the asset dialog closes.
+dialog.addEventListener('close',()=>{
+  if (!dialog.open && dialog.querySelector('.assetEditor,.assetDetail,.assetManifest')) dialog.replaceChildren()
+})
+
 const commands = {
+  ...assetLibrary.commands,
   'compute-account'(id){
     const row=data.accounts.find(a=>a.id===id) || {enabled:true,protocol:'compatible'}
     modal(id?'编辑 API 账号':'新增 API 账号',

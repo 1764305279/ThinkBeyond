@@ -314,6 +314,7 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         check($legacy === null, '已安装，禁止再次导入');
         $required = array_filter($known[1],fn($table)=>match (true) {
             in_array($table,$mailTables,true) => false,
+            str_starts_with($table,'asset_') => $version >= 7,
             $table === 'agent_teams' => $version >= 4,
             str_starts_with($table,'agent_') => $version >= 3,
             default => true,
@@ -400,6 +401,15 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
             INDEX(group_key), INDEX(work_id,edition,review), FOREIGN KEY(review) REFERENCES reviews(id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$profile['data']}"));
         sql('UPDATE service_meta SET schema_version=6 WHERE id=1');
+        $version = 6;
+    }
+    if ($version === 6) {
+        foreach (explode(';', $ddl) as $statement) {
+            if (str_starts_with(trim($statement),'CREATE TABLE IF NOT EXISTS asset_')) {
+                mysqlStep('创建素材表', fn()=>db()->exec($statement));
+            }
+        }
+        sql('UPDATE service_meta SET schema_version=7 WHERE id=1');
     }
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');

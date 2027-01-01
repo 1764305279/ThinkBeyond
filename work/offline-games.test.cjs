@@ -7,10 +7,18 @@ const {pathToFileURL} = require('node:url')
 const launch = require('./browser.cjs')
 const games = require('./standalone.cjs')
 
-async function coverLayout(links) {
+async function openLibrary(page, links) {
+  // A desktop viewport can replace the mobile home with the creation workspace.
+  if (await page.locator('.pcCreate').isVisible()) await page.click('[data-a=catalog]')
+  await links.nth(games.length - 1).waitFor({state: 'visible'})
+}
+
+async function coverLayout(page, links) {
   // Switching between mobile and desktop can replace the list while images decode.
   for (let attempt = 0; attempt < 3; attempt++) {
+    await openLibrary(page, links)
     const ready = await links.evaluateAll(async cards => {
+      if (!cards.length) return null
       await Promise.all(cards.map(card => card.querySelector('img').decode()))
       if (cards.some(card => !card.isConnected)) return null
       return cards.map(card => {
@@ -36,9 +44,8 @@ test('bundled games open offline and close without leaving the library', async (
     const root = path.resolve(__dirname,'../outputs')
     const home = pathToFileURL(path.join(root,'ThinkBeyond.html')).href
     await page.goto(home)
-    if(await page.locator('.pcCreate').count())await page.click('[data-a=catalog]')
     const links = page.locator('.offlineList a')
-    await links.first().waitFor()
+    await openLibrary(page, links)
     assert.equal(await links.count(), games.length)
     assert.equal(new Set(games.map(g => g.name)).size, games.length)
     const covers = games.map(game => 'data:image/webp;base64,' +
@@ -47,7 +54,9 @@ test('bundled games open offline and close without leaving the library', async (
     assert.equal(await page.evaluate(() => !!shell.querySelector('#offlineGames')), false)
     for (const width of [1440, 768, 320, 390]) {
       await page.setViewportSize({width, height:844})
-      const ready = await coverLayout(links)
+      // Let the resize event and the resulting render finish before choosing the view.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const ready = await coverLayout(page, links)
       assert.deepEqual(ready, games.map(() => true), 'cover layout at ' + width)
     }
     for (const [i, game] of games.entries()) {
