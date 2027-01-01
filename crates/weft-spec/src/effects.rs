@@ -79,7 +79,63 @@ macro_rules! layers {
         }
     }
 }
-layers!(Burst, Ring, Glow, Shake, Confetti);
+layers!(Burst, Ring, Glow, Shake, Confetti, Motif);
+
+/// Stable, built-in shapes. Projects never supply paths or executable artwork.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Style {
+    Slash,
+    Wave,
+    Spear,
+    Muzzle,
+    Cannon,
+    Arrow,
+    Flight,
+    Wings,
+    Lotus,
+    Swords,
+    Tribulation,
+    Quest,
+    Target,
+    Guide,
+    Portal,
+    Complete,
+    Fire,
+    Frost,
+    Bolt,
+    Wind,
+    Tide,
+    Shield,
+    Heal,
+    Poison,
+    Critical,
+    Stun,
+    Dash,
+    Boost,
+    Jump,
+    Land,
+    Snow,
+    Rain,
+    Petals,
+    Fireflies,
+    Meteor,
+    Coin,
+    Chest,
+    Level,
+    Match,
+    Firework,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Motif {
+    pub style: Style,
+    pub color: String,
+    pub accent: String,
+    pub radius_px: u16,
+    pub duration_ms: u16,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -163,6 +219,14 @@ fn particles(count: u8, speed: u16) -> Result<(), &'static str> {
 impl Layer {
     fn check(&self, event: Event, has_shake: &mut bool) -> Result<(), &'static str> {
         match self {
+            Self::Motif { params, .. } => {
+                if !color(&params.color) || !color(&params.accent) {
+                    return Err("主色和辅色请使用 #RRGGBB 格式。");
+                }
+                if !(1..=480).contains(&params.radius_px) {
+                    return Err("图形半径应为 1 到 480 像素。");
+                }
+            }
             Self::Burst { params, .. } => {
                 if !color(&params.color) {
                     return Err("颜色请使用 #RRGGBB 格式。");

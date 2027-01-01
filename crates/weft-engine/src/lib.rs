@@ -55,6 +55,7 @@ mod snake;
 pub use arcade::Arcade;
 
 mod effects;
+mod motifs;
 use effects::EffectPlayer;
 pub use effects::{Draw, Feedback, Preview};
 use weft_spec::effects::Effects;

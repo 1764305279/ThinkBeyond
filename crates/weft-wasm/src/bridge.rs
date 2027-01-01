@@ -72,6 +72,9 @@ enum Request {
     Seal {
         id: u32,
     },
+    TakeFeedback {
+        id: u32,
+    },
     Replay {
         id: u32,
     },
@@ -724,6 +727,7 @@ impl Bridge {
             }
             Request::Playtest { start } => self.start_playtest(start),
             Request::Seal { id } => self.seal(id),
+            Request::TakeFeedback { id } => self.take_feedback(id),
             Request::Replay { id } => self.replay(id),
             Request::ReplayStep { id } => self.replay_step(id),
             Request::Decode3d { text, old } => {
@@ -950,7 +954,7 @@ impl Bridge {
                 )?;
                 self.insert(Session::Play(Box::new(run)))
             }
-            Request::Settle { id, dt } => encode(self.game(id)?.play()?.settle(dt)?),
+            Request::Settle { id, dt } => self.settle(id, dt),
             Request::Input { id, event } => {
                 self.game(id)?.play()?.input(event)?;
                 encode(())

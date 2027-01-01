@@ -56,6 +56,34 @@ test('studio replay owns its seed and config, preserves same-tick taps and stops
   replay.free();log.free()
 })
 
+test('the last hit and win settle independently of the sealed studio recording',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:1}
+  const layer=style=>({id:style,version:1,preset:'motif',delayMs:0,
+    params:{style,color:'#123456',accent:'#fedcba',radiusPx:126,durationMs:500}})
+  const effects={schemaVersion:1,pickup:[layer('critical')],win:[layer('complete')]}
+  const live=weft.playtest(cfg,17,null,{effects})
+  let tail,log,viewer
+  try{
+    assert.throws(()=>live.takeFeedback())
+    const hit=live.tap(290,280)
+    assert.equal(hit.outcome,'won')
+    tail=live.takeFeedback()
+    assert.throws(()=>live.takeFeedback())
+    log=live.seal()
+    assert.throws(()=>live.snapshot())
+    viewer=log.play()
+    log.free()
+    const frame=tail.settle(.05)
+    assert.deepEqual(frame.layers.map(l=>l.center),[{x:290,y:280},{x:480,y:270}])
+    assert.ok(frame.layers.every(l=>l.alpha>0&&l.marks.length))
+    assert.deepEqual(viewer.next(),{tick:0,state:hit,done:true})
+    for(let i=0;i<10;i++)tail.settle(.05)
+    assert.equal(tail.settle(.05),null)
+    tail.free()
+    assert.throws(()=>tail.settle(.05))
+  }finally{tail?.free();viewer?.free();log?.free();live.free()}
+})
+
 test('studio records drag and held keys separately from unrelated player sessions',()=>{
   const cfg={...weft.defaults(),time:30,target:3}
   const live=weft.playtest(cfg,19),other=weft.newGame(cfg,6)

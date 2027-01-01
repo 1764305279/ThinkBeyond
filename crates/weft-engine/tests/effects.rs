@@ -7,6 +7,65 @@ use weft_spec::effects::{Effects, MAX_PARTICLES};
 
 const STILL: Point = Point { x: 0., y: 0. };
 
+fn motif() -> serde_json::Value {
+    json!({"id":"blade","version":1,"preset":"motif","delayMs":50,
+        "params":{"style":"slash","color":"#ff6611","accent":"#ffcc99",
+            "durationMs":400,"radiusPx":120}})
+}
+
+#[test]
+fn motif_is_a_validated_decoration_and_replays_at_the_hit_point() {
+    let fx = configured(json!([motif()]), json!([]));
+    let mut game = Game::with_effects(tap_spec(), 7, fx.clone(), false).unwrap();
+    let mut plain = Game::new(tap_spec(), 7);
+    let mut preview =
+        weft_engine::Preview::new(fx.clone(), weft_spec::effects::Event::Pickup, false).unwrap();
+    game.tap(290., 280.);
+    plain.tap(290., 280.);
+    assert_eq!(json!(game.feedback())["layers"][0]["marks"], json!([]));
+    for i in 1..=9 {
+        game.step(0.05, 0, 0, None);
+        plain.step(0.05, 0, 0, None);
+        assert_eq!(game.snapshot(), plain.snapshot());
+        let frame = json!(game.feedback());
+        let sample = json!(preview.advance(0.05));
+        assert_eq!(frame["layers"][0]["marks"], sample["layers"][0]["marks"]);
+        if i == 4 {
+            let layer = &frame["layers"][0];
+            assert_eq!(layer["kind"], "motif");
+            assert_eq!(layer["center"], json!({"x":290.0,"y":280.0}));
+            assert!(layer["marks"].as_array().unwrap().len() > 4);
+        }
+    }
+    assert!(!game.feedback().active());
+    let mut still = Game::with_effects(tap_spec(), 7, fx, true).unwrap();
+    still.tap(290., 280.);
+    still.step(0.06, 0, 0, None);
+    assert_eq!(still.feedback().bursts[0].particles.len(), 1);
+    assert_eq!(still.feedback().offset, STILL);
+}
+
+#[test]
+fn motif_rejects_unrecognized_shapes_and_invalid_dimensions_or_paint() {
+    for (key, value) in [
+        ("style", json!("unknown")),
+        ("color", json!("blue")),
+        ("accent", json!("#fff")),
+        ("radiusPx", json!(0)),
+        ("radiusPx", json!(481)),
+        ("durationMs", json!(2951)),
+        ("extra", json!("bad")),
+    ] {
+        let mut layer = motif();
+        layer["params"][key] = value;
+        let parsed = serde_json::from_value::<Effects>(json!({"schemaVersion":1,"pickup":[layer]}));
+        assert!(
+            parsed.is_err() || parsed.unwrap().validate().is_err(),
+            "{key}"
+        );
+    }
+}
+
 fn custom(count: usize) -> serde_json::Value {
     json!({"preset":"burst", "id":"sparks", "version":1, "delayMs":80,
         "params":{"color":"#3366FF", "count":count, "durationMs":500}})
