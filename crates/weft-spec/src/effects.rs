@@ -125,6 +125,18 @@ pub enum Style {
     Level,
     Match,
     Firework,
+    Crosscut,
+    BladeDance,
+    Swordfall,
+    Ricochet,
+    Railgun,
+    Barrage,
+    Talisman,
+    Ascend,
+    Taiji,
+    Blink,
+    Roar,
+    Revive,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

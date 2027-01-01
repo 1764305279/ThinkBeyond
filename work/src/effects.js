@@ -294,7 +294,7 @@ function editEffects(initialPreset){
   const bad=root.querySelector(':invalid')
   if(bad){bad.reportValidity();return}
   if(action==='apply')return apply()
-  if(action==='browse')return browseEffects(layers()[selected]?.params.style,items=>replace(items))
+  if(action==='browse')return browseEffects(layers()[selected]?.params.style,item=>replace([copy(item.layer)]))
   if(action==='play')return play()
   if(action==='save')return saveCombo()
   if(action==='reuse')return reuse()

@@ -18,6 +18,9 @@
 .presetAsk{margin-top:14px}
 .presetAsk label{display:block;margin-bottom:7px;color:#c5d1ec}
 #presetIdea{min-width:0;flex:1;font-size:14px;padding:10px}
+.presetChoices{display:flex;flex-direction:column;gap:8px;min-width:0}
+.presetChoices [data-preset-browse]{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;min-height:42px;border:1px solid #736caa;color:#e4deff;background:#29274b;font-size:14px}
+.presetChoices [data-preset-browse]:hover{background:#3b3667}
 .presetList{display:flex;flex-direction:column;gap:7px;min-width:0}
 .presetList button{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:1}
 .presetSwatch{display:flex;width:36px;flex-shrink:0;justify-content:center;align-items:center}

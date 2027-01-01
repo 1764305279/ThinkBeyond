@@ -350,8 +350,8 @@ test('home catalog renders every Rust motif, filters by genre and creates an edi
   assert.equal(await page.locator('.motifShelf [data-motif]').count(),6)
   await press('fxBrowse')
   const dialog=page.locator('.motifBrowser')
-  assert.equal(await dialog.locator('[data-group]').count(),9)
-  assert.equal(await dialog.locator('[data-motif]').count(),40)
+  assert.equal(await dialog.locator('[data-group]').count(),10)
+  assert.equal(await dialog.locator('[data-motif]').count(),52)
   const samples=await page.evaluate(()=>{
     const canvas=document.createElement('canvas')
     canvas.width=384;canvas.height=208
@@ -374,10 +374,10 @@ test('home catalog renders every Rust motif, filters by genre and creates an edi
     }
     return result
   })
-  assert.equal(new Set(samples.map(s=>s.style)).size,40)
+  assert.equal(new Set(samples.map(s=>s.style)).size,52)
   assert.deepEqual(samples.filter(s=>s.pixels<50||s.drawn<4||!s.expired),[])
   await dialog.locator('[data-group="武器攻击"]').click()
-  assert.equal(await dialog.locator('[data-motif]').count(),6)
+  assert.equal(await dialog.locator('[data-motif]').count(),12)
   await dialog.locator('input').fill('FPS')
   assert.equal(await dialog.locator('.motifInfo strong').innerText(),'枪口焰火')
   await dialog.locator('input').fill('没有此特效')
@@ -433,6 +433,43 @@ test('home catalog renders every Rust motif, filters by genre and creates an edi
   assert.deepEqual((await history())[0].effects,updated[0].effects)
   await press('redo')
   assert.deepEqual((await history())[0].effects,applied[0].effects)
+})
+
+test('assistant, gallery and layer editor share the same graphics without modifying a draft on preview',async t=>{
+  const {page,create,press,history}=await open(t,{viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  await create()
+  const original=await history()
+  await page.fill('#say','点中目标时用双刃交锋')
+  await press('send')
+  await page.waitForSelector('#presetStudio')
+  assert.match(await page.innerText('[data-preset-focus]'),/双刃交锋/)
+  await page.tap('[data-preset-event=damage]')
+  await page.tap('[data-preset-browse]')
+  const dialog=page.locator('.motifBrowser')
+  await dialog.locator('input').fill('枪炮 磁轨')
+  await dialog.locator('[data-use]').tap()
+  assert.match(await page.innerText('[data-preset-focus]'),/磁轨贯射/)
+  await page.tap('[data-preset-event=loss]')
+  await page.fill('#presetIdea','瞬影移形')
+  await page.press('#presetIdea','Enter')
+  await page.fill('#presetIdea','胜利时用太极化境')
+  await page.press('#presetIdea','Enter')
+  assert.match(await page.innerText('[data-preset-focus]'),/太极化境/)
+  assert.deepEqual(await history(),original)
+  await page.tap('[data-preset-apply]')
+  const [current,prior]=await history()
+  assert.deepEqual(prior,original[0])
+  assert.deepEqual(current.cfg,prior.cfg)
+  const layers=await page.evaluate(()=>Object.fromEntries(fxCatalog.map(m=>[m.style,m.layer])))
+  for(const [event,style] of Object.entries({pickup:'crosscut',damage:'railgun',win:'taiji',loss:'blink'})){
+    assert.deepEqual(current.effects[event],[layers[style]])
+  }
+  await press('effects')
+  await page.selectOption('#fxEvent','damage')
+  assert.match(await page.innerText('.fxLayerHead'),/磁轨贯射/)
+  await page.keyboard.press('Escape')
+  await press('undoAssistant')
+  assert.deepEqual((await history())[0].effects,original[0].effects)
 })
 
 test('final hit and victory animate in the studio, release gallery, player and offline file',async t=>{

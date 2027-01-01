@@ -1,52 +1,9 @@
-// The catalog is a set of editable v1 layers, not a second animation player.
-// Names and search terms stay in the editor. Only the chosen layers enter a revision.
-const fxGroups=['武器攻击','飞行修仙','任务探索','元素魔法','战斗状态','移动竞速','场景天气','奖励反馈']
-const fxCatalog=[
- ['slash','弧月刀光',0,'动作 武侠 刀剑 近战 斩击','ff553e','ffcb72',460],
- ['wave','破空剑气',0,'动作 武侠 长剑 剑刃 连斩','557dff','8bfaff',560],
- ['spear','龙胆枪突',0,'动作 三国 长枪 枪刺 突刺','ea325b','ffc48b',430],
- ['muzzle','枪口焰火',0,'射击 枪械 手枪 步枪 开火 枪炮 FPS','ff6922','ffe269',320],
- ['cannon','重炮轰击',0,'射击 火炮 大炮 爆炸 坦克 塔防','fa4317','ffce52',780],
- ['arrow','风行连箭',0,'弓箭 射击 齐射 塔防','25cc94','b0ffef',620],
- ['flight','御剑飞行',1,'仙侠 修真 飞剑 拖尾 角色 人物 技能','22bfa9','b0fff5',1050],
- ['wings','灵翼展翅',1,'角色 飞行 翅膀 天使 变身 人物 技能','7892ff','f5e2ff',1080],
- ['lotus','莲华绽放',1,'仙侠 修炼 突破 灵气 莲花 人物 技能','ec4ca2','ffd2ea',1250],
- ['swords','万剑归宗',1,'仙侠 剑阵 飞剑 法阵 大招 技能','4789ff','9ef8ff',1320],
- ['tribulation','渡劫天雷',1,'仙侠 修真 雷劫 突破 技能','9253ff','efc9ff',840],
- ['quest','接取任务',2,'角色扮演 RPG 冒险 感叹号 NPC 提示','ef941f','fff182',1060],
- ['target','目标锁定',2,'射击 准星 瞄准 追踪 塔防','ff345d','ffaea2',760],
- ['guide','寻路指引',2,'冒险 解谜 地图 导航 路径 路标','08c994','c4ffe8',1500],
- ['portal','传送入口',2,'冒险 解谜 传送门 空间 穿越','874afe','e6a8ff',1290],
- ['complete','任务完成',2,'冒险 解谜 通关 成功 打勾','18ba97','bbffe7',1100],
- ['fire','烈焰火球',3,'法师 火焰 火系 魔幻 塔防 技能','fc431c','ffe062',710],
- ['frost','冰晶冻结',3,'法师 冰霜 减速 控制 塔防 技能','289dff','b7faff',930],
- ['bolt','连锁闪电',3,'法师 雷电 电击 塔防 技能','9060ff','d3d7ff',550],
- ['wind','旋风升腾',3,'法师 风系 龙卷风 击飞 技能','13c0aa','b7ffe3',1150],
- ['tide','潮汐拍岸',3,'法师 海洋 水系 浪花 水花 技能','188bff','80f5ff',1060],
- ['shield','护盾格挡',4,'角色 防御 无敌 护甲 坦克 动作','3884ff','b6ebff',820],
- ['heal','治疗回春',4,'角色 生命 回复 加血 治愈 辅助 RPG','12c77b','acffc0',1150],
- ['poison','中毒侵蚀',4,'角色 伤害 持续 掉血 负面 RPG','a448ef','e6baff',1170],
- ['critical','暴击命中',4,'格斗 受伤 伤害 打击 火花 动作','ff3e42','ffb849',420],
- ['stun','眩晕星环',4,'角色 控制 击晕 格斗 星星','f08816','fff194',1280],
- ['dash','疾风冲刺',5,'跑酷 闪避 位移 加速 残影 动作','426aff','8cedff',500],
- ['boost','氮气喷射',5,'赛车 加速 推进 喷焰 飞行 科幻','9f4afa','5cf7ff',720],
- ['jump','二段跳跃',5,'平台 横版 跑酷 起跳 弹射','0cb199','a6ffdf',600],
- ['land','落地冲击',5,'平台 横版 跑酷 震地 冲击波','db7130','ffe9b4',570],
- ['snow','初雪飘落',6,'休闲 生存 模拟经营 冬天 雪花 下雪','5293ff','d6f8ff',2160],
- ['rain','斜风细雨',6,'生存 模拟经营 下雨 雨滴','328cff','89e5ff',1680],
- ['petals','落樱纷飞',6,'休闲 养成 模拟经营 春天 花瓣 樱花','ef5495','ffd5ec',2200],
- ['fireflies','林间萤光',6,'冒险 休闲 治愈 森林 夜晚 萤火虫','64d942','fcff89',2200],
- ['meteor','流星雨',6,'太空 星空 飞行 科幻 冒险 陨石','717bff','b2f7ff',1760],
- ['coin','金币拾取',7,'收集 经营 跑酷 金钱 掉落 道具','ef9115','fff193',830],
- ['chest','宝箱开启',7,'冒险 抽卡 开箱 掉落 装备','e48116','fff390',1250],
- ['level','等级提升',7,'角色 升级 养成 经验 RPG','47a4ff','ffe674',1010],
- ['match','宝石消除',7,'益智 休闲 三消 连击 合成 配对','db4ca5','ffe1fb',650],
- ['firework','庆典烟花',7,'胜利 结算 通关 庆祝 成就 派对','f34e91','ffde78',1350]
-].map(([style,name,group,tags,color,accent,durationMs])=>({
- style,name,group:fxGroups[group],tags,
- layer:{id:'fx-'+style,version:1,preset:'motif',delayMs:0,
-  params:{style,color:'#'+color,accent:'#'+accent,radiusPx:136,durationMs}}
+// Read the same versioned Rust entries as the studio assistant and desktop.
+// Gallery graphics have a single editable layer and work with any supported event.
+const fxCatalog=weft.effectCatalog(defaults).filter(p=>p.group).map(({id,version,name,group,description,layers:[layer]})=>({
+ id,version,name,group,tags:description,style:layer.params.style,layer
 }))
+const fxGroups=[...new Set(fxCatalog.map(item=>item.group))]
 const fxByStyle=Object.fromEntries(fxCatalog.map(item=>[item.style,item]))
 function fxCard(item,home=false){
  const {style,name,group,layer:{params}}=item
@@ -55,7 +12,7 @@ function fxCard(item,home=false){
   <span><b>${name}</b><small>${home?group:(params.durationMs/1000)+' 秒'}</small></span></button>`
 }
 function fxShelf(){
- const picks=['slash','flight','cannon','lotus','frost','coin']
+ const picks=['crosscut','flight','railgun','taiji','roar','revive']
  return `<section class="wrap motifShelf" aria-labelledby="motifTitle">
   <div class="sectionHead"><h2 id="motifTitle">特效预设库</h2>${btn('fxBrowse','查看全部 '+fxCatalog.length+' 款'+icon('right',16),'more')}</div>
   <div class="motifPicks">${picks.map(key=>fxCard(fxByStyle[key],true)).join('')}</div></section>`
@@ -92,14 +49,14 @@ function fxEvents(c){
 }
 
 // A separate native dialog keeps the home prompt and the editor undo stack intact.
-function browseEffects(start='',insert=null){
+function browseEffects(start='',insert=null,previewEvent=''){
  const dialog=document.createElement('dialog')
  dialog.className='motifBrowser'
  dialog.setAttribute('aria-labelledby','motifHeading')
  const drafts=db.projects.filter(p=>supportsEffects(newest(p)))
  const localTemplates=[2,0,1].map(i=>({prompt:hints[i],cfg:decode(hints[i]).cfg}))
  dialog.innerHTML=`<div class="motifTop"><h2 id="motifHeading">特效预设库</h2>
-  <input type="search" aria-label="搜索特效" placeholder="搜刀剑、修仙、跑酷…" maxlength="60">
+  <input type="search" aria-label="搜索特效" placeholder="搜刀剑、枪炮、修仙、角色技能…" maxlength="60">
   <button type="button" data-dismiss aria-label="关闭预设库">${icon('close',20)}</button></div>
   <div class="motifFilters" role="group" aria-label="特效分类">${['全部',...fxGroups].map(key=>`<button type="button" data-group="${key}">${key}</button>`).join('')}</div>
   <div class="motifBody"><section class="motifList"><div role="status"></div><div class="motifGrid"></div></section>
@@ -107,7 +64,7 @@ function browseEffects(start='',insert=null){
    <div class="motifStage"><canvas width="760" height="416" aria-label="特效画面"></canvas>
     <button type="button" data-replay>${icon('play',14)}重播</button></div>
    <div class="motifInfo"><strong></strong><span></span></div><p data-tags></p>
-   ${insert?'<p>替换当前事件的图层，可撤销。点「应用到草稿」后才会保存。</p>':`
+   ${insert?`<p>${previewEvent?'替换「'+previewEvent+'」的预演效果。':'替换当前事件的图层，可撤销。'}点「应用到草稿」后才会保存。</p>`:`
     <label>用于<select data-draft aria-label="选择草稿">
      ${localTemplates.map(({cfg},i)=>opt('new'+i,'新建 · '+modeName(cfg),'new0')).join('')}
      ${drafts.map((p,i)=>opt(String(i),esc(p.title)+' · '+modeName(newest(p))+' · v'+p.versions.length,'')).join('')}
@@ -177,15 +134,15 @@ function browseEffects(start='',insert=null){
   return draft.value.startsWith('new')?localTemplates[+draft.value.slice(3)]:drafts[+draft.value]
  }
  function destination(){
-  if(insert){use.textContent='带入当前事件';return}
+  if(insert){use.textContent=previewEvent?'带入「'+previewEvent+'」预演':'带入当前事件';return}
   const dest=target(),events=fxEvents(dest.cfg||newest(dest))
   trigger.innerHTML=options(events,trigger.value)
   use.textContent=dest.cfg?'用此特效新建草稿':'带入特效编辑器'
  }
  function apply(){
   if(view.hidden)return
+  if(insert){close();insert(item);return}
   const layers=[copy(item.layer)]
-  if(insert){close();insert(layers);return}
   const dest=target(),event=trigger.value
   if(!dest.cfg&& !db.projects.includes(dest))return fail('草稿已变化，请重新打开预设库。')
   try{
