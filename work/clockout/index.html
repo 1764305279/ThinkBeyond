@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>加班？门都没有！ · 思无界</title><style>/*CSS*/</style></head>
+<body>
+<main id="stage" aria-label="加班？门都没有！">
+ <canvas id="land"></canvas><canvas id="shadows"></canvas><canvas id="models"></canvas><canvas id="fx"></canvas>
+ <section id="home">
+  <div id="logo" aria-label="加班？门都没有！"><div class="title1" data-word="加班？">加班？</div><div class="title2" data-word="门都没有！">门都没有！</div></div>
+  <div id="choice"><button data-cmd="prev" aria-label="上一关">‹</button><div><strong id="place"></strong><div id="best"></div></div><button data-cmd="next" aria-label="下一关">›</button></div>
+  <button id="start" data-cmd="play" class="juice">开始守门 <svg viewBox="0 0 40 40"><path fill="currentColor" d="M8 3Q8 0 12 2L37 18Q40 20 37 22L12 38Q8 40 8 36Z"/></svg></button>
+ </section>
+ <section id="battle" hidden>
+  <div id="stats" class="panel"><div id="heart"></div><strong id="life"></strong><i class="coin"></i><strong id="cash"></strong><b id="wave"></b></div>
+  <div id="caption"></div>
+  <div id="spots"></div>
+  <div id="dock">
+   <div id="cards"></div>
+   <div id="shop" class="panel" hidden><div><strong id="towerName"></strong><small id="towerDetail"></small></div><button data-cmd="upgrade" id="upgrade" class="juice"></button><button data-cmd="sell" id="sell"></button><button data-cmd="cancel" aria-label="关闭">×</button></div>
+   <div id="abilities"><button id="stamp" data-cmd="stamp" aria-label="一键撤回"><span>撤</span><small>一键撤回</small><b></b></button><button id="sleep" data-cmd="sleep" aria-label="全员摸鱼"><span> Z<span>z</span></span><small>全员摸鱼</small><b></b></button></div>
+   <button id="send" class="juice" data-cmd="wave"></button>
+  </div>
+  <div id="tip" role="status"></div>
+ </section>
+ <nav>
+  <button id="speed" data-cmd="speed" hidden aria-label="切换速度"></button>
+  <button data-cmd="help" id="help" aria-label="玩法图鉴">?</button>
+  <button data-cmd="audio" id="audio" aria-label="音效"></button>
+  <button data-cmd="full" id="full" aria-label="全屏"><svg viewBox="0 0 32 32"><path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/></svg></button>
+  <button data-cmd="pause" id="pause" aria-label="暂停" hidden><svg viewBox="0 0 32 32"><path stroke-width="7" d="M10 7V25M22 7V25"/></svg></button>
+ </nav>
+ <div id="curtain" hidden><section id="modal" role="dialog" aria-modal="true"></section></div>
+ <aside id="loading">正在集结守门小队…</aside>
+</main>
+<script>/*SOURCE*/</script>
+</body></html>
