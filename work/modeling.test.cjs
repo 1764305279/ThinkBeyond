@@ -14,13 +14,15 @@ const project = page => page.evaluate(() => JSON.parse(localStorage.getItem('Thi
 async function openEditor(t, options = {}) {
   const browser = await launchBrowser()
   t.after(() => browser.close())
-  const page = await browser.newPage({locale:'zh-CN', ...options})
+  const context = await browser.newContext({locale:'zh-CN', ...options})
+  const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   t.after(() => assert.deepEqual(errors, []))
   await page.context().setOffline(true)
   page.setDefaultTimeout(8000)
   await page.goto(url)
+  assert.equal(await page.evaluate(() => typeof window.ThinkBeyondModeler), 'undefined')
   await page.click('[data-a=modeling]')
   await ready(page)
   return page
@@ -119,6 +121,10 @@ test('saved projects reopen offline, invalid imports preserve edits and 2D expor
   assert.equal(await hair.inputValue(), 'bob')
   const gift = await download(page, () => page.evaluate(() => exportGame(lookup('wood'))))
   assert.doesNotMatch(gift.toString(), /<(?:script|style)\b[^>]*data-modeling|GLTFExporter/)
+  const player = await page.context().newPage()
+  await player.setContent(gift.toString())
+  assert.equal(await player.locator('[data-a=modeling], #modelScript, #modelWasm, [data-modeling]').count(), 0)
+  await player.close()
 })
 
 test('a viewport drag moves the visible object and a single undo restores the whole gesture', async t => {
