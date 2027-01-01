@@ -62,7 +62,7 @@ async function buildArchive() {
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
   for (const file of ['fixtures.cjs','budget.test.cjs','risk.test.cjs','teams.test.cjs',
     'compute.test.cjs','compute-editor.test.cjs','compute-reports.test.cjs']) add('server/tests/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-billiards', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
@@ -77,6 +77,10 @@ async function buildArchive() {
   addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
   addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
   addFiles('work/models', /^[\w.-]+\.(mjs|css|json)$/)
+  addFiles('work/billiards', /^[\w.-]+\.(cjs|mjs|js|css|html|md)$/)
+  addFiles('crates/weft-billiards/src', /^[\w-]+\.(vert|frag)$/)
+  add('crates/weft-billiards/src/game/tests.rs')
+  addFiles('work/ambervale', /^[\w.-]+\.(cjs|js|css|html|md)$/)
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
@@ -102,6 +106,7 @@ async function buildArchive() {
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
+  add('work/duo.test.cjs')
   add('work/spatial.test.cjs')
   addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
   add('work/scene-editor.test.cjs')

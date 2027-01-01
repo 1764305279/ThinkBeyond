@@ -95,6 +95,23 @@ impl Shuttle {
     fn height_at(&self, ticks: f64) -> f64 {
         self.y + ticks * (self.vy + GRAVITY * ticks * 0.5)
     }
+
+    // Evaluate the exact crossing, including when it falls between two ticks.
+    fn net_collision(&self) -> Option<(f64, f64)> {
+        let ticks = (NET - self.x) / self.vx;
+        if ticks < 0.0 {
+            return None;
+        }
+        let y = self.height_at(ticks);
+        (y >= TAPE).then_some((ticks, y))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Landing {
+    pub x: f64,
+    pub y: f64,
+    pub out: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -111,6 +128,8 @@ pub struct Snapshot {
     pub best: u32,
     pub reason: Option<Reason>,
     pub can_hit: [bool; 2],
+    /// Projected floor contact if the shuttle clears the net and goes unreturned.
+    pub landing: Option<Landing>,
 }
 
 pub struct Badminton {
@@ -161,6 +180,16 @@ impl Badminton {
             best: self.best,
             reason: self.reason,
             can_hit: [self.can_hit(0), self.can_hit(1)],
+            landing: (self.phase == Phase::Rally && self.shuttle.net_collision().is_none())
+                .then(|| self.floor_contact()),
+        }
+    }
+
+    fn floor_contact(&self) -> Landing {
+        Landing {
+            x: self.landing,
+            y: FLOOR,
+            out: !(BASELINE..=2.0 * NET - BASELINE).contains(&self.landing),
         }
     }
 
@@ -253,11 +282,11 @@ impl Badminton {
     fn fly(&mut self) {
         let ball = &mut self.shuttle;
         let receiver = usize::from(ball.vx > 0.0);
-        // Check the exact crossing, even if neither sampled frame is at the net.
-        let crossing = (NET - ball.x) / ball.vx;
-        if (0.0..=1.0).contains(&crossing) && ball.height_at(crossing) >= TAPE {
+        if let Some((ticks, y)) = ball.net_collision()
+            && ticks <= 1.0
+        {
             ball.x = NET;
-            ball.y = ball.height_at(crossing);
+            ball.y = y;
             self.award(receiver, Reason::Net);
             return;
         }
@@ -265,12 +294,13 @@ impl Badminton {
         ball.y = ball.height_at(1.0);
         ball.vy += GRAVITY;
         if ball.y >= FLOOR - 1e-8 {
-            ball.x = self.landing;
-            ball.y = FLOOR;
-            if (BASELINE..=2.0 * NET - BASELINE).contains(&ball.x) {
-                self.award(1 - receiver, Reason::Landed);
-            } else {
+            let contact = self.floor_contact();
+            self.shuttle.x = contact.x;
+            self.shuttle.y = contact.y;
+            if contact.out {
                 self.award(receiver, Reason::Out);
+            } else {
+                self.award(1 - receiver, Reason::Landed);
             }
         }
     }

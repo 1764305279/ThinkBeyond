@@ -101,7 +101,7 @@ function catalog(){
  if(!pcHome())return home()
  return `${catalogHeader()}<main class="gameCatalog" aria-label="游戏目录">
  ${friendShelf()}${offlineShelf()}${continueShelf()}
- <section class="wrap featured"><div class="sectionHead"><h2>推荐游戏</h2>${btn('discover','全部游戏'+icon('right',17),'more')}</div>${cards([bubbleEdition,fishEdition,duelSeed,spring,badmintonSeed,...featuredSeeds])}</section>
+ <section class="wrap featured"><div class="sectionHead"><h2>推荐游戏</h2>${btn('discover','全部游戏'+icon('right',17),'more')}</div>${cards([bubbleEdition,fishEdition,duelSeed,spring,badmintonSeed,...featuredSeeds,duoRelease])}</section>
  ${arcadeShelf()}${classicShelf()}</main>${minor()}`
 }
 wideHome.addEventListener('change',()=>{

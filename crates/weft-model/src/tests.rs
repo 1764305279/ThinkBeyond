@@ -53,6 +53,16 @@ fn fixture(edit: impl FnOnce(&mut Value, &mut Vec<u8>)) -> Vec<u8> {
 }
 
 #[test]
+fn gpu_buffer_matches_validated_triangles() {
+    let model = Model::from_glb(&fixture(|_, _| {})).unwrap();
+    assert_eq!(model.vertex_buffer("unknown"), None);
+    let vertices = model.vertex_buffer("tree-1").unwrap();
+    assert_eq!(vertices.len(), 6 * 9);
+    assert_eq!(&vertices[..9], &[-1., -1., -1., 0., 0., 1., 1., 1., 1.]);
+    assert_eq!(vertices[3 * 9 + 5], -1.);
+}
+
+#[test]
 fn rejects_damaged_or_unsupported_assets() {
     let mut bytes = fixture(|_, _| {});
     bytes.pop();

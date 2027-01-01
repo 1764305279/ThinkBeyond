@@ -39,6 +39,7 @@ const themes={
  sky:'云海',neon:'赛博朋克',wood:'森林',sea:'深海',hellas:'古希腊',modern:'后现代',palace:'古代宫廷',
  ink:'水墨江湖',orbit:'深空科幻',egypt:'古埃及',aurora:'极光雪境',gothic:'哥特古堡'
 }
+const isForestDuo=c=>c?.mode==='duo'&&c.version===3
 const isWater=c=>c?.mode==='water'
 const waterEdits=['目标改为 20 滴','从第 2 关开始','每关 90 秒']
 const isBadminton=c=>c?.mode==='badminton'
@@ -57,7 +58,7 @@ const stageGoal=c=>({
  duo:'各踩同色开关搭桥，两人一起进门'
 })[c.mode]
 const isShooting=c=>c.mode==='tap'&&c.item==='bullseye'
-const modeName=c=>isSpatial(c)?'3D 场景':isScene(c)?'互动场景':isShooting(c)?'限时打靶':modes[c.mode]
+const modeName=c=>isForestDuo(c)?'双人协作':isSpatial(c)?'3D 场景':isScene(c)?'互动场景':isShooting(c)?'限时打靶':modes[c.mode]
 const items={star:'星星',gem:'宝石',light:'萤火虫',mail:'信封',bullseye:'标靶'}
 const names={
  sky:'云端信使',neon:'霓虹疾驰',wood:'萤火小径',sea:'深蓝回声',hellas:'爱琴海神殿',modern:'几何幻境',
@@ -67,7 +68,7 @@ const speeds=['','舒缓','标准','快速']
 const defaults=weft.defaults()
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const copy=o=>JSON.parse(JSON.stringify(o))
-const desc=c=>isWater(c)?`每关 ${c.time} 秒内，给温泉引入 ${c.target} 滴水`:isBadminton(c)?`${badmintonPlayers[c.players]}，先得 ${c.target} 分获胜`:isDuel(c)?`${c.time} 秒内击倒对手，超时血量高者胜`:c.mode==='bubble'?`${c.time} 秒对战，每人 ${c.lives} 条命，剩余生命多者胜`:c.mode==='garden'?c.lives+' 色花圃，'+c.time+' 秒内获得 '+c.target+' 分':c.mode==='chop'?`${c.time} 秒内命中 ${c.target} 刀`:isScene(c)?sceneDescription(c):isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:arcadeInfo[c.mode]?`${c.time} 秒内${actionVerb(c.mode)} ${c.target} ${targetUnit(c)}`:classicDescription(c)
+const desc=c=>isForestDuo(c)?duoLevels[c.level]+' · 踩板搭桥，收齐同色光种后在树洞会合':isWater(c)?`每关 ${c.time} 秒内，给温泉引入 ${c.target} 滴水`:isBadminton(c)?`${badmintonPlayers[c.players]}，先得 ${c.target} 分获胜`:isDuel(c)?`${c.time} 秒内击倒对手，超时血量高者胜`:c.mode==='bubble'?`${c.time} 秒对战，每人 ${c.lives} 条命，剩余生命多者胜`:c.mode==='garden'?c.lives+' 色花圃，'+c.time+' 秒内获得 '+c.target+' 分':c.mode==='chop'?`${c.time} 秒内命中 ${c.target} 刀`:isScene(c)?sceneDescription(c):isPlatform(c.mode)?`${c.time} 秒闯 ${c.target} 关，${stageGoal(c)}`:arcadeInfo[c.mode]?`${c.time} 秒内${actionVerb(c.mode)} ${c.target} ${targetUnit(c)}`:classicDescription(c)
 function classicDescription(c){
  if(c.mode==='avoid')return `躲开红色尖刺，坚持 ${c.time} 秒`
  const unit={light:'只',mail:'封',bullseye:'个'}[c.item]||'颗'
@@ -76,6 +77,7 @@ function classicDescription(c){
  return `${c.time} 秒内${action} ${c.target} ${unit}${noun}`
 }
 function guide(c){
+ if(isForestDuo(c))return '薄荷兔 A/D 移动、W 跳 · 琥珀狸 ←/→ 移动、↑ 跳 · 触屏按两侧按键'
  if(isWater(c))return '拖动挖开泥土，绕过岩石，把水引到小水獭身边'
  if(isBadminton(c))return c.players===2?'左方 A/D 移动、F 击球、G 扣杀，右方 ←/→ 移动、K 击球、L 扣杀':'A/D 或 ←/→ 移动，F 或 K 发球和击球，G 或 L 扣杀'
  if(isDuel(c))return '1P  A/D 移动 W 跳 S 防 J 攻 K 技 · 2P  ←/→ 移动 ↑ 跳 ↓ 防 1 攻 2 技 · 触屏用双人按键'
@@ -110,7 +112,7 @@ const inspirations=[
 ]
 const hints=inspirations.map(example=>example.prompt)
 const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条命','改成 30 秒躲避挑战','换成森林，点击 12 只萤火虫','云海中收集 8 封信，限时 40 秒']
-const pick=(c,t)=>({hp:c.hp+' 点',theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+(c.mode==='garden'?' 种':' 条'),target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
+const pick=(c,t)=>({level:isForestDuo(c)?duoLevels[c.level]:c.level,hp:c.hp+' 点',theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+(c.mode==='garden'?' 种':' 条'),target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={level:'起始关卡',players:'对战方式',theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度',hp:'每人生命值'}
 function diff(a,b){
   if(isBadminton(a)||isBadminton(b))return ['mode','players','target'].filter(k=>a[k]!==b[k])
@@ -118,11 +120,12 @@ function diff(a,b){
   return Object.keys(labels).filter(k=>a[k]!==b[k]&&(k!=='item'||usesItem(b.mode))&&(k!=='target'||!['avoid','bubble'].includes(b.mode))&&(k!=='lives'||usesLives(b.mode)||b.mode==='garden'))
 }
 function explain(c,old){
+ if(isForestDuo(c))return themes[c.theme]+' · '+desc(c)+'。限时 '+c.time+' 秒，共用 '+c.lives+' 条生命。可以在“规则”里换关。'
  if(isWater(c))return `${themes[c.theme]} · 挖土引水，从第 ${c.level} 关开始。${desc(c)}。`
  if(isBadminton(c))return '海滨羽毛球 · '+desc(c)+'。'
  if(isDuel(c)&&!isDuel(old))return `本局由原创角色赤焰与霜影同屏对战，每人 ${c.hp} 点生命值。${desc(c)}，血量相同则平局。按住攻击可打出三连击，技能冷却 2 秒。`
  if(isScene(c))return themes[c.theme]+' · 互动场景，'+desc(c)+'。点击“编辑场景”移动对象或修改规则。'
- if(isScene(old)||isWater(old)||isBadminton(old)||isDuel(old)!==isDuel(c))old=null
+ if(isForestDuo(old)||isScene(old)||isWater(old)||isBadminton(old)||isDuel(old)!==isDuel(c))old=null
  let d=old?diff(old,c):[]
  if(!old||d.length>3||d.includes('mode'))return `${themes[c.theme]} · ${modeName(c)}，${desc(c)}。`
  return d.map(k=>(k==='lives'?lifeLabel(c.mode):k==='target'&&boardPreview(c.mode)?targetLabel(c.mode):k==='target'&&isPlatform(c.mode)?'关数':labels[k])+' '+pick(old,k)+' → '+pick(c,k)).join('，')+'。'
@@ -147,6 +150,7 @@ function decode(text,old=defaults,forced=''){
   if(forced||(!isSpatial(old)&&old!==defaults))return {error:'请用自动玩法新建 3D 密室或 3D 灯塔救援，原稿未修改。'}
   return weft.decode3d(text.normalize('NFKC'),isSpatial(old)?old:null)
  }
+ if(duoIntent(text,old)&&!isScene(old))return parseDuo(text,old,forced)
  if(badmintonIntent(text,old,forced)){
   if(forced&&forced!=='badminton')return {error:'请选择“自动玩法”或“羽毛球”，再创建羽毛球游戏。'}
   if(sceneIntent(text,old))return {error:'羽毛球和互动场景请分别创建。'}
@@ -165,7 +169,7 @@ function decode(text,old=defaults,forced=''){
 function validate(c){
  return weft.validate(c)
 }
-const {spring,fishEdition,bubbleEdition,arcade,duelSeed,badmintonSeed,featuredSeeds}=builtInGames(weft)
+const {spring,fishEdition,bubbleEdition,arcade,duelSeed,duoRelease,badmintonSeed,featuredSeeds}=builtInGames(weft)
 const fishEdits=['改成命中 8 刀','速度慢一点','限时 45 秒']
 
 const bubbleEdits=['换成森林，每人两条命','限时 60 秒','速度慢一点']

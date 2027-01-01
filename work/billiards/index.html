@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>夜幕台球 · 思无界</title>
+<link rel="icon" href="data:,">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.4 2.6c-1 .5-1.4 1-1.4 2.4m0 2.8v.1"/></symbol>
+  <symbol id="restart" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.2 7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></symbol>
+  <symbol id="table" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.2m5.8 0h.2m5.8 0h.2M6 15h.2m5.8 0h.2m5.8 0h.2" stroke-width="2.5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+  <symbol id="robot" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 7V3m-2 0h4M8 12v2m8-2v2M1 12v3m22-3v3"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path d="M2 12h20m-4-4 4 4-4 4M6 8l-4 4 4 4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<canvas id="scene" aria-label="三维台球桌，拖动瞄准"></canvas>
+<div class="vignette"></div>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 70 62" aria-hidden="true">
+      <g fill="none" stroke="currentColor"><path d="M7 51 57 3M13 3l50 48" stroke-width="2"/>
+      <path d="M4 56 22 37m44 19L48 37" stroke-width="4"/><circle cx="35" cy="30" r="22" fill="#0d1819" stroke-width="1.5"/>
+      <path d="M15 27Q21 5 43 12M54 33Q48 55 26 48M0 23h10M4 29h5m52 0h5m-6-6h10" stroke-width="1.5"/></g>
+      <circle cx="35" cy="30" r="14" fill="currentColor"/><text x="35" y="38" text-anchor="middle" fill="#1b201c" font-family="Georgia,serif" font-size="24" font-weight="bold">8</text>
+    </svg>
+    <div>夜幕台球<small>THINKBEYOND</small></div>
+  </div>
+  <nav aria-label="对战模式"><button id="cpu" aria-pressed="true">人机对战</button><button id="pvp" aria-pressed="false">本地双人</button></nav>
+  <div class="tools">
+    <button id="sound" title="关闭音效" aria-label="关闭音效"><svg><use href="#speaker"/></svg></button>
+    <button id="help" title="玩法说明" aria-label="玩法说明"><svg><use href="#question"/></svg></button>
+    <button id="reset" title="重新开局" aria-label="重新开局"><svg><use href="#restart"/></svg></button>
+    <button id="fullscreen" title="切换全屏" aria-label="切换全屏"><svg><use href="#expand"/></svg></button>
+  </div>
+</header>
+<section id="scoreboard" aria-label="对局进度">
+  <div class="scores">
+    <div class="player active">
+      <span class="avatar"><svg><use href="#person"/></svg></span>
+      <div><div class="identity"><strong>你</strong><small>未定组</small></div><div class="rack"></div></div>
+    </div>
+    <div class="counter"><small>杆数</small><b id="shots">00</b></div>
+    <div class="player">
+      <span class="avatar"><svg><use href="#robot"/></svg></span>
+      <div><div class="identity"><strong>电脑</strong><small>未定组</small></div><div class="rack"></div></div>
+    </div>
+  </div>
+  <div class="announce" aria-live="polite"><b id="turn">你的回合</b><span id="message"></span></div>
+</section>
+<div id="overlay">
+  <div class="viewGroup">
+    <button id="view"><svg><use href="#table"/></svg><span>俯视球桌</span><kbd>V</kbd></button>
+    <button id="fine" aria-pressed="false" title="减慢瞄准速度，也可按住 Shift"><svg><use href="#cross"/></svg><span>微调</span></button>
+  </div>
+  <div class="target" hidden><small>预计首碰</small><span id="targetBall"></span><b id="targetLabel"></b></div>
+</div>
+<footer>
+  <div class="hint"><svg><use href="#drag"/></svg><span>左右拖动瞄准 · 上下调整视角</span></div>
+  <div id="controls">
+    <div class="spinbox">
+      <button id="spin" aria-label="白球击打点，拖动调整，双击复位"><i></i></button>
+      <div class="spinlabel"><span>击打点</span><button id="center" title="恢复中杆"><span>中杆</span><svg><use href="#restart"/></svg></button></div>
+    </div>
+    <div class="meter">
+      <label for="power">力度 <strong><output id="level">85</output><small>%</small></strong></label>
+      <input id="power" aria-label="击球力度" type="range" min="1" max="100" value="85">
+    </div>
+    <button id="shoot"><svg viewBox="0 0 36 28"><circle cx="28" cy="7" r="5"/><path d="M1 23 20 10 4 26z" fill="currentColor"/><path d="m13 15 2 2M25 15l-1 5m7-6 3 4m-15-12-5-2"/></svg><b>出杆</b><kbd>空格</kbd></button>
+  </div>
+</footer>
+<dialog id="instructions">
+  <button class="exit" aria-label="关闭"><svg><use href="#close"/></svg></button>
+  <small class="eyebrow">THINKBEYOND &nbsp; / &nbsp; 8-BALL</small>
+  <h2>玩法说明</h2>
+  <h3>瞄准与出杆</h3>
+  <p>左右拖动瞄准，上下拖动改变俯仰。切到俯视后，点球桌选择方向，再左右拖动微调。首碰提示变红时，先碰这颗球会犯规。</p>
+  <p>拖动白球上的红点调整击打点。高杆跟进，低杆回拉，左右加塞改变碰库后的走向。点杆法名称可回到中心。调好力度后点「出杆」。</p>
+  <h3>休闲八球</h3>
+  <p>首颗合法进袋的彩球决定分组。全色为 1–7 号，花色为 9–15 号。打进本组球可连杆。未进本组球、未碰球或先碰错球都换手，白球落袋会自动复位并换手。</p>
+  <p>清完本组后，下一杆起即可击打黑八。合法打进黑八获胜，提前打进或打进时犯规判负。双人模式由两人在同一台设备上轮流操作。</p>
+  <h3>键盘</h3>
+  <p>← → 瞄准，↑ ↓ 调力度，按住 Shift 微调。V 切视角，C 恢复中杆，空格出杆，P 暂停或继续。</p>
+  <button class="gold wide exit">返回球桌</button>
+</dialog>
+<dialog id="decision">
+  <small class="eyebrow">THINKBEYOND &nbsp; / &nbsp; 8-BALL</small><h2></h2><p></p>
+  <div class="choices"><button class="exit">取消</button><button id="confirm" class="gold">重新开局</button></div>
+</dialog>
+<div id="loading" role="status">正在布置球桌…</div>
+<script>/*GPU*/
+/*APP*/</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const {execFileSync} = require('node:child_process')
+const cwd = path.resolve(__dirname, '../..')
+const lines = execFileSync('cargo', ['build','--locked','--release','-p','ambervale','--target','wasm32-unknown-unknown','--message-format=json-render-diagnostics'], {cwd,encoding:'utf8',stdio:['ignore','pipe','inherit']})
+const wasm = lines.trim().split('\n').map(line=>JSON.parse(line)).flatMap(obj=>obj.filenames||[]).find(name=>name.endsWith('ambervale.wasm'))
+const read = file => fs.readFileSync(path.join(__dirname,file),'utf8')
+const page = read('index.html').replace('/*STYLE*/',()=>read('style.css')).replace('/*CLIENT*/',()=>read('play.js')).replace('__ENGINE__',()=>fs.readFileSync(wasm).toString('base64'))
+const dest = path.resolve(cwd,process.argv[2]||'outputs/拾灯谷.html')
+fs.mkdirSync(path.dirname(dest),{recursive:true})
+fs.writeFileSync(dest,page)
+console.log(dest,Buffer.byteLength(page))

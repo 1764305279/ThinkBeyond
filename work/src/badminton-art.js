@@ -272,6 +272,22 @@ const {paintBadminton, badmintonBadge, badmintonCourt} = (() => {
     ctx.restore()
   }
 
+  function landingMarker(ctx, {x, y, out}) {
+    ctx.save()
+    ctx.translate(x, y)
+    const color = out ? '#ff7059' : '#ffef60'
+    oval(ctx, 0, 0, 27, 8, '#11274980', 6, ink)
+    oval(ctx, 0, 0, 27, 8, 'transparent', 3, color)
+    // Keep the cue visible below the player's shoes at the point of contact.
+    if (out) {
+      shape(ctx, 'M-6 16L6 28M6 16L-6 28', null, 8, ink)
+      shape(ctx, 'M-6 16L6 28M6 16L-6 28', null, 4, color)
+    } else {
+      shape(ctx, 'M0 13L11 25H-11Z', color, 2.5)
+    }
+    ctx.restore()
+  }
+
   // The cork is the location reported by the engine. Rotate feathers behind it.
   function shuttle(ctx, {x, y, vx, vy}, reduce) {
     ctx.save()
@@ -300,6 +316,7 @@ const {paintBadminton, badmintonBadge, badmintonCourt} = (() => {
     ctx.lineJoin = 'round'
     ctx.drawImage(badmintonCourt(), 0, 0, 960, 540)
     if (state) {
+      if (state.landing) landingMarker(ctx, state.landing)
       state.players.forEach((player, i) => athlete(ctx, player, i, state.canHit[i], reduce))
       shuttle(ctx, state.shuttle, reduce)
     } else {

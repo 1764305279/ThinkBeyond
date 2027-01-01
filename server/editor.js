@@ -561,6 +561,7 @@ async function requestGame(input,apply) {
  if(kind==='edit'&&live?.remote)return error('请先应用或放弃这轮预览。')
  if(kind==='edit'&&!selectedModel&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone))
   return localGame(input,apply)
+ if(selectedModel&&duoIntent(prompt,base))return error('双人协作使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&badmintonIntent(prompt,base,forced))return error('羽毛球使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&duelIntent(prompt,base,forced))return error('双人对战使用本地规则，请先切换至本地规则。本次未提交任务。')
  if(selectedModel&&sceneIntent(prompt,base))return error('互动场景使用本地规则，请先切换至本地规则。本次未提交任务。')
@@ -570,7 +571,7 @@ async function requestGame(input,apply) {
  if(guided&&!prompt)return localGame(input,apply)
  if(!selectedModel&&(!cloud?.usagePolicy||!['collect','avoid','tap'].includes(base.mode)||
     (forced&&!['collect','avoid','tap'].includes(forced))||
-    badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
+    duoIntent(prompt,base)||badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
     weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode)))return localGame(input,apply)
  if(cloud?.usagePolicy||teamMode()){
   let decision

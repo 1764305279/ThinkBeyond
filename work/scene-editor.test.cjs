@@ -52,6 +52,7 @@ async function editor(t,mobile=false){
    ${read('fish-ui.js')}
    ${read('scenes.js')}
    ${read('core.js')}
+   ${read('duo.js')}
    function modal(title,body,cls){
     const d=$('#dialog')
     d.className=cls

@@ -24,3 +24,7 @@
 ## 更新榜单
 
 在仓库根目录运行 `pnpm run shrine:update`，从 Epoch AI 下载 CSV，检查表头、记录和各期覆盖后替换 `work/shrine/eci.json`。检查数据差异后运行 `pnpm run test:standings` 和 `pnpm run build`。只有更新命令需要联网。保留旧文件可以继续查看当时的榜单。
+
+## 独立配乐《云上花信》
+
+在仓库根目录运行 `node work/shrine/export-score.mjs`，可在 `outputs/shrine/music/` 生成日间和夜间两首立体声 WAV。每首 60 秒，采样率 32 kHz。编曲和合成源码在 [score.mjs](score.mjs)。导出器独立运行，不改变展厅播放的声音。

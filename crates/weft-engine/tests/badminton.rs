@@ -19,10 +19,18 @@ fn point_winner_serves_next_and_final_score_freezes() {
     });
     let start = game.snapshot();
     assert_eq!(start.can_hit, [true, false]);
+    assert_eq!(start.landing, None);
     assert_eq!(game.step([idle, hit]), start);
-    assert_eq!(game.step([hit, idle]).phase, Phase::Rally);
+    let serve = game.step([hit, idle]);
+    assert_eq!(serve.phase, Phase::Rally);
+    let right = serve.landing.unwrap();
+    assert!(!right.out);
+    assert!(right.x > serve.players[1].x);
     let first = advance(&mut game, 150, [idle, hit]);
     assert_eq!(first.phase, Phase::Point);
+    assert_eq!(first.landing, None);
+    assert_eq!(first.shuttle.x, 960.0 - right.x);
+    assert_eq!(first.shuttle.y, right.y);
     assert_eq!(first.server, 1);
     assert_eq!(first.score, [0, 1]);
     assert_eq!(first.rally, 2);
@@ -30,11 +38,16 @@ fn point_winner_serves_next_and_final_score_freezes() {
 
     let next = advance(&mut game, 60, [idle; 2]);
     assert_eq!(next.phase, Phase::Serve);
+    assert_eq!(next.landing, None);
     assert_eq!(next.rally, 0);
     assert_eq!(next.best, 2);
     assert_eq!(next.reason, None);
     assert_eq!(next.can_hit, [false, true]);
-    let end = advance(&mut game, 77, [idle, hit]);
+    let left = game.step([idle, hit]).landing.unwrap();
+    assert_eq!(left.x, 960.0 - right.x);
+    let end = advance(&mut game, 76, [idle; 2]);
+    assert_eq!(end.landing, None);
+    assert_eq!((end.shuttle.x, end.shuttle.y), (left.x, left.y));
     assert_eq!(end.outcome, "p2");
     assert_eq!(end.score, [0, 2]);
     assert_eq!(end.can_hit, [false; 2]);
@@ -62,7 +75,16 @@ fn late_short_smash_hits_the_tape_and_late_clear_goes_long() {
         assert_eq!(low.can_hit, [false, true]);
         let contact = game.step([idle, shot]);
         assert_eq!(contact.players[1].smash, shot.smash);
+        if reason == Reason::Net {
+            assert_eq!(contact.landing, None);
+        } else {
+            assert!(contact.landing.unwrap().out);
+        }
         let end = advance(&mut game, 76, [idle; 2]);
+        assert_eq!(end.landing, None);
+        if let Some(landing) = contact.landing {
+            assert_eq!((landing.x, landing.y), (end.shuttle.x, end.shuttle.y));
+        }
         assert_eq!(end.rally, 2);
         assert_eq!(end.reason, Some(reason));
         assert_eq!(end.outcome, "p1");

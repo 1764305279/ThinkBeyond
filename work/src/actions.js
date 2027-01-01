@@ -43,9 +43,9 @@ function makeProject(q,c,r=null,receipt='',report='',preview=null){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
- const title=r?(r.title.slice(0,16).replace(/[\uD800-\uDBFF]$/,'')+' · 新篇'):isWater(c)?waterTitle:isBadminton(c)?badmintonSeed.title:isDuel(c)?duelSeed.title:isScene(c)?sceneTitle(c):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||inspirations.find(example=>example.prompt===q)?.title||names[c.theme])
+ const title=r?(r.title.slice(0,16).replace(/[\uD800-\uDBFF]$/,'')+' · 新篇'):isForestDuo(c)?duoRelease.title:isWater(c)?waterTitle:isBadminton(c)?badmintonSeed.title:isDuel(c)?duelSeed.title:isScene(c)?sceneTitle(c):c.mode==='bubble'?bubbleTitle:c.mode==='chop'?fishTitle:(adventures[c.mode]?.title||arcadeInfo[c.mode]?.title||inspirations.find(example=>example.prompt===q)?.title||names[c.theme])
  const p={id:uid(),title,avatar:0,line,versions:[{...copy({cfg:c,effects:r?.effects}),q,note:(r?'已创建独立副本。':'已生成可玩草稿。')+explain(c,r&&diff(r.cfg,c).length?r.cfg:null)}]}
- p.versions[0].ui=gameDesign(r?.ui??(isPlatform(c.mode)?platformDesign:undefined))
+ p.versions[0].ui=gameDesign(r?.ui??(!isForestDuo(c)&&isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
  if(report)p.versions[0].note+=' '+report
  if(preview){
@@ -97,7 +97,7 @@ function localGame({prompt,base,forced,guided,kind,source},apply){
  if(kind==='edit'&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone)){
   return canChange('chat')&&localStudioEdit(prompt)
  }
- if(!guided&&!badmintonIntent(prompt,base,forced)&&!duelIntent(prompt,base,forced)&&!weft.decodeWater(prompt,base,forced))return localIdea(prompt,kind,source,base,forced)
+ if(!guided&&!duoIntent(prompt,base)&&!badmintonIntent(prompt,base,forced)&&!duelIntent(prompt,base,forced)&&!weft.decodeWater(prompt,base,forced))return localIdea(prompt,kind,source,base,forced)
  if(guided&&!prompt)return apply(base,'',prompt)
  // Parse the supplement on its own so a valid preset cannot mask an unknown request.
  const {cfg,error:problem}=decode(prompt,base,guided?'':forced)
@@ -175,7 +175,7 @@ function guideStart(direct=false){
  if(direct&&q){
   const legacy=decode(q,defaults,selected)
   if(legacy.cfg&&!guidedModes.includes(legacy.cfg.mode))return false
-  if(sceneIntent(q,defaults)||badmintonIntent(q,defaults,selected)||duelIntent(q,defaults,selected)||
+  if(duoIntent(q,defaults)||sceneIntent(q,defaults)||badmintonIntent(q,defaults,selected)||duelIntent(q,defaults,selected)||
    /3d|三维/i.test(q.normalize('NFKC'))||weft.decodeWater(q,defaults,selected))return false
  }
  const heard=q||selected?guideRead(q,selected):null
@@ -408,9 +408,9 @@ function applyPrompt(create){
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  const platform=isPlatform(r.cfg.mode)
- const edits=isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
+ const edits=isForestDuo(r.cfg)?duoEdits(r.cfg):isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
- <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
+ <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isForestDuo(r.cfg)?edits.slice(0,2).join('，'):isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <p id="forkDiff" class="changePreview" role="status" hidden></p>
  <div class="suggest">${chips(edits,'forkHint')}</div>${modelBar('remix')}<div id="err" class="error" role="alert"></div>
  <p class="disclaimer">将新建独立草稿，保留来源和作者署名。原作内容不会改变。</p><button class="btn primary wide" type="submit">${icon('branch')}创建二创副本</button></form>`)
@@ -421,7 +421,7 @@ function publish(){
  const pending=pendingReason()
  if(pending)return modal('发布前请检查修改',`<p>${pending}</p>`+(pending===staleMessage?'':btn('inspectPending','查看修改','btn primary wide')))
  if(!playtested.has(p.versions[0])){
-  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
+  return modal('先试玩当前版本',`<p>发布前请先${isWater(c)?'在泥土上拖动，挖出一条水道':isBadminton(c)?'按击球键发球':isForestDuo(c)||isDuel(c)?'用键盘或触屏按键操作任一角色':c.mode==='chop'?'在砧板上落一刀':c.mode==='bubble'?'开始对战并移动或放泡泡':isSpatial(c)?'靠近目标并按 E 或点交互，完成一次拾取或点亮':arcadeInfo[c.mode]?guide(c):isScene(c)||c.mode==='tap'?'点中一个目标':isPlatform(c.mode)?'用方向键或屏幕按键移动或跳跃':'拖动画面或按方向键移动角色'}。修改或重新打开页面后需要再次试玩。</p>${btn('tryRevision',icon('play')+'开始试玩','btn primary wide')}`)
  }
  modal('发布游戏',`<form id="publishForm">
  <div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(c)})">${badgeArt(c)}</div><div><b>${modeName(c)} · 发布版 v${(r?.v||0)+1}</b><p>${desc(c)}</p></div></div>
@@ -532,6 +532,7 @@ const actions={
  duelHint(){$('#idea').value=duelExample;$('#err').textContent='';$('#idea').focus()},
  inspire(i){for(const b of $$('.starter'))b.classList.toggle('selected',b.dataset.id===String(i));$('#idea').value=hints[i];$('#err').textContent='';$('#idea').focus()},
  waterHint(){$('#idea').value=waterIdea;$('#err').textContent='';$('#idea').focus()},
+ duoHint(){$('#idea').value=duoRelease.title;$('#err').textContent='';$('#idea').focus()},
  badmintonHint(){$('#idea').value=badmintonExample;$('#err').textContent='';$('#idea').focus()},
  template(mode){
   if(mode==='bubble')return makeProject('泡泡对战，90 秒，每人三条命',bubbleEdition.cfg)

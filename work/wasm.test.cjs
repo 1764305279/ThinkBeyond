@@ -304,9 +304,17 @@ test('solo badminton ignores second-player input, returns the serve and serves a
   try {
     let state = game.badminton([{hit: true}, {}])
     assert.equal(state.phase, 'rally')
+    assert.deepEqual(state.landing, {x: 760, y: 420, out: false})
+    for (let tick = 0; tick < 76 && state.rally === 1; tick++) {
+      state = game.badminton([{}, {dx: 1}])
+    }
+    assert.equal(state.rally, 2)
+    assert.deepEqual(state.canHit, [false, false])
+    assert.deepEqual(state.landing, {x: 350, y: 420, out: false})
     for (let tick = 0; tick < 360 && state.outcome === 'running'; tick++) {
       state = game.badminton([{}, {dx: 1}])
     }
+    assert.equal(state.landing, null)
     assert.equal(state.outcome, 'p2')
     assert.deepEqual(state.score, [0, 2])
     assert.equal(state.best, 2)

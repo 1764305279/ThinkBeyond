@@ -78,6 +78,11 @@ option{background:#181c30}
 .random{padding:6px 9px;border-radius:18px;font-size:13px;text-shadow:0 1px 6px #0c1027}
 .chip{border:1px solid #e3eaff36;background:#111831a6;backdrop-filter:blur(10px);font-size:13px;color:#e5ebff;border-radius:30px;padding:6px 14px;min-height:34px}
 .chip:hover{background:#313b65bd;border-color:#92a5e594}
+@media(min-width:761px) and (max-width:980px){
+ header .bar nav button span{display:none}
+ header .bar nav{gap:4px;margin-left:12px}
+ header .bar nav button{padding-inline:8px}
+}
 @media(max-width:760px){
  .hero{min-height:420px;padding:40px 0 50px}
  .skyArt{background-position:68% center}

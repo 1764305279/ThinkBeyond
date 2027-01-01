@@ -12,7 +12,7 @@ function courtGuide(c) {
   const controls = matchMedia('(pointer: coarse)').matches
     ? '按住方向键跑位，轻点「击球」发球'
     : guide(c)
-  return controls + '<br>按住击球键，脚下亮圈时自动回球。向前打后场，后退吊网前。'
+  return controls + '<br>跑向黄色三角，按住击球键自动回球。红叉表示球会出界。<br>向前打后场，后退吊网前。'
 }
 
 function courtScore(c) {

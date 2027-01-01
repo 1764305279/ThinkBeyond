@@ -42,6 +42,11 @@ function builtInGames(weft){
   intro:'赤焰与霜影同屏格斗。按住攻击打出三连击，也可以跳过对手，转身发射能量波。技能冷却 2 秒。',
   cfg:{mode:'duel',time:60,hp:100},v:1,line:[]
  }
+ const duoRelease={
+  id:'forest-duo',pid:'forest-duo',title:'森光双旅',author:'思无界',avatar:3,plays:0,forks:0,
+  intro:'带薄荷兔与琥珀狸穿过彩池。池水和自己同色才安全，踩住同色踏板，帮同伴跳上光桥。',
+  allow:true,cfg:{version:3,mode:'duo',theme:'wood',time:120,lives:5,level:1},v:1,line:[]
+ }
  const badmintonSeed={
   id:'badminton',pid:'badminton',title:'海滨羽毛球',author:'思无界',avatar:3,
   intro:'在海边球场迎战电脑。向球网移动打向后场，后退击球吊到网前。',
@@ -55,6 +60,6 @@ function builtInGames(weft){
   if(error||cfg.mode!==mode)throw new Error('闯关模板无效，'+title)
   return {id:mode,pid:mode,title,author:'思无界',avatar:[3,2,1][i],intro,allow:true,cfg,ui:platformDesign,v:1,line:[]}
  })
- return {spring,fishEdition,bubbleEdition,arcade,duelSeed,badmintonSeed,featuredSeeds}
+ return {spring,fishEdition,bubbleEdition,arcade,duelSeed,duoRelease,badmintonSeed,featuredSeeds}
 }
 if(typeof module!=='undefined' && module.exports)module.exports={seedData,designOptions,builtInGames}
