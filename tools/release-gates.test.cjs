@@ -7,7 +7,7 @@ const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const Zip = require('jszip')
 const {collect} = require('./release.cjs')
-const {checkRules, checkDigest, checkAdmin, releaseDigest, sha256} = require('./release-gates.cjs')
+const {checkRules, checkDigest, checkAdmin, buildDigest, releaseDigest, sha256} = require('./release-gates.cjs')
 
 const valid = JSON.stringify({cfg: {mode: 'water'}, error: ''})
 const elf = 'Program Headers:\n  LOAD 0x0000\n  DYNAMIC 0x0030\n'
@@ -52,11 +52,15 @@ test('a missing or changed Linux artifact fails before packaging', () => {
 const sha = 'a'.repeat(40)
 const linux = 'thinkbeyond-rules', windows = linux+'.exe'
 const binaries = {[linux]: sha256('linux'), [windows]: sha256('windows')}
-async function archive({mode = 0o755, content = 'linux', digest = binaries[linux], omit} = {}) {
+async function archive({mode = 0o755, content = 'linux', digest = binaries[linux], omit, html, revision, pageDigest} = {}) {
   const zip = new Zip()
   const dir = 'target/release/'
   const files = {[dir+linux]: digest, [dir+windows]: binaries[windows]}
-  zip.file('app/manifest.json', JSON.stringify({format: 1, sha, files}))
+  if (html) {
+    zip.file('app/outputs/ThinkBeyond.html', html)
+    files['outputs/ThinkBeyond.html'] = pageDigest ?? sha256(html)
+  }
+  zip.file('app/manifest.json', JSON.stringify({format: 1, sha, revision, files}))
   zip.file('app/'+dir+linux, content, {unixPermissions: mode})
   if (!omit) zip.file('app/'+dir+windows, 'windows', {unixPermissions: 0o755})
   return zip.generateAsync({type: 'nodebuffer', platform: 'UNIX'})
@@ -104,24 +108,134 @@ test('release gates accept a digest-only transfer without a desktop project', as
   assert.match(changed.stderr, /digest mismatch/)
 })
 
-test('release gates bind the Windows handoff to its commit, build and canonical manifest', async t => {
-  const {root, output, run} = await transfer(t)
+const info = {channel: 'main', sha, revision: 123, dirty: false, features: []}
+const page = build => '<script type="application/json" id="buildInfo">' + JSON.stringify(build) + '</script>'
+const evidence = {exe: '0.4.23', file: '0.4.23.0', msi: '0.4.23', product: 'ThinkBeyond'}
+
+async function sourceArchive(build) {
+  const source = new Zip()
+  source.file('work/version.json', JSON.stringify(build))
+  return source.generateAsync({type: 'nodebuffer'})
+}
+
+async function candidate(t, desktop = true) {
+  const fixture = await transfer(t)
+  const {root, output} = fixture
   const dir = join(root, 'outputs')
+  const html = page(info)
+  writeFileSync(join(dir, 'ThinkBeyond.html'), html)
+  writeFileSync(join(dir, 'ThinkBeyond-Source.zip'), await sourceArchive(info))
+  writeFileSync(join(dir, 'ThinkBeyond-Admin.zip'), await archive({html, revision: info.revision}))
+  const identity = {GITHUB_SHA: sha, GITHUB_RUN_NUMBER: '23'}
+  const prepare = {...identity, GITHUB_OUTPUT: output, LINUX_RULES_SHA256: binaries[linux]}
   const config = join(root, 'desktop/src-tauri/tauri.conf.json')
-  mkdirSync(join(root, 'desktop/src-tauri'), {recursive: true})
   const setVersion = version => writeFileSync(config, JSON.stringify({version}))
-  setVersion('0.4.23')
-  for (const name of ['ThinkBeyond.exe', 'ThinkBeyond.msi']) writeFileSync(join(dir, name), name + ' 0.4.23')
+  const bundle = join(root, 'target/release/bundle')
+  const exe = join(bundle, 'nsis/ThinkBeyond_0.4.23_x64-setup.exe')
+  const msi = join(bundle, 'msi/ThinkBeyond_0.4.23_x64_en-US.msi')
+  if (desktop) {
+    mkdirSync(join(root, 'desktop/src-tauri'), {recursive: true})
+    setVersion('0.4.23')
+    for (const folder of ['nsis', 'msi']) mkdirSync(join(bundle, folder), {recursive: true})
+    for (const [name, original] of [['ThinkBeyond.exe', exe], ['ThinkBeyond.msi', msi]]) {
+      writeFileSync(original, name + ' 0.4.23')
+      writeFileSync(join(dir, name), readFileSync(original))
+    }
+  }
+  return {...fixture, dir, identity, prepare, setVersion, exe, msi}
+}
+
+test('inspect is read-only and prepare checks the same web, source and admin build', async t => {
+  const {root, output, run, dir, prepare} = await candidate(t, false)
+  writeFileSync(output, 'untouched\n')
+  const inspected = run('inspect', prepare)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  assert.equal(readFileSync(output, 'utf8'), 'untouched\n')
+  assert.equal(run('inspect', {GITHUB_SHA: sha}).status, 1)
+  const built = run('prepare', prepare)
+  assert.equal(built.status, 0, built.stderr)
+  const handoff = readFileSync(output, 'utf8')
+  assert.equal(handoff, 'untouched\nsha256=' + releaseDigest(root, prepare) + '\n')
+  const other = {...info, sha: 'b'.repeat(40)}
+  for (const [name, stale, reason] of [
+    ['ThinkBeyond.html', page(other), /HTML and admin/],
+    ['ThinkBeyond.html', page({...info, dirty: true}), /HTML and admin/],
+    ['ThinkBeyond-Source.zip', await sourceArchive(other), /Source build identity/],
+    ['ThinkBeyond-Admin.zip', await archive({html: page(info), revision: 122}), /HTML and admin/],
+    ['ThinkBeyond-Admin.zip', await archive({html: page(other), revision: 123}), /Admin HTML/],
+    ['ThinkBeyond-Admin.zip', await archive({html: page(info), revision: 123, pageDigest: sha256('old')}), /Admin HTML/]
+  ]) {
+    const path = join(dir, name), original = readFileSync(path)
+    writeFileSync(path, stale)
+    await assert.rejects(buildDigest(root, prepare), reason)
+    const result = run('prepare', prepare)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, reason)
+    assert.equal(readFileSync(output, 'utf8'), handoff)
+    writeFileSync(path, original)
+  }
+})
+
+test('inspect refuses synthetic installers without readable Windows metadata', async t => {
+  const {run, prepare} = await candidate(t)
+  const result = run('inspect', prepare)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Cannot read Windows installer|Windows is required|EXE version resource/)
+})
+
+test('installer evidence must agree with both originals, staged bytes and build identity', async t => {
+  const {root, exe, msi, dir, prepare, run, output} = await candidate(t)
+  const check = reader => buildDigest(root, prepare, reader)
+  const valid = (originalExe, originalMsi) => {
+    assert.equal(originalExe, exe)
+    assert.equal(originalMsi, msi)
+    return evidence
+  }
+  assert.equal(await check(valid), releaseDigest(root, prepare))
+  for (const bad of [{exe: '0.4.22'}, {exe: ''}, {file: '0.4.23.1'}, {msi: '0.4.22'}, {product: 'Other'}]) {
+    await assert.rejects(check(() => ({...evidence, ...bad})), /EXE version|MSI product/)
+  }
+  await assert.rejects(check(() => { throw Error('reader unavailable') }), /reader unavailable/)
+  await assert.rejects(buildDigest(root, {...prepare, THINKBEYOND_RELEASE_SHA: 'c'.repeat(40)}, valid), /Desktop build commit/)
+  for (const path of [exe, msi, join(dir, 'ThinkBeyond.exe'), join(dir, 'ThinkBeyond.msi')]) {
+    const original = readFileSync(path)
+    writeFileSync(path, 'old')
+    await assert.rejects(check(valid), /installer mismatch/)
+    rmSync(path)
+    await assert.rejects(check(valid), /ENOENT|exactly one original/)
+    writeFileSync(path, original)
+    await assert.rejects(check(() => {
+      writeFileSync(path, 'replaced during inspection')
+      return evidence
+    }), /installer mismatch/)
+    writeFileSync(path, original)
+  }
+  const oldName = exe.replace('0.4.23', '0.4.22')
+  writeFileSync(oldName, readFileSync(exe))
+  await assert.rejects(check(valid), /exactly one original/)
+  rmSync(exe)
+  await assert.rejects(check(valid), /name\/version mismatch/)
+  writeFileSync(exe, readFileSync(oldName))
+  rmSync(oldName)
+  writeFileSync(output, 'untouched\n')
+  writeFileSync(join(dir, 'ThinkBeyond.exe'), 'older exe')
+  for (const action of ['inspect', 'prepare']) {
+    const result = run(action, prepare)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /installer mismatch: ThinkBeyond\.exe/)
+    assert.equal(readFileSync(output, 'utf8'), 'untouched\n')
+  }
+})
+
+test('release gates bind the Windows handoff to its commit, build and canonical manifest', async t => {
+  const {root, output, run, dir, identity, prepare, setVersion} = await candidate(t)
   const manifest = join(dir, 'SHA256SUMS.txt')
   const sums = collect(dir, true, false, true).get('SHA256SUMS.txt')
   writeFileSync(manifest, sums)
-  const identity = {GITHUB_SHA: sha, GITHUB_RUN_NUMBER: '23'}
-  const prepare = {...identity, GITHUB_OUTPUT: output, LINUX_RULES_SHA256: binaries[linux]}
-  const build = run('prepare', prepare)
-  assert.equal(build.status, 0, build.stderr)
-  const handoff = readFileSync(output, 'utf8')
-  assert.match(handoff, /^sha256=[a-f0-9]{64}\n$/)
-  const verify = {...identity, RELEASE_SHA256: handoff.trim().slice(7)}
+  const digest = await buildDigest(root, prepare, () => evidence)
+  const handoff = 'sha256=' + digest + '\n'
+  writeFileSync(output, handoff)
+  const verify = {...identity, RELEASE_SHA256: digest}
   // The publish checkout has the source version, without the build job's patch number.
   setVersion('0.4.0')
   rmSync(manifest)

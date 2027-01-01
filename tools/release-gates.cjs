@@ -28,12 +28,13 @@ function checkRules(binary, standalone, run = execFileSync) {
 
 // The publish job checks out only the release scripts and the project markers.
 // Reuse the publisher's exact file selection and canonical checksum format.
-function releaseDigest(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) {
+function releaseInputs(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) {
   const config = join(root, 'desktop/src-tauri/tauri.conf.json')
   const desktop = existsSync(config)
   const android = existsSync(join(root, 'android/AndroidManifest.xml'))
   const dir = join(root, 'outputs')
-  const sums = collect(dir, desktop, android, true).get('SHA256SUMS.txt')
+  const assets = collect(dir, desktop, android, true)
+  const sums = assets.get('SHA256SUMS.txt')
   const manifest = join(dir, 'SHA256SUMS.txt')
   // The publisher normally generates this file. Never silently replace a conflicting copy.
   if (existsSync(manifest) && !sums.equals(readFileSync(manifest))) {
@@ -42,7 +43,7 @@ function releaseDigest(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) 
 
   // Local digest-only transfers have no workflow run. In CI both jobs know the
   // target and the build number, even after the installers lose their versioned names.
-  if (run === undefined) return sha256(sums)
+  if (run === undefined) return {assets, sums}
   if (!/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*$/.test(run)) {
     throw Error('Invalid release build identity')
   }
@@ -53,7 +54,16 @@ function releaseDigest(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) 
     if (!match || (match[2] !== '0' && match[2] !== run)) throw Error('Windows installer version mismatch')
     installerVersion = match[1] + '.' + run
   }
+  return {assets, sums, commit, run, installerVersion}
+}
+
+function digestOf({sums, commit, run, installerVersion}) {
+  if (run === undefined) return sha256(sums)
   return sha256(JSON.stringify([commit, run, installerVersion, sha256(sums)]))
+}
+
+function releaseDigest(root, env) {
+  return digestOf(releaseInputs(root, env))
 }
 
 async function checkAdmin(bytes, commit, binaries) {
@@ -68,6 +78,45 @@ async function checkAdmin(bytes, commit, binaries) {
     checkDigest(sha256(await entry.async('nodebuffer')), digest)
     checkDigest(manifest.files[file], digest)
   }
+  return {zip, manifest}
+}
+
+async function checkBuildIdentity({assets, commit}, {zip, manifest}) {
+  const html = assets.get('ThinkBeyond.html')
+  const info = require('../work/version.cjs').snapshot(html)
+  if (info?.channel !== 'main' || info.dirty !== false || info.sha !== commit ||
+      !Number.isSafeInteger(info.revision) || info.revision < 1 || info.revision !== manifest.revision) {
+    throw Error('HTML and admin build identity mismatch')
+  }
+  const source = await require('jszip').loadAsync(assets.get('ThinkBeyond-Source.zip'), {checkCRC32: true})
+  const snapshot = source.file('work/version.json')
+  if (!snapshot || !require('node:util').isDeepStrictEqual(JSON.parse(await snapshot.async('string')), info)) {
+    throw Error('Source build identity mismatch')
+  }
+  const page = 'outputs/ThinkBeyond.html'
+  const copy = zip.file('app/' + page)
+  if (!copy || !html.equals(await copy.async('nodebuffer')) || manifest.files[page] !== sha256(html)) {
+    throw Error('Admin HTML or manifest mismatch')
+  }
+}
+
+// Inspect the buffers used to construct the handoff. The publish job only needs releaseDigest.
+async function buildDigest(root, env, readVersions) {
+  const inputs = releaseInputs(root, env)
+  const admin = await checkAdmin(inputs.assets.get('ThinkBeyond-Admin.zip'), env.GITHUB_SHA, {
+    'thinkbeyond-rules': env.LINUX_RULES_SHA256,
+    'thinkbeyond-rules.exe': sha256(readFileSync(join(root, windows)))
+  })
+  if (inputs.run !== undefined) {
+    if (env.THINKBEYOND_RELEASE_SHA !== undefined && env.THINKBEYOND_RELEASE_SHA !== inputs.commit) {
+      throw Error('Desktop build commit mismatch')
+    }
+    await checkBuildIdentity(inputs, admin)
+    if (inputs.installerVersion) {
+      require('./release-gates-windows.cjs').checkInstallers(root, inputs.assets, inputs.installerVersion, readVersions)
+    }
+  }
+  return digestOf(inputs)
 }
 
 function output(digest) {
@@ -84,12 +133,13 @@ async function main(action, program) {
       checkDigest(sha256(readFileSync(linux)), process.env.LINUX_RULES_SHA256)
       checkRules(windows, false)
       break
+    case 'inspect':
+      if (!process.env.GITHUB_RUN_NUMBER) throw Error('Inspection requires a release build number')
+      await buildDigest(process.cwd(), process.env)
+      console.log('Release artifacts verified')
+      break
     case 'prepare':
-      await checkAdmin(readFileSync('outputs/ThinkBeyond-Admin.zip'), process.env.GITHUB_SHA, {
-        'thinkbeyond-rules': process.env.LINUX_RULES_SHA256,
-        'thinkbeyond-rules.exe': sha256(readFileSync(windows))
-      })
-      output(releaseDigest(process.cwd(), process.env))
+      output(await buildDigest(process.cwd(), process.env))
       break
     case 'verify':
       checkDigest(releaseDigest(process.cwd(), process.env), process.env.RELEASE_SHA256)
@@ -103,4 +153,4 @@ if (require.main === module) main(process.argv[2], process.argv[3]).catch(error 
   console.error(error.message)
   process.exitCode = 1
 })
-module.exports = {checkRules, checkDigest, checkAdmin, releaseDigest, sha256}
+module.exports = {checkRules, checkDigest, checkAdmin, buildDigest, releaseDigest, sha256}
