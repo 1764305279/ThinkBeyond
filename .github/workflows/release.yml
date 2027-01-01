@@ -40,7 +40,7 @@ jobs:
     needs: linux-rules
     if: github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       THINKBEYOND_CHANNEL: main
     outputs:
