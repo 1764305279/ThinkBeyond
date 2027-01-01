@@ -499,7 +499,7 @@ function chat(p){
  const arr=isForestDuo(c)?duoEdits(c).slice(0,2):isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  const undo=p.versions[0].assistant&&p.versions.length>1?btn('undoAssistant',icon('undo',15)+'撤销这次修改','assistantUndo',String(p.versions.length)):''
  return `<div class="chatlog">${msgs}${undo}</div>
- <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${guidedModes.includes(c.mode)?btn('adjust',icon('sliders',14)+'改一项再玩','chip adjustGuide'):''}${chips(arr,'suggest')}</div>
+ <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${guidedModes.includes(c.mode)?btn('adjust',icon('sliders',14)+'改一项再玩','chip adjustGuide'):''}${supportsEffects(c)?btn('effectPresets',icon('idea',14)+'预设特效','chip'):''}${chips(arr,'suggest')}</div>
  <div class="error" id="err" role="alert"></div><div class="say"><textarea rows="2" id="say" spellcheck="false" maxlength="240" aria-label="描述修改" placeholder="告诉我，想怎么改…"></textarea>
  <div class="row">${modelBar('editor')}${btn('send',icon('up',18),'btn primary','','发送修改')}</div></div></div>`
 }

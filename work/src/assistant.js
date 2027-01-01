@@ -35,6 +35,7 @@ function analyzeIdea(prompt,base,forced){
 }
 
 function localIdea(prompt,kind,source,base,forced){
+ if(kind==='edit'&&effectRequest(prompt,base))return openEffectLibrary(prompt)
  // A color edit or follow-up belongs to the current interactive comparison.
  if(kind==='edit'&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone)){
   if(canChange('chat'))return localStudioEdit(prompt)
