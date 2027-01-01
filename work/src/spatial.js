@@ -16,17 +16,28 @@ function spatialPad(){
  return '<div class="spatialPad" hidden><div class="directions">'+
   [['w','↑','上'],['a','←','左'],['s','↓','下'],['d','→','右']].map(([k,arrow,title])=>
     '<button type="button" data-move="'+k+'" aria-label="向'+title+'移动">'+arrow+'</button>').join('')+
-  '</div><button type="button" data-move="use">交互</button></div>'
+  '</div><div class="spatialTools">'+
+  '<div class="orbitPanel" role="group" aria-label="调整视角" hidden>'+
+  [['left','↶','左转'],['right','↷','右转'],['farther','−','拉远'],['closer','＋','拉近'],['reset','复位','恢复默认视角']].map(([action,label,title])=>
+    '<button type="button" data-orbit="'+action+'" aria-label="'+title+'" title="'+title+'">'+label+'</button>').join('')+
+  '</div><button type="button" data-orbit-toggle aria-expanded="false">视角</button>'+
+  '<button type="button" data-move="use">交互</button></div></div>'
 }
-function connectSpatial(board,canvas,active,input){
+function connectSpatial(board,canvas,active,input,onCamera){
  const pad=board.querySelector('.spatialPad')
  const use=pad.querySelector('[data-move=use]')
+ const toggle=pad.querySelector('[data-orbit-toggle]')
+ const panel=pad.querySelector('.orbitPanel')
+ const showCamera=open=>{
+  panel.hidden=!open
+  toggle.setAttribute('aria-expanded',String(open))
+ }
  const pointers=new Map()
  const padKey=(key,down)=>{
   input({kind:'pad',code:'Key'+(key==='use'?'E':key.toUpperCase()),down})
  }
  pad.onpointerdown=e=>{
-  const button=e.target.closest('button')
+  const button=e.target.closest('[data-move]')
   if(!button||!active())return
   e.preventDefault()
   button.setPointerCapture(e.pointerId)
@@ -39,11 +50,19 @@ function connectSpatial(board,canvas,active,input){
   if(pointers.delete(e.pointerId)&&![...pointers.values()].includes(key))padKey(key,false)
  }
  pad.onclick=e=>{
-  if(active()&&e.detail===0&&e.target===use){padKey('use',true);padKey('use',false)}
+  if(!active())return
+  if(e.target===toggle){showCamera(panel.hidden);return}
+  const action=e.target.closest('[data-orbit]')?.dataset.orbit
+  if(action){
+   onCamera(action)
+   if(e.detail)canvas.focus({preventScroll:true})
+   return
+  }
+  if(e.detail===0&&e.target===use){padKey('use',true);padKey('use',false)}
  }
  return {
   reset(){pointers.clear()},
-  visible(value){pad.hidden=!value},
+  visible(value){pad.hidden=!value;if(!value)showCamera(false)},
   draw(session,state){
    if(!session)return
    const {width,height}=canvas

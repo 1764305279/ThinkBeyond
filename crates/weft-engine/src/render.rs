@@ -10,7 +10,7 @@ pub struct Frame {
     depth: Vec<f32>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     pub focus: Vec3,
     pub height: f32,
