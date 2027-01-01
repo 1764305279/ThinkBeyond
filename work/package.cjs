@@ -4,6 +4,7 @@ const path = require('node:path')
 const os = require('node:os')
 const {execFileSync, execSync} = require('node:child_process')
 const Zip = require('jszip')
+const {sources: serviceSources} = require('../server/php/package.cjs')
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file))
@@ -12,7 +13,7 @@ const zip = new Zip()
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
   const source = read(file)
-  if (/\.(js|cjs|mjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
+  if (/\.(js|cjs|mjs|py|rs|php|sql|md|html|css|toml|yaml|json)$/.test(file) &&
       /(?:[A-Z]:[\\/]Users[\\/]|[\\/](?:\.codex|generated_images)[\\/])/i.test(source.toString('utf8'))) {
     throw new Error('Unexpected machine-specific path in ' + file)
   }
@@ -32,39 +33,33 @@ async function buildArchive() {
     'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
     'work/startup.test.cjs', 'work/live-preview.cjs', 'work/artwork.cjs', 'work/android-library.test.cjs',
     'work/model.test.cjs', 'work/modeling.test.cjs',
-    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
+    'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html','docs/EFFECT-PRESETS.md',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
-    'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
+    'desktop/README.md', 'desktop/MCP.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
-    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs', 'work/live-preview.cjs',
-    'work/build-clients.cjs', 'work/startup.test.cjs',
+    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
+    'work/effects.test.cjs', 'work/mcp.test.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
   addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
   addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
-  for (const file of ['README.md','core.php','accounts.php','mail.test.cjs','models.php','reviews.php','reports.php',
-    'agents.php','teams.php','downloads.php','download.php','mail.php',
-    'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
-    'assets.php','assets.test.cjs',
-    'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
-    'installer.php','setup.php','setup-page.php','setup.test.cjs',
-    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','legacy.test.cjs','smoke.test.cjs']) add('server/php/'+file)
+  // Reuse the admin release manifest for the PHP runtime and the admin UI.
+  for (const file of serviceSources) if (file.startsWith('server/')) add(file)
+  for (const file of ['README.md','library.cjs','agent-catalog.cjs','editor.css','editor.js']) add('server/' + file)
+  for (const file of ['README.md','bootstrap.php','init.php','start.php','build.cjs','package.cjs','lab.cjs',
+    'fixtures/legacy-v9.sql','fixtures/mock-provider.php','community-cases.cjs','work-cases.cjs',
+    'agents.test.cjs','asset-browser.test.cjs','asset-cases.cjs','assets.test.cjs','browser.test.cjs','budget.test.cjs','community.test.cjs','compute.test.cjs',
+    'compute-browser.test.cjs','compute-editor.test.cjs','downloads.test.cjs','install.test.cjs',
+    'legacy.test.cjs','mail.test.cjs','package.test.cjs','risk.test.cjs','setup.test.cjs',
+    'smoke.test.cjs','teams.test.cjs','update.test.cjs']) add('server/php/' + file)
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
-  for (const file of ['catalog.cjs','mapsynth.json','materials.mjs']) add('work/models/'+file)
   for (const {file} of require('./models/catalog.cjs')()) add('work/models/generated/'+file)
-  for (const file of ['assets.cjs','tests/asset-cases.cjs','tests/assets.test.cjs','tests/asset-browser.test.cjs',
-      'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','tests/work-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
-    'agent-catalog.cjs','teams.cjs','budget.cjs','compute.cjs','risk.cjs','downloads.cjs',
-    'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
-    'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const file of ['fixtures.cjs','budget.test.cjs','risk.test.cjs','teams.test.cjs',
-    'compute.test.cjs','compute-editor.test.cjs','compute-reports.test.cjs']) add('server/tests/' + file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-billiards', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
@@ -79,7 +74,7 @@ async function buildArchive() {
   addFiles('work/multiplayer', /^[\w.-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
   addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
-  addFiles('work/models', /^[\w.-]+\.(mjs|css|json)$/)
+  addFiles('work/models', /^[\w.-]+\.(cjs|mjs|css|json)$/)
   addFiles('work/billiards', /^[\w.-]+\.(cjs|mjs|js|css|html|md)$/)
   addFiles('crates/weft-billiards/src', /^[\w-]+\.(vert|frag)$/)
   add('crates/weft-billiards/src/game/tests.rs')
@@ -106,10 +101,6 @@ async function buildArchive() {
   addFiles('work/art/standalone', /^[\w-]+\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
-  add('work/effects.test.cjs')
-  add('work/mcp.test.cjs')
-  add('desktop/MCP.md')
-  add('docs/EFFECT-PRESETS.md')
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
@@ -156,8 +147,12 @@ async function verify(data) {
       {cwd: temp, stdio: 'inherit', env: {...process.env,
         PNPM_CONFIG_STORE_DIR: storeDir, npm_config_store_dir: storeDir}})
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
-    execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
-      {cwd: temp, stdio: 'inherit'})
+    // Validate the PHP site's build inputs without starting a server or requiring a local database.
+    execFileSync(process.execPath, ['server/php/build.cjs'], {cwd: temp, stdio: 'inherit'})
+    for (const file of serviceSources) {
+      const source = fs.statSync(path.join(temp, file))
+      if (!source.isFile() || !source.size) throw new Error('Missing admin package input ' + file)
+    }
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     for (const name of ['android/dist/index.html','desktop/src-tauri/dist/mobile.html','outputs/ThinkBeyond-Gallery.html']) {

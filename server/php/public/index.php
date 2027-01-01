@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents','teams','assets'] as $module) {
+foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents','compute','teams','budget','risk','assets'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -84,6 +84,9 @@ function adminGet(string $page): array
     return match ($page) {
         'assets','agents/assets'=>listAssets($page === 'agents/assets'),
         'assets/item'=>transaction(fn()=>readAsset()),
+        'budgets'=>['policies'=>budgets(),'channels'=>array_keys(channelOptions())],
+        'risk'=>riskConfig(),
+        'compute'=>computeConfig(),
         'agents'=>agentConfig() + adminTeams(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'mail'=>mailSettings(),
         'updates'=>updateSettings(),
@@ -133,6 +136,9 @@ function adminWrite(string $page, array $user, array $body): array
         return savePolicy($body,$id);
     }
     return transaction(fn()=>match ($page) {
+        'compute/account','compute/pricing','compute/group'=>saveCompute($page,$body,$id),
+        'risk'=>configureRisk($body,$id), 'risk-account'=>reviewRisk($body,$id),
+        'budgets'=>configureBudget($body,$id), 'reconcile'=>reconcile($body,$id),
         'agents/team'=>saveTeam($body,$id),
         'assets'=>saveAsset($body,$id),
         'agents/settings','agents/role','agents/role-status','agents/lead-skill','agents/skill-status'=>saveAgent($page,$body,$id),

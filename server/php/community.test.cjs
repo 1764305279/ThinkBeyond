@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {execFileSync} = require('node:child_process')
 const {lab} = require('./lab.cjs')
-const checkCommunity = require('../tests/community-cases.cjs')
+const checkCommunity = require('./community-cases.cjs')
 
 test('PHP community branches, history and comments on real MySQL and Git', async t=>{
   const {env,php,serve,query} = await lab(t)
@@ -24,7 +24,7 @@ test('PHP catalog groups only public versions and rechecks their status',async t
   const {api,origin}=await serve(settings)
   const {api:guest}=await serve(settings)
   const {user:{id:owner}}=await api('demo',{})
-  await require('../tests/work-cases.cjs')({
+  await require('./work-cases.cjs')({
     send:(release,code)=>api('reviews',{owner,release},code),
     decide:(id,action)=>api('admin/reviews',{id,action,reason:'测试下架'}),
     feed:(q,code)=>guest('v1/catalog'+q,undefined,code),

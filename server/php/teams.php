@@ -24,18 +24,29 @@ function teamDirectory(array $channels, ?int $id = null): array
     $lead = scalar('SELECT main_role FROM agent_settings s JOIN agent_roles r ON s.main_role=r.id WHERE s.id=1 AND r.enabled=1');
     $teams = $id === null ? sql('SELECT * FROM agent_teams ORDER BY id')->fetchAll()
         : sql('SELECT * FROM agent_teams WHERE id=?',[$id])->fetchAll();
+    $groups = array_column(computeConfig()['groups'],null,'id');
     foreach ($teams as &$team) {
         $team['roles'] = json_decode($team['roles'],true,8,JSON_THROW_ON_ERROR);
-        $team['ready'] = $lead && isset($available[$team['model']]) && $team['roles'] && !array_diff($team['roles'],$roles);
+        $team['bindings'] = json_decode($team['bindings'],true,8,JSON_THROW_ON_ERROR);
+        $team['ready'] = $lead && $team['roles'] && !array_diff($team['roles'],$roles)
+            && ($team['bindings'] ? !empty($models[$team['model']]['enabled']) : isset($available[$team['model']]));
+        if ($team['bindings']) {
+            $assigned = array_column($team['bindings'],'group','role');
+            foreach ([...$team['roles'],$lead] as $role) {
+                $team['ready'] = $team['ready'] && !empty($groups[$assigned[$role] ?? 0]['ready']);
+            }
+        }
     }
-    return compact('teams','available','lead');
+    return compact('teams','available','lead','models','groups');
 }
 
 function adminTeams(): array
 {
     $directory = teamDirectory(channels());
-    $models = array_map(fn($m)=>array_intersect_key($m,array_flip(['id','name','price'])), $directory['available']);
-    return ['teams'=>$directory['teams'],'teamModels'=>array_values($models)];
+    $brief = fn($models)=>array_values(array_map(fn($m)=>array_intersect_key($m,array_flip(['id','name','price'])), $models));
+    return ['teams'=>$directory['teams'],'teamModels'=>$brief($directory['available']),
+        'computeGroups'=>array_values($directory['groups']),
+        'computeModels'=>$brief(array_filter($directory['models'],fn($m)=>$m['enabled']))];
 }
 
 function saveTeam(array $body, int $actor): array
@@ -45,7 +56,10 @@ function saveTeam(array $body, int $actor): array
     $id = isset($body['id']) ? number($body['id'],1) : null;
     $enabled = flag($body['enabled'] ?? null);
     $model = one('SELECT * FROM models WHERE id=?',[number($body['model'] ?? null,1)]);
-    check($model && (!$enabled || teamModelReady($model,channels())), '请选择已上架且渠道就绪的执行模型');
+    $bindings = $body['bindings'] ?? [];
+    check(is_array($bindings) && array_is_list($bindings),'算力绑定格式有误');
+    check($model && (!$enabled || ($bindings ? $model['enabled'] : teamModelReady($model,channels()))),
+        '请选择已上架且渠道就绪的执行模型');
     $roles = $body['roles'] ?? null;
     check(is_array($roles) && array_is_list($roles) && count($roles)>=1 && count($roles)<=3,
         '请选择一至三个协作职位');
@@ -55,14 +69,27 @@ function saveTeam(array $body, int $actor): array
     }
     check(count(array_unique($roles)) === count($roles), '协作职位不能重复');
     check(!one('SELECT id FROM agent_teams WHERE name=? AND id<>?',[$name,$id ?? 0]), '团队名称已使用',409);
-    $values = [$name,$description,$model['id'],encode($roles),$enabled];
+    $normalized = [];
+    if ($bindings) {
+        $stages = [...$roles,scalar('SELECT main_role FROM agent_settings WHERE id=1')];
+        $groups = array_column(computeConfig()['groups'],null,'id');
+        check(count($bindings) === count($stages),'请为每个职位和负责人选择分组');
+        foreach ($bindings as $item) {
+            $role = text($item['role'] ?? null,48);
+            $group = number($item['group'] ?? null,1);
+            check(in_array($role,$stages,true) && !isset($normalized[$role]),'分组绑定的职位无效或重复');
+            check(isset($groups[$group]) && (!$enabled || $groups[$group]['ready']),'请选择启用且就绪的算力分组');
+            $normalized[$role] = compact('role','group');
+        }
+    }
+    $values = [$name,$description,$model['id'],encode($roles),encode(array_values($normalized)),$enabled];
     if ($id) {
-        $result = sql('UPDATE agent_teams SET name=?,description=?,model=?,roles=?,enabled=?,revision=revision+1
+        $result = sql('UPDATE agent_teams SET name=?,description=?,model=?,roles=?,bindings=?,enabled=?,revision=revision+1
             WHERE id=? AND revision=?',[...$values,$id,number($body['revision'] ?? null,1)]);
         check($result->rowCount() === 1,'团队已变更，请刷新后再操作',409);
     } else {
         check(!isset($body['revision']), '未找到团队',404);
-        sql('INSERT INTO agent_teams(name,description,model,roles,enabled) VALUES(?,?,?,?,?)',$values);
+        sql('INSERT INTO agent_teams(name,description,model,roles,bindings,enabled) VALUES(?,?,?,?,?,?)',$values);
     }
     audit($actor,$id ? '编辑编排团队' : '新增编排团队',$name.($enabled ? ' · 启用 · ' : ' · 停用 · ').implode(' → ',$roles));
     return ['ok'=>true];
@@ -70,25 +97,33 @@ function saveTeam(array $body, int $actor): array
 
 function teamPlan(array $team, array $directory, array $channels): array
 {
-    $model = $directory['available'][$team['model']];
+    $model = $directory['models'][$team['model']];
     $lead = agentContext($directory['lead']);
     $members = array_column($lead['roles'],null,'id');
     $lead['roles'] = array_map(fn($id)=>$members[$id],$team['roles']);
     $stages = array_map(fn($id)=>agentContext($id),$team['roles']);
     $stages[] = $lead;
-    $revision = hash('sha256',encode([$team['id'],$team['revision'],$model['id'],$model['revision'],
-        $channels[$model['channel']]['revision'],$stages]));
+    $assigned = array_column($team['bindings'],'group','role');
+    $groups = $assigned ? array_map(fn($stage)=>$directory['groups'][$assigned[$stage['id']]],$stages) : [];
+    $price = $groups ? array_sum(array_column($groups,'price')) : $model['price'];
+    $route = $groups ? array_map(fn($g)=>[$g['id'],$g['revision'],$g['account_id'],$g['accountRevision'],
+        $g['pricing_id'],$g['pricing']['revision']],$groups) : $channels[$model['channel']]['revision'];
+    $revision = hash('sha256',encode([$team['id'],$team['revision'],$model['id'],$model['revision'],$route,$stages]));
     $public = ['id'=>$team['id'],'name'=>$team['name'],'description'=>$team['description'],
-        'price'=>$model['price'],'revision'=>$revision,'members'=>array_column($stages,'name')];
-    return compact('model','stages','public');
+        'price'=>$price,'revision'=>$revision,'members'=>array_column($stages,'name')];
+    if (array_filter($groups,fn($g)=>$g['pricing']['unit'] === 'token')) {
+        $public['priceCap'] = true;
+    }
+    return compact('model','stages','groups','public');
 }
 
-function publicTeams(array $channels): array
+function publicTeams(array $channels, ?array $rule = null): array
 {
     $directory = teamDirectory($channels);
     $list = [];
     foreach ($directory['teams'] as $team) {
-        if ($team['enabled'] && $team['ready']) {
+        if ($team['enabled'] && $team['ready']
+            && (!$rule || riskAllowed($rule,$directory['models'][$team['model']]))) {
             $list[] = teamPlan($team,$directory,$channels)['public'];
         }
     }

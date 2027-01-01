@@ -303,6 +303,8 @@ node work/build.cjs outputs/ThinkBeyond.html
 
 ## 代码与测试
 
+服务端回归需要 PHP 8.6、所需扩展和 MySQL 服务器程序，详见[服务测试说明](server/php/README.md#测试)。离线创作和游玩无需启动服务。
+
 | 目录 | 责任 |
 | --- | --- |
 | `crates/weft-spec` | 序列化协议、枚举与默认值，兼容原有草稿字段 |

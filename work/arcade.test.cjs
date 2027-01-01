@@ -17,8 +17,7 @@ const pageFor=async(browser,mobile=false,file=release)=>{
   if(mobile)touchPages.add(p)
   p.setDefaultTimeout(15000)
   p.on('pageerror',err=>errors.push(err.message.slice(0,80)))
-  await p.context().setOffline(true)
-  await p.goto(file)
+  await launch.gotoOffline(p,file)
   const landing=mobile?'.cards':'.pcCreate #idea'
   await p.waitForSelector(file===release?landing:'.board')
   return p
