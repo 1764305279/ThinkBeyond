@@ -110,6 +110,8 @@ function drawEffects(x,feedback){
      x.fill(starPath??=new Path2D('M0 -10 L2.8 -3.5 L10 -3 L4.5 2 L6 9 L0 5 L-6 9 L-4.5 2 L-10 -3 L-2.8 -3.5 Z'));x.restore()
     }else x.fillRect(p.x,p.y,6,6)
    }
+  }else if(layer.kind==='sprite'){
+   if(layer.alpha)drawSprite(x,layer)
   }else if(layer.kind==='motif'){
    if(layer.alpha)drawMotif(x,layer)
   }else if(layer.alpha){
@@ -210,6 +212,7 @@ function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles
   x.restore()
 }
 function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
+ try{mediaSelection(effects).forEach(mediaImage)}catch(err){toast(err.message)}
  const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
   const match=mountBubble(c,onStart,onInput,test,screen==='studio'?updateControls:null)

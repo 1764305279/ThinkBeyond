@@ -228,6 +228,9 @@ test('effects follow each revision through restore, file round trip, publication
   const effects = {schemaVersion:1,damage:[],pickup:[{
     id:'gold',version:1,preset:'ring',delayMs:80,
     params:{color:'#ffdd88',radiusPx:42,durationMs:350,lineWidthPx:4}
+  },{
+    id:'celebrate',version:1,preset:'sprite',delayMs:0,
+    params:{asset:'fx-ps-coin-pickup-glint',frames:6,radiusPx:80,durationMs:600}
   }]}
   await page.addInitScript(file => {
     window.saved = file
@@ -256,6 +259,13 @@ test('effects follow each revision through restore, file round trip, publication
   }),true)
   await press('saveProject')
   assert.deepEqual(await page.evaluate(() => window.saved.effects),[effects,effects,null,effects,null])
+  const before=await page.evaluate(()=>db.projects)
+  // Even a bad reference in an older revision must leave all local drafts untouched.
+  await page.evaluate(()=>{ window.saved.effects[3].pickup[1].params.frames++ })
+  await press('openProject')
+  await page.getByText(/缺少匹配的图集/).waitFor()
+  assert.deepEqual(await page.evaluate(()=>db.projects),before)
+  await page.evaluate(()=>{ window.saved.effects[3].pickup[1].params.frames-- })
   const playRevision=async()=>{
     await press('run')
     await page.waitForSelector('#board[data-state=run]')
@@ -410,6 +420,16 @@ test('offline project picker, independent histories, cancellation and browser is
     }}}
   },pack)
   await openEditor(receiver)
+  await receiver.evaluate(()=>{
+    window.received.release.effects.pickup=[{
+      id:'future',version:1,preset:'sprite',delayMs:0,
+      params:{asset:'fx-future-unknown',frames:8,radiusPx:80,durationMs:500}
+    }]
+  })
+  await receiver.click(pick('openGame'))
+  await receiver.getByText(/缺少匹配的图集/).waitFor()
+  assert.equal(await receiver.evaluate(()=>db.imports?.length||0),0)
+  await receiver.evaluate(file=>{window.received=file},pack)
   await receiver.click(pick('openGame'))
   await receiver.waitForSelector('.gameGrid')
   await receiver.click(pick('exitGame'))

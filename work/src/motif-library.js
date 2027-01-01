@@ -50,14 +50,14 @@ const fxCatalog=[
 const fxByStyle=Object.fromEntries(fxCatalog.map(item=>[item.style,item]))
 function fxCard(item,home=false){
  const {style,name,group,layer:{params}}=item
- return `<button type="button" ${home?'data-a="fxBrowse" data-id="'+style+'"':''} data-motif="${style}" class="motifCard" style="--ink:${params.color}" aria-label="${name}，${group}">
+ return `<button type="button" ${home?'data-a="fxBrowse" data-id="'+style+'"':''} data-motif="${style}" class="motifCard" style="--ink:${params.color||'#7fafef'}" aria-label="${esc(name)}，${esc(group)}">
   <canvas aria-hidden="true" width="384" height="208"></canvas>
-  <span><b>${name}</b><small>${home?group:(params.durationMs/1000)+' 秒'}</small></span></button>`
+  <span><b>${esc(name)}</b><small>${home?group:(params.durationMs/1000)+' 秒'}</small></span></button>`
 }
 function fxShelf(){
  const picks=['slash','flight','cannon','lotus','frost','coin']
  return `<section class="wrap motifShelf" aria-labelledby="motifTitle">
-  <div class="sectionHead"><h2 id="motifTitle">特效预设库</h2>${btn('fxBrowse','查看全部 '+fxCatalog.length+' 款'+icon('right',16),'more')}</div>
+  <div class="sectionHead"><h2 id="motifTitle">特效预设库</h2><div class="mediaLinks">${btn('fxBrowse','矢量预设 '+fxCatalog.length,'more')}${btn('mediaBrowse','图集特效','more','vfx')}${btn('mediaBrowse','动作库'+icon('right',16),'more','sprites')}</div></div>
   <div class="motifPicks">${picks.map(key=>fxCard(fxByStyle[key],true)).join('')}</div></section>`
 }
 function fxHandle(item){
@@ -74,16 +74,26 @@ function fxPaint(canvas,frame){
  x.restore()
 }
 function fxStill(canvas,item){
+ if(item.media){
+  const image=mediaImage(item.media)
+  if(!image.naturalWidth){
+   image.addEventListener('load',()=>{
+    if(canvas.isConnected&&canvas.dataset.asset===item.style)fxStill(canvas,item)
+   },{once:true})
+   canvas.dataset.asset=item.style
+   return
+  }
+ }
  const handle=fxHandle(item)
  try{
   // Advance in bounded steps, just as the WASM preview clock requires.
-  let ms=item.layer.params.durationMs*.4,frame
+  let ms=item.layer.params.durationMs*(item.media ? .5 : .4),frame
   while(ms>0){frame=handle.frame(Math.min(ms,50)/1000);ms-=50}
   fxPaint(canvas,frame)
  }finally{handle.free()}
 }
-function fxThumbnails(parent){
- for(const b of parent.querySelectorAll('[data-motif]'))fxStill(b.querySelector('canvas'),fxByStyle[b.dataset.motif])
+function fxThumbnails(parent,lookup=fxByStyle){
+ for(const b of parent.querySelectorAll('[data-motif]'))fxStill(b.querySelector('canvas'),lookup[b.dataset.motif])
 }
 function fxEvents(c){
  const events={pickup:c.mode==='tap'?'点中目标':'拾取',damage:'受伤',win:'胜利',loss:'失败'}
@@ -92,7 +102,13 @@ function fxEvents(c){
 }
 
 // A separate native dialog keeps the home prompt and the editor undo stack intact.
-function browseEffects(start='',insert=null){
+function browseEffects(start='',insert=null,kind='vector'){
+ const media=[...mediaEntries().values()].map(mediaItem)
+ const all=[...fxCatalog,...media],lookup=Object.fromEntries(all.map(m=>[m.style,m]))
+ if(lookup[start]?.media)kind=lookup[start].media.kind
+ const kinds={vector:'矢量预设',...mediaKinds}
+ const items=k=>k==='vector'?fxCatalog:media.filter(m=>m.media.kind===k)
+ if(!items(kind).length)kind='vector'
  const dialog=document.createElement('dialog')
  dialog.className='motifBrowser'
  dialog.setAttribute('aria-labelledby','motifHeading')
@@ -101,8 +117,9 @@ function browseEffects(start='',insert=null){
  dialog.innerHTML=`<div class="motifTop"><h2 id="motifHeading">特效预设库</h2>
   <input type="search" aria-label="搜索特效" placeholder="搜刀剑、修仙、跑酷…" maxlength="60">
   <button type="button" data-dismiss aria-label="关闭预设库">${icon('close',20)}</button></div>
-  <div class="motifFilters" role="group" aria-label="特效分类">${['全部',...fxGroups].map(key=>`<button type="button" data-group="${key}">${key}</button>`).join('')}</div>
-  <div class="motifBody"><section class="motifList"><div role="status"></div><div class="motifGrid"></div></section>
+  <div class="mediaTabs" role="group" aria-label="素材类型">${Object.entries(kinds).filter(([k])=>items(k).length).map(([k,label])=>`<button type="button" data-kind="${k}">${label}<small>${items(k).length}</small></button>`).join('')}</div>
+  <div class="motifFilters" role="group" aria-label="特效分类"></div>
+  <div class="motifBody"><section class="motifList"><div class="mediaNav"><div role="status"></div><div data-pages><button type="button" data-prev>上一页</button><span></span><button type="button" data-next>下一页</button></div></div><div class="motifGrid"></div></section>
   <section class="motifView" aria-label="特效预览">
    <div class="motifStage"><canvas width="760" height="416" aria-label="特效画面"></canvas>
     <button type="button" data-replay>${icon('play',14)}重播</button></div>
@@ -121,7 +138,21 @@ function browseEffects(start='',insert=null){
  const query=find('input'),draft=find('[data-draft]'),trigger=find('[data-trigger]'),use=find('[data-use]')
  const canvas=find('.motifStage canvas'),motion=matchMedia('(prefers-reduced-motion: reduce)')
  const fail=msg=>{find('[role=alert]').textContent=msg}
- let group='全部',item=fxByStyle[start]||fxCatalog[0],handle,raf
+ const filters=find('.motifFilters'),pages=find('[data-pages]')
+ let group='全部',item=lookup[start]||items(kind)[0],handle,raf
+ const pageSize=24
+ let page=kind==='vector'?0:Math.max(0,Math.floor(items(kind).indexOf(item)/pageSize))
+ function categories(){
+  const vector=kind==='vector'
+  find('#motifHeading').textContent=vector?'特效预设库':kinds[kind]
+  query.placeholder=vector?'搜刀剑、修仙、跑酷…':'搜索名称、动作、素材包…'
+  for(const b of dialog.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',String(b.dataset.kind===kind))
+  const groups=vector?fxGroups:[...new Set(items(kind).map(m=>m.group))]
+  filters.innerHTML=vector?['全部',...groups].map(key=>`<button type="button" data-group="${key}">${key}</button>`).join(''):
+    '<select aria-label="筛选素材包">'+['全部',...groups].map(key=>opt(key,key==='全部'?'全部素材包':esc(key),group)).join('')+'</select><span>'+(kind==='motions'?'固定视角图集 · 用于 2D 事件反馈':'CC0 · 透明图集')+'</span>'
+  const selectPack=filters.querySelector('select')
+  if(selectPack)selectPack.onchange=()=>{group=selectPack.value;page=0;refresh()}
+ }
  function stop(){
   cancelAnimationFrame(raf)
   handle?.free();handle=null
@@ -133,6 +164,16 @@ function browseEffects(start='',insert=null){
  }
  function play(animate){
   stop()
+  canvas.dataset.asset=item.style
+  if(item.media){
+   const image=mediaImage(item.media)
+   if(!image.naturalWidth){
+    canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height)
+    const pending=item
+    image.decode().then(()=>{if(dialog.open&&item===pending&&!view.hidden)play(animate)},()=>fail('图集未能加载，请重新选择。'))
+    return
+   }
+  }
   if(!animate){fxStill(canvas,item);return}
   handle=fxHandle(item)
   let last=performance.now()
@@ -152,25 +193,33 @@ function browseEffects(start='',insert=null){
   item=next;fail('')
   for(const b of grid.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.motif===item.style))
   const p=item.layer.params
-  view.style.setProperty('--ink',p.color)
+  view.style.setProperty('--ink',p.color||'#7fafef')
   find('.motifInfo strong').textContent=item.name
   find('.motifInfo span').textContent=item.group+' · '+p.durationMs/1000+' 秒'
+  if(item.media)find('.motifInfo span').textContent+=item.media.frames===1?' · 单帧':' · '+p.frames+' 帧'
   find('[data-tags]').textContent=item.tags.split(' ').slice(0,3).join(' · ')
   play(!motion.matches)
  }
  function refresh(){
   const words=query.value.trim().toLowerCase().split(/\s+/)
-  const result=fxCatalog.filter(m=>(group==='全部'||m.group===group)&&
+  const result=items(kind).filter(m=>(group==='全部'||m.group===group)&&
    words.every(w=>[m.name,m.group,m.tags,m.style].join(' ').toLowerCase().includes(w)))
   for(const b of dialog.querySelectorAll('[data-group]'))b.setAttribute('aria-pressed',String(b.dataset.group===group))
   find('[role=status]').textContent=group+' · '+result.length+' 款'
+  const total=kind==='vector'?1:Math.ceil(result.length/pageSize)
+  page=Math.max(0,Math.min(page,total-1))
+  const visible=kind==='vector'?result:result.slice(page*pageSize,(page+1)*pageSize)
+  pages.hidden=total<=1
+  pages.querySelector('span').textContent=(page+1)+' / '+total
+  find('[data-prev]').disabled=!page
+  find('[data-next]').disabled=page+1>=total
   stop()
   view.hidden=!result.length
-  grid.innerHTML=result.length?result.map(m=>fxCard(m)).join(''):'<div class="motifEmpty">没找到匹配的特效<button type="button" data-clear>清空筛选</button></div>'
+  grid.innerHTML=result.length?visible.map(m=>fxCard(m)).join(''):'<div class="motifEmpty">没找到匹配的特效<button type="button" data-clear>清空筛选</button></div>'
   grid.scrollTop=0
   if(result.length){
-   fxThumbnails(grid)
-   select(result.includes(item)?item:result[0])
+   fxThumbnails(grid,lookup)
+   select(visible.includes(item)?item:visible[0])
   }
  }
  function target(){
@@ -206,9 +255,14 @@ function browseEffects(start='',insert=null){
   const b=e.target.closest('button')
   if(!b)return
   if(b.hasAttribute('data-dismiss'))return close()
-  if(b.hasAttribute('data-clear')){group='全部';query.value='';refresh();query.focus()}
+  if(b.hasAttribute('data-prev')){page--;refresh()}
+  if(b.hasAttribute('data-next')){page++;refresh()}
+  if(b.dataset.kind||b.hasAttribute('data-clear')){
+   kind=b.dataset.kind||kind;group='全部';page=0;query.value='';categories();refresh()
+   if(!b.dataset.kind)query.focus()
+  }
   if(b.dataset.group){group=b.dataset.group;refresh()}
-  if(b.dataset.motif)select(fxByStyle[b.dataset.motif])
+  if(b.dataset.motif)select(lookup[b.dataset.motif])
   if(b.hasAttribute('data-replay'))play(true)
   if(b===use)apply()
  }
@@ -216,7 +270,8 @@ function browseEffects(start='',insert=null){
  query.onkeydown=e=>{
   if(e.key==='Escape'&&!e.isComposing){e.preventDefault();close()}
  }
- query.oninput=refresh
+ query.oninput=()=>{page=0;refresh()}
+ categories()
  if(draft)draft.onchange=destination
  dialog.showModal()
  destination()

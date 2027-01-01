@@ -7,7 +7,7 @@
 .motifCard{display:block;border:1px solid #303951;background:#131825;overflow:hidden;text-align:left;border-radius:14px;min-width:0}
 .motifCard canvas,.motifStage canvas{display:block;width:100%;height:auto;background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 73%),radial-gradient(#a2b5ec1c .8px,transparent 1px) center/18px 18px,#090e1b}
 .motifCard span{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;gap:5px}
-.motifCard b{font-size:14px}
+.motifCard b{font-size:14px;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .motifCard small{font-size:11px;color:#afbad2}
 .motifCard:hover,.motifCard[aria-pressed=true]{border-color:var(--accent);background:#232c48}
 .motifCard[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent)}
@@ -72,4 +72,29 @@ dialog.motifBrowser{width:min(1120px,96vw);max-height:94dvh;padding:22px;overscr
  .motifEntry,.guideStart:has(+.motifEntry){padding:0 7px}
  .motifView label{display:block}
  .motifView select{display:block;width:100%}
+}
+
+.mediaLinks,.mediaNav,.mediaTabs,.mediaNav [data-pages]:not([hidden]){display:flex;align-items:center;gap:8px}
+.mediaLinks .more{margin:0}
+.mediaTabs{margin-top:12px}
+.mediaTabs button,.mediaNav button{background:#222c43;color:#c6d2ee;border-radius:9px;padding:8px 12px;font-size:14px}
+.mediaTabs small{margin-left:7px;opacity:.76}
+.mediaTabs [aria-pressed=true]{background:#bdcbff;color:#121b34}
+.mediaNav{justify-content:space-between;font-size:12px;color:#b5c1dc}
+.mediaNav button{padding:5px 8px;font-size:12px}
+.mediaNav button:disabled{opacity:.4}
+.motifFilters select{font-size:14px;max-width:100%;min-width:0}
+.motifFilters span{font-size:13px;color:#afbddc}
+.motifInfo,.mediaNav,.fxLayerHead,.fxTrack{overflow-wrap:anywhere}
+.motifCard small{flex-shrink:0}
+.motifFilters:has(select){display:flex;flex-wrap:wrap}
+@media(max-width:740px){
+ .motifShelf .sectionHead{flex-wrap:wrap;gap:6px}
+ .mediaLinks,.mediaTabs,.mediaNav{gap:4px;flex-wrap:wrap}
+ .mediaTabs button{font-size:12px;padding:7px 2px;flex:1}
+ .mediaTabs small{display:block;margin:2px 0 0}
+ .mediaLinks .more{font-size:12px}
+ .motifFilters select{height:32px;padding:3px 6px;font-size:12px}
+ .motifFilters span{font-size:12px}
+ .motifInfo{flex-wrap:wrap}
 }
