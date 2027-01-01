@@ -50,9 +50,10 @@ const fxCatalog=[
 const fxByStyle=Object.fromEntries(fxCatalog.map(item=>[item.style,item]))
 function fxCard(item,home=false,spatial=false){
  const {style,name,group,layer:{params}}=item
+ const detail=home?group:spatial?params.frames+' 帧':item.actor&&item.pose?'定格':(params.durationMs/1000)+' 秒'
  return `<button type="button" ${home?'data-a="fxBrowse" data-id="'+style+'"':''} data-motif="${style}" class="motifCard" style="--ink:${params.color||'#7fafef'}" aria-label="${esc(name)}，${esc(group)}">
   <canvas aria-hidden="true" width="384" height="208"></canvas>
-  <span><b>${esc(name)}</b><small>${home?group:spatial?params.frames+' 帧':(params.durationMs/1000)+' 秒'}</small></span></button>`
+  <span><b>${esc(name)}</b><small>${detail}</small></span></button>`
 }
 function fxShelf(){
  const picks=['slash','flight','cannon','lotus','frost','coin']
@@ -101,6 +102,21 @@ function fxEvents(c){
  return events
 }
 
+// Many clips have short Chinese labels (平瞄、左闪) and English tags.
+// Keep related words local to action search so effect searches stay literal.
+function matchesAction(text,word){
+ if(text.includes(word))return true
+ switch(word){
+  case '瞄准':return /瞄|\baim/.test(text)
+  case '闪避':case '闪躲':return /闪避|\bdodge\b/.test(text)
+  case '走路':case '行走':return /行走|\bwalk/.test(text)
+  case '跑步':case '奔跑':return /奔跑|\brun/.test(text)
+  case '跳跃':return /起跳|腾空|\bjump/.test(text)
+  case '出拳':return /刺拳|摆拳|勾拳|直拳|重拳|\bpunch/.test(text)
+  default:return false
+ }
+}
+
 // A separate native dialog keeps the home prompt and the editor undo stack intact.
 function browseEffects(start='',insert=null,kind='vector',current=null){
  const media=[...mediaEntries().values()].map(mediaItem)
@@ -109,7 +125,9 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
  const spatial=kind==='spatial'
  const kinds={vector:'矢量预设',...mediaKinds,...(insert?{}:{spatial:'3D 特效'})}
  const items=k=>k==='vector'?fxCatalog:media.filter(m=>m.media.kind===(k==='spatial'?'vfx':k))
+ if(kind==='sprites'&&!items(kind).length&&items('motions').length)kind='motions'
  if(!spatial&&!items(kind).length)kind='vector'
+ const isAction=()=>kind==='sprites'||kind==='motions'
  const dialog=document.createElement('dialog')
  dialog.className='motifBrowser'+(spatial?' spatialFx':'')
  dialog.setAttribute('aria-labelledby','motifHeading')
@@ -141,20 +159,43 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
  const canvas=find('.motifStage canvas'),motion=matchMedia('(prefers-reduced-motion: reduce)')
  const fail=msg=>{find('[role=alert]').textContent=msg}
  const filters=find('.motifFilters'),pages=find('[data-pages]')
- let group='全部',item=lookup[start]||items(kind)[0],handle,raf
+ let group='全部',actor='',form='',item=lookup[start]||items(kind)[0],handle,raf
  const scene=spatial?spatialFxEditor(dialog,fail,close,current):null
  const pageSize=24
  let page=kind==='vector'?0:Math.max(0,Math.floor(items(kind).indexOf(item)/pageSize))
  function categories(){
   const vector=kind==='vector'
   find('#motifHeading').textContent=vector?'特效预设库':kinds[kind]
-  query.placeholder=vector?'搜刀剑、修仙、跑酷…':spatial?'搜图集名称、标签、素材包…':'搜索名称、动作、素材包…'
+  query.placeholder=vector?'搜刀剑、修仙、跑酷…':kind==='motions'?'搜钓鱼、施法、闪避…':kind==='sprites'?'搜挥锤、跳跃、受击…':'搜图集名称、标签、素材包…'
+  query.setAttribute('aria-label',isAction()?'搜索动作':'搜索特效')
+  filters.setAttribute('aria-label',isAction()?'动作筛选':'特效分类')
+  view.setAttribute('aria-label',isAction()?'动作预览':'特效预览')
+  canvas.setAttribute('aria-label',isAction()?'动作画面':'特效画面')
+  trigger?.setAttribute('aria-label',isAction()?'触发动作的事件':'触发特效的事件')
   for(const b of dialog.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',String(b.dataset.kind===kind))
-  const groups=vector?fxGroups:[...new Set(items(kind).map(m=>m.group))]
-  filters.innerHTML=vector?['全部',...groups].map(key=>`<button type="button" data-group="${key}">${key}</button>`).join(''):
-    '<select aria-label="筛选素材包">'+['全部',...groups].map(key=>opt(key,key==='全部'?'全部素材包':esc(key),group)).join('')+'</select><span>'+(kind==='motions'?'固定视角图集 · 用于 2D 事件反馈':'CC0 · 透明图集')+'</span>'
-  const selectPack=filters.querySelector('select')
-  if(selectPack)selectPack.onchange=()=>{group=selectPack.value;page=0;refresh()}
+  if(vector){
+   filters.innerHTML=['全部',...fxGroups].map(key=>`<button type="button" data-group="${key}">${key}</button>`).join('')
+   return
+  }
+  filters.innerHTML='<select aria-label="筛选素材包"></select>'+
+   (isAction()?'<select aria-label="筛选角色"></select>':'')+
+   (kind==='motions'?'<select aria-label="筛选动作类型"><option value="">全部类型</option><option value="animation">动画</option><option value="pose">定格</option></select>':'')+
+   '<span>'+(kind==='motions'?'固定视角图集 · 用于 2D 事件反馈':'CC0 · 透明图集')+'</span>'
+  const [packs,actors,forms]=filters.querySelectorAll('select')
+  const options=items(kind)
+  packs.add(new Option('全部素材包','全部'))
+  for(const name of new Set(options.map(m=>m.group)))packs.add(new Option(name,name))
+  function roles(){
+   if(!actors)return
+   actors.replaceChildren(new Option('全部角色',''))
+   const names=new Set(options.filter(m=>group==='全部'||m.group===group).map(m=>m.actor))
+   for(const name of names)actors.add(new Option(name,name))
+   actors.value=actor=names.has(actor)?actor:''
+  }
+  roles()
+  packs.onchange=()=>{group=packs.value;roles();page=0;refresh()}
+  if(actors)actors.onchange=()=>{actor=actors.value;page=0;refresh()}
+  if(forms)forms.onchange=()=>{form=forms.value;page=0;refresh()}
  }
  function stop(){
   scene?.stop()
@@ -200,16 +241,21 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
   view.style.setProperty('--ink',p.color||'#7fafef')
   find('.motifInfo strong').textContent=item.name
   find('.motifInfo span').textContent=item.group+' · '+p.durationMs/1000+' 秒'
-  if(item.media)find('.motifInfo span').textContent+=item.media.frames===1?' · 单帧':' · '+p.frames+' 帧'
+  if(item.media)find('.motifInfo span').textContent+=item.pose?(item.actor?' · 定格':' · 单帧'):' · '+p.frames+' 帧'
   find('[data-tags]').textContent=item.tags.split(' ').slice(0,3).join(' · ')
   play(!motion.matches)
  }
  function refresh(){
-  const words=query.value.trim().toLowerCase().split(/\s+/)
-  const result=items(kind).filter(m=>(group==='全部'||m.group===group)&&
-   words.every(w=>[m.name,m.group,m.tags,m.style].join(' ').toLowerCase().includes(w)))
+  const action=isAction()
+  const words=query.value.trim().toLowerCase().split(action?/[\s_]+/:/\s+/).filter(Boolean)
+  const result=items(kind).filter(m=>{
+   if(group!=='全部'&&m.group!==group||actor&&m.actor!==actor||form&&m.pose!==(form==='pose'))return false
+   if(!words.length)return true
+   const text=[m.name,m.group,m.tags,m.style].join(' ').toLowerCase()
+   return words.every(w=>action?matchesAction(text,w):text.includes(w))
+  })
   for(const b of dialog.querySelectorAll('[data-group]'))b.setAttribute('aria-pressed',String(b.dataset.group===group))
-  find('[role=status]').textContent=group+' · '+result.length+' 款'
+  find('[role=status]').textContent=isAction()?(actor||'全部角色')+' · '+result.length+' 项':group+' · '+result.length+' 款'
   const total=kind==='vector'?1:Math.ceil(result.length/pageSize)
   page=Math.max(0,Math.min(page,total-1))
   const visible=kind==='vector'?result:result.slice(page*pageSize,(page+1)*pageSize)
@@ -221,7 +267,7 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
   view.hidden=!scene&&!result.length
   grid.innerHTML=result.length?visible.map(m=>fxCard(m,false,spatial)).join(''):
    spatial&&!items(kind).length?'<div class="motifEmpty">分享文件没有附带特效图集。请在完整版创作台中选用。</div>':
-   '<div class="motifEmpty">没找到匹配的特效<button type="button" data-clear>清空筛选</button></div>'
+   '<div class="motifEmpty">没找到匹配的'+(isAction()?'动作':'特效')+'<button type="button" data-clear>清空筛选</button></div>'
   grid.scrollTop=0
   if(result.length){
    fxThumbnails(grid,lookup)
@@ -237,7 +283,7 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
   if(insert){use.textContent='带入当前事件';return}
   const dest=target(),events=fxEvents(dest.cfg||newest(dest))
   trigger.innerHTML=options(events,trigger.value)
-  use.textContent=dest.cfg?'用此特效新建草稿':'带入特效编辑器'
+  use.textContent=dest.cfg?(isAction()?'用此动作新建草稿':'用此特效新建草稿'):'带入特效编辑器'
  }
  function apply(){
   if(view.hidden)return
@@ -248,7 +294,7 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
   try{
    const effects=weft.normalizeEffects({schemaVersion:1,[event]:layers})
    if(dest.cfg){
-    const saved=makeProject(dest.prompt,dest.cfg,null,'','已设置「'+item.name+'」特效。',null,effects)
+    const saved=makeProject(dest.prompt,dest.cfg,null,'','已设置「'+item.name+'」'+(isAction()?'动作。':'特效。'),null,effects)
     if(!saved)return fail(storageIssue||'未能建立草稿，请重试。')
     close()
    }else{
@@ -274,7 +320,9 @@ function browseEffects(start='',insert=null,kind='vector',current=null){
   if(b.hasAttribute('data-prev')){page--;refresh()}
   if(b.hasAttribute('data-next')){page++;refresh()}
   if(b.dataset.kind||b.hasAttribute('data-clear')){
-   kind=b.dataset.kind||kind;group='全部';page=0;query.value='';categories();refresh()
+   kind=b.dataset.kind||kind;group='全部';actor=form='';page=0;query.value='';categories()
+   if(!scene)destination()
+   refresh()
    if(!b.dataset.kind)query.focus()
   }
   if(b.dataset.group){group=b.dataset.group;refresh()}

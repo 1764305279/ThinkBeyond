@@ -1,6 +1,6 @@
 # 思无界 · 2D 角色动作
 
-本目录包含 41 个角色的 255 张透明 WebP 图集，共 1,509 帧。按角色和动作组合计数，同一动作在不同角色上分别可选。每帧 80 × 80 像素，按从左到右、从上到下的顺序排布。读取 `catalog.json` 的 `id` 后加上 `.webp` 即为文件名。`cols` 为列数，`frames` 为实际帧数，末行空格不播放。`fps` 是建议播放速度。角色名、动作名和检索词为思无界整理。
+本目录包含 41 个角色的 288 张透明 WebP 图集，共 1,627 帧。按角色和动作组合计数，同一动作在不同角色上分别可选。每帧 80 × 80 像素，按从左到右、从上到下的顺序排布。读取 `catalog.json` 的 `id` 后加上 `.webp` 即为文件名。`cols` 为列数，`frames` 为实际帧数，末行空格不播放。`fps` 是建议播放速度。角色名、动作名和检索词为思无界整理。
 
 ## 原作与取材范围
 
@@ -9,9 +9,9 @@
 | 原作 | 作者和发布日期 | 图集数量 | 加工方式 |
 | --- | --- | ---: | --- |
 | [Square Characters](https://opengameart.org/content/hand-drawn-square-characters-animated-8-directions-top-down-free-cc0) | rgsdev，2023-09-27 | 62 | 4 个角色的踏步与跳跃。镜像向右动作补齐左侧方向。基础方块人的正上和正右两组图集逐字节相同，分别合并为一次踏步和一次跳跃。 |
-| [Beat em Up Graphics Pack](https://opengameart.org/content/beat-em-up-graphics-pack) | Chewbatrij，2018-10-01 | 15 | 依照 JSON 坐标裁切，使用拳击手的全部 29 个姿势和机器人的全部 5 个姿势。投掷、受击和拳套受击均带准备或收势帧。 |
+| [Beat em Up Graphics Pack](https://opengameart.org/content/beat-em-up-graphics-pack) | Chewbatrij，2018-10-01 | 27 | 按原文件坐标和动作标签读取拳击手的 29 个姿势和机器人的 5 个姿势。保留组合动作，另可单选徒手和拳套的刺拳、摆拳、上勾拳、起跳，以及蓄力、重击和两种庆祝。单姿势动作配有准备和收势帧。 |
 | [Urban Character Pack](https://opengameart.org/content/urban-character-pack) | Doodle（Joe Dunkerley），2015-10-17 | 135 | 27 个角色，各含行走、格斗步、出拳、跳跃和挥锤。挥锤由持物、格斗姿势和原图底部的锤子编排而成。省略未着装完整的角色、同套夹克的短裤变体和重复镜像。 |
-| [Modular Characters](https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d) | rgsdev，2022-08-24 | 43 | 使用 8 个预组装角色。每个角色的动作共用裁切框，起跳、下落、落地合并成一次跳跃。飞行角色仅有飞行。 |
+| [Modular Characters](https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d) | rgsdev，2022-08-24 | 64 | 使用 8 个预组装角色。7 个地面角色都可选完整跳跃，也可分别选起跳、下落、落地。这三段与完整跳跃共用裁切框和帧率。飞行角色仅有飞行。 |
 
 ## 校验与重建
 

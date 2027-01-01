@@ -666,6 +666,114 @@
     "fps": 10
   },
   {
+    "id": "act-queen-jab",
+    "name": "拳击手·刺拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jab Jab",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-hook",
+    "name": "拳击手·摆拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Hook Hook",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-rising-punch",
+    "name": "拳击手·上勾拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Uppercut Uppercut",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-leap",
+    "name": "拳击手·起跳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jump Jump",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-jab",
+    "name": "拳击手·拳套刺拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jab+Knuckles Jab Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-hook",
+    "name": "拳击手·拳套摆拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Hook+Knuckles Hook Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-rising-punch",
+    "name": "拳击手·拳套上勾拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Uppercut+Knuckles Uppercut Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-leap",
+    "name": "拳击手·拳套起跳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jump+Knuckles Jump Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-charge",
+    "name": "拳击手·拳套蓄力",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 KnuckleBuster_Charge KnuckleBuster Charge",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-smash",
+    "name": "拳击手·拳套重击",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 KnuckleBuster_Punch KnuckleBuster Punch",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-victory",
+    "name": "拳击手·胜利挥手",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Win Win",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-victory-jump",
+    "name": "拳击手·胜利跳跃",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Win_Jump Win Jump",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
     "id": "act-fistbot-walk",
     "name": "铁拳机器人·巡逻",
     "pack": "Beat em Up",
@@ -1944,6 +2052,33 @@
     "fps": 12
   },
   {
+    "id": "act-vector-hero-1-jump-start",
+    "name": "小勇士一·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-fall",
+    "name": "小勇士一·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-jump-end",
+    "name": "小勇士一·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
     "id": "act-vector-hero-1-hit",
     "name": "小勇士一·受击",
     "pack": "Modular Characters",
@@ -1995,6 +2130,33 @@
     "tags": "卡通 矢量 冒险 jump",
     "frames": 10,
     "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-jump-start",
+    "name": "小勇士二·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-fall",
+    "name": "小勇士二·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-jump-end",
+    "name": "小勇士二·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
     "fps": 12
   },
   {
@@ -2052,6 +2214,33 @@
     "fps": 12
   },
   {
+    "id": "act-vector-hero-3-jump-start",
+    "name": "小勇士三·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-fall",
+    "name": "小勇士三·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-jump-end",
+    "name": "小勇士三·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
     "id": "act-vector-hero-3-hit",
     "name": "小勇士三·受击",
     "pack": "Modular Characters",
@@ -2103,6 +2292,33 @@
     "tags": "卡通 矢量 冒险 jump",
     "frames": 10,
     "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-jump-start",
+    "name": "小勇士四·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-fall",
+    "name": "小勇士四·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-jump-end",
+    "name": "小勇士四·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
     "fps": 12
   },
   {
@@ -2160,6 +2376,33 @@
     "fps": 12
   },
   {
+    "id": "act-vector-enemy-1-jump-start",
+    "name": "小魔物一·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-fall",
+    "name": "小魔物一·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-jump-end",
+    "name": "小魔物一·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
     "id": "act-vector-enemy-1-hit",
     "name": "小魔物一·受击",
     "pack": "Modular Characters",
@@ -2211,6 +2454,33 @@
     "tags": "卡通 矢量 冒险 jump",
     "frames": 10,
     "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-jump-start",
+    "name": "小魔物二·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-fall",
+    "name": "小魔物二·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-jump-end",
+    "name": "小魔物二·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
     "fps": 12
   },
   {
@@ -2274,6 +2544,33 @@
     "tags": "卡通 矢量 冒险 jump",
     "frames": 10,
     "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-jump-start",
+    "name": "小魔物四·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-fall",
+    "name": "小魔物四·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-jump-end",
+    "name": "小魔物四·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
     "fps": 12
   },
   {

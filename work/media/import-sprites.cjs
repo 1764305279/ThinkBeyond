@@ -106,7 +106,7 @@ async function fighters() {
   ]) {
     const stem = 'ingame_spritesheets/' + actor;
     const image = sharp(await zip.file(stem + '.png').async('nodebuffer'));
-    const { frames } = JSON.parse(await zip.file(stem + '.json').async('string'));
+    const { frames, meta } = JSON.parse(await zip.file(stem + '.json').async('string'));
     const sprites = [];
     for (const { frame, rotated, trimmed } of Object.values(frames)) {
       assert(!rotated && !trimmed, stem);
@@ -119,6 +119,28 @@ async function fighters() {
         '像素 格斗 横版 ' + key, 10, sequence.map(i => sprites[i]), true);
     }
     assert.equal(new Set(moves.flatMap(([, , sequence]) => sequence)).size, sprites.length, stem);
+    if (actor === 'queen') {
+      // Keep the original combo IDs. Give each separately tagged action its own
+      // entry as well, with ready and recovery poses around single-frame attacks.
+      const tags = new Map(meta.frameTags.map(tag => [tag.name, tag]));
+      const singles = [
+        ['Jab', 'jab', '刺拳'], ['Hook', 'hook', '摆拳'],
+        ['Uppercut', 'rising-punch', '上勾拳'], ['Jump', 'leap', '起跳']
+      ];
+      for (const [tag, key, label, ready] of [
+        ...singles.map(([tag, key, label]) => [tag, key, label, 0]),
+        ...singles.map(([tag, key, label]) => [tag + '+Knuckles', 'armed-' + key, '拳套' + label, 15]),
+        ['KnuckleBuster_Charge', 'charge', '拳套蓄力', 15],
+        ['KnuckleBuster_Punch', 'smash', '拳套重击', 15],
+        ['Win', 'victory', '胜利挥手', 26],
+        ['Win_Jump', 'victory-jump', '胜利跳跃', 26]
+      ]) {
+        const { from, to } = tags.get(tag);
+        const sequence = from === to ? [ready, from, from, ready] : [from, to, from, to];
+        await sheet('Beat em Up', actor + '-' + key, title + '·' + label,
+          '像素 格斗 横版 ' + tag + ' ' + tag.replace(/[+_]/g, ' '), 10, sequence.map(i => sprites[i]), true);
+      }
+    }
   }
 }
 
@@ -224,6 +246,20 @@ async function vectorCharacters() {
         }
         await sheet('Modular Characters', 'vector-' + kind + '-' + i + '-' + motion, title + '·' + label,
           '卡通 矢量 冒险 ' + motion, fps, cells);
+        // Reuse the full jump's crop and timing so changing phases never shifts
+        // the actor. The source names are also searchable in the editor.
+        if (motion === 'jump') {
+          let offset = 0;
+          for (const [part, key, phase] of [
+            ['jumpStart', 'jump-start', '起跳'], ['fall', 'fall', '下落'], ['jumpEnd', 'jump-end', '落地']
+          ]) {
+            const end = offset + names[part];
+            await sheet('Modular Characters', 'vector-' + kind + '-' + i + '-' + key, title + '·' + phase,
+              '卡通 矢量 冒险 ' + part, fps, cells.slice(offset, end));
+            offset = end;
+          }
+          assert.equal(offset, cells.length);
+        }
       }
     }
   }

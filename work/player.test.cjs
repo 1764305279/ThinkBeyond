@@ -815,7 +815,7 @@ test('cards offer one-step access to the right version without starting a game',
 
 test('remixing from full screen pauses play, preserves progress on cancel and retains attribution',async t=>{
   const p=await player(t,{reducedMotion:'reduce',hasTouch:true,viewport:{width:390,height:844}})
-  await p.clock.install()
+  await freezePlayClock(p)
   await p.tap('[data-a=play][data-id=wood]')
   await p.click('[data-a=previewFull]')
   await p.waitForSelector('.intro')
@@ -825,6 +825,8 @@ test('remixing from full screen pauses play, preserves progress on cancel and re
   await p.tap('[data-a=run]')
   const canvas=await p.locator('#surface').boundingBox()
   await p.touchscreen.tap(canvas.x+canvas.width*290/960,canvas.y+canvas.height*280/540)
+  await p.clock.runFor(40)
+  assert.equal(await p.innerText('#score'),'1 / 12')
   await shortcut.tap()
   assert.equal(await p.getAttribute('#board','data-state'),'pause')
   assert.equal(await p.getAttribute('#fork','data-id'),'wood')

@@ -253,6 +253,12 @@ test('effects follow each revision through restore, file round trip, publication
   },{
     id:'celebrate',version:1,preset:'sprite',delayMs:0,
     params:{asset:'fx-ps-coin-pickup-glint',frames:6,radiusPx:80,durationMs:600}
+  },{
+    id:'fishing',version:1,preset:'sprite',delayMs:0,
+    params:{asset:'motion-kay-m-tools-fishing-cast',frames:16,radiusPx:96,durationMs:2000}
+  },{
+    id:'hammer',version:1,preset:'sprite',delayMs:0,
+    params:{asset:'act-urban-30-hammer',frames:8,radiusPx:96,durationMs:800}
   }]}
   await page.addInitScript(file => {
     window.saved = file

@@ -88,6 +88,8 @@ dialog.motifBrowser{width:min(1120px,96vw);max-height:94dvh;padding:22px;overscr
 .motifInfo,.mediaNav,.fxLayerHead,.fxTrack{overflow-wrap:anywhere}
 .motifCard small{flex-shrink:0}
 .motifFilters:has(select){display:flex;flex-wrap:wrap}
+.motifFilters:has(select:nth-of-type(2)) select{width:auto}
+.motifInfo strong,.motifInfo span{min-width:0}
 .spatialStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;grid-column:1/-1}
 .spatialStyles button{background:#222b40;color:#b9caea;border:1px solid #3c4862;border-radius:9px;min-height:38px;font-size:13px}
 .spatialStyles button[aria-pressed=true]{border-color:var(--accent);background:#384771;color:#fff}
@@ -105,6 +107,9 @@ dialog.motifBrowser{width:min(1120px,96vw);max-height:94dvh;padding:22px;overscr
  .mediaTabs small{display:block;margin:2px 0 0}
  .mediaLinks .more{font-size:12px}
  .motifFilters select{height:32px;padding:3px 6px;font-size:12px}
+ .motifFilters:has(select:nth-of-type(2)) select{flex:1 1 0}
+ .motifFilters:has(select:nth-of-type(2)) select:first-child{flex-grow:1.5}
+ .motifFilters:has(select:nth-of-type(2)) span{width:100%}
  .motifFilters span{font-size:12px}
  .motifInfo{flex-wrap:wrap}
  .mediaTabs button{min-width:0}

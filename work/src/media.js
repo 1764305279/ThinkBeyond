@@ -96,8 +96,11 @@ function drawSprite(x,{asset,center,radius,frame,alpha}){
   center.x-radius,center.y-radius,radius*2,radius*2)
 }
 function mediaItem(m){
- const durationMs=m.frames===1?650:Math.min(3000,Math.round(1000*m.frames/m.fps))
- return {style:m.id,name:m.name,group:m.pack,tags:m.tags,media:m,
+ const pose=m.frames===1||m.pose===true
+ const durationMs=pose?650:Math.min(3000,Math.round(1000*m.frames/m.fps))
+ // The catalog labels use “角色 · 动作” in 3D and “角色·动作” in 2D.
+ const actor=m.kind==='vfx'?'':m.name.split('·',1)[0].trim()
+ return {style:m.id,name:m.name,group:m.pack,tags:m.tags,media:m,actor,pose,
   layer:{id:m.id,version:1,preset:'sprite',delayMs:0,
    params:{asset:m.id,frames:m.frames,radiusPx:96,durationMs}}}
 }

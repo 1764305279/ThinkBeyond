@@ -578,18 +578,130 @@ test('media packs paginate, filter and preview as editable event layers on touch
   const counts=await page.evaluate(()=>Object.fromEntries(Object.entries(
     Object.groupBy([...mediaEntries().values()],m=>m.kind)
   ).map(([kind,entries])=>[kind,entries.length])))
-  assert.deepEqual(counts,{vfx:834,sprites:255,motions:697})
+  assert.deepEqual(counts,{vfx:834,sprites:288,motions:697})
 })
 
-test('one selected motion survives offline play and remix with no unrelated atlases or source models',async t=>{
+test('every offline motion decodes, advances through Rust and paints visible frames',async t=>{
+  const {page}=await open(t)
+  const stats=await page.evaluate(async()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=114;canvas.height=64
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    const stats={actions:0,poses:0,frames:0}
+    for(const entry of mediaEntries().values()){
+      if(entry.kind==='vfx')continue
+      const item=mediaItem(entry),image=mediaImage(entry)
+      await image.decode()
+      const size=entry.kind==='motions'?112:80
+      if(!item.actor||image.naturalWidth!==size*entry.cols||
+         image.naturalHeight!==size*Math.ceil(entry.frames/entry.cols))throw Error(entry.id+' grid')
+      const handle=fxHandle(item)
+      let next=0
+      try{
+        for(let tick=0;tick<190;tick++){
+          const frame=handle.frame(1/60)
+          if(!frame)break
+          const layer=frame.layers[0]
+          if(!layer||layer.frame<next||!layer.alpha)continue
+          if(layer.asset!==entry.id||layer.frame!==next)throw Error(entry.id+' frame '+next)
+          fxPaint(canvas,frame)
+          const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
+          if(!pixels.some((v,i)=>i%4===3&&v))throw Error(entry.id+' blank frame '+next)
+          next++
+        }
+      }finally{handle.free()}
+      if(next!==entry.frames)throw Error(entry.id+' missing frame '+next)
+      stats.frames+=next
+      stats[item.pose?'poses':'actions']++
+    }
+    return stats
+  })
+  assert.deepEqual(stats,{actions:944,poses:41,frames:10359})
+})
+
+test('action filters work together on touch and keep the selected actor across editing',async t=>{
+  const {page,press,click,history}=await open(t,{viewport:{width:320,height:640},hasTouch:true,reducedMotion:'reduce'})
+  await page.tap('[data-a=mediaBrowse][data-id=sprites]')
+  const d=page.locator('.motifBrowser')
+  const pack=d.getByLabel('筛选素材包'),actor=d.getByLabel('筛选角色'),form=d.getByLabel('筛选动作类型')
+  const search=d.getByLabel('搜索动作')
+  const count=async n=>assert.match(await d.locator('[role=status]').innerText(),new RegExp(' · '+n+' 项$'))
+  await count(288)
+  await pack.selectOption('Modular Characters')
+  await actor.selectOption('小勇士一')
+  for(const [word,phase] of [['起跳','jump-start'],['下落','fall'],['落地','jump-end']]){
+    await search.fill(word)
+    await count(1)
+    assert.equal(await d.locator('[data-motif]').getAttribute('data-motif'),'act-vector-hero-1-'+phase)
+  }
+  await pack.selectOption('Beat em Up')
+  await search.fill('拳套 上勾拳')
+  await count(1)
+  assert.equal(await d.locator('[data-motif]').getAttribute('data-motif'),'act-queen-armed-rising-punch')
+  await search.clear()
+  await pack.selectOption('Urban Character Pack')
+  await actor.selectOption('宽檐帽')
+  await count(5)
+  await search.fill('挥锤')
+  await count(1)
+  assert.equal(await d.locator('[data-motif]').getAttribute('data-motif'),'act-urban-30-hammer')
+  await d.locator('[data-kind=motions]').tap()
+  await count(697)
+  await form.selectOption('pose')
+  await count(41)
+  await search.fill('瞄准')
+  await count(3)
+  assert.match(await d.locator('.motifInfo').innerText(),/定格/)
+  await form.selectOption('animation')
+  await search.fill('骑士 闪避')
+  await count(4)
+  await pack.selectOption('KayKit Character Animations 1.1')
+  await search.fill('钓鱼')
+  await count(7)
+  await actor.selectOption('大型人偶')
+  await count(0)
+  assert.ok(await d.locator('.motifView').isHidden())
+  await d.locator('[data-clear]').tap()
+  await count(697)
+  await pack.selectOption('KayKit Adventurers')
+  await actor.selectOption('兜帽游侠')
+  await count(75)
+  await form.selectOption('animation')
+  await count(69)
+  await search.fill('欢呼')
+  await count(1)
+  const id='motion-rogue-hooded-cheer'
+  assert.equal(await d.locator('[data-motif]').getAttribute('data-motif'),id)
+  assert.ok(await d.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  await d.locator('[data-use]').tap()
+  assert.equal((await history())[0].effects.pickup[0].params.asset,id)
+  await press('effects')
+  await click('browse')
+  assert.equal(await d.locator('[data-motif][aria-pressed=true]').getAttribute('data-motif'),id)
+  await actor.selectOption('法师')
+  await pack.selectOption('KayKit Character Animations 1.1')
+  assert.equal(await actor.inputValue(),'')
+  await search.fill('Fishing_Cast')
+  await count(1)
+  await d.locator('[data-use]').tap()
+  await click('apply')
+  const [next,original]=await history()
+  assert.equal(next.effects.pickup[0].params.asset,'motion-kay-m-tools-fishing-cast')
+  assert.equal(original.effects.pickup[0].params.asset,id)
+})
+
+for(const asset of ['motion-humanoid-walk','motion-mage-spellcasting','motion-kay-m-tools-fishing-cast',
+  'act-urban-30-hammer','act-queen-armed-rising-punch','act-vector-hero-1-fall']){
+test(asset+' survives offline play and remix with no unrelated atlases or source models',async t=>{
   const {page,press,click,create}=await open(t)
   const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'tb-media-'))
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   await create()
   await press('effects')
   await click('browse')
-  await page.click('[data-kind=motions]')
-  await page.click('[data-motif="motion-humanoid-walk"]')
+  await page.click(asset.startsWith('act-')?'[data-kind=sprites]':'[data-kind=motions]')
+  await page.fill('.motifBrowser input[type=search]',asset)
+  await page.click('[data-motif="'+asset+'"]')
   await page.click('.motifBrowser [data-use]')
   await click('apply')
   async function hit(){
@@ -612,22 +724,22 @@ test('one selected motion survives offline play and remix with no unrelated atla
     const file=path.join(dir,target+'.html')
     await dl.saveAs(file)
     const html=fs.readFileSync(file,'utf8')
-    for(const text of ['fx-ps-coin-pickup-glint','motion-humanoid-v1.glb','目标改成 8 只萤火虫。'])assert.ok(!html.includes(text))
+    for(const text of ['fx-ps-coin-pickup-glint','motion-humanoid-v1.glb','motion-mage-v1.glb','目标改成 8 只萤火虫。'])assert.ok(!html.includes(text))
     await page.goto(pathToFileURL(file).href)
-    assert.deepEqual(await page.evaluate(()=>[...mediaEntries().keys()]),['motion-humanoid-walk'])
+    assert.deepEqual(await page.evaluate(()=>[...mediaEntries().keys()]),[asset])
     const r=await page.evaluate(()=>gift)
     assert.equal(r.cfg.target,target)
-    assert.equal(r.effects.pickup[0].params.asset,'motion-humanoid-walk')
+    assert.equal(r.effects.pickup[0].params.asset,asset)
     // Verify a real draw from this atlas in the isolated player, not just a saved ID.
-    await page.evaluate(()=>{
-      const atlas=mediaImage(mediaEntries().get('motion-humanoid-walk'))
+    await page.evaluate(id=>{
+      const atlas=mediaImage(mediaEntries().get(id))
       const draw=CanvasRenderingContext2D.prototype.drawImage
       window.motionFrames=new Set()
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
         if(this.canvas.id==='surface'&&image===atlas)window.motionFrames.add(args.slice(0,2).join(','))
         return draw.call(this,image,...args)
       }
-    })
+    },asset)
     await hit()
     return r
   }
@@ -640,3 +752,4 @@ test('one selected motion survives offline play and remix with no unrelated atla
   await page.goto(pathToFileURL(path.join(dir,'12.html')).href)
   assert.deepEqual(await page.evaluate(()=>gift),original)
 })
+}
