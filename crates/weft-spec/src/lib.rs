@@ -1,5 +1,7 @@
 //! Stable wire format shared by the editor, game and published snapshots.
 pub mod effects;
+mod terrain;
+pub use terrain::TerrainSpec;
 
 mod behavior;
 pub use behavior::*;
@@ -108,6 +110,13 @@ pub struct WaterSpec {
     pub time: i32,
     pub target: i32,
     pub level: i32,
+    /// v1 keeps the original maps. v2 stores one seed for the whole course.
+    #[serde(
+        default,
+        rename = "terrainSeed",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub terrain_seed: Option<u32>,
 }
 
 impl Default for WaterSpec {
@@ -119,13 +128,14 @@ impl Default for WaterSpec {
             time: 60,
             target: 30,
             level: 1,
+            terrain_seed: None,
         }
     }
 }
 
 impl WaterSpec {
     pub fn validate(&self) -> Result<(), String> {
-        if self.version != 1 {
+        if !matches!((self.version, self.terrain_seed), (1, None) | (2, Some(_))) {
             return Err("暂不支持这个版本的挖土引水游戏。".into());
         }
         if !(1..=3).contains(&self.level) {

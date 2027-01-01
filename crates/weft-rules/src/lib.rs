@@ -16,7 +16,7 @@ mod water;
 
 pub use badminton::{decode_badminton, validate_badminton};
 pub use duel::{decode_duel, validate_duel};
-pub use water::decode_water;
+pub use water::{decode_water, decode_water_with_seed};
 use weft_spec::{GameSpec, Item, Mode, Theme};
 
 /// Where a field in a new creation candidate came from.

@@ -41,7 +41,8 @@ const themes={
 }
 const isForestDuo=c=>c?.mode==='duo'&&c.version===3
 const isWater=c=>c?.mode==='water'
-const waterEdits=['目标改为 20 滴','从第 2 关开始','每关 90 秒']
+const waterEdits=['目标改为 20 滴','随机地形','从第 2 关开始','每关 90 秒','恢复固定地形']
+const waterTerrain=c=>c.terrainSeed==null?'固定地形':'地形种子 '+c.terrainSeed
 const isBadminton=c=>c?.mode==='badminton'
 const badmintonPlayers={1:'单人对电脑',2:'双人同屏'}
 const badmintonExample='打羽毛球，单人对电脑，先得 5 分获胜'
@@ -115,13 +116,14 @@ const examples=['改成夜晚的霓虹城市','速度慢一点，增加到 5 条
 const pick=(c,t)=>({level:isForestDuo(c)?duoLevels[c.level]:c.level,hp:c.hp+' 点',theme:themes[c.theme],mode:modes[c.mode],item:items[c.item],lives:c.lives+(c.mode==='garden'?' 种':' 条'),target:c.target+(isPlatform(c.mode)?' 关':c.mode==='chop'?' 刀':arcadeInfo[c.mode]?' '+targetUnit(c):' 个'),time:c.time+' 秒',speed:speeds[c.speed]})[t]
 const labels={level:'起始关卡',players:'对战方式',theme:'场景',mode:'玩法',item:'目标物',time:'限时',target:'数量',lives:'生命',speed:'速度',hp:'每人生命值'}
 function diff(a,b){
+  if(isWater(a)&&isWater(b))return ['theme','level','target','time','terrainSeed'].filter(k=>a[k]!==b[k])
   if(isBadminton(a)||isBadminton(b))return ['mode','players','target'].filter(k=>a[k]!==b[k])
   if(isScene(a)||isScene(b))return JSON.stringify(a)===JSON.stringify(b)?[]:['mode']
   return Object.keys(labels).filter(k=>a[k]!==b[k]&&(k!=='item'||usesItem(b.mode))&&(k!=='target'||!['avoid','bubble'].includes(b.mode))&&(k!=='lives'||usesLives(b.mode)||b.mode==='garden'))
 }
 function explain(c,old){
  if(isForestDuo(c))return themes[c.theme]+' · '+desc(c)+'。限时 '+c.time+' 秒，共用 '+c.lives+' 条生命。可以在“规则”里换关。'
- if(isWater(c))return `${themes[c.theme]} · 挖土引水，从第 ${c.level} 关开始。${desc(c)}。`
+ if(isWater(c))return `${themes[c.theme]} · 挖土引水，从第 ${c.level} 关开始。${desc(c)}。${waterTerrain(c)}。`
  if(isBadminton(c))return '海滨羽毛球 · '+desc(c)+'。'
  if(isDuel(c)&&!isDuel(old))return `本局由原创角色赤焰与霜影同屏对战，每人 ${c.hp} 点生命值。${desc(c)}，血量相同则平局。按住攻击可打出三连击，技能冷却 2 秒。`
  if(isScene(c))return themes[c.theme]+' · 互动场景，'+desc(c)+'。点击“编辑场景”移动对象或修改规则。'
@@ -139,7 +141,9 @@ function duelIntent(text,old,forced){
 function badmintonIntent(text,base,forced){
  return forced==='badminton'||isBadminton(base)||/羽毛?球|badminton/i.test(text.replace(/\s/g,''))
 }
-function decode(text,old=defaults,forced=''){
+// Keep the same seed between a live edit preview and its confirmation.
+let pendingWater=null
+function decode(text,old=defaults,forced='',preview=false){
  if(!forced && old===defaults && /^(?:做一个)?(?:3D)?海岛逃生$/i.test(text.normalize('NFKC').replace(/\s/g,''))){
   const cfg=JSON.parse($('#kitData')?.textContent||'{}').example
   if(!cfg)return {error:'请在完整创作台中创建海岛逃生。'}
@@ -162,7 +166,9 @@ function decode(text,old=defaults,forced=''){
   return weft.decodeDuel(text.normalize('NFKC'),isDuel(old)?old:duelSeed.cfg)
  }
  if(sceneIntent(text,old))return parseScene(text,old,forced)
- const water=weft.decodeWater(text,old,forced)
+ const seed=pendingWater?.text===text&&pendingWater.old===old?pendingWater.seed:undefined
+ const water=weft.decodeWater(text,old,forced,seed)
+ pendingWater=preview&&water?.cfg?.terrainSeed!=null?{text,old,seed:water.cfg.terrainSeed}:null
  if(water&&forced&&forced!=='water')return {error:'请切换到“自动玩法”或“挖土引水”再创建。'}
  return water||weft.decode(text,old,forced)
 }
