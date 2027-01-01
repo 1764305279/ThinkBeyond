@@ -793,6 +793,22 @@ test('UTF-8 edits honor existing versions, explicit modes and error recovery', (
   assert.equal(weft.validate(base), '')
 })
 
+test('offline creation and edits apply adjacent minutes and seconds as one duration', () => {
+  const created = weft.analyzeCreation('森林点亮12只萤火虫，限时1分钟30秒')
+  assert.equal(created.error, '')
+  assert.equal(created.sources.time, 'explicit')
+  assert.equal(created.cfg.time, 90)
+  assert.equal(created.cfg.target, 12)
+
+  const saved = {...created.cfg}
+  const shorter = weft.decode('缩短一 分钟 十 秒', created.cfg)
+  assert.equal(shorter.error, '')
+  assert.deepEqual(shorter.cfg, {...saved, time: 20})
+  assert.deepEqual(weft.decode('延长１分钟１０秒', shorter.cfg).cfg, saved)
+  assert.match(weft.decode('目标改为8只，限时2分钟30秒', created.cfg).error, /10 到 120 秒/)
+  assert.deepEqual(created.cfg, saved)
+})
+
 test('guided creation preserves explicit choices even when they equal the recommendations', () => {
   const suggested = weft.analyzeCreation('森林')
   const chosen = weft.analyzeCreation('森林，45 秒', 'collect')

@@ -90,7 +90,38 @@ struct Amount {
     decrease: bool,
 }
 
+// A failed conversion must still reach field validation as an out-of-range value.
+fn parse_number(raw: &str) -> i32 {
+    raw.parse().unwrap_or(i32::MAX)
+}
+
+fn duration(n: i32, rest: &mut &str) -> i32 {
+    let Some(tail) = rest.strip_prefix("分钟") else {
+        return n;
+    };
+    let minutes = n.saturating_mul(60);
+    // Only bind an adjacent seconds quantity. Leave corrections and scores
+    // (e.g. “1分钟，30秒” and “1分钟30分”) for the normal quantity scan.
+    let unit = tail.trim_start_matches(|ch: char| ch.is_ascii_digit());
+    if unit.len() == tail.len() || !(unit.starts_with('秒') || seconds(unit)) {
+        return minutes;
+    }
+    let extra = parse_number(&tail[..tail.len() - unit.len()]);
+    *rest = unit;
+    if n < 0 {
+        minutes.saturating_sub(extra)
+    } else {
+        minutes.saturating_add(extra)
+    }
+}
+
 impl Amount {
+    fn set_duration(&mut self, prefix: &str, n: i32, rest: &mut &str) {
+        self.explicit = Some(duration(n, rest));
+        self.increase |= ends(prefix, &["延长", "加"]);
+        self.decrease |= ends(prefix, &["缩短", "减少", "减"]);
+    }
+
     fn assign(self, field: &mut i32, source: &mut FieldSource) {
         if let Some(value) = self.explicit.or(self.label) {
             // Legacy descriptions select the last value, while an increase
@@ -144,8 +175,7 @@ pub(super) fn apply(
         let before = prefix.strip_suffix('-').unwrap_or(prefix);
         rest = number.trim_start_matches(|ch: char| ch.is_ascii_digit());
         let raw = &q[before.len()..q.len() - rest.len()];
-        // Never allow a very large value to wrap back into the accepted range.
-        let n = raw.parse::<i32>().unwrap_or(i32::MAX);
+        let n = parse_number(raw);
         if next.mode == Mode::Link {
             let pairs = labelled(before, PAIR_FIELDS, EDIT);
             let timer = labelled(before, TIME_FIELDS, EDIT);
@@ -171,13 +201,7 @@ pub(super) fn apply(
             if rest.starts_with('对') && !timer {
                 target.explicit = Some(n);
             } else if (starts(rest, &["秒", "分钟"]) || seconds(rest)) && !pairs {
-                time.explicit = Some(if rest.starts_with("分钟") {
-                    n.saturating_mul(60)
-                } else {
-                    n
-                });
-                time.increase |= ends(prefix, &["延长", "加"]);
-                time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
+                time.set_duration(prefix, n, &mut rest);
             } else if (pairs || timer)
                 && (rest.is_empty() || rest.starts_with(['，', ',', '。', '；', '、']))
             {
@@ -220,14 +244,7 @@ pub(super) fn apply(
                 lives.decrease |= ends(prefix, &["减", "减少", "扣掉"]);
             }
         } else if starts(rest, &["秒", "分钟"]) {
-            let delta = if rest.starts_with("分钟") {
-                n.saturating_mul(60)
-            } else {
-                n
-            };
-            time.explicit = Some(delta);
-            time.increase |= ends(prefix, &["延长", "加"]);
-            time.decrease |= ends(prefix, &["缩短", "减少", "减"]);
+            time.set_duration(prefix, n, &mut rest);
         } else if seconds(rest) {
             time.explicit = Some(n);
         } else if scoring {
