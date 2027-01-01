@@ -20,7 +20,48 @@ function version() {
   if (git('rev-parse','--is-shallow-repository') !== 'false') throw Error('需要完整的提交历史')
   return {sha:git('rev-parse','HEAD'),revision:Number(git('rev-list','--count','HEAD'))}
 }
-async function bundle({sha,revision}, universal=false) {
+// A release can inspect the other platform's program, but cannot run it.
+// Check that the entry point belongs to executable bytes present in the file.
+function linuxX64(bytes) {
+  if (bytes.length<64 || bytes.readUInt32BE(0)!==0x7f454c46 || bytes[4]!==2 || bytes[5]!==1 ||
+      bytes[6]!==1 || ![2,3].includes(bytes.readUInt16LE(16)) || bytes.readUInt16LE(18)!==62 ||
+      bytes.readUInt16LE(52)!==64 || bytes.readUInt16LE(54)!==56) return false
+  const entry = bytes.readBigUInt64LE(24)
+  const start = Number(bytes.readBigUInt64LE(32))
+  const end = start + bytes.readUInt16LE(56)*56
+  if (!entry || start<64 || end>bytes.length) return false
+  let executable = false
+  for (let at=start; at<end; at+=56) {
+    const size = bytes.readBigUInt64LE(at+32)
+    if (size && bytes.readBigUInt64LE(at+8)+size>bytes.length) return false
+    const address = bytes.readBigUInt64LE(at+16)
+    if (bytes.readUInt32LE(at)===1 && (bytes.readUInt32LE(at+4)&1) &&
+        entry>=address && entry<address+size) executable = true
+  }
+  return executable
+}
+function windowsX64(bytes) {
+  if (bytes.length<64 || bytes.readUInt16LE(0)!==0x5a4d) return false
+  const pe = bytes.readUInt32LE(60)
+  if (pe<64 || pe+24>bytes.length || bytes.readUInt32LE(pe)!==0x4550 ||
+      bytes.readUInt16LE(pe+4)!==0x8664 || (bytes.readUInt16LE(pe+22)&0x2002)!==2) return false
+  const optionalSize = bytes.readUInt16LE(pe+20)
+  const start = pe+24+optionalSize
+  const end = start+bytes.readUInt16LE(pe+6)*40
+  if (optionalSize<112 || end>bytes.length || bytes.readUInt16LE(pe+24)!==0x20b) return false
+  const entry = bytes.readUInt32LE(pe+40)
+  let executable = false
+  for (let at=start; at<end; at+=40) {
+    const size = bytes.readUInt32LE(at+16)
+    const offset = bytes.readUInt32LE(at+20)
+    if (size && (offset<end || offset+size>bytes.length)) return false
+    const address = bytes.readUInt32LE(at+12)
+    if (entry && (bytes.readUInt32LE(at+36)&0x20000000) &&
+        entry>=address && entry<address+size) executable = true
+  }
+  return executable
+}
+async function bundle({sha,revision}, universal=false, read=file) {
   if (!/^[a-f0-9]{40}$/.test(sha) || !Number.isSafeInteger(revision) || revision<1) throw Error('无效的版本信息')
   if (!['linux','win32'].includes(process.platform) || process.arch!=='x64') throw Error('需要 Linux 或 Windows x64')
   const zip = new Zip()
@@ -28,21 +69,24 @@ async function bundle({sha,revision}, universal=false) {
     if (!content.length) throw Error('空文件 '+name)
     zip.file(name,content,{createFolders:false,unixPermissions:mode})
   }
-  add('README.md',file('server/php/README.md'))
-  add('bootstrap.php',file('server/php/bootstrap.php'))
+  add('README.md',read('server/php/README.md'))
+  add('bootstrap.php',read('server/php/bootstrap.php'))
   add('update.php',"<?php\nrequire __DIR__.'/bootstrap.php';\nrequire TB_APP.'/server/php/scheduled.php';\n")
   add('install.php',"<?php\nrequire __DIR__.'/bootstrap.php';\nrequire TB_APP.'/server/php/install.php';\n")
   add('public/index.php',"<?php\nrequire dirname(__DIR__).'/bootstrap.php';\nrequire TB_APP.'/server/php/public/index.php';\n")
   const files = {}
   for (const name of sources) {
-    const content = file(name)
+    const content = read(name)
     add('app/'+name,content)
     files[name] = hash(content)
   }
   for (const platform of universal ? ['linux','win32'] : [process.platform]) {
     const name = 'thinkbeyond-rules'+(platform==='win32'?'.exe':'')
-    const content = file((platform===process.platform?'target/release/':'outputs/native/')+name)
-    if (platform==='win32' ? content.toString('ascii',0,2)!=='MZ' : content.readUInt32BE(0)!==0x7f454c46) {
+    const content = read((platform===process.platform?'target/release/':'outputs/native/')+name)
+    if (universal && !(platform==='win32' ? windowsX64(content) : linuxX64(content))) {
+      throw Error('规则程序不是有效的 x64 可执行文件：'+name)
+    }
+    if (!universal && (platform==='win32' ? content.toString('ascii',0,2)!=='MZ' : content.readUInt32BE(0)!==0x7f454c46)) {
       throw Error('规则程序平台不匹配')
     }
     add('app/target/release/'+name,content,0o755)
