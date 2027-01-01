@@ -6,6 +6,7 @@ function game(dir, title, genre, method, filename) {
 }
 
 module.exports = [
+  game('clockout', '加班？门都没有！', '萌兽塔防', 'build'),
   game('flight', '机长，我的咖啡呢？', '机组合作', 'buildFlight'),
   game('overtime', '鹅要下班！', '办公室射击', 'buildOvertime'),
   game('capy', '豚门！起飞！', '海岛弹射', 'buildCapy'),

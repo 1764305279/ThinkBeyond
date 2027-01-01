@@ -60,7 +60,7 @@ async function buildArchive() {
     'smoke.test.cjs','teams.test.cjs','update.test.cjs']) add('server/php/' + file)
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.cjs')()) add('work/models/generated/'+file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-billiards', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-clockout', 'ambervale', 'weft-billiards', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
     addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
@@ -81,6 +81,9 @@ async function buildArchive() {
   addFiles('work/ambervale', /^[\w.-]+\.(cjs|js|css|html|md)$/)
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
+  add('work/clockout/models.mjs')
+  add('work/clockout/catalog.json')
+  add('outputs/' + require('./clockout/catalog.json').file)
   add('work/rabbit/catalog.json')
   add('outputs/' + require('./rabbit/catalog.json').file)
   for (const game of require('./standalone.cjs')) {
