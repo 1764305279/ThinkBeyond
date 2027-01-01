@@ -83,6 +83,17 @@ function createWeft(source) {
       }
       return {...renderer,...timed(id),
         camera:action=>checked({op:'camera3d',id,action}),
+        editorView(width,height){
+          checked({op:'editorView',id,width,height})
+          // Both planes must outlive this temporary session. Never retain WASM views.
+          const pixels=new Uint8ClampedArray(wasm.memory.buffer,wasm.pixels(),width*height*4).slice()
+          const slots=new Uint8Array(wasm.memory.buffer,wasm.selection(),width*height).slice()
+          const ids=cfg.entities.map(e=>e.id)
+          return {pixels,slots,ids,pick(x,y){
+            if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=width||y<0||y>=height)return null
+            return ids[slots[y*width+x]-1]??null
+          }}
+        },
         advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
     } catch(err) {
       renderer.free()

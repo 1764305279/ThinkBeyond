@@ -28,7 +28,8 @@ async function openPlayer(t,id='sky'){
   // Keep slow test hosts from accidentally triggering the long-frame auto-pause.
   await p.clock.install({time:new Date(0)})
   await p.clock.pauseAt(new Date(60000))
-  await p.goto(url)
+  // Give the bundled editor time to load on busy runners. Keep interactions at 5 s.
+  await p.goto(url,{timeout:30000})
   await p.locator('[data-a=play][data-id='+id+']').first().tap()
   await p.click('[data-a=previewFull]')
   await control(p,'run').tap()

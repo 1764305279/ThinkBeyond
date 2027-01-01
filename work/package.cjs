@@ -43,7 +43,7 @@ async function buildArchive() {
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
-    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
+    'work/book.cjs', 'work/studio-perf.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/effects.test.cjs', 'work/mcp.test.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
@@ -108,6 +108,7 @@ async function buildArchive() {
   add('work/duo.test.cjs')
   add('work/spatial.test.cjs')
   addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
+  add('work/creator-guide.test.cjs')
   add('work/scene-editor.test.cjs')
   const shots = /^(child|discover|forkStudio|giftStudio|home|mine|mobileHome|mobilePlay|mobileStudio|params|player|publish|published|remix|studio)$/
   if (fs.existsSync(path.join(root, 'work/shots'))) {
