@@ -55,7 +55,7 @@ mod files {
 
     // Only the native picker supplies a path. The editor receives validated data.
     #[tauri::command]
-    pub async fn open_project(window: WebviewWindow) -> Result<Option<Project>, &'static str> {
+    pub async fn open_project(window: WebviewWindow) -> Result<Option<Project>, String> {
         let Some(file) = dialog(&window)
             .set_title("打开工程为独立草稿")
             .pick_file()
@@ -67,7 +67,7 @@ mod files {
     }
 
     #[tauri::command]
-    pub async fn save_project(window: WebviewWindow, data: String) -> Result<bool, &'static str> {
+    pub async fn save_project(window: WebviewWindow, data: String) -> Result<bool, String> {
         let project = Project::decode(data.as_bytes())?;
         let Some(file) = dialog(&window)
             .set_title("保存 ThinkBeyond 工程")

@@ -5,7 +5,9 @@ use std::io::{Read, Write};
 use std::path::Path;
 use tempfile::NamedTempFile;
 use weft_spec::effects::Effects;
-use weft_spec::{BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Scene3dSpec, SceneSpec, WaterSpec};
+use weft_spec::{
+    BadmintonSpec, DuelSpec, DuoSpec, GameSpec, Mode, Scene3dSpec, SceneSpec, WaterSpec,
+};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(untagged)]
@@ -20,12 +22,12 @@ pub(crate) enum Revision {
 }
 
 impl Revision {
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<(), &'static str> {
         self.check_rules()
             .map_err(|_| "游戏规则、场景或资源版本无效。")
     }
 
-    pub(crate) fn check_rules(&self) -> std::result::Result<(), String> {
+    pub(crate) fn check_rules(&self) -> Result<(), String> {
         match self {
             Self::Legacy(spec) => weft_rules::validate(spec),
             Self::Scene(spec) => weft_engine::scene::validate(spec),
@@ -43,7 +45,6 @@ const MAX_BYTES: usize = 2 * 1024 * 1024;
 const SIZE_ERROR: &str = "工程超过 2 MB，请选择较小的工程文件。";
 const READ_ERROR: &str = "无法读取工程，请检查文件是否可用。";
 const WRITE_ERROR: &str = "工程保存失败，请检查目录权限和可用空间。";
-type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -116,7 +117,7 @@ pub(crate) fn label(value: &str, max: usize) -> bool {
         && !value.chars().any(char::is_control)
 }
 
-fn check_path(path: &Path) -> Result<()> {
+fn check_path(path: &Path) -> Result<(), &'static str> {
     match path.extension().and_then(|s| s.to_str()) {
         Some(ext) if ext.eq_ignore_ascii_case(EXT) => Ok(()),
         _ => Err("请选择扩展名为 .thinkbeyond 的工程文件。"),
@@ -124,43 +125,80 @@ fn check_path(path: &Path) -> Result<()> {
 }
 
 impl Project {
-    pub fn decode(bytes: &[u8]) -> Result<Self> {
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() > MAX_BYTES {
-            return Err(SIZE_ERROR);
+            return Err(SIZE_ERROR.into());
         }
         // Windows text editors may prefix UTF-8 files with a BOM. Count it in the size limit.
         let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
         let doc: Self =
             serde_json::from_slice(bytes).map_err(|_| "工程文件格式有误或内容不完整。")?;
         if doc.format != "ThinkBeyond" || doc.version != 1 {
-            return Err("当前应用不支持此工程格式或版本。");
+            return Err("当前应用不支持此工程格式或版本。".into());
         }
-        if let Some(category) = &doc.category {
-            use weft_spec::Mode;
-            if category != "portrait" || !doc.versions.iter().all(|r| matches!(r, Revision::Legacy(s) if matches!(s.mode,Mode::Tap|Mode::Avoid|Mode::Collect))) { return Err("竖屏工程只支持点选、收集和躲避。"); }
-        }
+        let portrait = match doc.category.as_deref() {
+            None => false,
+            Some("portrait") => true,
+            _ => return Err("当前应用不支持此工程格式或版本。".into()),
+        };
         if !label(&doc.title, 24) {
-            return Err("请将工程名称设为 1 至 24 个字符。");
+            return Err("请将工程名称设为 1 至 24 个字符。".into());
         }
         if doc.line.len() > 128 || doc.line.iter().any(|c| !c.is_valid()) {
-            return Err("工程的来源或署名无效。");
+            return Err("工程的来源或署名无效。".into());
         }
-        if !(1..=1000).contains(&doc.versions.len()) {
-            return Err("工程需包含 1 至 1000 个草稿版本。");
+        let count = doc.versions.len();
+        if !(1..=1000).contains(&count) {
+            return Err("工程需包含 1 至 1000 个草稿版本。".into());
         }
-        if doc.versions.iter().any(|cfg| cfg.validate().is_err()) {
-            return Err("工程中有无效的游戏参数，请检查各版本的规则。");
-        }
-        if let Some(designs) = &doc.designs
-            && (designs.len() != doc.versions.len() || designs.iter().any(|d| !d.is_valid()))
+        // With unequal lengths we cannot tell which revision lost a setting.
+        if doc
+            .designs
+            .as_ref()
+            .is_some_and(|items| items.len() != count)
         {
-            return Err("各版本的游戏界面设置无效或缺失。");
+            return Err("界面设置记录数与草稿版本数不一致。".into());
         }
-        if let Some(effects) = &doc.effects
-            && (effects.len() != doc.versions.len()
-                || effects.iter().flatten().any(|e| e.validate().is_err()))
+        if doc
+            .effects
+            .as_ref()
+            .is_some_and(|items| items.len() != count)
         {
-            return Err("各版本的游戏特效设置无效或缺失。");
+            return Err("特效设置记录数与草稿版本数不一致。".into());
+        }
+
+        for (index, revision) in doc.versions.iter().enumerate() {
+            // The editor numbers the oldest draft v1. Null effect slots still count.
+            let v = count - index;
+            if portrait
+                && !matches!(
+                    revision,
+                    Revision::Legacy(GameSpec {
+                        mode: Mode::Tap | Mode::Avoid | Mode::Collect,
+                        ..
+                    })
+                )
+            {
+                return Err(format!(
+                    "草稿 v{v} 的游戏规则无效，竖屏工程只支持点选、收集和躲避。"
+                ));
+            }
+            if revision.validate().is_err() {
+                return Err(format!("草稿 v{v} 的游戏规则无效。"));
+            }
+            if doc
+                .designs
+                .as_ref()
+                .is_some_and(|items| !items[index].is_valid())
+            {
+                return Err(format!("草稿 v{v} 的界面设置无效。"));
+            }
+            if let Some(items) = &doc.effects
+                && let Some(binding) = &items[index]
+                && binding.validate().is_err()
+            {
+                return Err(format!("草稿 v{v} 的特效设置无效。"));
+            }
         }
         Ok(doc)
     }
@@ -172,7 +210,7 @@ impl Project {
         format!("ThinkBeyond-{title}.{EXT}")
     }
 
-    pub fn write(&self, path: &Path) -> Result<()> {
+    pub fn write(&self, path: &Path) -> Result<(), &'static str> {
         check_path(path)?;
         let data = serde_json::to_vec(self).map_err(|_| WRITE_ERROR)?;
         if data.len() > MAX_BYTES {
@@ -191,7 +229,7 @@ pub(crate) fn replace(path: &Path, data: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
-pub fn read(path: &Path) -> Result<Project> {
+pub fn read(path: &Path) -> Result<Project, String> {
     check_path(path)?;
     let file = File::open(path).map_err(|_| READ_ERROR)?;
     let mut bytes = Vec::new();
@@ -211,8 +249,16 @@ mod tests {
         let mut doc = sample();
         doc["category"] = json!("portrait");
         assert_eq!(serde_json::to_value(decode(&doc).unwrap()).unwrap(), doc);
+        doc["versions"][1] = json!({"mode":"duel","time":60,"hp":150});
+        assert_eq!(
+            decode(&doc).unwrap_err(),
+            "草稿 v1 的游戏规则无效，竖屏工程只支持点选、收集和躲避。"
+        );
         doc["category"] = json!("unsupported");
-        assert!(decode(&doc).is_err());
+        assert_eq!(
+            decode(&doc).unwrap_err(),
+            "当前应用不支持此工程格式或版本。"
+        );
     }
 
     fn sample() -> Value {
@@ -225,8 +271,39 @@ mod tests {
         })
     }
 
-    fn decode(doc: &Value) -> Result<Project> {
+    fn decode(doc: &Value) -> Result<Project, String> {
         Project::decode(&serde_json::to_vec(doc).unwrap())
+    }
+
+    #[test]
+    fn invalid_rules_report_the_editor_version_on_open_and_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("测试工程.thinkbeyond");
+        let mut doc = sample();
+        doc["versions"][0]["time"] = json!(0);
+        assert_eq!(decode(&doc).unwrap_err(), "草稿 v2 的游戏规则无效。");
+
+        doc["versions"][0]["time"] = json!(60);
+        doc["versions"][1] = json!({"mode":"duel","time":60,"hp":0});
+        let bytes = format!("\u{feff}{doc}").into_bytes();
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(decode(&doc).unwrap_err(), "草稿 v1 的游戏规则无效。");
+        assert_eq!(read(&path).unwrap_err(), "草稿 v1 的游戏规则无效。");
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn unsupported_or_unreadable_projects_do_not_guess_a_revision() {
+        let mut doc = sample();
+        doc["versions"][1]["time"] = json!(0);
+        doc["format"] = json!("other");
+        assert_eq!(
+            decode(&doc).unwrap_err(),
+            "当前应用不支持此工程格式或版本。"
+        );
+        doc["format"] = json!("ThinkBeyond");
+        doc["versions"][0]["mode"] = json!("unknown");
+        assert_eq!(decode(&doc).unwrap_err(), "工程文件格式有误或内容不完整。");
     }
 
     #[test]
@@ -396,14 +473,33 @@ mod tests {
     }
 
     #[test]
+    fn mismatched_history_lengths_report_only_the_affected_setting() {
+        let mut data = sample();
+        data["designs"] = json!([{
+            "skin":"clean","tone":"blue","dock":"bl",
+            "align":"right","loader":"dots","display":"inline"
+        }]);
+        assert_eq!(
+            decode(&data).unwrap_err(),
+            "界面设置记录数与草稿版本数不一致。"
+        );
+        let mut data = sample();
+        for history in [json!([null]), json!([null, null, null])] {
+            data["effects"] = history;
+            assert_eq!(
+                decode(&data).unwrap_err(),
+                "特效设置记录数与草稿版本数不一致。"
+            );
+        }
+    }
+
+    #[test]
     fn designs_match_history_and_never_include_device_settings() {
         let mut data = sample();
         let design = json!({
             "skin":"pixel","tone":"blue","dock":"bl",
             "align":"right","loader":"dots","display":"inline"
         });
-        data["designs"] = json!([design]);
-        assert!(decode(&data).is_err());
         data["designs"] = json!([design, design]);
         data["designs"][1]["tone"] = json!("mint");
         let doc = decode(&data).unwrap();
@@ -412,10 +508,10 @@ mod tests {
         let styled = decode(&data).unwrap();
         assert_eq!(serde_json::to_value(styled).unwrap(), data);
         data["designs"][0]["pad"] = json!("unsupported");
-        assert!(decode(&data).is_err());
+        assert_eq!(decode(&data).unwrap_err(), "草稿 v2 的界面设置无效。");
         data["designs"][0] = design.clone();
         data["designs"][1]["tone"] = json!("invalid");
-        assert!(decode(&data).is_err());
+        assert_eq!(decode(&data).unwrap_err(), "草稿 v1 的界面设置无效。");
         data["designs"][1] = design;
         data["designs"][1]["volume"] = json!(50);
         assert!(decode(&data).is_err());
@@ -435,15 +531,19 @@ mod tests {
         project.write(&path).unwrap();
         assert_eq!(serde_json::to_value(read(&path).unwrap()).unwrap(), data);
 
-        data["effects"] = json!([binding]);
-        assert!(decode(&data).is_err());
-        data["effects"] = json!([binding, binding]);
+        data["effects"] = json!([null, binding]);
         data["effects"][1]["pickup"][0]["delayMs"] = json!(2900);
-        assert!(decode(&data).is_err());
+        assert_eq!(decode(&data).unwrap_err(), "草稿 v1 的特效设置无效。");
         data["effects"][1] = json!({"schemaVersion":2});
-        assert!(decode(&data).is_err());
+        assert_eq!(decode(&data).unwrap_err(), "草稿 v1 的特效设置无效。");
         data["effects"][1] = json!({"schemaVersion":1,"target":3});
-        assert!(decode(&data).is_err());
+        assert_eq!(decode(&data).unwrap_err(), "工程文件格式有误或内容不完整。");
+        data["versions"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!(GameSpec::default()));
+        data["effects"] = json!([null, {"schemaVersion":2}, binding]);
+        assert_eq!(decode(&data).unwrap_err(), "草稿 v2 的特效设置无效。");
     }
 
     #[test]
