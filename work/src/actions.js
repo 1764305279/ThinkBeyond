@@ -423,7 +423,7 @@ function applyPrompt(create){
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  const platform=isPlatform(r.cfg.mode)
- const edits=isForestDuo(r.cfg)?duoEdits(r.cfg):isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
+ const edits=isForestDuo(r.cfg)?duoEdits(r.cfg):isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits(r.cfg):platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isForestDuo(r.cfg)?edits.slice(0,2).join('，'):isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <p id="forkDiff" class="changePreview" role="status" hidden></p>

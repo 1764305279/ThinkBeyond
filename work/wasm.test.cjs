@@ -76,6 +76,34 @@ test('studio replay owns its seed and config, preserves same-tick taps and stops
   replay.free();log.free()
 })
 
+test('the last hit and win settle independently of the sealed studio recording',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:1}
+  const layer=style=>({id:style,version:1,preset:'motif',delayMs:0,
+    params:{style,color:'#123456',accent:'#fedcba',radiusPx:126,durationMs:500}})
+  const effects={schemaVersion:1,pickup:[layer('critical')],win:[layer('complete')]}
+  const live=weft.playtest(cfg,17,null,{effects})
+  let tail,log,viewer
+  try{
+    assert.throws(()=>live.takeFeedback())
+    const hit=live.tap(290,280)
+    assert.equal(hit.outcome,'won')
+    tail=live.takeFeedback()
+    assert.throws(()=>live.takeFeedback())
+    log=live.seal()
+    assert.throws(()=>live.snapshot())
+    viewer=log.play()
+    log.free()
+    const frame=tail.settle(.05)
+    assert.deepEqual(frame.layers.map(l=>l.center),[{x:290,y:280},{x:480,y:270}])
+    assert.ok(frame.layers.every(l=>l.alpha>0&&l.marks.length))
+    assert.deepEqual(viewer.next(),{tick:0,state:hit,done:true})
+    for(let i=0;i<10;i++)tail.settle(.05)
+    assert.equal(tail.settle(.05),null)
+    tail.free()
+    assert.throws(()=>tail.settle(.05))
+  }finally{tail?.free();viewer?.free();log?.free();live.free()}
+})
+
 test('studio records drag and held keys separately from unrelated player sessions',()=>{
   const cfg={...weft.defaults(),time:30,target:3}
   const live=weft.playtest(cfg,19),other=weft.newGame(cfg,6)
@@ -205,7 +233,7 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
   }
 })
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
-const {parseScene} = new Function('weft','copy',client+'\nreturn {parseScene}')(weft,structuredClone)
+const {parseScene,sceneEdits} = new Function('weft','copy',client+'\nreturn {parseScene,sceneEdits}')(weft,structuredClone)
 
 test('new backgrounds and aiming targets work with both embedded scene and legacy protocols',()=>{
   const base=weft.defaults()
@@ -1963,5 +1991,27 @@ test('movement-only routes around wall, lock, beacons and rescue',()=>{
     walk(0,-1,90)
     assert.equal(use(coast?2:3),'won')
     g.free()
+  }
+})
+
+test('3D suggestions always yield a different valid revision and invalid compound edits yield none',()=>{
+  for(const name of ['3D 密室','3D 灯塔救援']){
+    const original=weft.decode3d(name).cfg
+    for (const time of [30,45,60,120]){
+      const base=weft.decode3d(`限时${time}秒，目标改为1个`,original).cfg
+      const hints=sceneEdits(base)
+      assert.ok(hints.some(h=>h.includes(name==='3D 密室'?'2 把钥匙':'2 座灯塔')))
+      for (const hint of hints){
+        const {cfg,error}=weft.decode3d(hint,base)
+        assert.equal(error,'',hint)
+        assert.notDeepEqual(cfg,base)
+        assert.deepEqual(cfg.entities,base.entities)
+      }
+    }
+    for (const text of ['目标改为1个，限时九秒','限时一百二十一秒，目标改为1个','限时45秒，目标改为0个','限时45秒，目标改为4个']){
+      const result=weft.decode3d(text,original)
+      assert.ok(result.error,text)
+      assert.equal(result.cfg,undefined)
+    }
   }
 })

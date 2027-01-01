@@ -111,6 +111,13 @@ function createWeft(source) {
       let sealed=false
       return {...live,
         free(){if(!sealed)live.free()},
+        takeFeedback(){
+          const tail=checked({op:'takeFeedback',id}).id
+          return {
+            settle:dt=>checked({op:'settle',id:tail,dt}),
+            free:()=>checked({op:'free',id:tail})
+          }
+        },
         seal(){
           const info=checked({op:'seal',id})
           sealed=true
