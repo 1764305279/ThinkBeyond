@@ -1,4 +1,4 @@
-const seeds=[duelSeed,badmintonSeed,...arcadeSeeds,...featuredSeeds]
+const seeds=[duelSeed,badmintonSeed,...arcadeSeeds,...featuredSeeds,duoRelease]
 const gift=readGift()
 // A cached page can receive pagehide without a visibility change. Restoring it
 // only re-enables the controls. The player must explicitly resume the session.
@@ -320,14 +320,14 @@ function home(){
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
  ${btn('guided',icon('idea',18)+'带我做一局'+icon('right',15),'guideStart')}
- <div class="samples">${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
+ <div class="samples">${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('duoHint','双人协作','chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${starterShelf()}
  ${cloud?platformShelf(true):''}
  ${arcadeShelf()}
     ${offlineShelf()}
  <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
- <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,spring,badmintonSeed,...featuredSeeds])}</section>${minor()}`
+ <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,spring,badmintonSeed,...featuredSeeds,duoRelease])}</section>${minor()}`
 }
 // The service supplies only ready teams. Offline snapshots have no picker.
 function homeModelPicker(infoAction,current,balance){
@@ -368,7 +368,7 @@ function results(){
  const query=search.trim().toLowerCase()
  const arr=showList().filter(r=>{
    const {mode,theme}=r.cfg,classic=arcadeInfo[mode]
-   const matches=filter==='all'||filter===mode||(filter==='classic'&&classic)||
+   const matches=filter==='all'||filter===(isForestDuo(r.cfg)?'forest-duo':mode)||(filter==='classic'&&classic)||
      (filter==='remix'&&r.allow)||(filter==='branch'&&r.line.length)
    const fields=[r.title,r.author,r.intro,themes[theme],theme==='neon'?'霓虹':'',modeName(r.cfg),classic?.keywords]
    return matches&&fields.join(' ').toLowerCase().includes(query)
@@ -378,7 +378,7 @@ function results(){
 function blank(t,s,a,l){return `<div class="blank">${icon('folder',38)}<h3>${t}</h3><p>${s}</p>${btn(a,l,'btn primary')}</div>`}
 function discover(){
  return `${nav()}<main class="wrap index">${cloud?platformShelf(false):''}<div class="sectionHead"><h1>${cloud?'本机与示例':'发现游戏'}</h1><label class="finder">${icon('search',17)}<input type="search" value="${esc(search)}" id="search" aria-label="搜索游戏或作者" placeholder="搜索游戏或作者"></label></div>
- <div class="filters">${Object.entries({all:'全部',classic:'经典街机',remix:'可二创',...modes,scene:'互动场景',scene3d:'3D 场景',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
+ <div class="filters">${Object.entries({all:'全部',classic:'经典街机',remix:'可二创',...modes,'forest-duo':'双人协作',scene:'互动场景',scene3d:'3D 场景',branch:'二创作品'}).map(([k,v])=>btn('filter',v,k===filter?'on':'',k)).join('')}</div>
  ${skippedNote()}<div id="results">${results()}</div></main>${minor()}`
 }
 function mine(){
@@ -403,7 +403,7 @@ function player(){
  return `${nav()}<main class="wrap player">
  <div class="breadcrumbs">${btn('back',icon('back',16)+'返回')}${icon('right',13)}<span>游戏详情</span></div>
  <div class="gameGrid"><section><div class="row boardBar"><b>${icon('game')}游玩</b><div class="push"></div>${ib('restart','reset','重新开始')}${ib('full','full','全屏游玩')}${remixEntry(r)}</div>${board(c)}
- <div class="instructions"><b>目标</b>${desc(c)}<span class="push"></span>${guide(c)}</div></section>
+ <div class="instructions"><b>目标</b><span id="playGoal">${desc(c)}</span><span class="push"></span>${guide(c)}</div></section>
  <aside class="meta"><div class="row releaseInfo">${tag(r.line.length?'二创作品':'原创作品',r.line.length?'branch':'star')}<small>v${r.v}</small>${favoriteButton(r)}</div>
  <h1>${esc(r.title)}</h1>${identity(r)}<p>${esc(r.intro)}</p>
  ${configTable(c)}
@@ -418,10 +418,11 @@ function player(){
  ${showList().some(s=>s.line.some(a=>a.id===r.id))?`<div class="sectionHead"><h2>从这一版诞生</h2></div>${cards(showList().filter(s=>s.line.some(a=>a.id===r.id)))}`:''}</main>${minor()}`
 }
 function params(c){
- const stages=isPlatform(c.mode),garden=c.mode==='garden'
+ const stages=!isForestDuo(c)&&isPlatform(c.mode),garden=c.mode==='garden'
  const select=(key,opts)=>`<label><span data-label="${key}">${key==='speed'?speedLabel(c.mode):labels[key]}</span><select name="${key}" ${(key==='item'&&!usesItem(c.mode))||(key==='speed'&&(garden||c.mode==='link'))?'disabled':''}>${options(opts,c[key])}</select></label>`
  const num=(key,min,max)=>`<label>${key==='target'?`<span id="targetLabel" data-label="target">${isWater(c)?'每关水量（滴）':isBadminton(c)?'目标分':stages?'关数':c.mode==='chop'?'命中刀数':targetLabel(c.mode)}</span>`:key==='lives'?`<span data-label="lives">${lifeLabel(c.mode)}</span>`:labels[key]}${key==='time'?'（秒）':''}<input name="${key}" aria-describedby="paramError" type="number" value="${c[key]}" min="${min}" max="${max}" required ${(key==='target'&&['avoid','bubble'].includes(c.mode))||(key==='lives'&&!usesLives(c.mode)&&!garden)?'disabled':''}></label>`
- const inputs=isWater(c)?`${select('theme',themes)}${select('level',{1:'第一关',2:'第二关',3:'第三关'})}${num('time',20,180)}${num('target',10,40)}`:
+ const inputs=isForestDuo(c)?select('theme',themes)+select('level',duoLevels)+num('time',30,300)+num('lives',1,9):
+  isWater(c)?`${select('theme',themes)}${select('level',{1:'第一关',2:'第二关',3:'第三关'})}${num('time',20,180)}${num('target',10,40)}`:
   isBadminton(c)?`${select('players',badmintonPlayers)}${num('target',1,21)}`:
   isDuel(c)?`${num('time',10,120)}${num('hp',10,300)}`:
   `${num('target',1,targetMax(c.mode))}${num('time',10,120)}${num('lives',garden?2:1,garden?6:9)}${select('speed',{1:'舒缓',2:'标准',3:'快速'})}${select('mode',classicModes)}${select('theme',themes)}${select('item',items)}`
@@ -485,7 +486,7 @@ function guidePanel(view,base,canBack){
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
- const arr=isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
+ const arr=isForestDuo(c)?duoEdits(c).slice(0,2):isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  const undo=p.versions[0].assistant&&p.versions.length>1?btn('undoAssistant',icon('undo',15)+'撤销这次修改','assistantUndo',String(p.versions.length)):''
  return `<div class="chatlog">${msgs}${undo}</div>
  <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${guidedModes.includes(c.mode)?btn('adjust',icon('sliders',14)+'改一项再玩','chip adjustGuide'):''}${chips(arr,'suggest')}</div>

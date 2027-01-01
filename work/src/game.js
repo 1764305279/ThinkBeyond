@@ -44,6 +44,7 @@ function fishBadge(c){
 }
 let bubblePoster
 function badgeArt(c){
+ if(isForestDuo(c))return duoBadge()
  if(isWater(c))return waterBadge()
  if(isBadminton(c))return badmintonBadge()
  if(isDuel(c))return duelPoster()
@@ -67,12 +68,12 @@ function board(c,studio=false){
  if(c.mode==='bubble')return bubbleBoard(c)
  if(c.mode==='chop')return fishBoard(c)
  const fps='<span id="fps" hidden></span>'
- const platform=isPlatform(c.mode)
- return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isBadminton(c)?' badminton':isDuel(c)?' duelBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
+ const duo=isForestDuo(c),platform=!duo&&isPlatform(c.mode)
+ return `<div class="gameSlot${platform?' platformShell':''}"><div class="board${isBadminton(c)?' badminton':isDuel(c)?' duelBoard':duo?' duoBoard':platform?' platformBoard':arcadeInfo[c.mode]?' arcade':''}" id="board" data-state="new" style="--scene:url(${posterFor(c)})">
  <div class="arena${water?' sceneArena waterArena':isScene(c)?' sceneArena':isShooting(c)?' shootingArena':''}"><canvas width="960" height="540" id="surface" aria-label="${esc(desc(c))}。${guide(c)}" tabindex="0"></canvas></div>
  ${isBadminton(c)?courtPad(c)+`<div class="hud">${courtScore(c)}${fps}</div>`:isDuel(c)?duelOverlay()+fps:`<div class="hud">
   ${water?'<span id="level">第 '+c.level+' 关</span>':''}
-  <span class="score">${water?icon('drop'):platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):c.mode==='link'?icon('star',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
+  <span class="score">${water?icon('drop'):duo?'光种':platform?'':isScene(c)?sceneIcon(sceneTask(c)[0].kind):c.mode==='link'?icon('star',17):sprite(c.mode==='avoid'?'trap':c.item)}<b id="score">0</b></span>
   ${isScene(c)||water||!usesLives(c.mode)?'':'<span class="health">'+icon('heart',17)+'<b id="life">'+c.lives+'</b></span>'}
   <span class="time">${icon('clock',16)}<b id="time">${c.time}s</b></span>
   ${platform?'<span id="task" role="status"></span>':''}
@@ -86,7 +87,7 @@ function board(c,studio=false){
  </div>
  ${isSpatial(c)?spatialPad():''}
  <div class="curtain" id="curtain"></div>
- ${platform?platformDeck(c):''}
+ ${duo?duoControls():platform?platformDeck(c):''}
  </div></div>`
 }
 function supportsEffects(c){return ['tap','avoid','collect'].includes(c.mode)}
@@ -155,7 +156,7 @@ function spritePainter(x){
  }
 }
 function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles){
-  const platform=isPlatform(c.mode),water=isWater(c),scene=isScene(c),duel=isDuel(c)
+  const duo=isForestDuo(c),platform=!duo&&isPlatform(c.mode),water=isWater(c),scene=isScene(c),duel=isDuel(c)
   const tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode)
   const rand=(a,b)=>a+Math.random()*(b-a)
   const {player:p,objects,time:t,inv}=state
@@ -168,14 +169,15 @@ function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles
   if(water&&state.grid)paintWater(x,c,state,reduce)
   if(platform)drawPlatform(x,c,state,reduce,drawSprite)
   if(scene)paintScene(x,c,state,reduce)
-  if(duel)paintDuel(x,state,reduce)
+  if(duo)paintDuo(x,state,reduce)
+  else if(duel)paintDuel(x,state,reduce)
   else if(state.arcade)drawArcade(x,state.arcade,c,drawSprite,reef,state)
   else if(!water&&!tap&&!platform){
    x.fillStyle='#fff9';for(let i=0;i<4;i++)x.fillRect(p.x-48-i*20,p.y+8+i*3,13-i*2,3)
    x.globalAlpha=inv>0&&Math.floor(inv*12)%2?.42:1
    drawSprite(ship(c),p.x,p.y,4,.05);x.globalAlpha=1
   }
-  if(!water&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
+  if(!water&&!duo&&!duel&&!scene&&!platform)for(let o of objects)drawSprite(o.bad?'trap':c.item,o.x,o.y,tap?5:3,Math.sin(t*2+o.seed)*.09)
   drawEffects(x,state.feedback)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
@@ -201,13 +203,14 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const duel=isDuel(c)?duelController(board,onInput):null
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const water=isWater(c)
- const platform=isPlatform(c.mode)
+ const duo=isForestDuo(c),platform=!duo&&isPlatform(c.mode)
  const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode),avoid=c.mode==='avoid'
  const court=isBadminton(c)?mountCourt(board,c):null
+ const hint=board.querySelector('#duoHint')
  const target=scene?sceneGoal(c).value:c.target
  const progress=s=>c.behaviors?workshopProgress(c,s):c.secondary?`① ${s.count}/${target} · ② ${s.secondaryCount}/${c.secondary.value}`:`${s.count} / ${target}`
  // Scene playtests and published scenes use the same Rust device clock.
- const timed=scene||(!test&&!(water||platform||court||duel||c.mode==='salvage'))
+ const timed=scene||(!test&&!(water||platform||duo||court||duel||c.mode==='salvage'))
  let origin=0,seq=0,lastReplay=null
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -219,7 +222,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const focus=()=>canvas.focus({preventScroll:true})
- const controls=platform?platformControls(c,()=>status==='run',focus,onInput):null
+ const controls=duo?bindDuoControls(board,onInput):platform?platformControls(c,()=>status==='run',focus,onInput):null
  const updateStage=platform?platformHud(c):null
  const updateSound=platform?platformSound(sound,focus):null
  const pauseButton=board.querySelector('[data-a=pause]')
@@ -239,7 +242,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  function ready(){
   setStatus('new')
   curtain.className='curtain intro'
-  curtain.innerHTML=`<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
+  curtain.innerHTML=`${duo?'<div class="duoPortrait">'+duoBadge()+'</div>':''}<div class="introText"><span class="gameMode">${icon('game',18)}${modeName(c)}</span>
    <h2>${esc(studio?project().title:title)}</h2><p>${studio?'':esc(lookup(chosen).author)+' · '}${desc(c)}</p></div>
    ${btn('run',icon('play',20)+(studio?'开始试玩':'开始游戏'),'btn playPrimary')}
    ${duel?duelLegend():`<p class="playGuide">${court?courtGuide(c):guide(c)}</p>`}`
@@ -324,7 +327,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   release()
   cancelLoading()
   state=coverState
-  if(platform||boardPreview(c.mode))refresh()
+  if(duo||platform||boardPreview(c.mode))refresh()
   particles=[];shake=0
   setStatus('new')
   texture=null
@@ -351,7 +354,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   const preview=weft.newGame(c,0)
   try{return preview.snapshot()}finally{preview.free()}
  }
- const coverState=boardPreview(c.mode)?arcadePreview():platform?platformPreview(c):{
+ const coverState=duo||boardPreview(c.mode)?arcadePreview():platform?platformPreview(c):{
   player:{x:200,y:267},objects:cover.map(([x,y,bad=false],seed)=>({x,y,bad,seed})),
   time:0,inv:0
  }
@@ -406,7 +409,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   if(court)return court.refresh(state)
   const {time:t,count,hp}=state
   if(duel){time.textContent=Math.max(0,Math.ceil(c.time-t));return duel.refresh(state.fighters,c.hp)}
-  if(platform)updateStage(state.stage)
+  if(duo){
+   score.textContent=count+' / '+state.target
+   if(hint.textContent!==state.hint)hint.textContent=state.hint
+  }else if(platform)updateStage(state.stage)
   else{
    const exit=scene&&state.entities.find(e=>e.id===sceneGoal(c).target)
    score.textContent=avoid?Math.floor(t)+'s':exit?.enabled?(spatial?'前往':'点击')+sceneLabels(c)[sceneExit(c).kind]:progress(state)
@@ -472,6 +478,21 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   else release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
+  if(duo){
+   const result=won?'挑战成功！':hp<=0?'生命耗尽':'时间到'
+   const next=won&&!studio&&lookup(chosen)===duoRelease&&c.level===1
+   curtain.innerHTML=`<div class="result" role="status"><h2>${result}</h2><p>${duoLevels[c.level]} · 光种 ${count} / ${state.target} · 用时 ${t.toFixed(1)} 秒</p></div>
+    <div class="row">${btn('run',icon('reset')+'再玩一次',next?'btn playSecondary':'btn playPrimary')}
+     ${next?btn('nextDuo','第 2 关'+icon('arrow'),'btn playPrimary'):''}</div>`
+   if(next)curtain.querySelector('[data-a=nextDuo]').onclick=()=>{
+    // Only the built-in adventure continues. Published revisions keep their own level.
+    c={...c,level:2}
+    if($('#playGoal'))$('#playGoal').textContent=desc(c)
+    canvas.setAttribute('aria-label',desc(c)+'。'+guide(c))
+    start()
+   }
+   return
+  }
   const adjust=studio&&guidedModes.includes(c.mode)?btn('adjust','改一项再玩','btn playSecondary'):''
   curtain.innerHTML=`<div class="result" role="status">${court?court.result(state):duel?duelResult(state):`<h2>${won?'挑战成功！':state.arcade?.playable===false?'没有相连的花了':hp<=0?'生命耗尽':'时间到'}</h2><p>${platform?`已通过 ${count} / ${target} 关 · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`:avoid?`坚持了 ${Math.min(c.time,t).toFixed(1)} 秒`:`已${scene?'完成':isShooting(c)?'击中':actionVerb(c.mode)} ${count} / ${target}${pointGame(c.mode)?' 分':c.mode==='link'?' 对':''} · 用时 ${Math.min(c.time,t).toFixed(1)} 秒`}</p>`}</div>${btn('run',icon('reset')+'再玩一次','btn playPrimary')}
    ${adjust}${!studio&&lookup(chosen)?.allow?btn('remixResult','二创这个版本','btn playSecondary',chosen):''}`
@@ -620,7 +641,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
     if(e.isPrimary&&e.button===0){focus();cast()}
     return
    }
-   if(platform){focus();return}
+   if(duo||platform){focus();return}
    const target=point(e)
    if(!target)return
    if(timed){
@@ -741,7 +762,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const observer=new ResizeObserver(resize)
  observer.observe(canvas)
  setDesign(design)
- if(platform||boardPreview(c.mode)||rehearsal)refresh()
+ if(duo||platform||boardPreview(c.mode)||rehearsal)refresh()
  if(rehearsal)board.dataset.trial='yes'
  if(rehearsal?.hud)board.dataset.rehearsal='yes'
  ready();resize();paint()
@@ -763,7 +784,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    if(status==='destroyed')return
    exit();cancelLoading();release()
    state=coverState;particles=[];shake=0
-   if(platform||boardPreview(c.mode))refresh()
+   if(duo||platform||boardPreview(c.mode))refresh()
    ready();paint()
    curtain.querySelector('button').focus({preventScroll:true})
   },

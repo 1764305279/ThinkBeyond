@@ -102,6 +102,7 @@ async function buildArchive() {
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
+  add('work/duo.test.cjs')
   add('work/spatial.test.cjs')
   addFiles('work', /^mobile(?:-[\w-]+)?\.test\.cjs$/)
   add('work/scene-editor.test.cjs')
