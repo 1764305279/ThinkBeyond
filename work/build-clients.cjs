@@ -41,7 +41,7 @@ function build(wasm) {
     const adapter = read('service.js')
     const pc = [scripts(['authoring','scene-editor','app']), adapter,
       'const detailTemplate='+scriptJSON(template), scripts(['desktop','portrait-editor','actions'])].join('\n')
-    const source = [bridge, shared, android ? scripts(['portrait-feed','android']) : pc].join('\n')
+    const source = [bridge, shared, android ? scripts(['portrait-feed','android-library','android']) : pc].join('\n')
     new Function('art', source)
     const platform = android ? "location.origin==='https://appassets.androidplatform.net'" :
       "typeof window.__TAURI__?.core?.invoke==='function'"

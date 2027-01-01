@@ -67,6 +67,8 @@ jobs:
           $env:JAVA_HOME = $env:JAVA_HOME_21_X64
           $env:PATH = "$(Join-Path $env:JAVA_HOME 'bin');$env:PATH"
           node work/android.cjs
+      - name: Check Android imports, offline library and portrait controls
+        run: node --test --test-concurrency=1 work/client-roles.test.cjs work/portrait.test.cjs work/android-library.test.cjs
       - run: pnpm run test:browser
       - run: pnpm run test:multiplayer
       - name: Build and package the Windows multiplayer server

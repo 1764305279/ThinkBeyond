@@ -8,10 +8,22 @@ const browser = require('./browser.cjs')
 const {openPC,openAndroid} = require('./test-clients.cjs')
 
 const action = a=>'[data-a="'+a+'"]'
-const ready = page=>page.waitForSelector('#board[data-state=new] .playPrimary')
-const run = async page=>{
-  await page.click(action('run'))
-  await page.waitForSelector('#board[data-state=run]')
+const controlled = new WeakSet()
+const ready = async page=>{
+  // Even a reduced-motion scene resolves its loading timer on the next turn.
+  if(controlled.has(page))await page.clock.runFor(32)
+  await page.waitForSelector('#board[data-state=new] .playPrimary')
+}
+const run = async (page,button='run')=>{
+  // A busy host can otherwise trip the 500 ms pause guard between gestures.
+  if(!controlled.has(page)){
+    await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+    controlled.add(page)
+  }
+  await page.click(action(button))
+  await page.clock.runFor(32)
+  await page.waitForSelector(button==='tryRevision'?'#playWindow [data-state=run]':'#board[data-state=run]')
 }
 async function inputFile(page,button,buffer,name='test.tbportrait'){
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click(action(button))])
@@ -77,8 +89,7 @@ test('only the phone app can publish a portrait draft, including after PC backup
   await pc.waitForFunction(()=>db.projects.length===2)
   await pc.click(action('publish'))
   assert.match(await pc.innerText('#dialog'),/先试玩/)
-  await pc.click(action('tryRevision'))
-  await pc.waitForSelector('#playWindow [data-state=run]')
+  await run(pc,'tryRevision')
   const preview=await pc.locator('#surface').boundingBox()
   assert.ok(Math.abs(preview.width/preview.height-9/16)<.002,'PC keeps the 9:16 preview')
   const target=await firstTarget(pc)
@@ -215,6 +226,7 @@ test('swipe vertically between single active games, keep drag input and pause sa
   await p.click(action('prevPortrait'))
   assert.equal(await p.innerText('.feedCounter'),'4 / 4')
   await p.click(action('nextPortrait'))
+  await ready(p)
   assert.equal(await p.innerText('.feedCounter'),'1 / 4')
   assert.equal(await p.locator('#surface').count(),1)
   for(const [width,height] of [[320,568],[430,932],[768,1024],[844,390]]){
@@ -225,7 +237,7 @@ test('swipe vertically between single active games, keep drag input and pause sa
     await fillsViewport(p)
     await p.click(action('pause'))
     await fillsViewport(p)
-    await p.click(action('restart'))
+    await run(p,'restart')
     await p.click(action('pause'))
   }
   assert.equal(await p.evaluate(()=>androidBack()),true)
@@ -243,6 +255,9 @@ test('the Android host enters immersive mode for the feed only and restores it o
   await p.click(action('feed'))
   await ready(p)
   assert.equal(await p.evaluate(()=>window.immersive),true)
+  await run(p)
+  await p.clock.fastForward(700)
+  assert.equal(await p.getAttribute('#board','data-state'),'pause')
   await run(p)
   await p.click(action('settings'))
   await p.selectOption('[name=resolution]','640')

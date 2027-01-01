@@ -98,7 +98,7 @@ function modelsInfo() {
 }
 function captureContext() {
  const fork=$('#fork')
- return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
+ return {idea:$('#idea')?.value,say:$('#say')?.value,
   draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
 }
 let nextCodeAt=0, codeTimer
@@ -538,7 +538,9 @@ function usageFeedback(decision,base,apply) {
  if(reason==='choose_mode'&&$('#mode')){
   for(const [value,label] of Object.entries(modes)){
    choice(value,label,()=>{
-    $('#mode').value=value
+    const idea=$('#idea'),text=idea.value.trimEnd()+'，'+label
+    if(text.length>idea.maxLength)return error('请缩短描述后再选择玩法，原文已保留。')
+    idea.value=text
     box.textContent='已选择'+label+'，点击「开始创作」继续。'
     $('#idea').focus()
    })

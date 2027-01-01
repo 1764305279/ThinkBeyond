@@ -30,7 +30,7 @@ async function buildArchive() {
     'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/CLIENTS.md', 'docs/3D-ENGINE-PLAN.md',
     'android/AndroidManifest.xml', 'android/MainActivity.java', 'work/android.cjs',
     'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
-    'work/startup.test.cjs', 'work/live-preview.cjs', 'work/artwork.cjs',
+    'work/startup.test.cjs', 'work/live-preview.cjs', 'work/artwork.cjs', 'work/android-library.test.cjs',
     'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',

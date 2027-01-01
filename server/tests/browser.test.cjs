@@ -29,6 +29,7 @@ async function setup(t,options) {
   const ctx=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:960}})
   const errors=[]
   ctx.setDefaultTimeout(15000)
+  ctx.setDefaultNavigationTimeout(30000)
   ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.name)))
   t.after(async()=>{
     await browser.close()
@@ -417,7 +418,6 @@ test('home model menu stays centered, filters long names, and preserves input wh
   const p=await ctx.newPage()
   await p.goto(url)
   await p.fill('#idea','森林寻宝')
-  await p.selectOption('#mode','tap')
   for(const width of [320,390,600,601,768,1280]){
     await p.setViewportSize({width,height:width===320?568:760})
     await p.click('.modelTrigger')
@@ -434,7 +434,7 @@ test('home model menu stays centered, filters long names, and preserves input wh
     const trigger=await p.locator('.modelTrigger').boundingBox()
     assert.ok(Math.abs(trigger.x+trigger.width/2-width/2)<1)
     assert.equal(await p.inputValue('#idea'),'森林寻宝')
-    assert.equal(await p.inputValue('#mode'),'tap')
+    assert.match(await p.innerText('.modelTrigger'),/测试创作模型5/)
   }
   await p.click('.modelTrigger')
   await p.click('#idea')
@@ -534,7 +534,7 @@ test('generation progress keeps the local sample playable and ignores a stopped 
   await p.click('.modelTrigger')
   await p.click('#homeModels [data-model="1"]')
   await p.fill('#idea','森林寻宝，点击 12 只萤火虫，限时 30 秒，帮新手平衡难度')
-  const pending=Promise.withResolvers(), sent=Promise.withResolvers()
+  const pending=Promise.withResolvers()
   let requests=0,reads=0
   await p.route('**/api/progress?*',route=>{
     reads++
@@ -542,7 +542,6 @@ test('generation progress keeps the local sample playable and ignores a stopped 
   })
   await p.route('**/api/generate',async route=>{
     requests++
-    sent.resolve()
     await pending.promise
     await route.abort().catch(()=>{})
   })
@@ -679,7 +678,10 @@ test('creator chooses model through login, updates and remixes with server price
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   await p.fill('#say','改成深海收集 6 个宝石，速度慢一点，帮新手平衡难度')
   await press(p,'send')
-  await p.waitForSelector('[data-live=apply]')
+  await p.waitForSelector('[data-live=apply]:enabled')
+  await p.fill('#say','目标改为 4 个')
+  await press(p,'send')
+  await p.waitForSelector('#err:has-text("请先应用或放弃")')
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("8 积分")')
@@ -795,6 +797,8 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   await visitor.tap('[data-a=previewFull]')
   await visitor.waitForSelector('#board')
   assert.equal(await visitor.textContent('.meta h1'),'收集八封信')
+  await visitor.tap('.playNow')
+  await visitor.waitForSelector('#playWindow #board[data-state=run]')
   const player=await ctx.newPage()
   await player.goto(url+share)
   await press(player,'previewFull')
@@ -882,6 +886,7 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await p.waitForSelector('#err:has-text("采购预算不足")')
   assert.equal(await p.locator('.livePanel').count(),0)
   assert.equal(await p.inputValue('#say'),'帮新手平衡难度')
+  assert.equal(await p.locator('.livePanel').count(),0)
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   assert.equal(await p.locator('.livePanel').count(),0)
   await p.selectOption('.modelSelector','')
@@ -1025,13 +1030,13 @@ test('creator can clarify, cancel and confirm a local-only preview even with a m
     assert.equal(await p.inputValue('#idea'),text)
   }
   await p.click('#err button[value=tap]')
-  assert.equal(await p.inputValue('#mode'),'tap')
-  await p.selectOption('#mode','')
-  await p.fill('#idea','做一局森林寻宝，30 秒点中 12 只萤火虫')
+  assert.equal(await p.inputValue('#idea'),'我想做一个森林游戏，点选寻宝')
+  await p.fill('#idea',(await p.inputValue('#idea'))+'，30 秒点中 12 只萤火虫')
   await press(p,'create')
   await p.waitForSelector('#say')
   const version=()=>p.evaluate(()=>project().versions.map(v=>[v.cfg.time,v.cfg.target]))
   assert.deepEqual(await version(),[[30,12]])
+  assert.equal(await p.evaluate(()=>newest(project()).mode),'tap')
   const mixed='把时间改成 60 秒，顺便写论文'
   await p.fill('#say',mixed)
   await press(p,'send')
