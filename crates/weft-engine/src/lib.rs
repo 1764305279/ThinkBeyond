@@ -12,6 +12,7 @@ mod fixed;
 pub mod heist;
 pub mod hotpot;
 pub mod model;
+pub mod physics;
 pub mod playtest;
 pub mod render;
 pub mod run;

@@ -59,7 +59,8 @@ function build(wasm, solo = '', modelWasm) {
   const models = Object.fromEntries(catalog.map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
   const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duo.js', 'duo-art.js', 'duo-controls.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'detail.js', 'detail-media.js', 'community.js', 'live-preview.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'effects.js', 'effect-library.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'pc-home.js', 'actions.js'].map(read)].join('\n')
-  new Function('art', src) // Check all inlined scripts before replacing an existing release.
+  const editor = src + require('./physics/build.cjs').launcher()
+  new Function('art', editor) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__STARTUP__', () => read('startup.html')
       .replace('__STARTUP_ERROR__', JSON.stringify('引擎启动失败。请重新加载，或检查当前环境是否支持 WebAssembly。')))
@@ -76,7 +77,7 @@ function build(wasm, solo = '', modelWasm) {
     .replace('/*__MODEL_WASM__*/', () => modelWasm.toString('base64'))
     .replace('/*__MODEL_SCRIPT__*/', bundleModeler)
     .replace('/*__ART__*/{}', () => JSON.stringify(art))
-    .replace('/*__SOURCE__*/', () => src)
+    .replace('/*__SOURCE__*/', () => editor)
 }
 
 if (require.main === module) {
@@ -99,6 +100,7 @@ if (require.main === module) {
   fs.writeFileSync(path.join(path.dirname(out),'ThinkBeyond-Key.html'), preview)
   if (solo) {
     require('./build-clients.cjs')(wasm)
+    fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Physics.html'), require('./physics/build.cjs')(wasm))
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Bubble.html'), build(wasm, 'bubble'))
     for (const game of require('./standalone.cjs')) {

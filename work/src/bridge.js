@@ -45,6 +45,7 @@ function createWeft(source) {
     }
   }
   function specRequest(op, cfg, seed) {
+    if (cfg?.preset !== undefined) return {op: op + 'Physics', cfg}
     // Legacy duo uses the seven-field platform spec. Only forest courses carry a version and level.
     if (cfg?.mode === 'duo' && ('version' in cfg || 'level' in cfg)) return {op: op + 'Duo', cfg}
     if (cfg?.mode === 'scene3d' && op === 'validate') return {op: 'validate3d', cfg}
@@ -65,6 +66,8 @@ function createWeft(source) {
       platformStep: (dt, dx, jump, dx2 = 0, jump2 = false) =>
         checked({op: 'platformStep', id, dt, dx, jump, dx2, jump2}),
       badminton: inputs => checked({op: 'badminton', id, inputs}),
+      physicsFrame: (ms, shot = null) => checked({op: 'physicsFrame', id, ms, shot}),
+      physicsAim: delta => checked({op: 'physicsAim', id, delta}),
       stepDuo: (dt, axes, jumps) => checked({op: 'stepDuo', id, dt, axes, jumps}),
       tap: (x, y) => checked({op: 'tap', id, x, y}),
       cast: () => checked({op: 'cast', id}),
@@ -156,6 +159,9 @@ function createWeft(source) {
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
     decodeBadminton: (text, old) => call({op: 'decodeBadminton', text, old}),
+    mentionsPhysics: text => checked({op: 'mentionsPhysics', text}),
+    decodePhysics: (text, old = null) => call({op: 'decodePhysics', text, old}),
+    moduleSource: () => source,
     validate: cfg => call(specRequest('validate', cfg)).error,
     generateTerrain: cfg => checked({op:'generateTerrain', cfg}),
     newCowRun(seed) {

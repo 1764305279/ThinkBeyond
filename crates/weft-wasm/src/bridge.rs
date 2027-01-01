@@ -12,6 +12,7 @@ use weft_engine::duo::{self, DuoGame};
 use weft_engine::heist::{Command, Heist};
 use weft_engine::hotpot::Kitchen;
 use weft_engine::model::{self, Model};
+use weft_engine::physics::PhysicsGame;
 use weft_engine::render::Frame;
 use weft_engine::run::{Project, Run, World};
 use weft_engine::sausage::{Defense, Order};
@@ -33,6 +34,7 @@ use weft_engine::{
     overtime::{Input, Overtime},
 };
 use weft_rules::{FieldSource, FieldSources};
+use weft_spec::PhysicsPresetRef;
 use weft_spec::Scene3dSpec;
 use weft_spec::effects::{Effects, Event};
 use weft_spec::input::TimedInput;
@@ -157,6 +159,28 @@ enum Request {
     Duel {
         id: u32,
         inputs: [DuelInput; 2],
+    },
+    MentionsPhysics {
+        text: String,
+    },
+    DecodePhysics {
+        text: String,
+        old: Option<PhysicsPresetRef>,
+    },
+    ValidatePhysics {
+        cfg: PhysicsPresetRef,
+    },
+    NewPhysics {
+        cfg: PhysicsPresetRef,
+    },
+    PhysicsFrame {
+        id: u32,
+        ms: f64,
+        shot: Option<[f64; 2]>,
+    },
+    PhysicsAim {
+        id: u32,
+        delta: [f64; 2],
     },
     ValidateBadminton {
         cfg: BadmintonSpec,
@@ -536,6 +560,7 @@ enum Session {
     Turtle(Box<Race>),
     Duel(Duel),
     Badminton(Badminton),
+    Physics(PhysicsGame),
     Water(Box<WaterGame>),
     Duo(Box<DuoGame>),
 }
@@ -555,6 +580,7 @@ impl Session {
             Self::Turtle(game) => encode(game.snapshot()),
             Self::Duel(game) => encode(game.snapshot()),
             Self::Badminton(game) => encode(game.snapshot()),
+            Self::Physics(game) => encode(game.snapshot()),
             Self::Water(game) => encode(game.snapshot()),
             Self::Duo(game) => encode(game.snapshot()),
         }
@@ -855,6 +881,31 @@ impl Bridge {
                 };
                 game.step(inputs);
                 encode(game.snapshot())
+            }
+            Request::MentionsPhysics { text } => encode(weft_rules::mentions_physics(&text)),
+            Request::DecodePhysics { text, old } => {
+                let cfg = match old {
+                    Some(old) => weft_rules::decode_physics(&text, &old)?,
+                    None => weft_rules::analyze_physics(&text)?,
+                };
+                encode(json!({ "cfg": cfg, "error": "" }))
+            }
+            Request::ValidatePhysics { cfg } => {
+                cfg.validate()?;
+                encode(json!({ "error": "" }))
+            }
+            Request::NewPhysics { cfg } => self.insert(Session::Physics(PhysicsGame::new(&cfg)?)),
+            Request::PhysicsFrame { id, ms, shot } => {
+                let Session::Physics(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                encode(game.frame(ms, shot)?)
+            }
+            Request::PhysicsAim { id, delta } => {
+                let Session::Physics(game) = self.game(id)? else {
+                    return Err(INVALID_INPUT.into());
+                };
+                encode(game.aim(delta)?)
             }
             Request::ValidateBadminton { cfg } => {
                 weft_rules::validate_badminton(&cfg)?;
@@ -1275,11 +1326,17 @@ impl Bridge {
             Request::Snapshot { id } => self.game(id)?.snapshot(),
             Request::Frame { id, ms } => encode(self.game(id)?.play()?.frame(ms)?),
             Request::Pause { id } => {
-                self.game(id)?.play()?.pause();
+                match self.game(id)? {
+                    Session::Physics(game) => game.pause(),
+                    game => game.play()?.pause(),
+                }
                 encode(())
             }
             Request::Resume { id } => {
-                self.game(id)?.play()?.resume();
+                match self.game(id)? {
+                    Session::Physics(game) => game.resume(),
+                    game => game.play()?.resume(),
+                }
                 encode(())
             }
             Request::TimedReplay { id } => encode(self.game(id)?.play()?.replay()?),

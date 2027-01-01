@@ -66,7 +66,7 @@ async function buildArchive() {
     addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
-  for (const dir of ['weft-engine/src/run', 'weft-engine/src/scene', 'weft-wasm/src/bin', 'weft-wasm/src/bridge', 'weft-model/examples']) {
+  for (const dir of ['weft-engine/src/physics', 'weft-engine/src/run', 'weft-engine/src/scene', 'weft-wasm/src/bin', 'weft-wasm/src/bridge', 'weft-model/examples']) {
     addFiles('crates/' + dir, /^[\w-]+\.rs$/)
   }
   addFiles('crates/weft-camera/src', /^[\w-]+\.(glsl|frag|vert)$/)
@@ -80,6 +80,8 @@ async function buildArchive() {
   add('crates/weft-billiards/src/game/tests.rs')
   addFiles('work/ambervale', /^[\w.-]+\.(cjs|js|css|html|md)$/)
   add('work/standalone.cjs')
+  addFiles('work/physics', /^[\w.-]+\.(js|cjs|css|html)$/)
+  add('docs/PHYSICS-PRESETS-PLAN.md')
   add('work/rabbit/models.mjs')
   add('work/clockout/models.mjs')
   add('work/clockout/catalog.json')
@@ -164,7 +166,7 @@ async function verify(data) {
     if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Fish.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Fish.html')))) throw new Error('Fish rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Bubble.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Bubble.html')))) throw new Error('Bubble rebuild mismatch')
-    for (const {name} of require('./standalone.cjs')) {
+    for (const {name} of [{name:'ThinkBeyond-Physics.html'}, ...require('./standalone.cjs')]) {
       const page = fs.readFileSync(path.join(temp, 'outputs', name))
       if (!read('outputs/' + name).equals(page)) throw new Error(name + ' rebuild mismatch')
     }
