@@ -849,7 +849,9 @@ test('remixing from full screen pauses play, preserves progress on cancel and re
 
 test('device settings affect sound, pixels and draw rate without changing simulation or hit testing',async t=>{
   const p=await player(t,{reducedMotion:'reduce',viewport:{width:844,height:390},hasTouch:true})
-  await p.clock.install()
+  // Keep the first target in place while changing preferences and resuming the game.
+  await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
   await p.evaluate(()=>{
     window.effects=0
     const make=AudioContext.prototype.createOscillator

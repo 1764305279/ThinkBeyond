@@ -8,7 +8,7 @@ const url=file=>pathToFileURL(path.resolve(file)).href
 const release=url('outputs/ThinkBeyond.html')
 const shot=name=>path.join(__dirname,'shots','classic-'+name+'.png')
 const modes=['snake','bricks','memory','mole','fish','salvage','garden','link']
-const homeIds=['duel','spring','badminton','jump','traps','duo','sky','neon','wood','sea',...modes.map(mode=>'classic-'+mode)].sort()
+const homeIds=['duel','spring','badminton','jump','traps','duo','forest-duo','sky','neon','wood','sea',...modes.map(mode=>'classic-'+mode)].sort()
 const names=['贪吃蛇','打砖块','翻牌配对','打地鼠','大鱼吃小鱼','云港打捞','花圃连片','星图连线']
 const errors=[]
 const touchPages=new WeakSet()
