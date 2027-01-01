@@ -3,7 +3,8 @@ declare(strict_types=1);
 namespace ThinkBeyond;
 
 // Only the active, verified installer set is ever served. Keep it outside the web root.
-const INSTALLERS = ['ThinkBeyond.exe','ThinkBeyond.msi','ThinkBeyond-Player-debug.apk'];
+const LEGACY_MSI = 'ThinkBeyond.msi';
+const INSTALLERS = ['ThinkBeyond.exe',LEGACY_MSI,'ThinkBeyond-Player-debug.apk'];
 const MAX_INSTALLER = 67108864;
 
 function downloadIndex(): ?array
@@ -22,7 +23,13 @@ function downloadIndex(): ?array
         return null;
     }
     $files = [];
+    if (!is_array($index['files'] ?? null)) {
+        return null;
+    }
     foreach (INSTALLERS as $name) {
+        if ($name === LEGACY_MSI && !array_key_exists($name,$index['files'])) {
+            continue;
+        }
         $sha256 = $index['files'][$name]['sha256'] ?? null;
         $size = $index['files'][$name]['size'] ?? null;
         if (!is_string($sha256) || !preg_match('/^[a-f0-9]{64}$/D',$sha256) ||
@@ -113,12 +120,16 @@ function publishDownloads(array $release, array $policy, callable $send, ?int $a
                 '发布文件信息无效',502);
             $assets[$name] = $asset;
         }
-        check(count($assets) === count(INSTALLERS)+1,'正式版安装包或校验清单尚未齐备',502);
+        check(isset($assets[CHECKSUMS]),'正式版安装包或校验清单尚未齐备',502);
         $fetch = static fn($asset)=>github('/releases/assets/'.$asset['id'],$policy,$send,$asset);
         $lines = preg_split('/\r?\n/',$fetch($assets[CHECKSUMS]));
         $files = [];
         foreach (INSTALLERS as $name) {
             $matches = preg_grep('/  '.preg_quote($name,'/').'$/D',$lines);
+            if ($name === LEGACY_MSI && !isset($assets[$name]) && !$matches) {
+                continue;
+            }
+            check(isset($assets[$name]),'正式版安装包尚未齐备',502);
             $sha256 = substr($assets[$name]['digest'],7);
             check(count($matches) === 1 && reset($matches) === $sha256.'  '.$name,'安装包清单与摘要不符',502);
             $files[$name] = ['sha256'=>$sha256,'size'=>$assets[$name]['size']];

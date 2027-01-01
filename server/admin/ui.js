@@ -647,7 +647,7 @@ async function requestUpdate(sha) {
     const install=document.createElement('button')
     install.className='btn'
     install.textContent='安装更新'
-    install.onclick=()=>{if(confirm('请确认已备份数据库。现在升级后台并在本站公开分发该版本的 EXE、MSI 和测试版 APK？'))requestUpdate(result.sha)}
+    install.onclick=()=>{if(confirm('请确认已备份数据库。现在升级后台并在本站公开分发该版本的 Windows EXE 和测试版 APK？'))requestUpdate(result.sha)}
     action.append(install)
   } catch (err) {
     const status=$('#update-status')
@@ -1356,7 +1356,7 @@ const commands = {
   checkUpdate(){return requestUpdate()},
   syncDownloads(){
     const sha=data.build.sha
-    modal('同步安装包','<p>从当前正式版获取 Windows EXE、MSI 和 Android 测试版 APK。校验通过后，所有访客都能从本站下载这三个安装包和校验清单。同步期间请保持页面打开。</p>','同步并公开下载',
+    modal('同步安装包','<p>从当前正式版获取 Windows EXE 和 Android 测试版 APK，旧版如含 MSI 也会同步。校验通过后，所有访客都能从本站下载该版本的安装包和校验清单。同步期间请保持页面打开。</p>','同步并公开下载',
       async()=>{const result=await api('admin/sync-downloads',{sha});return '已分发 '+result.tag})
   },
   'agent-lead-skill'(id){

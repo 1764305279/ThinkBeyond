@@ -42,7 +42,7 @@ function releaseInputs(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) 
   }
 
   // Local digest-only transfers have no workflow run. In CI both jobs know the
-  // target and the build number, even after the installers lose their versioned names.
+  // target and the build number, even after the installer loses its versioned name.
   if (run === undefined) return {assets, sums}
   if (!/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*$/.test(run)) {
     throw Error('Invalid release build identity')

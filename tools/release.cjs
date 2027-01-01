@@ -11,7 +11,7 @@ const sums = entries => Buffer.from(entries.map(([name, hash]) => hash + '  ' + 
 function collect(directory, desktop, android = false, multiplayer = false) {
   const names = ['ThinkBeyond.html', 'ThinkBeyond-Source.zip', 'ThinkBeyond-Admin.zip']
   if (multiplayer) names.push('ThinkBeyond-Multiplayer.zip')
-  if (desktop) names.push('ThinkBeyond.exe', 'ThinkBeyond.msi')
+  if (desktop) names.push('ThinkBeyond.exe')
   if (android) names.push(player)
   const files = new Map()
   for (const name of names) {
@@ -86,7 +86,7 @@ async function publish({api, repo, sha, run, files, installerVersion}) {
     const body = [
       '下载 `ThinkBeyond.html` 后用浏览器打开，即可离线创作和试玩。',
       files.has('ThinkBeyond-Multiplayer.zip') && '好友联机请下载 ThinkBeyond-Multiplayer.zip，解压后按包内 README 在可信局域网开房。',
-      files.has('ThinkBeyond.exe') && 'Windows 版 ' + installerVersion + ' 可任选 EXE 或 MSI 安装包。',
+      files.has('ThinkBeyond.exe') && 'Windows 版 ' + installerVersion + ' 请下载 ThinkBeyond.exe 安装。',
       files.has(player) && '安卓玩家 `' + player + '` 为 Android 8.0 及以上测试版。每次构建使用一次性签名，不能覆盖安装其他构建。卸载会清除本机数据，请先保留作品文件。',
       '管理后台下载 `ThinkBeyond-Admin.zip`，支持 Windows 和 Linux x64。请按包内 README 使用 PHP 8.6 和 MySQL 安装。',
       '源码包 `ThinkBeyond-Source.zip` 已通过解压重建检查。文件校验值见 `SHA256SUMS.txt`。',

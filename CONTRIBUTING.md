@@ -139,7 +139,7 @@ git worktree add -b feat/browser .worktrees/browser main
 
 先执行 `git fetch --no-tags origin` 和 `pnpm run team:status`，核对各分支相对 `origin/main` 的提交差异。该命令只比较历史，不执行合并。验收时记录主线提交号、测试平台和结果。
 
-GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。验证通过且明确获准的改动方可进入 `main`，团队从同一次主线发布下载并验收。工作流核对 EXE 和 MSI 文件名中的版本与 MSI 的产品版本，发布说明标注核对后的 Windows 版本号。提交信息中不要使用跳过 CI 的指令。
+GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。验证通过且明确获准的改动方可进入 `main`，团队从同一次主线发布下载并验收。Windows 只构建 NSIS 安装包。工作流核对 EXE 文件名、产品名、产品版本和非空文件版本，发布说明标注核对后的 Windows 版本号。提交信息中不要使用跳过 CI 的指令。
 
 Linux 任务构建 x64 musl 规则程序，用 `readelf` 检查程序头和动态依赖，再实际运行挖土引水解析。检查工具失败、程序需要动态加载器或共享库、解析报错或玩法不符都会停止构建。Windows 任务下载该程序后比对 SHA-256，并用同一请求验证 Windows 规则程序。
 
@@ -151,11 +151,11 @@ Linux 任务构建 x64 musl 规则程序，用 `readelf` 检查程序头和动�
 node --test tools/release.test.cjs tools/release-gates.test.cjs server/php/package-rules.test.cjs
 ```
 
-1. Windows 构建任务按[服务测试说明](server/php/README.md#测试)准备 PHP 8.6 及 MySQL 8，并按锁文件安装依赖，运行上述专项测试、`pnpm test`、`pnpm run test:browser`、`pnpm run test:multiplayer`、`pnpm run test:service`、`pnpm run test:team` 和 `pnpm run package`。源码包必须通过 CRC 检查，并重建出逐字节相同的 HTML。主线包含 `desktop/src-tauri/tauri.conf.json` 时，还运行 `pnpm run test:desktop` 和 `pnpm run desktop:build`，分别收集一个 EXE 和一个 MSI。
-2. 仅发布任务使用仓库写权限和 GitHub 自动提供的短期凭据。它在草稿中上传 `ThinkBeyond.html`、`ThinkBeyond-Source.zip`、`ThinkBeyond-Multiplayer.zip`、包含 Windows 和 Linux x64 规则程序的 `ThinkBeyond-Admin.zip`、适用的安装包和 `SHA256SUMS.txt`，核对大小与 SHA-256 后发布。生成物不提交到 Git。发布规则保存在 [工作流](https://github.com/1764305279/ThinkBeyond/blob/main/.github/workflows/release.yml) 和 [发布脚本](https://github.com/1764305279/ThinkBeyond/blob/main/tools/release.cjs) 中。
+1. Windows 构建任务按[服务测试说明](server/php/README.md#测试)准备 PHP 8.6 及 MySQL 8，并按锁文件安装依赖，运行上述专项测试、`pnpm test`、`pnpm run test:browser`、`pnpm run test:multiplayer`、`pnpm run test:service`、`pnpm run test:team` 和 `pnpm run package`。源码包必须通过 CRC 检查，并重建出逐字节相同的 HTML。主线包含 `desktop/src-tauri/tauri.conf.json` 时，还运行 `pnpm run test:desktop` 和 `pnpm run desktop:build`，只收集一个 EXE。
+2. 仅发布任务使用仓库写权限和 GitHub 自动提供的短期凭据。它在草稿中上传 `ThinkBeyond.html`、`ThinkBeyond-Source.zip`、`ThinkBeyond-Multiplayer.zip`、包含 Windows 和 Linux x64 规则程序的 `ThinkBeyond-Admin.zip`、Windows 的 `ThinkBeyond.exe` 和 Android 的 `ThinkBeyond-Player-debug.apk`（有对应工程时）和 `SHA256SUMS.txt`，核对大小与 SHA-256 后发布。生成物不提交到 Git。发布规则保存在 [工作流](https://github.com/1764305279/ThinkBeyond/blob/main/.github/workflows/release.yml) 和 [发布脚本](https://github.com/1764305279/ThinkBeyond/blob/main/tools/release.cjs) 中。
 3. 在 [GitHub Releases](https://github.com/1764305279/ThinkBeyond/releases) 核对标签 `main-<提交号前12位>` 与完整提交号。下载后可在 PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\ThinkBeyond.html`，与清单的同名条目比对。较早提交的补发不会把最新正式版回退到旧提交。
 
-Windows 正式安装包沿用桌面工程的主版本和次版本，构建号取工作流运行编号，编译时通过 `THINKBEYOND_RELEASE_SHA` 标记对应的主线提交。禁止提前手工创建正式标签。发布后按[平台安装包分发说明](server/php/README.md#从本站分发安装包)同步并核对平台版本、EXE 和 MSI。PC 客户端只使用平台的公开清单和对应标签下的安装包，平台不可用时稍后重试，不查询 GitHub 或 Git。
+Windows 正式安装包沿用桌面工程的主版本和次版本，构建号取工作流运行编号，编译时通过 `THINKBEYOND_RELEASE_SHA` 标记对应的主线提交。禁止提前手工创建正式标签。发布后按[平台安装包分发说明](server/php/README.md#从本站分发安装包)同步并核对平台版本和 EXE。PC 客户端只使用平台的公开清单和对应标签下的安装包，平台不可用时稍后重试，不查询 GitHub 或 Git。
 
 构建或校验失败时，先在 Actions 查看失败步骤。临时故障恢复后，在对应运行中选择 **Re-run failed jobs**。构建产物保留 7 天，过期后用 **Re-run all jobs** 重新构建。重跑会续传该提交的未完成草稿，已发布版本只校验。标签冲突时先核对提交与已有发布，不移动标签、不覆盖正式版。若需改代码，按正常流程修复、验证并合入主线。
 

@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
-const {mkdtempSync, writeFileSync, rmSync} = require('node:fs')
+const {mkdtempSync, readFileSync, writeFileSync, rmSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {collect, publish} = require('./release.cjs')
@@ -62,24 +62,32 @@ function fixture(t) {
   return state
 }
 
-test('only expected files are included and both installers are required for desktop', t => {
+test('desktop builds target NSIS alone', () => {
+  const config = JSON.parse(readFileSync(join(__dirname, '../desktop/src-tauri/tauri.conf.json'), 'utf8'))
+  assert.deepEqual(config.bundle.targets, ['nsis'])
+})
+
+test('desktop releases require EXE alone and ignore stale installers', t => {
   const {dir, files} = fixture(t)
   assert.deepEqual([...files.keys()], [html, zip, admin, sums])
   assert.match(files.get(sums).toString(), /^[a-f0-9]{64}  ThinkBeyond\.html\n[a-f0-9]{64}  ThinkBeyond-Source\.zip\n[a-f0-9]{64}  ThinkBeyond-Admin\.zip\n$/)
   writeFileSync(join(dir, admin), '')
   assert.throws(() => collect(dir, false), /Empty release asset/)
   writeFileSync(join(dir, admin), 'test admin')
+  assert.throws(() => collect(dir, true), /ENOENT.*ThinkBeyond\.exe/)
   writeFileSync(join(dir, 'ThinkBeyond.exe'), 'test installer')
-  assert.throws(() => collect(dir, true), /ENOENT/)
-  writeFileSync(join(dir, 'ThinkBeyond.msi'), 'test installer')
-  assert.deepEqual([...collect(dir, true).keys()], [html, zip, admin, 'ThinkBeyond.exe', 'ThinkBeyond.msi', sums])
+  const expected = collect(dir, true)
+  assert.deepEqual([...expected.keys()], [html, zip, admin, 'ThinkBeyond.exe', sums])
+  writeFileSync(join(dir, 'ThinkBeyond.msi'), 'stale installer')
+  assert.deepEqual(collect(dir, true), expected)
+  assert.doesNotMatch(expected.get(sums).toString(), /\.msi/i)
   writeFileSync(join(dir, zip), '')
   assert.throws(() => collect(dir, false), /Empty release asset/)
 })
 
 test('the single Windows release reports the verified installer version', async t => {
   const state = fixture(t)
-  for (const file of ['ThinkBeyond.exe', 'ThinkBeyond.msi']) writeFileSync(join(state.dir, file), 'fixture')
+  writeFileSync(join(state.dir, 'ThinkBeyond.exe'), 'fixture')
   state.files = collect(state.dir, true)
   for (const version of [undefined, '0.3', '0.3.0', '0.3.1-preview']) {
     state.installerVersion = version
@@ -89,12 +97,12 @@ test('the single Windows release reports the verified installer version', async 
   state.installerVersion = '0.3.12'
   await state.run()
   assert.match(state.release.body, /Windows 版 0\.3\.12/)
-  assert.doesNotMatch(state.release.body, /\.apk/)
+  assert.doesNotMatch(state.release.body, /\.apk|MSI/i)
 })
 
-test('an Android project requires its test APK and checks it alongside both Windows installers', async t => {
+test('an Android project requires its test APK alongside the Windows EXE', async t => {
   const state = fixture(t)
-  for (const name of ['ThinkBeyond.exe', 'ThinkBeyond.msi']) writeFileSync(join(state.dir, name), 'installer')
+  writeFileSync(join(state.dir, 'ThinkBeyond.exe'), 'installer')
   state.installerVersion = '0.3.12'
   const file = join(state.dir, apk)
   assert.throws(() => collect(state.dir, true, true), /ENOENT.*ThinkBeyond-Player-debug\.apk/)
@@ -102,7 +110,7 @@ test('an Android project requires its test APK and checks it alongside both Wind
   assert.throws(() => collect(state.dir, true, true), /Empty release asset: ThinkBeyond-Player-debug\.apk/)
   writeFileSync(file, 'test build')
   state.files = collect(state.dir, true, true)
-  assert.deepEqual([...state.files.keys()], [html, zip, admin, 'ThinkBeyond.exe', 'ThinkBeyond.msi', apk, sums])
+  assert.deepEqual([...state.files.keys()], [html, zip, admin, 'ThinkBeyond.exe', apk, sums])
   const digest = createHash('sha256').update('test build').digest('hex')
   assert.ok(state.files.get(sums).toString().endsWith(digest + '  ' + apk + '\n'))
   state.corrupt = apk

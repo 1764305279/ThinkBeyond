@@ -110,7 +110,7 @@ test('release gates accept a digest-only transfer without a desktop project', as
 
 const info = {channel: 'main', sha, revision: 123, dirty: false, features: []}
 const page = build => '<script type="application/json" id="buildInfo">' + JSON.stringify(build) + '</script>'
-const evidence = {exe: '0.4.23', file: '0.4.23.0', msi: '0.4.23', product: 'ThinkBeyond'}
+const evidence = {exe: '0.4.23', file: '0.4.23.0', product: 'ThinkBeyond'}
 
 async function sourceArchive(build) {
   const source = new Zip()
@@ -132,17 +132,14 @@ async function candidate(t, desktop = true) {
   const setVersion = version => writeFileSync(config, JSON.stringify({version}))
   const bundle = join(root, 'target/release/bundle')
   const exe = join(bundle, 'nsis/ThinkBeyond_0.4.23_x64-setup.exe')
-  const msi = join(bundle, 'msi/ThinkBeyond_0.4.23_x64_en-US.msi')
   if (desktop) {
     mkdirSync(join(root, 'desktop/src-tauri'), {recursive: true})
     setVersion('0.4.23')
-    for (const folder of ['nsis', 'msi']) mkdirSync(join(bundle, folder), {recursive: true})
-    for (const [name, original] of [['ThinkBeyond.exe', exe], ['ThinkBeyond.msi', msi]]) {
-      writeFileSync(original, name + ' 0.4.23')
-      writeFileSync(join(dir, name), readFileSync(original))
-    }
+    mkdirSync(join(bundle, 'nsis'), {recursive: true})
+    writeFileSync(exe, 'ThinkBeyond.exe 0.4.23')
+    writeFileSync(join(dir, 'ThinkBeyond.exe'), readFileSync(exe))
   }
-  return {...fixture, dir, identity, prepare, setVersion, exe, msi}
+  return {...fixture, dir, identity, prepare, setVersion, exe}
 }
 
 test('inspect is read-only and prepare checks the same web, source and admin build', async t => {
@@ -183,21 +180,20 @@ test('inspect refuses synthetic installers without readable Windows metadata', a
   assert.match(result.stderr, /Cannot read Windows installer|Windows is required|EXE version resource/)
 })
 
-test('installer evidence must agree with both originals, staged bytes and build identity', async t => {
-  const {root, exe, msi, dir, prepare, run, output} = await candidate(t)
+test('EXE metadata must agree with the original, staged bytes and build identity', async t => {
+  const {root, exe, dir, prepare, run, output} = await candidate(t)
   const check = reader => buildDigest(root, prepare, reader)
-  const valid = (originalExe, originalMsi) => {
+  const valid = originalExe => {
     assert.equal(originalExe, exe)
-    assert.equal(originalMsi, msi)
     return evidence
   }
   assert.equal(await check(valid), releaseDigest(root, prepare))
-  for (const bad of [{exe: '0.4.22'}, {exe: ''}, {file: '0.4.23.1'}, {msi: '0.4.22'}, {product: 'Other'}]) {
-    await assert.rejects(check(() => ({...evidence, ...bad})), /EXE version|MSI product/)
+  for (const bad of [{exe: '0.4.22'}, {exe: ''}, {file: '0.4.23.1'}, {product: 'Other'}]) {
+    await assert.rejects(check(() => ({...evidence, ...bad})), /EXE version|EXE product/)
   }
   await assert.rejects(check(() => { throw Error('reader unavailable') }), /reader unavailable/)
   await assert.rejects(buildDigest(root, {...prepare, THINKBEYOND_RELEASE_SHA: 'c'.repeat(40)}, valid), /Desktop build commit/)
-  for (const path of [exe, msi, join(dir, 'ThinkBeyond.exe'), join(dir, 'ThinkBeyond.msi')]) {
+  for (const path of [exe, join(dir, 'ThinkBeyond.exe')]) {
     const original = readFileSync(path)
     writeFileSync(path, 'old')
     await assert.rejects(check(valid), /installer mismatch/)
@@ -312,13 +308,12 @@ test('the build and publish jobs must agree on all assets and project markers', 
   writeFileSync(join(root, 'desktop/src-tauri/tauri.conf.json'), '{}')
   assert.throws(() => releaseDigest(root), /ThinkBeyond\.exe/)
   writeFileSync(join(dir, 'ThinkBeyond.exe'), 'exe')
-  assert.throws(() => releaseDigest(root), /ThinkBeyond\.msi/)
-  writeFileSync(join(dir, 'ThinkBeyond.msi'), 'msi')
   const full = releaseDigest(root)
+  writeFileSync(join(dir, 'ThinkBeyond.msi'), 'left over from an older build')
   assert.notEqual(basic, full)
   checkDigest(releaseDigest(root), full)
   for (const name of ['ThinkBeyond.html', 'ThinkBeyond-Source.zip', 'ThinkBeyond-Admin.zip', 'ThinkBeyond-Multiplayer.zip',
-    'ThinkBeyond.exe', 'ThinkBeyond.msi', 'ThinkBeyond-Player-debug.apk']) {
+    'ThinkBeyond.exe', 'ThinkBeyond-Player-debug.apk']) {
     const path = join(dir, name), original = readFileSync(path)
     rmSync(path)
     assert.throws(() => releaseDigest(root), error => error.code === 'ENOENT' && error.path === path)
