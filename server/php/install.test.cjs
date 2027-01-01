@@ -26,7 +26,11 @@ test('install, resume, migrate SQLite once and authenticate a legacy user', asyn
   const legacy57 = JSON.parse(query('SELECT VERSION()'))[0][0].startsWith('5.7.')
   const collations = JSON.parse(query("SELECT DISTINCT table_collation FROM information_schema.tables WHERE table_schema=DATABASE()"))
   assert.deepEqual(collations,[[legacy57?'utf8mb4_bin':'utf8mb4_0900_as_cs']])
-  assert.equal(query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'"),'[[21]]')
+  assert.equal(query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'"),'[[23]]')
+  query('UPDATE service_meta SET schema_version=4')
+  query('DROP TABLE asset_parts,asset_catalog')
+  php([...install,'--upgrade'])
+  assert.equal(query('SELECT COUNT(*) FROM asset_catalog JOIN asset_parts ON asset_id=id'),'[[0]]')
   // A partially applied v4 upgrade can be resumed without resetting v3 settings.
   query('UPDATE service_meta SET schema_version=3')
   query('DROP TABLE agent_teams')
@@ -52,7 +56,7 @@ test('install, resume, migrate SQLite once and authenticate a legacy user', asyn
   query('UPDATE settings SET gift=17')
   php([...install,'--upgrade'])
   php([...install,'--upgrade'])
-  assert.equal(query('SELECT gift,schema_version FROM settings,service_meta'),'[[17,4]]')
+  assert.equal(query('SELECT gift,schema_version FROM settings,service_meta'),'[[17,5]]')
   const {api} = await serve()
   const admin = {name:'测试管理员',password:'fixture-only-password'}
   await api('setup',admin)

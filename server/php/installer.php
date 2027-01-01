@@ -288,8 +288,12 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         $version = 1;
     } else {
         check($legacy === null, '已安装，禁止再次导入');
-        $required = array_filter($known[1],fn($table)=>$table === 'agent_teams' ? $version >= 4
-            : ($version >= 3 || !str_starts_with($table,'agent_')));
+        $required = array_filter($known[1],fn($table)=>match (true) {
+            str_starts_with($table,'asset_') => $version >= 5,
+            $table === 'agent_teams' => $version >= 4,
+            str_starts_with($table,'agent_') => $version >= 3,
+            default => true,
+        });
         check(!array_diff($required,$tables), '基础表不完整，请从备份恢复');
     }
     // MySQL DDL commits implicitly. Each additive step can safely run again.
@@ -333,6 +337,15 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
             }
         }
         sql('UPDATE service_meta SET schema_version=4 WHERE id=1');
+        $version = 4;
+    }
+    if ($version === 4) {
+        foreach (explode(';', $ddl) as $statement) {
+            if (str_starts_with(trim($statement),'CREATE TABLE IF NOT EXISTS asset_')) {
+                mysqlStep('创建素材表', fn()=>db()->exec($statement));
+            }
+        }
+        sql('UPDATE service_meta SET schema_version=5 WHERE id=1');
     }
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');

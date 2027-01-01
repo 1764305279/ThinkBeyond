@@ -15,6 +15,7 @@ const {configure,budgets,reconcile} = require('./budget.cjs')
 const {pricing,currentPrice} = require('./pricing.cjs')
 const {moderation} = require('./moderation.cjs')
 const {serveDownload} = require('./downloads.cjs')
+const {listAssets,saveAsset,readAsset} = require('./assets.cjs')
 
 const root = join(__dirname, '..')
 const read = file => readFileSync(join(root, file), 'utf8')
@@ -118,8 +119,10 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
     check(get || req.method === 'POST', '不支持的操作。', 405)
     if (!get) check(req.headers.origin === expected, '请从本站提交操作。', 403)
     const agentForm = path === '/api/admin/agents/settings' || path === '/api/admin/agents/role' || path === '/api/admin/agents/lead-skill'
-    const body = get ? null : await bodyOf(req, agentForm ? 128 * 1024 : 16384)
     const user = store.current(raw)
+    const assetUpload = path === '/api/admin/assets' && !get
+    if (assetUpload) check(user?.role === 'admin','请使用管理员账号。',user ? 403 : 401)
+    const body = get ? null : await bodyOf(req, assetUpload ? 17 * 1024 * 1024 : agentForm ? 128 * 1024 : 16384)
     const session = id => {
       store.signOut(raw)
       const value = id ? store.signIn(id) : ''
@@ -178,6 +181,8 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         return
       }
       if (page === 'agents/context') return store.agentContext(url.searchParams.get('id'))
+      if (page === 'assets' || page === 'agents/assets') return listAssets(store,url.searchParams,page==='agents/assets')
+      if (page === 'assets/item') return store.transaction(()=>readAsset(store,url.searchParams))
       if (page === 'agents') return store.agentConfig()
       if (page === 'budgets') return {policies:budgets(store),channels:Object.keys(channels)}
       if (page === 'risk') return riskReport(store,url.searchParams)
@@ -208,6 +213,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         case 'channels': store.setChannel(body, actor); break
         case 'models': store.saveModel(body, actor); break
         case 'agents/team': store.saveTeam(actor, body); break
+        case 'assets': return saveAsset(store,actor,body)
         case 'agents/settings': store.saveAgentSettings(actor, body); break
         case 'agents/lead-skill': store.saveLeadSkill(actor, body); break
         case 'agents/role': store.saveAgentRole(actor, body); break

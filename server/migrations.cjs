@@ -153,7 +153,19 @@ const changes = [
    ) STRICT;
    ALTER TABLE jobs ADD COLUMN team INTEGER REFERENCES agent_teams(id);
    ALTER TABLE jobs ADD COLUMN team_revision TEXT;
-   ALTER TABLE calls ADD COLUMN agent_role TEXT;`
+   ALTER TABLE calls ADD COLUMN agent_role TEXT;`,
+  `CREATE TABLE IF NOT EXISTS asset_catalog (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     category TEXT NOT NULL, name TEXT NOT NULL, tags TEXT NOT NULL,
+     description TEXT NOT NULL, usage_notes TEXT NOT NULL, files TEXT NOT NULL,
+     search_text TEXT NOT NULL, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+     revision INTEGER NOT NULL, updated INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX IF NOT EXISTS asset_order ON asset_catalog(category,updated,id);
+   CREATE TABLE IF NOT EXISTS asset_parts (
+     asset_id INTEGER NOT NULL REFERENCES asset_catalog(id), slot INTEGER NOT NULL,
+     content BLOB NOT NULL, PRIMARY KEY(asset_id,slot)
+   ) STRICT;`
 ]
 
 function version(db) {
