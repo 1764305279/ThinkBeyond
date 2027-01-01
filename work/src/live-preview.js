@@ -208,7 +208,7 @@ function applyPreview(s){
 // Save a single revision atomically, so quota errors leave the draft and preview intact.
 function savePreview(s,next){
  if(save(next))return true
- failPreview(s,'本机保存失败。'+storageIssue+' 预览仍在。')
+ failPreview(s,storageIssue===changedElsewhere?storageIssue:'本机保存失败，请释放空间后重试。预览仍在。')
  return false
 }
 function undoPreview(){
@@ -243,7 +243,7 @@ async function startPreview({kind,prompt,base,plan,local,remote,source}){
   title:p?.title||'新游戏',panel,visible:initial,candidate:initial,omit:new Set(),
   busy:true,original:false,paused:false,status:remote?'正在提交生成请求…':'正在核对规则…',receipt:''}
  if(edit){
-  $('.chatBox').before(panel)
+  $('#chatPanel .chatBox').before(panel)
   s.surface=$('.preview')
   s.bar=s.surface.querySelector('.boardBar')
   $('#say').value=''

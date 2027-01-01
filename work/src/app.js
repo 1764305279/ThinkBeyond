@@ -338,7 +338,7 @@ function homeModelPicker(infoAction,current,balance){
  const menu=teams?'homeTeams':'homeModels',label=teams?'创作团队':'创作模型'
  const local={id:'',name:teams?'不使用团队':'本地规则',description:'免费离线创作，无需登录'}
  const selected=current||local
- const price=m=>m===local?'免费':m.price+' 积分/次'
+ const price=m=>m===local?'免费':m.team?quoteText(m):m.price+' 积分/次'
  const status=!cloud?'本机离线':!cloud.online?'服务暂停':cloud.user?`可用 ${balance} 积分`:cloud.demo?'模拟体验':'云端需登录'
  const hint=current?(!cloud.user?'登录使用':balance<current.price?'积分不足':''):''
  const models=teams?cloud.teams:cloud?.models||[]

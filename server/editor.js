@@ -5,6 +5,7 @@ const activeModel=()=>teamMode()?cloud.teams.find(t=>'team:'+t.id===selectedMode
 const selectionReady=m=>!!m&&(teamMode()||m.ready)&&cloud.online
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
+const quoteText=m=>`${m.priceCap?'最多 ':''}${m.price} 积分/${m.team?'单':'次'}`
 async function service(path,body,signal) {
  let res
  try {
@@ -19,7 +20,10 @@ async function service(path,body,signal) {
 }
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
- cloud=next
+ // Keep model IDs unchanged for older catalogs. Teams have their own ID space.
+ const teams=(next.compute?next.teams||[]:[]).map(t=>({...t,id:'team:'+t.id,team:t.id,ready:true,
+  provider:'创作团队 · '+t.members.join(' → ')}))
+ cloud={...next,models:[...(next.models||[]),...teams]}
  if(!selectionReady(activeModel()))selectedModel=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
@@ -47,10 +51,10 @@ function modelBar(place) {
  if(teamMode())return teamBar(place,m)
  const options=(cloud?.models||[]).map(row=>{
   const disabled=!row.ready||!cloud.online
-  return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
+  return `<option value="${esc(row.id)}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${row.team?'团队 · ':''}${esc(row.name)} · ${quoteText(row)}${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
  }).join('')
  const hint=!cloud?'了解云端模型':!cloud.online?'服务暂停':m && !cloud.user?'登录使用':cloud.user?`余额 ${available()}`:cloud.demo?'模拟体验':'模型说明'
- const note=m?`<div class="modelNote">${m.price} 积分/次 · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
+ const note=m?`<div class="modelNote">${quoteText(m)}${m.priceCap?'，按上限预留，成功后按用量结算':''} · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
  return `<div class="modelBar ${place}">
   <div class="modelLine"><label class="modelPick">${icon('star',15)}<select class="modelSelector" aria-label="选择创作模型">
   <option value="">本地规则 · 免费</option>${options}</select>${icon('down',12)}</label>
@@ -65,7 +69,7 @@ function teamBar(place,team){
   <span class="generationState" role="status"></span></div>`
 }
 function refreshBars() {
- for(const b of $$('.modelBar'))b.outerHTML=modelBar(b.classList[1])
+ for(const b of $$('.modelBar'))b.outerHTML=b.classList.contains('home')?modelBar('home'):modelBar(b.classList[1])
  const tools=$('.tools')
  if(tools)tools.innerHTML=accountTools()
 }
@@ -76,7 +80,7 @@ document.addEventListener('change',e=>{
  $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
 })
 function cloudLimits(){
- const limits=cloud.user?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
+ const limits=cloud.user&&cloud.minute?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
  const blocked=cloud.restriction||(!cloud.online?'云端生成已暂停。':cloud.user&&!cloud.models.length?'暂无已授权的上架模型。':'')
  return `<p>每日上限 ${cloud.daily} 次，包含失败请求。北京时间零点重置。${limits}</p>${blocked?'<p>'+esc(blocked)+'</p>':''}`
 }
@@ -87,7 +91,8 @@ function modelsInfo() {
  <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
  modal('模型与计费',`<div class="details"><p>本地能完成的规则始终免费。选择模型后，只有明确要求综合调节难度时才提交本轮游戏描述和必要规则，例如“森林寻宝，帮新手平衡难度”。云端生成成功后按次结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
  ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
- ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
+ ${cloud.models.some(m=>m.priceCap)?'<p>标注「最多」的团队按上限预留积分，成功后按实际用量结算，剩余积分自动释放。</p>':''}
+ ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${quoteText(m)}</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
  ${cloudLimits()}
  ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
 }
@@ -445,8 +450,7 @@ function modelPreview(payload,unchanged){
    if(!signal.aborted&&['stale','balance','paused','unavailable'].includes(e.code)){
     const fresh=await service('catalog',null,signal).catch(()=>null)
     if(!signal.aborted&&fresh?.user?.id===cloud.user?.id){
-     cloud=fresh
-     if(!selectionReady(activeModel()))selectedModel=''
+     useAccount(fresh)
      refreshBars()
     }
    }
@@ -506,6 +510,7 @@ function usageFeedback(decision,base,apply) {
 }
 async function requestGame(input,apply) {
  if(generating||live?.remote&&live.busy)return
+ if(input.kind==='create'&&!input.guided&&$('#mode')?.value)input={...input,forced:$('#mode').value}
  const {kind,prompt,base,forced,guided}=input
  // Even a free edit can replace a stopped sample or discard a paid receipt.
  if(kind==='edit'&&live?.remote)return error('请先应用或放弃这轮预览。')
@@ -535,7 +540,7 @@ async function requestGame(input,apply) {
  if(!selectionReady(model))return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,...(teamMode()?{team:model.id}:{model:model.id}),revision:model.revision,request:crypto.randomUUID()}
+ const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,...(teamMode()?{team:model.id}:model.team?{team:model.team}:{model:model.id}),revision:model.revision,request:crypto.randomUUID()}
  const draft=kind==='edit'?project().versions[0]:null
  const key=dbkey
  const unchanged=()=>{

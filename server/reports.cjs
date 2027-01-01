@@ -5,6 +5,15 @@ const {check, integer} = require('./common.cjs')
 const {amount} = require('./pricing.cjs')
 const risk = require('./risk.cjs')
 
+// Team job rows store only the final call's usage. Never present a partial
+// sum as a total. Older jobs without call records retain their original data.
+function jobUsage(job, column) {
+  return `CASE WHEN ${job}.team IS NULL THEN ${job}.${column} ELSE (
+    SELECT CASE WHEN count(*)=0 THEN ${job}.${column}
+      WHEN count(s.${column})=count(*) THEN sum(s.${column}) END
+    FROM calls s WHERE s.job=${job}.id) END`
+}
+
 function overview({one, all}, period) {
   const days = [7,14,30].includes(+period) ? +period : 7
   const start = today() - (days - 1) * day
@@ -12,7 +21,11 @@ function overview({one, all}, period) {
   const totals = one(`SELECT count(*) calls, count(DISTINCT owner) active,
     count(*) FILTER(WHERE status='success') success, count(*) FILTER(WHERE status='failed') failed,
     count(*) FILTER(WHERE status='pending') pending, coalesce(sum(price) FILTER(WHERE status='success'),0) points,
-    sum(input) input,sum(output) output, round(avg(duration)) duration` + filter, start)
+    CASE WHEN count(input)=count(*) THEN sum(input) END input,
+    CASE WHEN count(output)=count(*) THEN sum(output) END output,
+    round(avg(duration)) duration FROM (
+      SELECT owner,status,price,duration,${jobUsage('jobs','input')} input,${jobUsage('jobs','output')} output
+      ${filter})`, start)
   const users = one('SELECT count(*) total, count(*) FILTER(WHERE created>=?) fresh FROM accounts', start)
   const series = all(`SELECT (created-?)/? slot, count(*) calls,
     count(*) FILTER(WHERE status='success') success, count(*) FILTER(WHERE status='failed') failed,
@@ -48,8 +61,13 @@ const lists = {
   },
   jobs: {
     jobKey: 'a.id',
-    fields: `a.id,a.owner,u.name username,a.kind,a.model,a.name,a.channel,a.upstream,a.price,
-      a.status,a.reason,a.created,a.duration,a.input,a.output,a.quote_revision,a.policy_revision,a.policy_group,
+    fields: `a.id,a.owner,u.name username,a.kind,a.model,a.name,
+      coalesce((SELECT group_concat('compute:'||s.compute_group,' → ' ORDER BY s.attempt)
+        FROM calls s WHERE s.job=a.id),a.channel) channel,
+      coalesce((SELECT group_concat(s.compute_upstream,' → ' ORDER BY s.attempt)
+        FROM calls s WHERE s.job=a.id),a.upstream) upstream,a.price,
+      a.status,a.reason,a.created,a.duration,${jobUsage('a','input')} input,${jobUsage('a','output')} output,
+      a.quote_revision,a.policy_revision,a.policy_group,
       CASE WHEN c.cost_pico IS NULL THEN 'unknown' ELSE 'known' END cost_status,c.cost_pico,c.currency`,
     from: 'jobs a JOIN accounts u ON u.id=a.owner LEFT JOIN calls c ON c.job=a.id AND c.attempt=1', search: "u.name||' '||a.name||' #'||a.id", filter: 'a.status'
   },
@@ -115,14 +133,18 @@ function list({one, all}, type, params, owner = null) {
   }
   return {rows, total, size, page}
 }
+// The job records the first route. Later stages can use different groups.
+// Read call snapshots, never the current (editable) group or account.
+const callChannel = "coalesce('compute:'||c.compute_group,j.channel)"
+const callUpstream = 'coalesce(c.compute_upstream,j.upstream)'
 // Keep one unknown row for historical jobs that predate call tracking.
 function costQuery(params) {
   const where = [], args = []
   function add(clause,value) { where.push(clause); args.push(value) }
   const q = (params.get('q') || '').trim()
   if (/^#?\d+$/.test(q)) add('j.id=?',q.replace('#',''))
-  else if (q) add("instr(lower(j.name||' '||j.upstream||' '||u.name),lower(?))>0",q.slice(0,80))
-  if (params.get('channel')) add('j.channel=?',params.get('channel'))
+  else if (q) add(`instr(lower(j.name||' '||${callUpstream}||' '||u.name),lower(?))>0`,q.slice(0,80))
+  if (params.get('channel')) add(callChannel+'=?',params.get('channel'))
   if (params.get('model')) add('j.model=?',integer(+params.get('model'),1))
   if (params.get('days')) add('coalesce(c.started,j.created)>=?',today()-(integer(+params.get('days'),1,365)-1)*day)
   if (params.get('filter')) add('coalesce(c.status,j.status)=?',params.get('filter'))
@@ -133,7 +155,15 @@ function costQuery(params) {
   const source = ` FROM jobs j JOIN accounts u ON u.id=j.owner
     LEFT JOIN calls c ON c.job=j.id LEFT JOIN purchase_prices p ON p.id=c.purchase
     LEFT JOIN ledger l ON l.job=j.id` + (where.length ? ' WHERE '+where.join(' AND ') : '')
-  const fields = `SELECT j.id job,j.model,j.name,u.name username,j.kind,j.channel,j.upstream,
+  const fields = `SELECT j.id job,j.model,j.name,u.name username,j.kind,
+    ${callChannel} channel,${callUpstream} upstream,c.agent_role,c.compute_group,c.compute_points,
+    json_extract(c.compute_rule,'$.id') compute_pricing_id,
+    json_extract(c.compute_rule,'$.revision') compute_pricing_revision,
+    json_extract(c.compute_rule,'$.unit') compute_unit,
+    json_extract(c.compute_rule,'$.billing_event') compute_event,
+    json_extract(c.compute_rule,'$.price') compute_price,
+    json_extract(c.compute_rule,'$.input_rate') compute_input_rate,
+    json_extract(c.compute_rule,'$.output_rate') compute_output_rate,
     j.quote_revision,j.policy_revision,j.policy_group,j.price,l.id ledger,l.delta,c.attempt,c.purchase,c.response_id,c.response_model,
     CASE WHEN c.id IS NULL THEN j.input ELSE c.input END input,
     CASE WHEN c.id IS NULL THEN j.output ELSE c.output END output,c.cache_read,c.cache_write,
@@ -171,7 +201,8 @@ function costs(store,params) {
     row.posted = amount(row.posted_pico)
     row.terms = JSON.parse(row.terms)
   }
-  const channels = store.all('SELECT DISTINCT channel FROM jobs ORDER BY channel').map(r=>r.channel)
+  const channels = store.all(`SELECT DISTINCT ${callChannel} channel FROM jobs j
+    LEFT JOIN calls c ON c.job=j.id ORDER BY channel`).map(r=>r.channel)
   const models = store.all('SELECT id,name FROM models ORDER BY name')
   return {...summary,page,size,rows,channels,models}
 }
@@ -181,14 +212,16 @@ function* costCsv(store,params) {
     const s = String(value ?? '')
     return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'
   }
-  yield '\uFEFF任务号,调用序号,北京时间,账号,渠道,模型编号,模型,请求模型,响应模型,上游响应编号,合同模型,类型,结果,原因,耗时毫秒,输入,输出,缓存读,缓存写,采购版本,币种,估算成本,积分报价版本,任务单价,任务流水号,任务扣分,调用编号,预算版本,预留上限,预算入账,已核销,风控策略版本,账号分组\r\n'
+  yield '\uFEFF任务号,调用序号,北京时间,账号,渠道,模型编号,模型,请求模型,响应模型,上游响应编号,合同模型,类型,结果,原因,耗时毫秒,输入,输出,缓存读,缓存写,采购版本,币种,估算成本,积分报价版本,任务单价,任务流水号,任务扣分,调用编号,预算版本,预留上限,预算入账,已核销,风控策略版本,账号分组,协作职位,算力分组编号,计费规则编号,计费规则版本,计费单位,计量时点,阶段积分上限,每百万输入积分,每百万输出积分,阶段计量积分\r\n'
   for (const r of store.db.prepare(sql).iterate(...args)) {
     yield [r.job,r.attempt,new Date(r.created+28800000).toISOString().slice(0,19).replace('T',' '),
       r.username,r.channel,r.model,r.name,r.upstream,r.response_model,r.response_id,r.billing,
-      r.kind,r.status,r.reason??r.job_reason,r.duration,r.input,r.output,r.cache_read,r.cache_write,r.purchase,
+      r.kind,r.status,r.reason??(r.status==='failed'?r.job_reason:null),r.duration,r.input,r.output,r.cache_read,r.cache_write,r.purchase,
       r.currency,amount(r.cost_pico) ?? '待核对',r.quote_revision,r.price,r.ledger,-(r.delta ?? 0),
       r.call,r.budget_revision,amount(r.reserved_pico),amount(r.posted_pico),r.reviewed==null?'否':'是',
-      r.policy_revision,risk.groupNames[r.policy_group]]
+      r.policy_revision,risk.groupNames[r.policy_group],r.agent_role,r.compute_group,r.compute_pricing_id,
+      r.compute_pricing_revision,r.compute_unit,r.compute_event,r.compute_price,r.compute_input_rate,
+      r.compute_output_rate,r.compute_points]
       .map(quote).join(',')+'\r\n'
   }
 }
