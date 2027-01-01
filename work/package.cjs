@@ -45,7 +45,7 @@ async function buildArchive() {
   for (const file of files) add(file)
   addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
   addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
-  for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
+  for (const file of ['README.md','core.php','accounts.php','mail.test.cjs','models.php','reviews.php','reports.php',
     'agents.php','teams.php','downloads.php','download.php','mail.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
