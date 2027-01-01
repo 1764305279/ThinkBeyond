@@ -149,6 +149,12 @@ CREATE TABLE IF NOT EXISTS compute_groups (
   created BIGINT NOT NULL, updated BIGINT NOT NULL, FOREIGN KEY(account_id) REFERENCES compute_accounts(id),
   FOREIGN KEY(pricing_id) REFERENCES compute_pricing(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS compute_group_members (
+  id INT AUTO_INCREMENT PRIMARY KEY, group_id INT NOT NULL, account_id INT NOT NULL,
+  priority INT NOT NULL DEFAULT 0, created BIGINT NOT NULL, updated BIGINT NOT NULL,
+  UNIQUE(group_id,account_id), FOREIGN KEY(group_id) REFERENCES compute_groups(id),
+  FOREIGN KEY(account_id) REFERENCES compute_accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
 CREATE TABLE IF NOT EXISTS game_forks (
   review INT PRIMARY KEY, parent_id VARCHAR(80) NOT NULL,
   INDEX(parent_id,review), FOREIGN KEY(review) REFERENCES reviews(id)
