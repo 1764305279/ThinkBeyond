@@ -209,3 +209,17 @@ test('independent remixes, private reports, takedown and author withdrawal survi
   assert.equal(record.status,'removed')
   assert.equal(record.reason,'作者署名需核对')
 })
+
+test('public work discovery groups versions by owner, project and source, then filters defaults',async t=>{
+  const {a,b,admin,guest,owner,other}=await accounts(t)
+  const decide=(id,action)=>admin('/api/admin/reviews',{id,action,reason:'测试下架'})
+  await require('./work-cases.cjs')({
+    send:(release,code)=>a('/api/reviews',{owner,release},code),
+    decide,feed:(q,code)=>guest('/api/v1/catalog'+q,null,code),
+    play:id=>guest('/play/'+id),
+    withdraw:id=>a('/api/reviews/withdraw',{owner,id,status:'approved'}),
+    other:async release=>decide((await b('/api/reviews',{owner:other,release})).id,'approve')
+  })
+  await admin('/api/admin/status',{owner,enabled:false})
+  assert.equal((await guest('/api/v1/catalog?view=works')).items.length,1)
+})

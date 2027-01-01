@@ -15,7 +15,7 @@ const teamBuild=(()=>{
  function button(){return btn('teamVersion',icon('history',16)+'<span>'+(info.revision?'r'+info.revision:'版本')+(info.dirty?' *':'')+'</span>','history teamButton','','版本与开发进度')}
  function teamVersion(){
   modal('版本与开发进度','<div class="details">'+panel()+
-   '<p><a class="teamLink" href="https://github.com/1764305279/ThinkBeyond/releases/latest" target="_blank" rel="noopener noreferrer">查看最新发布 ↗</a></p></div>')
+   '<p><a class="teamLink" href="https://tb.jihutuku.cn/download" target="_blank" rel="noopener noreferrer">查看思无界平台最新版本 ↗</a></p></div>')
  }
  return {button,panel,actions:{teamVersion}}
 })()

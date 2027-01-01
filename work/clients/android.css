@@ -18,3 +18,12 @@
 #playerUpdate{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;color:#c4cce0;font-size:14px;line-height:1.55}
 #playerUpdate span{flex:1 1 145px}
 #playerUpdate [hidden]{display:none}
+.libraryTabs{display:flex;gap:4px;margin:0 0 20px;background:#171d2c;padding:4px;border-radius:15px}
+.libraryTabs button{min-height:44px;flex:1;font-size:14px;color:#b9c5db;border-radius:12px}
+.libraryTabs [aria-pressed=true]{background:#313c58;color:white;font-weight:700}
+.pocketGames .card strong,.pocketGames .card small{overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pocketGames .card strong svg,.releaseCredit [aria-pressed=true] svg{fill:#ff87ad;color:#ff87ad;margin-right:5px;vertical-align:middle}
+.releaseCredit{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#b9c5db;overflow-wrap:anywhere}
+.releaseCredit button,.clearRecent{min-height:44px;flex-shrink:0}
+.pocket .libraryEmpty{text-align:center;padding:24px 14px;line-height:1.7}
+.clearRecent{display:flex;margin:26px auto 0}

@@ -93,11 +93,15 @@ function allowed(rule,model){
 }
 function catalog(store,user,settings){
   const models=store.catalog()
-  if(!user)return {models,teams:settings.online?store.publicTeams(models):[],daily:settings.daily}
+  // The model is still the scope of authorization for a grouped team, but its
+  // legacy channel need not be configured when all stages use custom routes.
+  const teamModels=store.models().filter(m=>m.enabled)
+  if(!user)return {models,teams:settings.online?store.publicTeams(teamModels):[],daily:settings.daily}
   const row=member(store,user.id)
   const rule=current(store).groups[row.risk_group]
   const permitted=models.filter(m=>allowed(rule,m))
-  const teams=settings.online && rule.tasks.length && !restriction(row,Date.now()) ? store.publicTeams(permitted) : []
+  const teams=settings.online && rule.tasks.length && !restriction(row,Date.now()) ?
+    store.publicTeams(teamModels.filter(m=>allowed(rule,m))) : []
   return {models:permitted,teams,daily:Math.min(settings.daily,rule.daily),
     minute:rule.minute,chars:rule.chars,tasks:rule.tasks,restriction:restriction(row,Date.now())?.message??''}
 }

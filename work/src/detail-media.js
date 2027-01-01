@@ -9,7 +9,7 @@ function detailMedia(gallery,c){
  image.src=art[isBadminton(c)?'sky':isDuel(c)?'neon':c.theme]
  const ctx=canvas.getContext('2d'), spatial=isSpatial(c), bubble=c.mode==='bubble'
  const drawBubble=bubble?bubbleArt.paint(canvas,c):null
- const drawSprite=spritePainter(ctx),reef=c.mode==='fish'?reefPainter(ctx,c.theme,true):null
+ const painter=gamePainter(ctx,c,true)
  let frame,session,state,tick=0,playing=false,request=0,stream,slide=0
  function release(){
   cancelAnimationFrame(frame)
@@ -54,7 +54,7 @@ function detailMedia(gallery,c){
    const x=510+130*Math.cos(tick/34)
    drawFish(ctx,state.fish,tick/60,{x,y:175})
    fishCleaver(ctx,x,175,-.23,1,0)
-  }else paintGameFrame(ctx,c,state,image,drawSprite,reef,false,0,[])
+  }else painter.draw(state,image)
  }
  function status(){
   const done=tick>=480

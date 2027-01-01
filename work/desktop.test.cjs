@@ -100,6 +100,7 @@ for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,t
   test(mode+' saves and reopens an independent desktop remix with rules and credit', async t=>{
     const page=await projectWindow(t)
     const press=action=>page.locator(pick(action)).first().click()
+    await page.click(pick('catalog'),{timeout:15000})
     await page.click('[data-a=play][data-id='+mode+']')
     await press('remix')
     await page.fill('#forkidea',edit)
@@ -149,6 +150,7 @@ test('remix titles keep complete Unicode characters when a desktop project is sa
 test('a co-op remix keeps its credits, stage goals and designs across a desktop save and restore', async t => {
   const page=await projectWindow(t)
   const press=action=>page.locator(pick(action)).first().click()
+  await page.click(pick('catalog'),{timeout:15000})
   await page.click('[data-a=play][data-id=duo]')
   await press('remix')
   await page.click('#fork button[type=submit]')
@@ -243,6 +245,7 @@ test('effects follow each revision through restore, file round trip, publication
     await press('history')
     await page.click('[data-a="restore"][data-id="'+i+'"]')
   }
+  await page.click('.creationTools summary')
   await press('openProject')
   await restore(1)
   assert.equal(await page.evaluate(() => 'effects' in project().versions[0]), false)
@@ -321,6 +324,7 @@ test('offline project picker, independent histories, cancellation and browser is
     }}}
   })
   await page.reload()
+  await page.click(pick('catalog'),{timeout:15000})
   await page.locator(pick('openProject')).waitFor()
   await page.click('[data-a="play"][data-id="wood"]')
   await press('exitGame')
@@ -410,12 +414,14 @@ test('offline project picker, independent histories, cancellation and browser is
     }}}
   },pack)
   await openEditor(receiver)
+  await receiver.click(pick('catalog'))
   await receiver.click(pick('openGame'))
   await receiver.waitForSelector('.gameGrid')
   await receiver.click(pick('exitGame'))
   assert.equal(await receiver.locator(pick('remix')).count(),0)
   assert.equal(await receiver.locator(pick('open')).count(),0)
   await receiver.reload()
+  await receiver.click(pick('catalog'))
   await receiver.click(pick('openGame'))
   await receiver.click(pick('exitGame'))
   await receiver.evaluate(()=>{window.received.release.cfg.target=8})
@@ -426,6 +432,7 @@ test('offline project picker, independent histories, cancellation and browser is
 })
 
 test('only desktop subscribes, shows update details and preserves edits across background checks',async t=>{
+  assert.doesNotMatch(fs.readFileSync(index,'utf8'),/api\.github\.com|github\.com\/[^/\s]+\/ThinkBeyond\/releases/i)
   const browser=await launch()
   t.after(()=>browser.close())
   const page=await browser.newPage({offline:true,viewport:{width:1024,height:700}})
@@ -447,6 +454,10 @@ test('only desktop subscribes, shows update details and preserves edits across b
       core:{async invoke(name,args){
         window.calls.push([name,args])
         if(name==='open_release_page')return
+        if(name==='download_installer'){
+          if(window.failDownload)throw '安装包校验失败，请重新检查更新。'
+          return new Promise(resolve=>{window.completeDownload=resolve})
+        }
         if(name!=='update_status')throw Error('unexpected command')
         return {...window.initial,phase:args.refresh?'checking':'current'}
       }}
@@ -457,6 +468,7 @@ test('only desktop subscribes, shows update details and preserves edits across b
   const available={phase:'available',latest_version:'0.2.10',latest:'main-222222222222'}
   await page.fill('#idea','森林里找到 12 只萤火虫')
   await page.evaluate(change=>window.notify(change),available)
+  await page.click('.creationTools summary')
   assert.equal(await page.locator(pick('updates')).innerText(),'有新版本')
   assert.equal(await page.locator('#idea').inputValue(),'森林里找到 12 只萤火虫')
   assert.equal(await page.locator('dialog[open]').count(),0)
@@ -466,15 +478,34 @@ test('only desktop subscribes, shows update details and preserves edits across b
   assert.match(await info.innerText(),/main-222222222222/)
   assert.match(await info.innerText(),/v0\.2\.10/)
   assert.match(await info.innerText(),/tb\.jihutuku\.cn/)
+  const download=info.locator(pick('downloadInstaller'))
+  assert.deepEqual(await download.allInnerTexts(),['下载 EXE','下载 MSI'])
+  await download.first().click()
+  assert.ok(await download.last().isDisabled())
+  assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
+  await page.evaluate(()=>window.completeDownload(true))
+  await info.getByText(/已校验并保存/).waitFor()
+  await download.last().click()
+  await page.evaluate(()=>window.completeDownload(false))
+  await info.getByText(/已取消/).waitFor()
+  await page.evaluate(()=>{window.failDownload=true})
+  await download.last().click()
+  await info.getByText(/校验失败/).waitFor()
   await press('refreshUpdate')
   assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
+  assert.equal(await download.count(),0)
   for(const [phase,pattern] of [['pending',/尚未就绪/],['unreachable',/网络/],['current',/已是最新/],['local',/本地构建/]]){
-    await page.evaluate(phase=>window.notify({phase}),phase)
+    await page.evaluate(({phase,available})=>window.notify({...available,phase}),{phase,available})
     assert.match(await info.innerText(),pattern)
+    assert.equal(await download.count(),0)
   }
   await press('releasePage')
   assert.deepEqual(await page.evaluate(()=>window.calls),[
-    ['update_status',{refresh:false}],['update_status',{refresh:true}],['open_release_page',undefined]
+    ['update_status',{refresh:false}],
+    ['download_installer',{format:'exe',tag:available.latest}],
+    ['download_installer',{format:'msi',tag:available.latest}],
+    ['download_installer',{format:'msi',tag:available.latest}],
+    ['update_status',{refresh:true}],['open_release_page',undefined]
   ])
   await press('cancel')
   await press('create')
@@ -488,4 +519,48 @@ test('only desktop subscribes, shows update details and preserves edits across b
   assert.equal(await page.evaluate(()=>window.subscriptions),1)
   assert.ok(await page.evaluate(()=>document.querySelector('.studio header .bar').scrollWidth<=innerWidth))
   assert.deepEqual(errors,[])
+})
+
+test('PC workspaces separate the prompt from games and keep unfinished input', async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  for(const native of [false,true]){
+    const page=await browser.newPage({offline:true,viewport:{width:native?1024:1440,height:760},reducedMotion:'reduce'})
+    const errors=[]
+    page.on('pageerror',err=>errors.push(err.message))
+    if(native)await page.addInitScript(()=>{window.__TAURI__={core:{invoke:async()=>null}}})
+    await openEditor(page)
+    const click=a=>page.locator(pick(a)).first().click()
+    const area=page.locator('.workspaceSwitch')
+    assert.deepEqual(await area.locator('button').allTextContents(),['创作','游戏目录'])
+    assert.equal(await page.locator('.pcCreate main > *').count(),1)
+    assert.equal(await page.locator('.pcCreate .composer').count(),1)
+    assert.equal(await page.locator('.featured,.friendShelf,header,footer,.samples,.hero').count(),0)
+    const box=await area.boundingBox()
+    assert.ok(box.x<30&&box.y<25)
+    const idea='森林里，30 秒点亮 12 只萤火虫'
+    await page.fill('#idea',idea)
+    await page.locator('#idea').evaluate(el=>el.setSelectionRange(3,6))
+    await click('catalog')
+    assert.equal(await page.locator('#idea,.composer,.composeArea').count(),0)
+    assert.equal(await page.locator('.gameCatalog > :first-child.friendShelf').count(),1)
+    assert.ok(await page.locator('.friendPortrait').count()>=4)
+    assert.equal(await area.locator('[aria-pressed=true]').innerText(),'游戏目录')
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await page.inputValue('#idea'),idea)
+    assert.deepEqual(await page.locator('#idea').evaluate(el=>[el.selectionStart,el.selectionEnd,el===document.activeElement]),[3,6,true])
+    await click('catalog')
+    await click('friendGame')
+    if(native)await click('exitGame')
+    await click('back')
+    assert.ok(await page.locator('.friendRow').isVisible())
+    await click('home')
+    assert.equal(await page.inputValue('#idea'),idea)
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('.studio')
+    assert.equal(await page.evaluate(()=>newest(project()).target),12)
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
 })

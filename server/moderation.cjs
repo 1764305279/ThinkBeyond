@@ -1,6 +1,6 @@
 'use strict'
 
-const {randomUUID} = require('node:crypto')
+const {randomUUID, createHash} = require('node:crypto')
 const {check, string, integer, flag} = require('./common.cjs')
 const {designOptions} = require('../work/src/catalog.js')
 
@@ -23,6 +23,8 @@ function design(ui) {
 
 function moderation(store, engine, demo, gameRepo) {
   const {one, all, run, audit, transaction} = store
+  // SQLite's built-in lower() only folds ASCII. Match the MySQL catalog for accented names too.
+  store.db.function('catalog_lower', {deterministic:true}, value => value?.toLowerCase() ?? '')
   const seeds = Object.values(editions(engine))
   const published = id => one(`SELECT r.id,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner
     WHERE r.public_id=? AND r.status='approved' AND u.enabled=1`, id)
@@ -46,13 +48,51 @@ function moderation(store, engine, demo, gameRepo) {
       after = ' AND (r.decided < ? OR (r.decided = ? AND r.public_id < ?))'
       args.push(Number(cursor[1]), Number(cursor[1]), cursor[2])
     }
-    const rows = all("SELECT r.public_id,r.decided,r.snapshot FROM reviews r JOIN accounts u ON u.id=r.owner " +
+    const work = params.get('workId')
+    const view = params.get('view')
+    check(view === null || (view === 'works' && work === null), '目录视图无效。')
+    check(work === null || /^work-[0-9a-f-]{36}$/.test(work), '作品编号无效。')
+    const grouped = view === 'works' || work !== null
+    const workId = "COALESCE(w.work_id,replace(r.public_id,'shared-','work-'))"
+    const siblings = " FROM work_versions v JOIN reviews s ON s.id=v.review WHERE v.work_id=w.work_id" +
+      " AND s.owner=r.owner AND s.status='approved' AND s.decided IS NOT NULL AND json_type(s.snapshot,'$.listed')='true'"
+    const extra = grouped ? ', '+workId+' AS work_id, CASE WHEN w.review IS NULL THEN 1 ELSE (SELECT COUNT(*)'+siblings+') END AS versions' : ''
+    // Rank against the entire visible work, independent of text filters and the page cursor.
+    if (view) after += ' AND NOT EXISTS (SELECT 1'+siblings+
+      ' AND (v.edition>w.edition OR (v.edition=w.edition AND v.review>w.review)))'
+    if (work) {
+      after += ' AND '+workId+'=?'
+      args.push(work)
+    }
+    const q = (params.get('q') || '').trim()
+    check([...q].length <= 64 && !/[\u0000-\u001f]/.test(q), '搜索内容无效。')
+    if (q) {
+      after += ' AND ('+['title','intro','author'].map(field =>
+        "instr(catalog_lower(json_extract(r.snapshot,'$."+field+"')),?)>0").join(' OR ')+')'
+      const needle = q.toLowerCase()
+      args.push(needle,needle,needle)
+    }
+    if (params.has('mode')) {
+      const mode = params.get('mode')
+      check(/^[a-z][a-z0-9_-]{0,31}$/.test(mode),'玩法无效。')
+      after += " AND json_extract(r.snapshot,'$.cfg.mode')=?"
+      args.push(mode)
+    }
+    if (params.has('remix')) {
+      const remix = params.get('remix')
+      check(['0','1'].includes(remix),'二创筛选无效。')
+      after += " AND json_extract(r.snapshot,'$.allow')=?"
+      args.push(Number(remix))
+    }
+    const rows = all("SELECT r.public_id,r.decided,r.snapshot"+extra+" FROM reviews r JOIN accounts u ON u.id=r.owner " +
+      (grouped ? 'LEFT JOIN work_versions w ON w.review=r.id ' : '') +
       "WHERE r.status='approved' AND u.enabled=1 AND r.decided IS NOT NULL " +
       "AND json_type(r.snapshot,'$.listed')='true'" + after +
       ' ORDER BY r.decided DESC, r.public_id DESC LIMIT ?', ...args, limit+1)
     const items = rows.slice(0,limit).map(row => {
       const {title,author,intro,v,cfg,allow} = JSON.parse(row.snapshot)
-      return {releaseId:row.public_id,title,author,intro,v,mode:cfg.mode,allow:!!allow}
+      return {releaseId:row.public_id,title,author,intro,v,mode:cfg.mode,allow:!!allow,
+        ...(grouped ? {workId:row.work_id,versionCount:row.versions} : {})}
     })
     const last = rows[limit-1]
     return {items,nextCursor:rows.length > limit ? last.decided+'.'+last.public_id : null}
@@ -77,10 +117,13 @@ function moderation(store, engine, demo, gameRepo) {
     check(demo || user.role === 'user', '请用独立的创作者账号送审。', 403)
     fields(body, ['owner','release'])
     const r = body.release
-    fields(r, ['id','v','title','intro','author','allow','cfg','ui','source','listed'])
+    fields(r, ['id','v','title','intro','author','allow','cfg','ui','source','listed','workKey'])
     const key = string(r.id, 80)
     check(/^[a-zA-Z0-9_-]{6,80}$/.test(key) && !key.startsWith('shared-'), '发布编号无效。')
     const owner = user.id
+    // A project hint never authorizes a read. Bind it to this account and the direct source.
+    const grouped = Object.hasOwn(r,'workKey')
+    if (grouped) check(r.listed === true && typeof r.workKey === 'string' && /^[a-zA-Z0-9_-]{6,80}$/.test(r.workKey), '作品编号无效。')
     const existing = one('SELECT id,public_id,snapshot,status FROM reviews WHERE owner=? AND release=?', owner, key)
     const id = existing?.public_id || 'shared-' + randomUUID()
     check(r.cfg && typeof r.cfg === 'object' && !Array.isArray(r.cfg), '缺少游戏规则。')
@@ -93,13 +136,21 @@ function moderation(store, engine, demo, gameRepo) {
       line:lineage(r.source, owner), plays:0, forks:0,
       listed:Object.hasOwn(r, 'listed') && flag(r.listed) ? true : undefined
     })
+    const parent = JSON.parse(snapshot).line.at(-1)
+    const group = grouped ? createHash('sha256').update([owner,r.workKey,parent?.id || ''].join('\0')).digest('hex') : null
     if (existing) {
+      const saved = one('SELECT group_key FROM work_versions WHERE review=?',existing.id)
+      check(!saved || saved.group_key === group, '已送审版本不能更换所属作品。',409)
       check(snapshot === existing.snapshot, '该版本已送审，修改后请发布新版本。', 409)
       return {id:existing.id, status:existing.status}
     }
     const review = run('INSERT INTO reviews(owner,release,public_id,snapshot,created) VALUES(?,?,?,?,?)',
       owner, key, id, snapshot, Date.now()).lastInsertRowid
-    const parent = JSON.parse(snapshot).line.at(-1)
+    if (group) {
+      const work = one('SELECT work_id FROM work_versions WHERE group_key=? LIMIT 1',group)
+      run('INSERT INTO work_versions(review,work_id,group_key,edition) VALUES(?,?,?,?)',
+        review,work?.work_id || 'work-'+randomUUID(),group,r.v)
+    }
     if (parent) run('INSERT INTO game_forks(review,parent_id) VALUES(?,?)',review,parent.id)
     audit(owner, '提交审核', '#' + review)
     return {id:review, status:'pending'}

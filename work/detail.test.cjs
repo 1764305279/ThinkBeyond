@@ -14,6 +14,7 @@ test('game details, gallery, real WASM clips, launch/exit and offline discussion
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto(file)
+ await p.click('[data-a=catalog]')
  await p.waitForSelector('.featured')
  await p.tap('[data-a=play][data-id=wood]')
  assert.equal(await p.locator('.gameDetail .meta [data-a=remix],#board').count(),0)
@@ -21,8 +22,9 @@ test('game details, gallery, real WASM clips, launch/exit and offline discussion
  assert.ok(await p.evaluate(()=>$('.playNow').getBoundingClientRect().left>=$('.feature').getBoundingClientRect().right))
  mkdirSync('work/shots',{recursive:true})
  await p.screenshot({path:'work/shots/game-detail.png',fullPage:true})
+ assert.deepEqual(errors,[])
  await p.tap('[data-slide="1"]')
- await p.waitForFunction(()=>!$('.feature canvas').hidden||$('.mediaError').textContent)
+ await p.waitForFunction(()=>!document.querySelector('.feature canvas').hidden||document.querySelector('.mediaError').textContent)
  assert.equal(await p.innerText('.mediaError'),'')
  assert.match(await p.getAttribute('[data-slide="1"] img','src'),/^data:image\/webp/)
  await p.tap('[data-slide="2"]')

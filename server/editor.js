@@ -1,9 +1,11 @@
 // The server marks its own copy of the HTML. Offline releases and exported
 // snapshots never discover services, sign in or make requests on their own.
 let cloud=null, selectedModel='', generating=false, loginContext=null
-const activeModel=()=>cloud?.models.find(m=>String(m.id)===selectedModel)
+const activeModel=()=>teamMode()?cloud.teams.find(t=>'team:'+t.id===selectedModel):cloud?.models.find(m=>String(m.id)===selectedModel)
+const selectionReady=m=>!!m&&(teamMode()||m.ready)&&cloud.online
 const available=()=>cloud?.user ? cloud.user.balance-cloud.user.held : 0
 const receiptText=r=>`${r.name} · ${r.price} 积分 · #${r.id}`
+const quoteText=m=>`${m.priceCap?'最多 ':''}${m.price} 积分/${m.team?'单':'次'}`
 async function service(path,body,signal) {
  let res
  try {
@@ -18,8 +20,11 @@ async function service(path,body,signal) {
 }
 function useAccount(next) {
  const changed=cloud?.user?.id!==next.user?.id
- cloud=next
- if(!activeModel()?.ready||!cloud.online)selectedModel=''
+ // Keep model IDs unchanged for older catalogs. Teams have their own ID space.
+ const teams=(next.compute?next.teams||[]:[]).map(t=>({...t,id:'team:'+t.id,team:t.id,ready:true,
+  provider:'创作团队 · '+t.members.join(' → ')}))
+ cloud={...next,models:[...(next.models||[]),...teams]}
+ if(!selectionReady(activeModel()))selectedModel=''
  if(!changed)return
  dbkey=next.user ? guestKey+'.account.'+next.user.id : guestKey
  // Public release bylines must never expose an account's login name.
@@ -43,20 +48,28 @@ function accountTools() {
 function modelBar(place) {
  const m=activeModel()
  if(place==='home')return homeModelPicker('modelsInfo',m,available())
+ if(teamMode())return teamBar(place,m)
  const options=(cloud?.models||[]).map(row=>{
   const disabled=!row.ready||!cloud.online
-  return `<option value="${row.id}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${esc(row.name)} · ${row.price} 积分/次${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
+  return `<option value="${esc(row.id)}" ${row.id===m?.id?'selected':''} ${disabled?'disabled':''}>${row.team?'团队 · ':''}${esc(row.name)} · ${quoteText(row)}${disabled?cloud.online?'（待配置）':'（暂停）':''}</option>`
  }).join('')
  const hint=!cloud?'了解云端模型':!cloud.online?'服务暂停':m && !cloud.user?'登录使用':cloud.user?`余额 ${available()}`:cloud.demo?'模拟体验':'模型说明'
- const note=m?`<div class="modelNote">${m.price} 积分/次 · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
+ const note=m?`<div class="modelNote">${quoteText(m)}${m.priceCap?'，按上限预留，成功后按用量结算':''} · ${esc(m.provider)} · ${esc(m.description)}${cloud.user && available()<m.price?' · <b>积分不足</b>':''}</div>`:''
  return `<div class="modelBar ${place}">
   <div class="modelLine"><label class="modelPick">${icon('star',15)}<select class="modelSelector" aria-label="选择创作模型">
   <option value="">本地规则 · 免费</option>${options}</select>${icon('down',12)}</label>
   ${place==='remix' && (cloud?.user||!m)?`<span class="modelHint">${esc(hint)}</span>`:btn(!cloud||!cloud.online||(!m&&!cloud.user)?'modelsInfo':'account',esc(hint),'modelHint')}</div>
   ${note}<span class="generationState" role="status"></span></div>`
 }
+function teamBar(place,team){
+ const options=cloud.teams.map(row=>`<option value="team:${row.id}" ${row===team?'selected':''}>${esc(row.name)} · ${row.price} 积分/次</option>`).join('')
+ return `<div class="modelBar ${place}"><div class="modelLine"><label class="modelPick">${icon('star',15)}
+  <select class="modelSelector" aria-label="选择创作团队"><option value="">不使用团队</option>${options}</select>${icon('down',12)}</label>
+  ${btn('account',cloud.user?'余额 '+available():'登录使用','modelHint')}</div>
+  <span class="generationState" role="status"></span></div>`
+}
 function refreshBars() {
- for(const b of $$('.modelBar'))b.outerHTML=modelBar(b.classList[1])
+ for(const b of $$('.modelBar'))b.outerHTML=b.classList.contains('home')?modelBar('home'):modelBar(b.classList[1])
  const tools=$('.tools')
  if(tools)tools.innerHTML=accountTools()
 }
@@ -67,7 +80,7 @@ document.addEventListener('change',e=>{
  $('dialog[open] .modelSelector, #app .modelSelector')?.focus()
 })
 function cloudLimits(){
- const limits=cloud.user?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
+ const limits=cloud.user&&cloud.minute?'每分钟 '+cloud.minute+' 次，描述最多 '+cloud.chars+' 字。':''
  const blocked=cloud.restriction||(!cloud.online?'云端生成已暂停。':cloud.user&&!cloud.models.length?'暂无已授权的上架模型。':'')
  return `<p>每日上限 ${cloud.daily} 次，包含失败请求。北京时间零点重置。${limits}</p>${blocked?'<p>'+esc(blocked)+'</p>':''}`
 }
@@ -78,13 +91,14 @@ function modelsInfo() {
  <a class="btn wide primary" href="http://127.0.0.1:4173/">打开服务版</a></div>`)
  modal('模型与计费',`<div class="details"><p>本地能完成的规则始终免费。选择模型后，只有明确要求综合调节难度时才提交本轮游戏描述和必要规则，例如“森林寻宝，帮新手平衡难度”。云端生成成功后按次结算。直接复制、手动调参、游玩、失败和无效修改均不扣分。</p>
  ${cloud.demo?'<p class="disclaimer">本机演示采用相同的本地解析器模拟两个价格档位，无真实模型调用。</p>':''}
- ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${m.price} 积分/次</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
+ ${cloud.models.some(m=>m.priceCap)?'<p>标注「最多」的团队按上限预留积分，成功后按实际用量结算，剩余积分自动释放。</p>':''}
+ ${cloud.models.map(m=>`<h3>${esc(m.name)} · ${quoteText(m)}</h3><p>${esc(m.provider)} · ${esc(m.description)}${m.ready?'':' · 待管理员配置渠道'}</p>`).join('')}
  ${cloudLimits()}
  ${btn('account',cloud.user?'我的账号':'登录账号','btn wide primary')}</div>`)
 }
 function captureContext() {
  const fork=$('#fork')
- return {idea:$('#idea')?.value,mode:$('#mode')?.value,say:$('#say')?.value,
+ return {idea:$('#idea')?.value,say:$('#say')?.value,
   draft:screen==='studio'?project():null, fork:fork?lookup(fork.dataset.id):null, text:$('#forkidea')?.value}
 }
 let nextCodeAt=0, codeTimer
@@ -193,7 +207,7 @@ async function authenticate(f) {
   }else{
    go('home')
    $('#idea').value=ctx?.idea||''
-   $('#mode').value=ctx?.mode||''
+   if($('#mode'))$('#mode').value=ctx?.mode||''
    if(ctx?.fork && lookup(ctx.fork.id)?.allow){
     remix(lookup(ctx.fork.id))
     $('#forkidea').value=ctx.text
@@ -262,10 +276,11 @@ function review(id){
   <p>${esc(intro)}</p>${lineage(r)}
   <label>公开署名<input name="author" maxlength="24" required value="${esc(r.author)}"></label>
   <label class="listingChoice"><input type="checkbox" name="listed">公开上架到思无界</label>
-  <p class="disclaimer">勾选后，审核通过即展示在平台首页和发现游戏。不勾选则仅通过链接分享，拿到链接的人都能玩。更改范围需另发版本。</p>
-  <p class="disclaimer">只上传这一版的名称、简介、署名、规则、界面、二创许可、展示范围和来源。草稿和对话保留在本机。</p>
+  <p class="disclaimer">勾选后，审核通过即展示在平台首页和发现游戏。同一项目的公开版本将合并展示，默认打开版本号最高的一版。不勾选则仅通过链接分享，拿到链接的人都能玩。更改范围需另发版本。</p>
+  <p class="disclaimer">只上传这一版的名称、简介、署名、规则、界面、二创许可、展示范围和来源。公开上架时还会提交项目编号用于归组。草稿和对话保留在本机。</p>
   ${btn('reviews','查看审核记录','textLink')}`,'确认送审',async({author,listed})=>{
-   await service('reviews',{owner,release:{id,v,title,intro,author,allow,cfg,ui,listed:listed==='on',source:r.line.at(-1)?.id}})
+   await service('reviews',{owner,release:{id,v,title,intro,author,allow,cfg,ui,listed:listed==='on',
+     ...(listed==='on'&&/^[a-zA-Z0-9_-]{6,80}$/.test(r.pid)?{workKey:r.pid}:{}),source:r.line.at(-1)?.id}})
   })
 }
 let reviewRequest=0
@@ -319,53 +334,100 @@ function report(id){
 }
 function platformShelf(homePage){
  const action=homePage?btn('discover','查看全部'+icon('right',17),'more'):'<button type="button" class="more" data-refresh>刷新</button>'
+ const choices={...modes,scene:'互动场景',scene3d:'3D 场景'}
  return `<section class="platformShelf ${homePage?'wrap featured':''}" aria-labelledby="platformHeading">
   <div class="sectionHead"><h2 id="platformHeading">${homePage?'最新上架':'平台游戏'}</h2>${action}</div>
+  ${homePage?'':`<form class="workSearch" role="search" aria-label="搜索平台作品">
+   <label>${icon('search',17)}<input type="search" name="q" maxlength="64" aria-label="搜索平台作品、简介或署名" placeholder="搜索作品、简介或署名"></label>
+   <select name="mode" aria-label="玩法"><option value="">全部玩法</option>${Object.entries(choices).map(([id,label])=>`<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select>
+   <select name="remix" aria-label="二创许可"><option value="">全部许可</option><option value="1">可二创</option><option value="0">仅游玩</option></select>
+   <button class="btn primary" type="submit">搜索</button><button class="textLink" type="reset">清空</button>
+  </form>`}
   <div class="cards"></div><div class="shelfNotice" role="status">正在加载平台游戏…</div></section>`
 }
-function platformCard(item){
- const {releaseId,title,author,intro,v,allow,mode}=item
+function platformCard(item,homePage){
+ const {releaseId,title,author,intro,v,allow,mode,workId,versionCount}=item
  if(!/^shared-[a-f0-9-]{36}$/.test(releaseId))throw new Error('无效的分享编号')
  const label=mode==='scene'?'互动场景':mode==='scene3d'?'3D 场景':Object.hasOwn(modes,mode)?modes[mode]:'游戏'
- const theme=mode==='tap'?'wood':mode==='dodge'?'neon':mode==='water'?'sea':'sky'
- return `<a class="card" href="/play/${releaseId}" aria-label="游玩《${esc(title)}》 · v${v}">
+ const theme=mode==='tap'?'wood':mode==='avoid'?'neon':mode==='water'?'sea':'sky'
+ const card=`<a class="card" href="/play/${releaseId}" aria-label="游玩《${esc(title)}》 · v${v}">
   <span class="poster" style="background-image:url(${posterFor({theme,mode})})">
    <span class="stamp">${allow?'可二创':'仅游玩'} · v${v}</span><span class="playDot">${icon('play',22)}</span></span>
   <span class="titleRow"><strong>${esc(title)}</strong><small>${esc(label)}</small></span>
   <span class="by">${avatar(0)}${esc(author)}</span><span class="shelfIntro">${esc(intro)}</span></a>`
+ if(homePage)return card
+ const history=versionCount>1&&/^work-[a-f0-9-]{36}$/.test(workId)
+  ?`<button type="button" class="textLink" data-work="${workId}" aria-label="查看《${esc(title)}》的 ${versionCount} 个公开版本">查看 ${versionCount} 个公开版本 ${icon('right',14)}</button>`:''
+ return `<article class="publicWork">${card}${history}</article>`
 }
-function loadPlatformShelf(root,homePage){
- const cards=root.querySelector('.cards'),notice=root.querySelector('.shelfNotice')
- let busy=false
+function showWorkVersions(workId){
+ modal('公开版本','<p>按审核通过时间排列，选择版本即可打开当时的作品。</p><div class="workHistory"></div><div class="shelfNotice" role="status"></div>','reviewSheet')
+ const dialog=$('#dialog')
+ const list=dialog.querySelector('.workHistory')
+ loadCatalogPage(dialog,list,new URLSearchParams({workId,limit:8}),item=>{
+  const {releaseId,title,author,v,allow,intro}=item
+  if(item.workId!==workId||!/^shared-[a-f0-9-]{36}$/.test(releaseId))throw new Error('无效的版本')
+  return `<a class="reviewRow" href="/play/${releaseId}"><strong>${esc(title)} · v${v}</strong>
+   <small>${esc(author)} · ${allow?'可二创':'仅游玩'}</small><p>${esc(intro)}</p></a>`
+ },'没有可用的公开版本。')
+}
+// One request per result set. A changed search or closed dialog invalidates the old page.
+function loadCatalogPage(root,list,params,renderItem,empty,homePage=false){
+ const notice=root.querySelector('.shelfNotice')
+ const alive=()=>list.isConnected&&(!root.matches('dialog')||root.open)
  function action(label,cursor){
   const button=document.createElement('button')
   button.type='button';button.className='btn';button.textContent=label
   button.onclick=()=>load(cursor)
   notice.append(button)
  }
- async function load(cursor=''){
-  if(busy)return
-  busy=true
+ async function load(cursor){
   notice.textContent='正在加载平台游戏…'
+  const query=new URLSearchParams(params)
+  if(cursor)query.set('cursor',cursor)
   try{
-   const page=await service('v1/catalog?limit='+(homePage?4:12)+(cursor?'&cursor='+encodeURIComponent(cursor):''))
-   if(!root.isConnected)return
-   const html=page.items.map(platformCard).join('')
-   if(!cursor)cards.replaceChildren()
-   cards.insertAdjacentHTML('beforeend',html)
-   notice.textContent=cards.childElementCount?'':'还没有公开上架的作品。'
+   const page=await service('v1/catalog?'+query)
+   if(!alive())return
+   list.insertAdjacentHTML('beforeend',page.items.map(renderItem).join(''))
+   notice.textContent=list.childElementCount?'':empty
    if(!homePage&&page.nextCursor)action('加载更多',page.nextCursor)
   }catch{
-   if(!cursor)cards.replaceChildren()
+   if(!alive())return
    notice.textContent='平台游戏暂时无法加载，本机作品仍可玩。'
    action('重试',cursor)
-  }finally{busy=false}
+  }
  }
- const refresh=root.querySelector('[data-refresh]')
- if(refresh)refresh.onclick=()=>load()
  load()
 }
+function loadPlatformShelf(root,homePage){
+ const form=root.querySelector('.workSearch')
+ function refresh(){
+  const params=new URLSearchParams({view:'works',limit:homePage?4:12})
+  if(form)for(const [key,value] of new FormData(form))if(value.trim())params.set(key,value.trim())
+  const list=document.createElement('div')
+  list.className='cards'
+  root.querySelector('.cards').replaceWith(list)
+  loadCatalogPage(root,list,params,item=>platformCard(item,homePage),
+   params.size>2?'没有匹配的公开作品，请调整条件或清空筛选。':'还没有公开上架的作品。',homePage)
+ }
+ if(form){
+  form.onsubmit=e=>{e.preventDefault();refresh()}
+  form.onreset=()=>setTimeout(refresh,0)
+  form.onchange=e=>{if(e.target.tagName==='SELECT')refresh()}
+  root.querySelector('[data-refresh]').onclick=refresh
+  root.addEventListener('click',e=>{
+   const button=e.target.closest('[data-work]')
+   if(button)showWorkVersions(button.dataset.work)
+  })
+ }
+ refresh()
+}
 const serviceActions={
+ chooseTeam(id){
+  if(!cloud?.online||!cloud.teams?.some(t=>String(t.id)===id))return
+  selectedModel='team:'+id
+  refreshBars()
+ },
  chooseModel(id){
   if(id&&(!cloud?.online||!cloud.models.some(m=>String(m.id)===id&&m.ready)))return
   selectedModel=id
@@ -431,8 +493,7 @@ function modelPreview(payload,unchanged){
    if(!signal.aborted&&['stale','balance','paused','unavailable'].includes(e.code)){
     const fresh=await service('catalog',null,signal).catch(()=>null)
     if(!signal.aborted&&fresh?.user?.id===cloud.user?.id){
-     cloud=fresh
-     if(!activeModel()?.ready||!cloud.online)selectedModel=''
+     useAccount(fresh)
      refreshBars()
     }
    }
@@ -474,10 +535,12 @@ function usageFeedback(decision,base,apply) {
   button.addEventListener('click',action)
   box.append(' ',button)
  }
- if(reason==='choose_mode'){
+ if(reason==='choose_mode'&&$('#mode')){
   for(const [value,label] of Object.entries(modes)){
    choice(value,label,()=>{
-    $('#mode').value=value
+    const idea=$('#idea'),text=idea.value.trimEnd()+'，'+label
+    if(text.length>idea.maxLength)return error('请缩短描述后再选择玩法，原文已保留。')
+    idea.value=text
     box.textContent='已选择'+label+'，点击「开始创作」继续。'
     $('#idea').focus()
    })
@@ -492,6 +555,7 @@ function usageFeedback(decision,base,apply) {
 }
 async function requestGame(input,apply) {
  if(generating||live?.remote&&live.busy)return
+ if(input.kind==='create'&&!input.guided&&$('#mode')?.value)input={...input,forced:$('#mode').value}
  const {kind,prompt,base,forced,guided}=input
  // Even a free edit can replace a stopped sample or discard a paid receipt.
  if(kind==='edit'&&live?.remote)return error('请先应用或放弃这轮预览。')
@@ -509,7 +573,7 @@ async function requestGame(input,apply) {
     (forced&&!['collect','avoid','tap'].includes(forced))||
     duoIntent(prompt,base)||badmintonIntent(prompt,base,forced)||duelIntent(prompt,base,forced)||sceneIntent(prompt,base)||
     weft.decodeWater(prompt,base,forced)||isPlatform(decode(prompt,base).cfg?.mode)))return localGame(input,apply)
- if(cloud?.usagePolicy){
+ if(cloud?.usagePolicy||teamMode()){
   let decision
   try{decision=guided?weft.classify(prompt,'edit',base,''):weft.classify(prompt,kind,base,forced)}
   catch{return error('暂时无法判断用途，请重新描述游戏规则。')}
@@ -519,10 +583,10 @@ async function requestGame(input,apply) {
  }
  if(!selectedModel)return cloud?.usagePolicy?error('本地规则不能自动平衡难度。请指定时长、目标或速度，或选择云端模型。'):localGame(input,apply)
  const model=activeModel()
- if(!model?.ready||!cloud.online)return error('此模型暂不可用，请重新选择。')
+ if(!selectionReady(model))return error('此模型暂不可用，请重新选择。')
  if(!cloud.user)return accountPage()
  // The server knows about credits granted and prices changed in other tabs.
- const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,model:model.id,revision:model.revision,request:crypto.randomUUID()}
+ const payload={kind,prompt,base,forced,...(guided?{guided}:{}),owner:cloud.user.id,...(teamMode()?{team:model.id}:model.team?{team:model.team}:{model:model.id}),revision:model.revision,request:crypto.randomUUID()}
  const draft=kind==='edit'?project().versions[0]:null
  const key=dbkey
  const unchanged=()=>{
@@ -535,7 +599,7 @@ async function requestGame(input,apply) {
   }catch{return false}
  }
  if(!unchanged())return error('本机草稿已变化或无法读取，请刷新后再提交。')
- if(!guided&&kind!=='remix'&&canPreview(base)){
+ if(!teamMode()&&!guided&&kind!=='remix'&&canPreview(base)){
    if(kind==='edit'&&!canChange('chat'))return
    const plan=kind==='edit'?previewPlan(prompt,base):{rules:prompt}
    if(plan.error)return error(plan.error)

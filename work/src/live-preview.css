@@ -44,7 +44,8 @@
  .liveSwitch button,.liveTry{padding:0 8px;font-size:12px}
 }
 @media(max-width:760px){
- .livePanel{padding:12px 15px;overflow:visible;flex:none}
+ .livePanel{padding:12px 15px}
+ .liveHome .livePanel,#fork .livePanel{overflow:visible;flex:none}
  .liveHead{margin-bottom:4px}
  .liveDiff,.livePrompt,.liveActions{margin:8px 0}
  .liveDiff label{padding:9px 0}

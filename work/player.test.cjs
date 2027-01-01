@@ -82,6 +82,7 @@ test('studio undo and redo append revisions, preserve published snapshots and re
   assert.deepEqual(await targets(),[12,8,12,8,12])
   assert.deepEqual(await p.evaluate(()=>({versions:project().versions.slice(-2),release:current(project())})),before)
   await p.reload()
+  await press('catalog')
   await p.locator('[data-a=open]').first().click()
   assert.deepEqual(await targets(),[12,8,12,8,12])
   assert.ok(await p.isDisabled('[data-a=undo]'))
@@ -176,6 +177,7 @@ const secondChannel=[[720,108],[642,296],[276,360],[276,420]]
 
 test('water puzzle plays from the home card, pauses, retries the current level and clears both springs',async t=>{
   const p=await player(t,{reducedMotion:'reduce'})
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=spring]')
   await p.click('[data-a=previewFull]')
   await p.waitForSelector('#playWindow [data-a=run]')
@@ -257,6 +259,7 @@ test('AI creation offers playable genre and theme combinations and preserves unf
   assert.equal(await p.evaluate(()=>db.projects.length),0)
   // Older releases may have neither the original theme name nor the new one in the title.
   await p.evaluate(()=>db.releases.push({...lookup('neon'),id:'legacy',pid:'legacy',title:'夜行者',intro:'躲开尖刺'}))
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await p.click('nav [data-a=discover]')
   for(const theme of ['霓虹','赛博朋克']){
     await p.fill('#search',theme)
@@ -395,6 +398,8 @@ test('雾港信号室 requires a separate exit tap after three distinct signals 
   const desktop={reducedMotion:'reduce'}
   const author=await player(t,desktop)
   const browser=author.context().browser()
+  await author.click('.creationTools summary')
+  await author.click('[data-a=ideas]')
   await author.locator('.samples').getByRole('button',{name:'雾港信号室'}).click()
   assert.match(await author.inputValue('#idea'),/集齐三枚信标后再点击出口/)
   assert.equal(await author.evaluate(()=>db.projects.length),0)
@@ -762,6 +767,7 @@ test('scene controls and FPS stay clear of legal hit areas, including real corne
 
 test('opening a game fills the app, loads without starting the timer and returns to details', async t=>{
   const p=await player(t)
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=wood]')
   await p.click('[data-a=previewFull]')
   assert.equal(await p.locator('#playWindow[open]').count(),1)
@@ -857,6 +863,7 @@ test('device settings affect sound, pixels and draw rate without changing simula
     const make=AudioContext.prototype.createOscillator
     AudioContext.prototype.createOscillator=function(){effects++;return make.call(this)}
   })
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=wood]')
   await p.click('[data-a=previewFull]')
   await p.waitForSelector('[data-state=new] .intro')
@@ -897,6 +904,7 @@ test('device settings affect sound, pixels and draw rate without changing simula
   assert.equal(await p.locator('#playWindow').isVisible(),false)
   await p.reload()
   assert.deepEqual(await p.evaluate(()=>playerSettings),prefs)
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=wood]')
   await p.click('[data-a=previewFull]')
   await p.click('[data-a=settings]')
@@ -1172,6 +1180,10 @@ test(title+' keeps independent rules and credit in separately reopened offline r
     return pathToFileURL(file).href
   }
   const remixed={...cfg,...patch}
+  if(await author.locator('.pcCreate').count()){
+    await author.click('.creationTools summary')
+    await author.click('[data-a=ideas]')
+  }
   await author.locator('.samples').getByRole('button',{name:title}).click()
   assert.equal(await author.inputValue('#idea'),prompt)
   await click(author,'create')
@@ -1243,6 +1255,7 @@ test('damaged storage keeps the original bytes and still opens intact drafts',as
   for(const raw of ['{"projects":','null',JSON.stringify(mixed)]){
     await p.evaluate(raw=>localStorage.setItem(dbkey,raw),raw)
     await p.reload()
+    await p.click('[data-a=catalog]')
     await p.click('[data-a=mine]')
     if(raw===JSON.stringify(mixed)){
       assert.equal(await p.locator('[data-a=open]').count(),1)
@@ -1381,6 +1394,7 @@ test('older drafts, invalid preferences, failed decoding and interrupted loads r
   })
   await p.reload()
   assert.deepEqual(await p.evaluate(()=>playerSettings),await p.evaluate(()=>playerDefaults))
+  await p.click('[data-a=catalog]')
   await p.click('nav [data-a=mine]')
   await p.click('[data-a=open]')
   assert.equal(await p.getAttribute('#board','data-skin'),'glass')

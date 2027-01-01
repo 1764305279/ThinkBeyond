@@ -140,8 +140,13 @@ function simulationClock(){
   return true
  }
 }
-function spritePainter(x){
- return function drawSprite(k,a,b,s=3,r=0){
+const gameRandom=(a,b)=>a+Math.random()*(b-a)
+// Both the detail gallery and the live game draw snapshots from their own Rust session.
+function gamePainter(x,c,reduce){
+ const duo=isForestDuo(c),platform=!duo&&isPlatform(c.mode),water=isWater(c),duel=isDuel(c)
+ const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode)
+ const reef=c.mode==='fish'?reefPainter(x,c.theme,reduce):null
+ function drawSprite(k,a,b,s=3,r=0){
    const m=pixels[k],w=Math.max(...m.map(q=>q.length)),h=m.length
    x.save();x.translate(Math.round(a),Math.round(b));x.rotate(r)
    if(!['plane','sub'].includes(k)){
@@ -154,17 +159,13 @@ function spritePainter(x){
    for(let i=0;i<h;i++)for(let j=0;j<m[i].length;j++){const a=+m[i][j];if(!a)continue;x.fillStyle=palettes[k][a-1];x.fillRect(j*s,i*s,s,s)}
    x.restore()
  }
-}
-function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles){
-  const duo=isForestDuo(c),platform=!duo&&isPlatform(c.mode),water=isWater(c),scene=isScene(c),duel=isDuel(c)
-  const tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode)
-  const rand=(a,b)=>a+Math.random()*(b-a)
+ function draw(state,texture,shake=0,particles=[]){
   const {player:p,objects,time:t,inv}=state
   if(texture)x.drawImage(texture,0,0,960,540)
   else x.clearRect(0,0,960,540)
   x.save()
   if(state.feedback)x.translate(state.feedback.offset.x,state.feedback.offset.y)
-  if(!reduce&&shake>0)x.translate(rand(-5,5),rand(-4,4))
+  if(!reduce&&shake>0)x.translate(gameRandom(-5,5),gameRandom(-4,4))
   x.fillStyle='#0514361c';x.fillRect(0,0,960,540)
   if(water&&state.grid)paintWater(x,c,state,reduce)
   if(platform)drawPlatform(x,c,state,reduce,drawSprite)
@@ -181,6 +182,8 @@ function paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles
   drawEffects(x,state.feedback)
   for(let o of particles){x.globalAlpha=o.tt*2;x.fillStyle=o.col;x.fillRect(o.x,o.y,6,6)}
   x.restore()
+ }
+ return {draw,reef,tap}
 }
 function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const hasEffects=supportsEffects(c)
@@ -205,7 +208,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  let design=gameDesign(ui),texture=null,loadingId=0,loadingTimer,decodeTimer,startWhenReady=false
  const water=isWater(c)
  const duo=isForestDuo(c),platform=!duo&&isPlatform(c.mode)
- const scene=isScene(c),tap=scene||['tap','memory','mole','snake','garden','link'].includes(c.mode),avoid=c.mode==='avoid'
+ const scene=isScene(c),avoid=c.mode==='avoid'
  const court=isBadminton(c)?mountCourt(board,c):null
  const hint=board.querySelector('#duoHint')
  const target=scene?sceneGoal(c).value:c.target
@@ -215,8 +218,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  let origin=0,seq=0,lastReplay=null
  let advance
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
- const reef=c.mode==='fish'?reefPainter(x,c.theme,reduce):null
- const rand=(a,b)=>a+Math.random()*(b-a)
+ const painter=gamePainter(x,c,reduce),{reef,tap}=painter
  const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,drag=null
  const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input):null
@@ -396,7 +398,6 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   session?.free()
   session=null
  }
- const drawSprite=spritePainter(x)
  function paint(){
   if(court)return paintBadminton(x,state===coverState?null:state,reduce)
   if(spatial){
@@ -404,7 +405,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    else if(status!=='over')x.clearRect(0,0,960,540)
    return
   }
-  paintGameFrame(x,c,state,texture,drawSprite,reef,reduce,shake,particles)
+  painter.draw(state,texture,shake,particles)
  }
  function refresh(){
   if(court)return court.refresh(state)
@@ -442,7 +443,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    sound.play(o.bad?'hit':'pickup')
    if(reduce||hasEffects)continue
    if(o.bad)shake=.2
-   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:rand(-130,130),vy:rand(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
+   for(let i=0;i<12;i++)particles.push({x:o.x,y:o.y,vx:gameRandom(-130,130),vy:gameRandom(-130,100),tt:.5,col:o.bad?'#ff4061':'#fff6a6'})
   }
   for(const o of particles){o.x+=o.vx*dt;o.y+=o.vy*dt;o.tt-=dt}
   particles=particles.filter(o=>o.tt>0)

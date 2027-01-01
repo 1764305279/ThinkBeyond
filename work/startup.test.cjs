@@ -48,7 +48,10 @@ test('Web and PC startup paints before the payload, respects reduced motion and 
     assert.deepEqual(errors, [])
     assert.equal(await p.locator('#startup').count(), 0)
     assert.ok(await p.locator(name === 'gallery' ? '#app h1' : '#idea').isVisible())
-    if (pc) assert.ok(await p.locator('[data-a=openProject]').first().isVisible())
+    if (pc) {
+      await p.click('.creationTools summary')
+      assert.ok(await p.locator('[data-a=openProject]').first().isVisible())
+    }
     await p.evaluate(() => window.dispatchEvent(new Event('error')))
     assert.equal(await p.locator('#startup').count(), 0)
     await p.close()

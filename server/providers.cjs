@@ -130,9 +130,9 @@ function requestBody(model, input, channel) {
   })
 }
 
-function makeAdapter(channels, engine, send = fetch, timeout = 45000) {
+function makeAdapter(channels, engine, send = fetch, timeout = 45000, resolveChannel = model => channels[model.channel]) {
   return async function generate(model, input, usage) {
-    const channel = channels[model.channel]
+    const channel = resolveChannel(model) || channels[model.channel]
     check(channel?.ready, '模型渠道尚未配置。', 503, 'unavailable')
     if (model.channel === 'sandbox' && !channel.url) {
       await new Promise(resolve => setTimeout(resolve, 450))

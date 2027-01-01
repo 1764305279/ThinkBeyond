@@ -55,7 +55,10 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   const reviews = moderation(store, engine, demo, gameRepo)
   const demoId = demo && require('./demo.cjs').seed(store)
   check(!publicOrigin || !store.needsAdmin(), '请先在本机完成管理员初始化。')
-  const jobs = jobService(store, channels, engine, makeAdapter(channels, engine, send, timeout))
+  // Demo administration must never issue requests to paid providers.
+  const transport = demo && !send ? async()=>{throw new Problem(409,'演示版不访问外部接口。','unavailable')} : send
+  const jobs = jobService(store, channels, engine, makeAdapter(channels, engine, transport, timeout,
+    model => store.resolveRoute(model)))
   const cookie = demo ? 'wa_demo' : publicOrigin ? '__Host-weft' : 'wa_local'
   const files = new Map([
     ['/', ['text/html', online]],
@@ -82,7 +85,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
   function catalog(user) {
     const settings = store.config()
     const {registration,online,gift} = settings
-    return {user, ...risk.catalog(store,user,settings), agents: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, gift}
+    return {user, ...risk.catalog(store,user,settings), agents: true, compute: true, usagePolicy: true, demo, setup: store.needsAdmin(), registration, online, gift}
   }
   async function dispatch(req, res) {
     const origin = publicOrigin || 'http://127.0.0.1:' + server.address().port
@@ -184,6 +187,7 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
       if (page === 'assets' || page === 'agents/assets') return listAssets(store,url.searchParams,page==='agents/assets')
       if (page === 'assets/item') return store.transaction(()=>readAsset(store,url.searchParams))
       if (page === 'agents') return store.agentConfig()
+      if (page === 'compute') return store.computeConfig()
       if (page === 'budgets') return {policies:budgets(store),channels:Object.keys(channels)}
       if (page === 'risk') return riskReport(store,url.searchParams)
       if (page === 'settings') return store.config()
@@ -219,6 +223,9 @@ function createApp({file = ':memory:', demo = false, env = {}, send, timeout, pu
         case 'agents/role': store.saveAgentRole(actor, body); break
         case 'agents/role-status': store.changeAgentRoleStatus(actor, body); break
         case 'agents/skill-status': store.changeAgentSkillStatus(actor, body); break
+        case 'compute/account': store.saveAccount(actor, body); break
+        case 'compute/pricing': store.savePricing(actor, body); break
+        case 'compute/group': store.saveGroup(actor, body); break
         case 'settings': store.updateSettings(actor, body); break
         case 'adjust': store.adjust(actor, body); break
         case 'status': store.changeUser(actor, body); break

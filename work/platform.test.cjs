@@ -52,6 +52,7 @@ test('home prompts, suggestions, explicit templates and discovery use the same m
   const traps = await draft(p)
   assert.deepEqual([traps.theme, traps.mode, traps.target], ['neon', 'traps', 3])
   await action(p, 'home').click()
+  await action(p, 'catalog').click()
   await action(p, 'discover').click()
   await p.fill('#search', '横版跳跃')
   assert.equal(await p.locator('#results .card').count(), 1)
@@ -77,8 +78,10 @@ test('covers, template buttons, stage HUD and both sets of controls stay separat
         }
         if (document.documentElement.scrollWidth > innerWidth + 1) issues.push([which, 'overflow'])
       }
-      go('home')
-      inspect('home', '.arcadeRow .poster, .useTemplate, .arcadeCard .titleRow strong, .arcadeCard small')
+      const shelf = pcHome() ? 'catalog' : 'home'
+      go(shelf)
+      if ($$('.arcadeCard').length !== arcade.length) issues.push([shelf, 'missing cards'])
+      inspect(shelf, '.arcadeRow .poster, .useTemplate, .arcadeCard .titleRow strong, .arcadeCard small')
       for (const r of arcade) {
         go('player', r.id)
         $('.playNow').click()
@@ -200,6 +203,7 @@ test('keyboard play unlocks all three second stages, restart and pause release h
   const p = await offline(t)
   await freezeClock(p)
   for (const mode of ['jump', 'traps', 'duo']) {
+    if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
     await action(p, 'play', mode).click()
     await p.click('.playNow')
     await p.waitForSelector('[data-state=run]')
@@ -304,6 +308,7 @@ test('all three built-in games can be exported directly, reopened offline and re
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}))
   const p = await offline(t)
   for (const mode of ['jump', 'traps', 'duo']) {
+    if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
     await action(p, 'play', mode).click()
     const downloading = p.waitForEvent('download')
     await action(p, 'export', mode).click()
@@ -336,7 +341,9 @@ async function verifyPlatformRemix(t, mode, title, edit, patch) {
     return file
   }
   const author = await offline(t)
-  await author.locator('.samples').getByRole('button', {name: title}).click()
+  await author.click('.creationTools summary')
+  await action(author, 'ideas').click()
+  await author.locator('.samples').getByRole('button', {name: title, exact: true}).click()
   assert.equal(await author.evaluate(() => db.projects.length), 0)
   const prompt = await author.inputValue('#idea')
   assert.match(prompt, /3 关/)
@@ -405,6 +412,7 @@ test('a shared co-op version remains playable after an offline one-stage remix a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-platform-'))
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}))
   const p = await offline(t)
+  if(await p.locator('.pcCreate').count())await p.click('[data-a=catalog]')
   await action(p, 'template', 'duo').click()
   assert.equal((await draft(p)).mode, 'duo')
   const privateEdit = '草稿备注甲，限时80秒'

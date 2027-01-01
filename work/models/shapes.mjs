@@ -3,6 +3,8 @@ import {
   Float32BufferAttribute, IcosahedronGeometry, Matrix4, SphereGeometry
 } from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {captainHat, sea, gull, buoy} from './coast.mjs'
+import {sailboat, pier} from './harbor.mjs'
 
 // Geometry is authored Y-up, facing +Z. Each editable object becomes a single
 // unindexed mesh with flat normals and linear vertex colours, in world metres.
@@ -135,6 +137,8 @@ function portrait(model, {skin, hair, hairColor, hat, scarf}) {
     model.gem(brass, [0, 1.959, .481], [.086, .083, .035])
     model.gem('#4fc4ae', [.491, 2.079, .077], [.078, .231, .066], [.21, .12, -.52])
     model.gem(linen, [.551, 2.047, .07], [.063, .183, .037], [.3, .12, -.92])
+  } else if (hat === 'captain') {
+    captainHat(model)
   } else if (hat === 'beanie') {
     model.oval(scarf, [0, 1.864, -.031], [.565, .417, .521], null, 14)
     model.drum(tint(scarf, .14), [0, 1.855, -.033], .588, .586, .157, 16, null, .925)
@@ -161,8 +165,12 @@ export function explorer(settings) {
   return geometry.translate(0, -min.y, 0).scale(scale, scale, scale)
 }
 
-export function island(color) {
+export function island(color, surface) {
   const model = new Shapes()
+  if (surface === 'sea') {
+    sea(model, color)
+    return model.finish()
+  }
   model.drum('#554454', [0, -.976, 0], 3.94, 2.85, .522, 13)
   model.drum('#93604b', [0, -.568, 0], 4.34, 3.98, .47, 18)
   model.drum(shade(color, .59), [0, -.275, 0], 4.49, 4.28, .316, 24)
@@ -310,7 +318,8 @@ function lighthouse(model, color) {
   model.gem(brass, [0, 3.946, 0], [.123, .143, .123])
 }
 
-const makers = {tree: pine, house: cabin, rock: rocks, fire: campfire, flower: flowers, chest: treasure, beacon: lighthouse}
+const makers = {tree: pine, house: cabin, rock: rocks, fire: campfire, flower: flowers, chest: treasure, beacon: lighthouse,
+  sailboat, pier, gull, buoy}
 
 export function prop(type, color) {
   const model = new Shapes()

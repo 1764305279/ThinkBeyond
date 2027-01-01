@@ -67,7 +67,16 @@ jobs:
           $env:JAVA_HOME = $env:JAVA_HOME_21_X64
           $env:PATH = "$(Join-Path $env:JAVA_HOME 'bin');$env:PATH"
           node work/android.cjs
+      - name: Check Android imports, offline library and portrait controls
+        run: node --test --test-concurrency=1 work/client-roles.test.cjs work/portrait.test.cjs work/android-library.test.cjs
       - run: pnpm run test:browser
+      - run: pnpm run test:multiplayer
+      - name: Build and package the Windows multiplayer server
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p weft-multiplayer
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Compress-Archive -LiteralPath 'target/release/thinkbeyond-multiplayer.exe','work/multiplayer/README.md' -DestinationPath 'outputs/ThinkBeyond-Multiplayer.zip' -Force
       - run: pnpm run test:service
       - run: pnpm run test:team
       - run: pnpm run package
@@ -118,6 +127,7 @@ jobs:
           path: |
             outputs/ThinkBeyond.html
             outputs/ThinkBeyond-Source.zip
+            outputs/ThinkBeyond-Multiplayer.zip
             outputs/ThinkBeyond-Admin.zip
             outputs/ThinkBeyond.exe
             outputs/ThinkBeyond.msi

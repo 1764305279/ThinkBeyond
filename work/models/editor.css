@@ -68,14 +68,18 @@
 .modelPanel h2 small { font-weight:400 }
 .modelPanel [data-cmd=delete] { color:#ffacaf; font-size:13px; font-weight:400; min-width:40px }
 .modelGround button, .modelPanel [data-cmd=editHero] { color:var(--accent); font-size:13px; min-height:32px }
-.modelShelf, .modelPair { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px }
+.modelShelf, .modelPair, .modelTemplates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px }
+.modelTemplates { grid-template-columns:1fr 1fr }
+.modelTemplates button { min-height:36px; border:1px solid #384758; border-radius:9px; background:#1d3939; color:#acf0cd }
+.modelTemplates [data-cmd=harbor] { color:#9ee7ff; background:#1e3552; border-color:#38557c }
+.modelTemplates button:hover { border-color:currentColor }
 .modelShelf button {
   position:relative; border-radius:10px; border:1px solid #31384c; padding:6px 2px 8px;
   background:linear-gradient(155deg,#28314a,#181d2c); font-size:13px; flex-direction:column; gap:5px
 }
 .modelShelf button:hover:not(:disabled) { color:#fff; border-color:#97aaf6; background:#2a324e }
 .modelShelf canvas { width:100%; max-width:104px; height:auto; display:block }
-.modelShelf.props { grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px }
+.modelShelf.props { gap:7px }
 .modelShelf.props button { padding:6px 1px; font-size:12px; gap:2px }
 .modelShelf.props button:after { content:'+'; position:absolute; top:0; right:5px; color:#b7c6f8; font-size:14px }
 .modelPair { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:16px; gap:14px }

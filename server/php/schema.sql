@@ -16,6 +16,15 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS attempts (
   ip_hash CHAR(64) PRIMARY KEY, start_ms BIGINT NOT NULL, hits INT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS account_emails (
+  email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  owner INT NOT NULL UNIQUE, FOREIGN KEY(owner) REFERENCES accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
+CREATE TABLE IF NOT EXISTS mail_attempts (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY, recipient CHAR(64) NOT NULL, ip_hash CHAR(64) NOT NULL,
+  created BIGINT NOT NULL, digest CHAR(64) DEFAULT NULL, failures INT NOT NULL DEFAULT 0,
+  INDEX(recipient,created), INDEX(ip_hash,created), INDEX(created)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{data_collation}};
 CREATE TABLE IF NOT EXISTS models (
   id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(32) COLLATE {{name_collation}} NOT NULL UNIQUE,
   channel VARCHAR(24) NOT NULL, upstream VARCHAR(100) NOT NULL, description VARCHAR(100) NOT NULL,

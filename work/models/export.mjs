@@ -6,7 +6,7 @@ import {Box3, REVISION, Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import assert from 'node:assert/strict'
 import {buildModel} from './assets.mjs'
-import {newProject, validateProject} from './project.mjs'
+import {newProject, harborProject, validateProject} from './project.mjs'
 
 // GLTFExporter reads its binary blobs asynchronously through the browser API.
 globalThis.FileReader ??= class {
@@ -18,7 +18,8 @@ globalThis.FileReader ??= class {
 
 const root = resolve(import.meta.dirname, '../..')
 const output = resolve(process.argv[2] || join(root, 'outputs/models'))
-const project = process.argv[3] ? JSON.parse(readFileSync(process.argv[3], 'utf8')) : newProject()
+const input = process.argv[3]
+const project = input === '--harbor' ? harborProject() : input ? JSON.parse(readFileSync(input, 'utf8')) : newProject()
 const problem = validateProject(project)
 if (problem) throw new Error(problem)
 
@@ -68,7 +69,7 @@ try {
 
   const manifest = {
     format: 'ThinkBeyondAssets', version: 1, generator: 'Three.js r' + REVISION,
-    source: ['work/models/shapes.mjs', 'work/models/assets.mjs', 'work/models/project.mjs', 'work/models/export.mjs'],
+    source: ['shapes', 'coast', 'harbor', 'assets', 'project', 'export'].map(file => 'work/models/' + file + '.mjs'),
     rights: '思无界项目原创模型，使用和分发须遵循项目授权。',
     coordinates: {units: 'm', handedness: 'right', up: '+Y', front: '+Z', sizeOrder: 'XYZ'},
     project: 'model.json', assets

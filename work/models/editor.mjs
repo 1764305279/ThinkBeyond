@@ -1,4 +1,4 @@
-import {buildModel, defaultScene, groundRadius, propColors} from './assets.mjs'
+import {buildModel, defaultScene, groundRadius, propColors, harborScene} from './assets.mjs'
 import {newProject, validateProject, maxObjects} from './project.mjs'
 import {createRenderer, viewport} from './preview.mjs'
 import {characterPanel, inspector, presets, scenePanel, thumbnails, workbench} from './controls.mjs'
@@ -234,6 +234,11 @@ export function mount(root, wasmBase64, notify, icon, storageKey) {
     }
   }
 
+  function replaceScene(template) {
+    edit(() => { project.scene = structuredClone(template); selected = null })
+    preview.orient('resetView')
+  }
+
   const commands = {
     undo: () => restore(undo, redo),
     redo: () => restore(redo, undo),
@@ -251,10 +256,8 @@ export function mount(root, wasmBase64, notify, icon, storageKey) {
     clearScene() {
       edit(() => { project.scene.objects = [] })
     },
-    resetScene() {
-      edit(() => { project.scene = structuredClone(defaultScene); selected = null })
-      preview.orient('resetView')
-    }
+    resetScene: () => replaceScene(defaultScene),
+    harbor: () => replaceScene(harborScene)
   }
   root.onclick = event => {
     const button = event.target.closest('button')

@@ -8,8 +8,9 @@ const player = 'ThinkBeyond-Player-debug.apk'
 const sha256 = data => createHash('sha256').update(data).digest('hex')
 const sums = entries => Buffer.from(entries.map(([name, hash]) => hash + '  ' + name + '\n').join(''))
 
-function collect(directory, desktop, android = false) {
+function collect(directory, desktop, android = false, multiplayer = false) {
   const names = ['ThinkBeyond.html', 'ThinkBeyond-Source.zip', 'ThinkBeyond-Admin.zip']
+  if (multiplayer) names.push('ThinkBeyond-Multiplayer.zip')
   if (desktop) names.push('ThinkBeyond.exe', 'ThinkBeyond.msi')
   if (android) names.push(player)
   const files = new Map()
@@ -84,6 +85,7 @@ async function publish({api, repo, sha, run, files, installerVersion}) {
   if (!release) {
     const body = [
       '下载 `ThinkBeyond.html` 后用浏览器打开，即可离线创作和试玩。',
+      files.has('ThinkBeyond-Multiplayer.zip') && '好友联机请下载 ThinkBeyond-Multiplayer.zip，解压后按包内 README 在可信局域网开房。',
       files.has('ThinkBeyond.exe') && 'Windows 版 ' + installerVersion + ' 可任选 EXE 或 MSI 安装包。',
       files.has(player) && '安卓玩家 `' + player + '` 为 Android 8.0 及以上测试版。每次构建使用一次性签名，不能覆盖安装其他构建。卸载会清除本机数据，请先保留作品文件。',
       '管理后台下载 `ThinkBeyond-Admin.zip`，支持 Windows 和 Linux x64。请按包内 README 使用 PHP 8.6 和 MySQL 安装。',
@@ -121,7 +123,7 @@ async function publish({api, repo, sha, run, files, installerVersion}) {
 if (require.main === module) {
   const {GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_RUN_ID: run, GITHUB_REF, GH_TOKEN} = process.env
   if (!GH_TOKEN || !repo || !run || GITHUB_REF !== 'refs/heads/main') throw Error('Expected a main release run')
-  const files = collect('outputs', existsSync('desktop/src-tauri/tauri.conf.json'), existsSync('android/AndroidManifest.xml'))
+  const files = collect('outputs', existsSync('desktop/src-tauri/tauri.conf.json'), existsSync('android/AndroidManifest.xml'), true)
   publish({installerVersion: process.env.THINKBEYOND_INSTALLER_VERSION, api: github(repo, GH_TOKEN), repo, sha, run, files})
     .then(url => console.log('Verified release', url))
     .catch(error => { console.error(error.message); process.exitCode = 1 })

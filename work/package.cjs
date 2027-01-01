@@ -27,8 +27,11 @@ function addFiles(dir, pattern) {
 async function buildArchive() {
   const files = [
     'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
-    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/3D-ENGINE-PLAN.md',
-    'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs', 'work/modeling.test.cjs',
+    'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/CLIENTS.md', 'docs/3D-ENGINE-PLAN.md',
+    'android/AndroidManifest.xml', 'android/MainActivity.java', 'work/android.cjs',
+    'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
+    'work/startup.test.cjs', 'work/live-preview.cjs', 'work/artwork.cjs', 'work/android-library.test.cjs',
+    'work/model.test.cjs', 'work/modeling.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
@@ -38,51 +41,48 @@ async function buildArchive() {
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
     'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
-    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
+    'work/book.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs', 'work/live-preview.cjs',
+    'work/build-clients.cjs', 'work/startup.test.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
-  for (const file of ['README.md','core.php','accounts.php','models.php','reviews.php','reports.php',
+  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
+  addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
+  for (const file of ['README.md','core.php','accounts.php','mail.test.cjs','models.php','reviews.php','reports.php',
+    'agents.php','teams.php','downloads.php','download.php','mail.php',
     'jobs.php','schema.sql','install.php','init.php','start.php','public/index.php','bootstrap.php',
-    'assets.php','assets.test.cjs','agents.php','teams.php','mail.php','download.php','downloads.php',
+    'assets.php','assets.test.cjs',
     'community.php','community.test.cjs','github.php','updates.php','scheduled.php','update.test.cjs',
     'installer.php','setup.php','setup-page.php','setup.test.cjs',
-    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','smoke.test.cjs']) add('server/php/'+file)
-  addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
-  add('crates/weft-engine/tests/fixtures/rescue.json')
-  add('crates/weft-engine/src/run/replay.rs')
-  add('crates/weft-engine/src/scene/behavior.rs')
-  add('crates/weft-wasm/src/bridge/playtest.rs')
-  addFiles('crates/weft-camera/src', /^[\w-]+\.(glsl|vert|frag)$/)
-  add('crates/weft-wasm/src/bin/thinkbeyond-rules.rs')
+    'build.cjs','package.cjs','lab.cjs','package.test.cjs','install.test.cjs','legacy.test.cjs','smoke.test.cjs']) add('server/php/'+file)
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.json')) add('work/models/generated/'+file)
   for (const file of ['assets.cjs','tests/asset-cases.cjs','tests/assets.test.cjs','tests/asset-browser.test.cjs',
-    'agent-catalog.cjs','budget.cjs','downloads.cjs','risk.cjs','teams.cjs',
-    'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+      'library.cjs','community.cjs','tests/community.test.cjs','tests/community-cases.cjs','tests/work-cases.cjs','main.cjs','common.cjs','jobs.cjs','providers.cjs','store.cjs','schema.sql','migrations.cjs','tests/upgrade.test.cjs',
+    'agent-catalog.cjs','teams.cjs','budget.cjs','compute.cjs','risk.cjs','downloads.cjs',
     'demo.cjs','reports.cjs','pricing.cjs','moderation.cjs','tests/moderation.test.cjs','editor.css','editor.js','README.md','admin/index.html','admin/ui.js',
     'admin/ui.css','tests/service.test.cjs','tests/browser.test.cjs','tests/providers.test.cjs']) add('server/' + file)
-  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-billiards', 'weft-model', 'weft-camera']) {
+  for (const file of ['fixtures.cjs','budget.test.cjs','risk.test.cjs','teams.test.cjs',
+    'compute.test.cjs','compute-editor.test.cjs','compute-reports.test.cjs']) add('server/tests/' + file)
+  for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'ambervale', 'weft-billiards', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
-    addFiles(dir + '/src', /^[\w-]+\.rs$/)
+    addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
+  for (const dir of ['weft-engine/src/run', 'weft-engine/src/scene', 'weft-wasm/src/bin', 'weft-wasm/src/bridge', 'weft-model/examples']) {
+    addFiles('crates/' + dir, /^[\w-]+\.rs$/)
+  }
+  addFiles('crates/weft-camera/src', /^[\w-]+\.(glsl|frag|vert)$/)
+  add('crates/weft-engine/tests/fixtures/rescue.json')
+  addFiles('work/multiplayer', /^[\w.-]+\.(js|cjs|css|html|md)$/)
+  addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
+  addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
+  addFiles('work/models', /^[\w.-]+\.(mjs|css|json)$/)
   addFiles('work/billiards', /^[\w.-]+\.(cjs|mjs|js|css|html|md)$/)
   addFiles('crates/weft-billiards/src', /^[\w-]+\.(vert|frag)$/)
   add('crates/weft-billiards/src/game/tests.rs')
   addFiles('work/ambervale', /^[\w.-]+\.(cjs|js|css|html|md)$/)
-  addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
-  addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
-  add('work/models/shapes.mjs')
-  add('work/models/assets.mjs')
-  add('crates/weft-model/examples/verify.rs')
-  for (const file of ['editor.mjs','editor.css','controls.mjs','preview.mjs','project.mjs','project.test.mjs','export.mjs']) {
-    add('work/models/' + file)
-  }
-  add('work/startup.test.cjs')
-  add('work/build-clients.cjs')
-  addFiles('work/clients', /^[\w-]+\.(js|html|css)$/)
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
@@ -99,8 +99,10 @@ async function buildArchive() {
   }
   addFiles('work/src', /^[\w-]+\.(js|cjs|css|html|md)$/)
   add('work/shrine/eci.json')
+  add('work/art.cjs')
+  for (const name of require('./art.cjs')) add('work/art/' + name + '.webp')
   addFiles('work/shrine', /^[\w-]+\.mjs$/)
-  addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic|classic-(snake|bricks|memory|mole|fish))\.webp$/)
+  addFiles('work/art/standalone', /^[\w-]+\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
@@ -136,13 +138,17 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    // Bundle the modeling tools with the same locked Three.js and esbuild packages.
-    execSync('pnpm install --offline --frozen-lockfile --ignore-scripts', {cwd: temp, stdio: 'inherit'})
+    // Resolve the locked Three.js and esbuild packages from the existing pnpm store.
+    execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
+      {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
+    for (const name of ['android/dist/index.html','desktop/src-tauri/dist/mobile.html','outputs/ThinkBeyond-Gallery.html']) {
+      if (!read(name).equals(fs.readFileSync(path.join(temp, name)))) throw new Error(name + ' rebuild mismatch')
+    }
     if (!read('outputs/ThinkBeyond-Key.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Key.html')))) throw new Error('Model preview rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Fish.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Fish.html')))) throw new Error('Fish rebuild mismatch')
     if (!read('outputs/ThinkBeyond-Bubble.html').equals(fs.readFileSync(path.join(temp,'outputs','ThinkBeyond-Bubble.html')))) throw new Error('Bubble rebuild mismatch')

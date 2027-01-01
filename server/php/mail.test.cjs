@@ -33,7 +33,7 @@ basicConstraints=critical,CA:TRUE
   const creds={key:readFileSync(join(dir,'key.pem')),cert:readFileSync(join(dir,'cert.pem'))}
   const secureContext=tls.createSecureContext(creds)
   const messages=[],sockets=new Set()
-  const state={fail:false}
+  const state={fail:false,rejectData:false,deliveries:0}
   function session(socket,greet=true) {
     sockets.add(socket)
     socket.on('close',()=>sockets.delete(socket))
@@ -48,6 +48,8 @@ basicConstraints=critical,CA:TRUE
         buffer=buffer.slice(pos+2)
         if(data!==null) {
           if(line!=='.'){data.push(line);continue}
+          state.deliveries++
+          if(state.rejectData){data=null;reply('554 5.7.1 rejected test-only-private-text');continue}
           const [headers,encoded]=data.join('\r\n').split('\r\n\r\n')
           messages.push({headers,recipient,body:Buffer.from(encoded,'base64').toString()})
           data=null
@@ -84,10 +86,26 @@ basicConstraints=critical,CA:TRUE
   writeFileSync(join(dir,'index.php'),String.raw`<?php
 namespace ThinkBeyond;
 function dns_get_record($host,$flags) {
-    return [['ip'=>$host==='smtp.example.test'?'93.184.216.34':'127.0.0.1']];
+    if ($host !== 'smtp.example.test') return [['ip'=>'127.0.0.1']];
+    return [['ip'=>'127.0.0.1'],['ip'=>'93.184.216.34'],['ip'=>'93.184.216.34'],['ip'=>'93.184.216.35']];
+}
+function curl_setopt_array($handle, $options) {
+    // Redirect only validated addresses. The first loopback address has no listener.
+    $port = parse_url(\curl_getinfo($handle, CURLINFO_EFFECTIVE_URL), PHP_URL_PORT);
+    $listener = $port === 465 ? ${implicit} : ${upgrade};
+    $pins = $options[CURLOPT_RESOLVE];
+    if ($pins === ["smtp.example.test:$port:93.184.216.34,93.184.216.35"]) {
+        $ips = '127.0.0.2,127.0.0.1';
+    } elseif ($pins === ["smtp.example.test:$port:93.184.216.34"]) {
+        $ips = '127.0.0.2';
+    } else {
+        throw new \RuntimeException('unexpected address list');
+    }
+    $options[CURLOPT_PORT] = $listener;
+    $options[CURLOPT_RESOLVE] = ["smtp.example.test:$listener:$ips"];
+    return \curl_setopt_array($handle,$options);
 }
 function curl_exec($handle) {
-    \curl_setopt($handle,CURLOPT_CONNECT_TO,['smtp.example.test:465:127.0.0.1:${implicit}','smtp.example.test:587:127.0.0.1:${upgrade}']);
     \curl_setopt($handle,CURLOPT_CAINFO,__DIR__.'/cert.pem');
     return \curl_exec($handle);
 }
@@ -125,6 +143,8 @@ test('verified registration with TLS mail, limits, legacy login, admin privacy a
   await api('admin/mail',sender)
   await api('admin/mail',sender,409)
   const cfg=await api('admin/mail')
+  php(['install.php','--upgrade'],{},0,cwd)
+  assert.deepEqual(await api('admin/mail'),cfg)
   assert.ok(cfg.configured&&!('password' in cfg)&&!('key' in cfg))
   await api('admin/mail',{...cfg,host:'other.example.test'},400)
   await api('admin/mail-test',{email,revision:cfg.revision})
@@ -135,9 +155,21 @@ test('verified registration with TLS mail, limits, legacy login, admin privacy a
   await request('invalid',400)
   await request('fake@example.test\nBcc:other@example.test',400)
   state.fail=true
+  const revision587=(await api('admin/mail')).revision
+  const auth=await api('admin/mail-test',{email:'auth@example.test',revision:revision587},502)
+  assert.match(auth.error,/认证/)
+  assert.doesNotMatch(auth.error,/rejected|robot@|fixture-smtp-only/)
   const failed=await request('failed@example.test',503)
+  assert.doesNotMatch(failed.error,/认证|SMTP|535/)
   assert.ok(!JSON.stringify(failed).includes(sender.password))
   state.fail=false
+  state.rejectData=true
+  const before=state.deliveries
+  const refusal=await api('admin/mail-test',{email:'policy@example.test',revision:revision587},502)
+  assert.match(refusal.error,/554/)
+  assert.doesNotMatch(refusal.error,/private-text|rejected/)
+  assert.equal(state.deliveries,before+1)
+  state.rejectData=false
   assert.deepEqual(await request(email),{ok:true,retryAfter:60})
   assert.match(messages.at(-1).body,/验证码是 \d{6}，10 分钟内有效/)
   assert.match(messages.at(-1).recipient,/<studio@example.test>/)
@@ -202,6 +234,15 @@ test('verified registration with TLS mail, limits, legacy login, admin privacy a
   assert.ok((await saved).ok())
   await page.waitForSelector('#mail:not([inert])')
   await page.fill('#mail-test [name=email]','test@example.test')
+  await page.fill('#mail [name=sender]','未保存的设置')
+  await page.click('#mail-test button')
+  await page.locator('#mail-test .warn').getByText(/请先保存邮箱设置/).waitFor()
+  await page.fill('#mail [name=sender]','思无界测试')
+  state.fail=true
+  await page.click('#mail-test button')
+  await page.locator('#mail-test .warn').getByText(/SMTP 认证失败/).waitFor()
+  state.fail=false
+  await page.fill('#mail-test [name=email]','delivery@example.test')
   await page.click('#mail-test button')
   await page.getByText(/邮件服务器已接收/).waitFor()
   for(const width of [1280,375,320]){

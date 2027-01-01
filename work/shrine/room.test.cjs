@@ -28,3 +28,15 @@ test('one player has one vote across retries, transfers, invalid submissions and
   assert.deepEqual((await (await submit(first,null)).json()).counts,{[a]:1})
   assert.equal((await fetch(origin+'/shrine.sqlite')).status,404)
 })
+
+test('offline catalog and room use the pantheon template independently of the camera viewer', () => {
+  const {build} = require('./build.cjs')
+  for (const shared of [false, true]) {
+    const html = build(shared)
+    assert.match(html, /id="vote"/)
+    assert.match(html, /\.tablet\s*\{/)
+    assert.ok(html.includes('const shared = ' + shared))
+    assert.ok(html.includes('function sanctuary('))
+    assert.doesNotMatch(html, /\/\*(?:VIEWER|MODEL|WASM|STYLE|DATA|SCRIPTS)\*\//)
+  }
+})

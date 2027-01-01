@@ -118,7 +118,7 @@ struct Buffer {
 fn chunk<'a>(bytes: &mut &'a [u8], tag: &[u8; 4]) -> Result<&'a [u8], &'static str> {
     let (header, rest) = bytes.split_at_checked(8).ok_or("GLB 数据块缺失")?;
     let length = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
-    if header[4..] != *tag || length % 4 != 0 || length > rest.len() {
+    if header[4..] != *tag || !length.is_multiple_of(4) || length > rest.len() {
         return Err("GLB 数据块类型或长度错误");
     }
     *bytes = &rest[length..];

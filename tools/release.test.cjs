@@ -172,3 +172,18 @@ test('a conflicting tag is never moved', async t => {
   await assert.rejects(state.run(), /another commit/)
   assert.deepEqual(state.writes, [])
 })
+
+test('friends release requires the portable multiplayer server and verifies its digest', async t => {
+  const state = fixture(t)
+  const name = 'ThinkBeyond-Multiplayer.zip'
+  const path = join(state.dir, name)
+  assert.throws(() => collect(state.dir, false, false, true), /ENOENT.*ThinkBeyond-Multiplayer/)
+  writeFileSync(path, '')
+  assert.throws(() => collect(state.dir, false, false, true), /Empty release asset/)
+  writeFileSync(path, 'fixture multiplayer server')
+  state.files = collect(state.dir, false, false, true)
+  const digest = createHash('sha256').update(state.files.get(name)).digest('hex')
+  assert.ok(state.files.get(sums).toString().includes(digest + '  ' + name))
+  await state.run()
+  assert.match(state.release.body, /ThinkBeyond-Multiplayer\.zip/)
+})

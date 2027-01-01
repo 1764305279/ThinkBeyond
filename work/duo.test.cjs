@@ -47,6 +47,8 @@ test('local cooperation prompts create the original game and invalid edits prese
     assert.equal(await p.evaluate(() => newest(project()).mode), 'duo')
     await p.click('[data-a=home]')
   }
+  await p.click('.creationTools summary')
+  await p.click('[data-a=ideas]')
   await p.click('[data-a=duoHint]')
   await p.click('[data-a=create]')
   const draft = await p.evaluate(() => project().versions)
@@ -66,6 +68,7 @@ test('both keyboard players can restart, pause and finish the featured forest co
   const browser = await launchBrowser()
   t.after(() => browser.close())
   const p = await offline(t, browser)
+  await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=forest-duo]')
   await p.click('[data-a=previewFull]')
   await startTimed(p)
