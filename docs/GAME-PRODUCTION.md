@@ -46,6 +46,10 @@ Rust 统一负责 2D 和 3D 的工程校验、资源、输入解释、模拟、�
 
 **如何裁剪。** 新玩法走完整阶段。纯数值二创沿用核对过的原设计和素材，重验变更差异、目标可达性、文案、试玩和来源隔离。纯缺陷修复只加载负责岗位与相关回归。静音作品交无声提示证据。没有剧情、三维或服务就跳过相应岗位。阶段可以前移验证风险，例如 3D 先验证一把钥匙能加载再排整间房。不能跳过失败保护、实际试玩或本次交付所需的验证。
 
+### 三维角色分工
+
+二次元或风格化人形角色走[角色美术](../.agents/skills/tb-character/SKILL.md)与[三维建模](../.agents/skills/tb-models/SKILL.md)。G2 先交参考来源、推定项、参数表与正侧背轮廓对照，再由建模岗统一从 Three.js 导出、回读 GLB 并用 Rust 实载。G3 对照同一资源在实际镜头里的转面、发衣、落脚和动作。变更模型后重验导出和加载。静态作品写清动作范围，未实现的动态效果不能签为通过。二维立绘和普通场景不触发角色检查。
+
 ## 交接记录
 
 每件作品共用一张制作单。过程资料只留开发环境，用虚构数据写回归。岗位交接引用上一份成果，避免多份文档反复改同一目标。下面是可复制的空表。
@@ -80,10 +84,12 @@ Rust 统一负责 2D 和 3D 的工程校验、资源、输入解释、模拟、�
 node tools/game-production.cjs init docs/examples/fireflies.json work/tmp/fireflies-review.json
 node tools/game-production.cjs check docs/examples/fireflies.json work/tmp/fireflies-review.json G2
 node tools/game-production.cjs check docs/examples/fireflies.json work/tmp/fireflies-review.json
+node tools/game-production.cjs init docs/examples/character.json work/tmp/character-review.json
+node tools/game-production.cjs check docs/examples/character.json work/tmp/character-review.json G3
 node --test tools/game-production.test.cjs
 ```
 
-1. 从[虚构制作单](examples/fireflies.json)复制到本地。填写 `project`、正整数 `revision`、引擎构建标识 `engine`、资源清单版本 `assets` 和脱敏目标 `goal`。`format` 选 `template`、`scene2d` 或 `scene3d`，`remix` 填布尔值。`features` 列出需要的 `story`、`service`、`touch`、`phone` 或 `windows`，没有则填空数组。`phone` 同时要求触控路径和实体手机证据。场景和服务选项只安排检查，不提供相应运行时。
+1. 从[虚构制作单](examples/fireflies.json)或[三维角色示例](examples/character.json)复制到本地。填写 `project`、正整数 `revision`、引擎构建标识 `engine`、资源清单版本 `assets` 和脱敏目标 `goal`。`format` 选 `template`、`scene2d` 或 `scene3d`，`remix` 填布尔值。`features` 列出需要的 `story`、`service`、`touch`、`phone`、`windows` 或 `character`，没有则填空数组。`phone` 同时要求触控路径和实体手机证据。`character` 仅用于 `scene3d`，增加 `characterShape` 和 `characterViews` 两项。场景和服务选项只安排检查，不提供相应运行时。
 2. 对本次制作单执行 `init`。按记录中的 `skill` 打开岗位文件。仅填写每项的 `status`（`pending` 未测、`fail` 退回、`pass` 通过）和 `evidence`（条件、预期、实测及可复验位置）。例如 `rev1 / 种子 42 / 输入序列 A / 第 12 次命中成功，第 11 次仍在运行 / 本地回放路径`。没有测就保留未测。沿用未改设计须引证原证据并复核影响。
 3. `check` 可指定 G0 至 G5，默认检查到 G5。先核对整份记录的结构和绑定，再检查到指定阶段为止的结果，先报最早阻塞的岗位。退出码 0 仅表示记录齐全，1 表示存在未测、失败、空证据或占位内容，2 表示输入、结构或绑定有误。
 
