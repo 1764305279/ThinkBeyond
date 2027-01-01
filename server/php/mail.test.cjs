@@ -11,6 +11,41 @@ const {lab,unpack}=require('./lab.cjs')
 const {bundle}=require('./package.cjs')
 const launch=require('../../work/browser.cjs')
 
+test('mail diagnostics distinguish failures and discard remote reply text',()=>{
+  const {execFileSync}=require('node:child_process')
+  const php=String.raw`
+    namespace ThinkBeyond;
+    require 'mail.php';
+    $results=[];
+    foreach ([
+      [6,0,false,false,[]],
+      [7,0,false,false,[]],
+      [60,0,true,false,[]],
+      [28,0,true,false,[]],
+      [67,535,true,true,[220,250,334,535]],
+      [55,550,true,true,[220,250,235,550]],
+      [0,250,true,true,[220,250,235,354,250]],
+      [28,0,false,false,[220,250,220]],
+      [67,535,false,true,[220,250,220,250,334,535]],
+      [28,0,false,true,[220,250,220,250,235,354]]
+    ] as [$error,$status,$implicit,$encrypted,$codes]) {
+      $progress=new MailDeliveryProgress();
+      $progress->advance(1);
+      foreach ($codes as $code) {
+        $line=$code." example server detail\r\n";
+        if ($progress->reply($line,$implicit)!==strlen($line)) exit(1);
+      }
+      $progress->finish($error,$status,$error===0,$implicit,$error!==7,$encrypted);
+      $results[]=$progress->report();
+    }
+    echo json_encode($results);
+  `
+  const reports=JSON.parse(execFileSync('php',['-r',php],{cwd:__dirname,encoding:'utf8'}))
+  const stages=['dns','connect','tls','login','submit']
+  assert.deepEqual(reports,[0,1,2,2,3,4,5,2,3,4].map(stop=>Object.fromEntries(
+    stages.map((name,i)=>[name,i<stop?'passed':i===stop?'failed':'skipped']))))
+})
+
 // Create a disposable certificate and two loopback SMTP listeners. The test-only
 // router redirects the fixture host without disabling certificate verification.
 async function mailbox(t,php,cwd) {
@@ -241,10 +276,15 @@ test('verified registration with TLS mail, limits, legacy login, admin privacy a
   state.fail=true
   await page.click('#mail-test button')
   await page.locator('#mail-test .warn').getByText(/SMTP 认证失败/).waitFor()
+  const stages=page.locator('#mail-test .mail-stages li')
+  assert.deepEqual(await stages.evaluateAll(items=>items.map(item=>item.dataset.result)),
+    ['passed','passed','passed','failed','skipped'])
+  assert.equal(await stages.nth(3).innerText().then(text=>text.includes('登录认证')),true)
   state.fail=false
   await page.fill('#mail-test [name=email]','delivery@example.test')
   await page.click('#mail-test button')
   await page.getByText(/邮件服务器已接收/).waitFor()
+  assert.deepEqual(await stages.evaluateAll(items=>items.map(item=>item.dataset.result)),Array(5).fill('passed'))
   for(const width of [1280,375,320]){
     await page.setViewportSize({width,height:780})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

@@ -830,6 +830,16 @@ async function previewAgent(id) {
   modal(c.name+' · 上下文预览',`<div class="agentPreview">${details(fields)}</div>`)
 }
 
+const mailStages = {dns:'DNS 解析',connect:'服务器连接',tls:'TLS 握手',login:'登录认证',submit:'邮件提交'}
+function showMailStages(form,steps) {
+  const list=form.querySelector('.mail-stages')
+  list.hidden=!steps
+  for (const item of list.children) {
+    const status=steps?.[item.dataset.stage]
+    item.dataset.result=status || ''
+    item.lastElementChild.textContent=({passed:'通过',failed:'失败',skipped:'未执行'})[status] || ''
+  }
+}
 function mail() {
   const ready=data.configured
   return `<form id="mail" class="panel settings" autocomplete="off">
@@ -851,10 +861,14 @@ function mail() {
   </form>
   <div class="mail-side">
     <form id="mail-test" class="panel settings">
-      <h2>发送测试邮件</h2>
-      <p>使用已保存的配置发送一封测试邮件。请在收件箱或垃圾邮件中确认送达。</p>
+      <h2>邮件发送诊断</h2>
+      <p>使用已保存的设置发送一封测试邮件，检查从域名解析到服务器接收的五个阶段。</p>
       ${input('email','收件邮箱','','type="email" required maxlength="254" placeholder="you@example.com"')}
-      ${warn}<button class="btn" ${ready?'':'disabled'}>${icon('mail',16)}发送测试邮件</button>
+      <button class="btn" ${ready?'':'disabled'}>${icon('mail',16)}发送测试邮件</button>
+      <ol class="mail-stages" aria-label="邮件发送诊断结果" hidden>
+        ${Object.entries(mailStages).map(([key,label])=>`<li data-stage="${key}"><span>${label}</span><strong></strong></li>`).join('')}
+      </ol>
+      ${warn}
       <p role="status"></p>
     </form>
     <section class="panel settings"><h2>创作者注册</h2>
@@ -1517,15 +1531,18 @@ el.addEventListener('submit',e=>{
       if (form.isConnected) await load()
     } else if (form.id==='mail-test') {
       const state=form.querySelector('[role=status]')
+      showMailStages(form,null)
       state.textContent=''
       const settings=new FormData($('#mail'))
       if ([...settings].some(([name,value])=>value!==String(data[name]??''))) {
         throw new Error('发件设置有未保存的修改，请先保存邮箱设置再测试。')
       }
-      state.textContent='正在发送…'
+      state.textContent='正在发送测试邮件并检查各阶段…'
       try {
-        await api('admin/mail-test',{email:b.email,revision:data.revision})
-        state.textContent='邮件服务器已接收，请查收测试邮件。'
+        const result=await api('admin/mail-test',{email:b.email,revision:data.revision,diagnose:true})
+        showMailStages(form,result.steps)
+        if (!result.ok) throw new Error(result.error || '未能确认投递，请检查邮件设置。')
+        state.textContent='邮件服务器已接收，请查收测试邮件，并检查垃圾邮件。'
       } catch (error) {
         state.textContent=''
         throw error
