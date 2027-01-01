@@ -73,6 +73,7 @@ function setScene(next) {
   accumulator=0
   lastTime=undefined
   buttons()
+  if(scene==='pause')draw(0)
 }
 function home(){
   game?.free();game=null;frame=null;particles=[]

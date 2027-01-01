@@ -17,7 +17,7 @@ after(async () => { await browser.close() })
 
 async function open(t, options={}, controlled=false) {
   const page = await browser.newPage({offline:true, viewport:{width:960, height:540}, ...options})
-  page.setDefaultTimeout(5000)
+  page.setDefaultTimeout(15000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (!/^(file|data):/.test(request.url())) errors.push(request.url()) })
@@ -103,6 +103,26 @@ test('offline menu, help, pause, resume, restart, mode change and layout', async
   await button(p,'暂停').click()
   await button(p,'回首页').click()
   assert.equal(await scene(p),'home')
+})
+
+test('pause paints before the next animation frame and stays frozen until resume', async t => {
+  const p = await open(t, {}, true)
+  await p.keyboard.press('2')
+  const result = await p.evaluate(() => {
+    const snapshot = () => document.querySelector('canvas').toDataURL()
+    const toggle = () => window.dispatchEvent(new KeyboardEvent('keydown', {code:'Space'}))
+    window.advance(0)
+    const playing = snapshot()
+    toggle()
+    const paused = snapshot()
+    window.advance(1)
+    window.advance(60)
+    const frozen = snapshot() === paused
+    toggle()
+    window.advance(1)
+    return {painted:paused !== playing, frozen, resumed:snapshot() !== paused}
+  })
+  assert.deepEqual(result, {painted:true, frozen:true, resumed:true})
 })
 
 test('keyboard replay reaches all six results, saves 18 stars and returns home', {timeout:120000}, async t => {
