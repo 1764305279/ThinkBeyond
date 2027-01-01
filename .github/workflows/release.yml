@@ -13,7 +13,7 @@ jobs:
   build:
     if: github.repository == '1764305279/ThinkBeyond' && github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: ${{ github.event_name == 'workflow_dispatch' && 'windows-2025' || 'thinkbeyond-windows-x64' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       THINKBEYOND_CHANNEL: main
     outputs:
