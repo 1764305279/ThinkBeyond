@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace ThinkBeyond;
 
-// Test transport for the PHP CLI only. No network calls, even on unexpected input.
+// Test transport for the PHP CLI and local browser tests. No network calls, even on unexpected input.
 function curl_init($url) { return (object)['url'=>$url]; }
 function curl_setopt_array($ch,$options) { $ch->write = $options[CURLOPT_WRITEFUNCTION]; }
 function curl_setopt($ch,$option,$value) { $ch->data = json_decode($value,true); }
@@ -11,6 +11,15 @@ function curl_getinfo($ch,$key) { return 200; }
 function curl_exec($ch): bool
 {
     $data = $ch->data;
+    if (PHP_SAPI === 'cli-server') {
+        if (($data['model'] ?? null) !== 'deepseek-v4-pro') {
+            return false;
+        }
+        $cfg = ['theme'=>'sea','mode'=>'tap','time'=>60,'target'=>6,'item'=>'gem','speed'=>2,'lives'=>4];
+        ($ch->write)($ch,encode(['choices'=>[['finish_reason'=>'stop','message'=>['content'=>encode($cfg)]]],
+            'usage'=>['prompt_tokens'=>11,'completion_tokens'=>7]]));
+        return true;
+    }
     $input = json_decode($data['messages'][1]['content'],true);
     $lead = $input['agent']['id'] === 'lead';
     $id = $lead ? 2 : 1;
@@ -38,6 +47,12 @@ function curl_exec($ch): bool
     }
     ($ch->write)($ch,encode($reply));
     return true;
+}
+
+if (PHP_SAPI === 'cli-server') {
+    putenv('WEFT_DEEPSEEK_KEY='.bin2hex(random_bytes(16)));
+    require dirname(__DIR__).'/public/index.php';
+    return;
 }
 
 foreach (['core','accounts','mail','models','reports','jobs','agents','compute','teams','budget','risk'] as $module) {

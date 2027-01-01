@@ -14,6 +14,8 @@ function snapshot(int|string $key, bool $admin = false): array
             WHERE u.enabled=1 AND r.status='approved' AND r.public_id=?", [$key]);
     check($raw, '未找到公开版本', 404);
     $game = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+    // Older PHP snapshots stored this flag as 0/1. The player accepts booleans only.
+    $game['allow'] = in_array($game['allow'] ?? null, [true,1], true);
     unset($game['listed']);
     return $game;
 }
@@ -153,7 +155,7 @@ function submitReview(array $user, array $body): array
     validateGame($cfg, true);
     $snap = ['id'=>$id,'pid'=>$id,'v'=>number($r['v'] ?? null,1),'title'=>text($r['title'] ?? null,24),
         'intro'=>text($r['intro'] ?? null,160),'author'=>text($r['author'] ?? null,24),'avatar'=>0,
-        'allow'=>flag($r['allow'] ?? null),'cfg'=>$cfg,'line'=>lineage($r['source'] ?? null,$owner),'plays'=>0,'forks'=>0];
+        'allow'=>(bool)flag($r['allow'] ?? null),'cfg'=>$cfg,'line'=>lineage($r['source'] ?? null,$owner),'plays'=>0,'forks'=>0];
     if (array_key_exists('listed', $r) && flag($r['listed'])) {
         $snap['listed'] = true;
     }

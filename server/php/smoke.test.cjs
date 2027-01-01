@@ -65,7 +65,11 @@ test('demo dashboard, generation, moderation and sharing against MySQL', async t
     assert.ok(result.rows.length>0,page+' filtered report')
   }
   const [[key]] = JSON.parse(query('SELECT public_id FROM reviews',demo))
-  assert.equal((await fetch(origin+'/play/'+key)).status,200)
+  // Replay an existing numeric PHP flag as a boolean in the shared player.
+  query("UPDATE reviews SET snapshot=JSON_SET(snapshot,'$.allow',1) WHERE id="+id,demo)
+  const shared=await fetch(origin+'/play/'+key)
+  assert.equal(shared.status,200)
+  assert.equal(JSON.parse((await shared.text()).match(/id="gift">([^<]+)<\/script>/)[1]).allow,true)
   const feed=async (query='')=>{
     const result=await fetch(origin+'/api/v1/catalog'+query)
     assert.equal(result.status,200)
@@ -98,7 +102,9 @@ test('demo dashboard, generation, moderation and sharing against MySQL', async t
     const {releaseId,v}=card
     assert.deepEqual(card,{releaseId,v,title:release.title,intro:release.intro,author:release.author,
       allow:v===1,mode:base.mode})
-    assert.equal((await fetch(origin+'/play/'+releaseId)).status,200)
+    const player=await fetch(origin+'/play/'+releaseId)
+    assert.equal(player.status,200)
+    assert.equal(JSON.parse((await player.text()).match(/id="gift">([^<]+)<\/script>/)[1]).allow,v===1)
   }
   await api('reviews/withdraw',{owner:user.id,id:first.id,status:'approved'})
   assert.deepEqual((await feed()).items,items.filter(i=>i.v===2))
