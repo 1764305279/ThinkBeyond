@@ -10,14 +10,16 @@ const games = require('./standalone.cjs')
 test('bundled games open offline and close without leaving the library', async () => {
   const browser = await launch()
   try {
-    const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
+    // The desktop home opens the creation workspace. Enter the library before
+    // resizing so the responsive home switch cannot replace the cards mid-check.
+    const page = await browser.newPage({viewport:{width:1440,height:844},hasTouch:true})
     await page.context().setOffline(true)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     const root = path.resolve(__dirname,'../outputs')
     const home = pathToFileURL(path.join(root,'ThinkBeyond.html')).href
     await page.goto(home)
-    if(await page.locator('.pcCreate').count())await page.click('[data-a=catalog]')
+    await page.click('[data-a=catalog]')
     const links = page.locator('.offlineList a')
     await links.first().waitFor()
     assert.equal(await links.count(), games.length)
@@ -38,6 +40,10 @@ test('bundled games open offline and close without leaving the library', async (
       })))
       assert.deepEqual(ready, games.map(() => true), 'cover layout at ' + width)
     }
+    // Also exercise direct entry from the phone home at the final viewport.
+    await page.reload()
+    await links.first().waitFor()
+    assert.equal(await links.count(), games.length)
     for (const [i, game] of games.entries()) {
       const link = links.nth(i)
       assert.equal(await link.getAttribute('href'), './' + game.name)
