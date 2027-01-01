@@ -79,7 +79,17 @@ macro_rules! layers {
         }
     }
 }
-layers!(Burst, Ring, Glow, Shake, Confetti, Motif);
+layers!(Burst, Ring, Glow, Shake, Confetti, Motif, Sprite);
+
+/// Only a local catalog key travels in a revision. No paths or image data.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Sprite {
+    pub asset: String,
+    pub frames: u16,
+    pub radius_px: u16,
+    pub duration_ms: u16,
+}
 
 /// Stable, built-in shapes. Projects never supply paths or executable artwork.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,6 +229,18 @@ fn particles(count: u8, speed: u16) -> Result<(), &'static str> {
 impl Layer {
     fn check(&self, event: Event, has_shake: &mut bool) -> Result<(), &'static str> {
         match self {
+            Self::Sprite { params, .. } => {
+                if !(1..=64).contains(&params.asset.len())
+                    || !params
+                        .asset
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                    || !(1..=256).contains(&params.frames)
+                    || !(1..=480).contains(&params.radius_px)
+                {
+                    return Err("请从素材库选择有效图集，半径应为 1 到 480 像素。");
+                }
+            }
             Self::Motif { params, .. } => {
                 if !color(&params.color) || !color(&params.accent) {
                     return Err("主色和辅色请使用 #RRGGBB 格式。");
