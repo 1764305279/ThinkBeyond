@@ -177,7 +177,7 @@ document.addEventListener('keydown',e=>{
 })
 function renderDifference(before,after){
  if(isBadminton(before)||isBadminton(after)||isWater(before)||isWater(after)||isDuel(before)||isDuel(after)){
-  const describe=c=>isWater(c)?themes[c.theme]+' · 第 '+c.level+' 关 · '+desc(c):desc(c)
+  const describe=c=>isWater(c)?themes[c.theme]+' · 第 '+c.level+' 关 · '+desc(c)+' · '+waterTerrain(c):desc(c)
   return diff(before,after).length?describe(before)+' → '+describe(after):''
  }
  if(isScene(before)||isScene(after))return diff(before,after).length?desc(before)+' → '+desc(after):''
@@ -193,7 +193,7 @@ function reviewIdea(input,base,box){
   box.textContent='发送后预演特效，确认前不会改动草稿。'
   return
  }
- const {cfg,error:msg}=decode(q,base)
+ const {cfg,error:msg}=decode(q,base,'',true)
  box.classList.toggle('invalid',!!msg)
  box.textContent=msg||renderDifference(base,cfg)||'规则没有变化'
 }

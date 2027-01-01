@@ -2,6 +2,32 @@ use serde_json::{from_value, json, to_value};
 use weft_spec::{GameSpec, SceneSpec, WaterSpec};
 
 #[test]
+fn water_terrain_is_an_explicit_versioned_opt_in() {
+    let mut cfg = to_value(WaterSpec::default()).unwrap();
+    cfg["terrainSeed"] = json!(0);
+    assert!(
+        from_value::<WaterSpec>(cfg.clone())
+            .unwrap()
+            .validate()
+            .is_err()
+    );
+    cfg["version"] = json!(2);
+    let spec = from_value::<WaterSpec>(cfg.clone()).unwrap();
+    assert!(spec.validate().is_ok());
+    assert_eq!(to_value(spec).unwrap(), cfg);
+    for bad in [
+        json!(-1),
+        json!(4294967296_u64),
+        json!(1.5),
+        json!("1"),
+        json!(null),
+    ] {
+        cfg["terrainSeed"] = bad;
+        assert!(!from_value::<WaterSpec>(cfg.clone()).is_ok_and(|spec| spec.validate().is_ok()));
+    }
+}
+
+#[test]
 fn water_settings_are_distinct_from_old_saves_and_exclude_play_state() {
     let cfg =
         json!({"version":1, "mode":"water", "theme":"wood", "time":60, "target":30, "level":1});

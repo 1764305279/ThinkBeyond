@@ -22,6 +22,7 @@ pub mod snack;
 pub mod spatial;
 pub mod starfall;
 mod starfall_maps;
+pub mod terrain;
 pub mod turtle;
 pub mod village;
 pub mod water;
@@ -141,12 +142,16 @@ impl Random {
         }
     }
 
-    fn range(&mut self, low: f64, high: f64) -> f64 {
+    fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        let unit = ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64;
+        z ^ (z >> 31)
+    }
+
+    fn range(&mut self, low: f64, high: f64) -> f64 {
+        let unit = (self.next_u64() >> 11) as f64 / (1_u64 << 53) as f64;
         low + unit * (high - low)
     }
 }

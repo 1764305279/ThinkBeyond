@@ -13,21 +13,19 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       artifact: ${{ steps.rules.outputs.artifact-id }}
+      sha256: ${{ steps.linux_check.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: rustup target add x86_64-unknown-linux-musl
       - name: Build and check standalone Linux x64 rules
+        id: linux_check
         shell: bash
         run: |
           cargo build --locked --release --target x86_64-unknown-linux-musl -p weft-wasm --bin thinkbeyond-rules --features php-service
           rules=target/x86_64-unknown-linux-musl/release/thinkbeyond-rules
-          if readelf -l "$rules" | grep 'INTERP'; then
-            echo "Linux rules must run without a system loader"
-            exit 1
-          fi
-          echo '{"op":"decodeWater","text":"挖土引水，帮小水獭泡温泉","old":null,"forced":false}' | "$rules" | grep '"mode":"water"'
+          node tools/release-gates.cjs linux "$rules"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: rules
         with:
@@ -45,6 +43,7 @@ jobs:
       THINKBEYOND_CHANNEL: main
     outputs:
       artifact: ${{ steps.bundle.outputs.artifact-id }}
+      sha256: ${{ steps.release_check.outputs.sha256 }}
       installer-version: ${{ steps.desktop.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +57,7 @@ jobs:
       - run: npm install --global pnpm@11.25.0
       - run: rustup target add wasm32-unknown-unknown
       - run: pnpm install --frozen-lockfile
-      - run: node --test tools/release.test.cjs
+      - run: node --test tools/release.test.cjs tools/release-gates.test.cjs server/php/package-rules.test.cjs
       - run: pnpm test
       - name: Build and verify the Android test player
         if: hashFiles('android/AndroidManifest.xml') != ''
@@ -99,6 +98,10 @@ jobs:
           artifact-ids: ${{ needs.linux-rules.outputs.artifact }}
           path: outputs/native
           merge-multiple: true
+      - name: Verify downloaded Linux rules and run Windows rules
+        env:
+          LINUX_RULES_SHA256: ${{ needs.linux-rules.outputs.sha256 }}
+        run: node tools/release-gates.cjs windows
       - run: node server/php/package.cjs --universal
       - name: Build Windows installers when the desktop project is present
         id: desktop
@@ -130,6 +133,11 @@ jobs:
           $view.Close()
           if ($productVersion -ne $version) { throw "MSI version mismatch" }
           "version=$productVersion" >> $env:GITHUB_OUTPUT
+      - name: Verify universal admin archive and fingerprint release assets
+        id: release_check
+        env:
+          LINUX_RULES_SHA256: ${{ needs.linux-rules.outputs.sha256 }}
+        run: node tools/release-gates.cjs prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: bundle
         with:
@@ -160,6 +168,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/release.cjs
+            /tools/release-gates.cjs
             /desktop/src-tauri/tauri.conf.json
             /android/AndroidManifest.xml
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -167,6 +176,10 @@ jobs:
           artifact-ids: ${{ needs.build.outputs.artifact }}
           merge-multiple: true
           path: outputs
+      - name: Compare downloaded release assets with the build
+        env:
+          RELEASE_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: node tools/release-gates.cjs verify
       - name: Verify assets and publish this main commit
         env:
           THINKBEYOND_INSTALLER_VERSION: ${{ needs.build.outputs.installer-version }}

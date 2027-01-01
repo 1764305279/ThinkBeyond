@@ -1,6 +1,6 @@
 # 思无界 ThinkBeyond · 单一负责人 Agent 多 Agent 游戏创作编排方案
 
-> 状态：实施方案
+> 状态：阶段 0 已提供可运行的模拟调度器，阶段 1 及以后为规划
 >
 > 日期：2026-12-30
 >
@@ -275,6 +275,74 @@
 - 不接入真实模型，不引入新的游戏运行时。
 
 **进入下一阶段的证据**是可以从一个请求生成无循环任务图，模拟一个失败和一次重试，并恢复到同一 `jobId`。
+
+#### 在本机复验阶段 0
+
+在 Git 工作树根目录使用 Node.js 24 运行，无需安装依赖、启动服务或配置模型。
+
+```sh
+node tools/orchestration/demo.cjs forest
+node tools/orchestration/demo.cjs keys
+node tools/orchestration/demo.cjs forest snapshot
+node --test tools/orchestration/plan.test.cjs tools/orchestration/job.test.cjs tools/orchestration/progress.test.cjs tools/orchestration/checkpoint.test.cjs
+```
+
+前两条命令分别模拟森林寻宝和三把钥匙开门。规则任务通过后，引擎和编辑器并行。引擎第一次检查失败，调度器把计划和事件转成 JSON，再用同一作业和基线恢复。编辑器继续原尝试，引擎进行第二次尝试。两者都验证通过后，质量岗位才可开始。摘要中应看到 `simulation` 为 `true`、`state` 为 `completed`，只有引擎的 `attempt` 为 2。第三条命令输出完整计划和事件，便于逐项核对。
+
+| 入口 | 约束与可观察结果 |
+| --- | --- |
+| [请求夹具](../tools/orchestration/fixtures.cjs) 和 [六类契约](../tools/orchestration/contracts.cjs) | `planRequest` 只接受两条固定请求。每条验收用例绑定负责人和预期结果。示例并行上限为 2，每个任务最多尝试 2 次，每次 30 分钟。 |
+| [计划校验](../tools/orchestration/plan.cjs) | `validatePlan` 检查作业、基线、角色、命令和依赖，返回拓扑顺序。写入任务各自声明独立工作树。授权只允许相对文件名或以 `/**` 结尾的目录，按完整路径段比较并忽略大小写。质量岗位只读。 |
+| [调度和恢复](../tools/orchestration/job.cjs) | `createJob(plan)` 创建作业。`view().ready` 列出当前可调度的任务，`stopped` 列出耗尽尝试次数或需要重新规划的失败任务。`append(event)` 接收带 UTC 时间的事件。同一幂等键和相同操作重投返回 `false`，冲突、过期或乱序事件被拒绝。 |
+| [集成验证](../tools/orchestration/job.test.cjs) | 任务提交要提供改动路径、产物引用、命令与退出结果、风险和下一步。集成时比对允许操作和摘要，验证阶段再次检查命令结果和验收项。只有全部任务都为 `verified` 才能接受 `job.completed`。 |
+
+`restoreJob(snapshot, { jobId, baseRevision })` 从 `job.snapshot()` 的计划和追加事件重新计算状态，保留已确认的决策。时间由协调方提供，到达时限后由协调方报告超时，命令没有返回时用 `null` 记录退出码。冲突和输入错误停止自动重试，取消后保留已验证结果。
+
+#### 负责人从事件恢复进度
+
+[演示程序](../tools/orchestration/demo.cjs) 的 `checkpoint` 模式在引擎首次失败后立即输出版本 1 快照。`snapshot` 模式仍输出完整历史。用以下命令把快照通过 UTF-8 管道交给另一个 Node.js 进程，在 Windows 上可用 PowerShell 7。
+
+```sh
+node tools/orchestration/demo.cjs forest checkpoint | node tools/orchestration/progress.cjs simulation-forest example-r1
+node tools/orchestration/demo.cjs keys snapshot | node tools/orchestration/progress.cjs simulation-keys example-r1
+```
+
+[进度命令](../tools/orchestration/progress.cjs) 的两个参数是负责人预期的 `jobId` 和 `baseRevision`。它从标准输入读取一个 JSON 对象，调用 `restoreJob` 回放 `version`、`plan` 和 `events`，只按已确认的事件计算状态。第一条命令应显示 10 条事件，规则已验证，编辑器仍在第 1 次尝试，引擎可重试第 2 次，质量任务还要等引擎和编辑器。第二条应显示 28 条事件，7 项模拟验收全部通过。
+
+| 进度字段 | 负责人如何判断 |
+| --- | --- |
+| `ready` 可执行 | 以调度器的 `view().ready` 为准。`attempt` 是已启动的尝试次数，`nextAttempt` 是下一次编号。 |
+| `running` 进行中 | 保留当前尝试，恢复本身不会重新派发。 |
+| `blocked` 受阻 | `reason` 区分待决策、停止重试、等待依赖和等待并行名额，分别为 `decision`、`stopped`、`dependencies` 和 `capacity`。`waitingFor` 列出未验证的直接依赖。 |
+| `awaitingReview` 等待验收 | `ready_for_review` 待复核产物，`integrated` 待检查集成结果。两个阶段都不计入已通过的验收项。 |
+| `finished` 已结束 | 保留 `verified` 和 `cancelled` 的区别。只有已验证任务负责的验收项计入 `verifiedCases`。 |
+
+每个任务只出现一次，保留实际 `state`。用 `lastEvent` 核对最后确认的位置。`nextStep` 优先提示处理决策和停止重试的任务，再提示复核、调度或等待。全部验证后仍需明确记录 `job.completed`。已完成或取消的作业没有下一步，返回 `null`。
+
+如需继续同一作业，在快照顶层另加可选数组 `deliveries`，按顺序放入待投递的模拟事件。命令逐条调用 `append`，相同操作重投不增加历史。已保存的 `events` 仍须无重复。添加末尾参数 `--snapshot` 可输出更新后的标准快照供下次恢复。基线错配、历史无效或投递冲突时命令返回非零，不输出部分结果。将结果另存成功后再替换旧快照。
+
+#### 把模拟作业保存到本机，重启后继续
+
+[本机检查点](../tools/orchestration/checkpoint.cjs) 使用一个作业专属的目录。选用支持硬链接的本地文件系统，例如 NTFS。以下 PowerShell 7 示例在临时目录保存失败现场，从另一个进程读取，再投递后续模拟事件。最后一次投递重复相同批次，结果仍只有 28 条事件。将 `forest` 换成 `keys` 并重新执行整段即可复验另一条链路。
+
+```powershell
+$name = 'forest'
+$dir = Join-Path ([IO.Path]::GetTempPath()) ("thinkbeyond-" + [guid]::NewGuid())
+$cli = @('tools/orchestration/progress.cjs', "simulation-$name", 'example-r1')
+node tools/orchestration/demo.cjs $name checkpoint | node @cli --save $dir
+node @cli --load $dir
+$batch = node -e "const s = require('./tools/orchestration/demo.cjs').simulate(process.argv[1]).snapshot(); console.log(JSON.stringify(s.events.slice(s.events.findIndex(e => e.type === 'task.failed') + 1)))" $name
+$batch | node @cli --append $dir
+$batch | node @cli --append $dir
+node @cli --load $dir --snapshot
+```
+
+- `--save DIR` 从标准输入读取版本 1 快照，仍支持顶层 `deliveries`。首次保存会创建目录。再次保存要求计划一致且包含已保存的完整事件前缀。相同历史不新增文件，较短或分叉的历史会被拒绝。
+- `--load DIR` 从最新检查点恢复，无需标准输入。`--append DIR` 在恢复后从标准输入接收一个 JSON 事件数组。整批通过回放校验后才保存。三种模式默认输出进度，在末尾加 `--snapshot` 可输出能直接回放的标准快照。
+- 每次更新先写临时文件并刷盘，再用硬链接一次性创建新的 `checkpoint-N.json`。已有编号不会被覆盖。并发写入冲突后先重新加载，再核对待投递事件。若进程在保存确认前退出，重启时忽略 `.pending-*`，对已保存的投递按幂等键去重。
+- 编号中间缺失、最新文件损坏、作业或基线不符时停止恢复。不要删除最新记录来强行回退。保留原目录，核对备份与最后确认的事件后在新目录恢复。每一代包含完整历史，占用空间会随更新增长。校验和用于发现意外损坏，目录应由本机负责人保管。
+
+**范围限制**　命令只处理本地模拟数据，不调用模型、不执行事件中的命令、不创建工作树或写入玩家文件。检查点含内部计划与事件，不能提交或随作品导出。编辑器自动保存、跨设备同步、真实工作区隔离、产物内容复核和试玩仍需单独验收。
 
 ### 阶段 1，本机编排最小闭环
 
