@@ -1,0 +1,284 @@
+[
+  {
+    "key": "humanoid",
+    "label": "木偶",
+    "digest": "193fafe9128df66309b72e6cda1c585876497317f4ba8556f560f27c127eae88",
+    "file": "humanoid_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/humanoid_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-humanoid-v1.glb",
+    "bytes": 1431724,
+    "sha256": "66fc899a1bfd4aae4eead5070488684e5ec6f704821b676c8892ecc79abfd509",
+    "bounds": [
+      [
+        -0.29933046877384184,
+        -0.009099999596178687,
+        -0.12961573898792267
+      ],
+      [
+        0.29933046877384184,
+        1.8539999769210813,
+        0.15822315216064453
+      ]
+    ],
+    "nodes": 22,
+    "bones": 19,
+    "meshes": 2,
+    "clips": 40
+  },
+  {
+    "key": "dog",
+    "label": "猎犬",
+    "digest": "c582e19894dc52f24355bf72d48341652ef67cd38cfe3306ca790f80bb972b8e",
+    "file": "dog_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/dog_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-dog-v1.glb",
+    "bytes": 711392,
+    "sha256": "92e3f03801def16f101cc5a62ad7d7d2900d6871e6d095a214343976556177e9",
+    "bounds": [
+      [
+        -0.17000000178813934,
+        -0.007007348649203771,
+        -0.746640796661377
+      ],
+      [
+        0.17000000178813934,
+        0.9965000009536743,
+        0.7120686173439026
+      ]
+    ],
+    "nodes": 22,
+    "bones": 20,
+    "meshes": 1,
+    "clips": 6
+  },
+  {
+    "key": "dragon",
+    "label": "飞龙",
+    "digest": "11cce0c6d0210b7d13c4249d768ac58a1153cbfc2d00553070eb7f37536ea84b",
+    "file": "dragon_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/dragon_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-dragon-v1.glb",
+    "bytes": 1103512,
+    "sha256": "f2a2353107c054eae1121ae8c9033cf627cdaf620d1caa2f2fa62cec7ba44f32",
+    "bounds": [
+      [
+        -2.8148935079574584,
+        -0.025906880050897585,
+        -3.0122893810272218
+      ],
+      [
+        2.8148935079574584,
+        2.44125018119812,
+        1.7727777242660523
+      ]
+    ],
+    "nodes": 32,
+    "bones": 29,
+    "meshes": 2,
+    "clips": 7
+  },
+  {
+    "key": "bird",
+    "label": "飞鸟",
+    "digest": "a57a7871478e9dc2660f44f025c6c68539af83b3ff4d1f5cbfc3dca50db86313",
+    "file": "bird_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/bird_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-bird-v1.glb",
+    "bytes": 665836,
+    "sha256": "8a118cc019e75c110d1b059e13c8ec8309b4d015400030c0c311e582fc06edd2",
+    "bounds": [
+      [
+        -0.45220293402671813,
+        -0.0006956021813675772,
+        -0.31999998569488525
+      ],
+      [
+        0.45220293402671813,
+        0.4049999964237213,
+        0.22628015220165254
+      ]
+    ],
+    "nodes": 22,
+    "bones": 19,
+    "meshes": 2,
+    "clips": 6
+  },
+  {
+    "key": "fish",
+    "label": "游鱼",
+    "digest": "7b8b881ec17eee0b52d2e32df3e63fb4cb4e8db4ce111a2578c9a4c2291ab7cb",
+    "file": "fish_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/fish_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-fish-v1.glb",
+    "bytes": 374780,
+    "sha256": "674d55bc8cd9e8fda7ec1ed569c476c6e2f48bb3b1e809ea359449477a3b6b2b",
+    "bounds": [
+      [
+        -0.1494828760623932,
+        0.4505170941352844,
+        -0.5499999976158142
+      ],
+      [
+        0.1494828760623932,
+        0.8700334787368774,
+        0.4889608812332154
+      ]
+    ],
+    "nodes": 12,
+    "bones": 9,
+    "meshes": 2,
+    "clips": 5
+  },
+  {
+    "key": "snake",
+    "label": "灵蛇",
+    "digest": "20e4b1062beb48c238059b94162fe3de3bc649824f5f0c206632a868c8f131d1",
+    "file": "snake_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/snake_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-snake-v1.glb",
+    "bytes": 610472,
+    "sha256": "d558a4642fc83aa0cdf9e5a5ee3b7e7a6889a65504f275e04f66c514142b1ba1",
+    "bounds": [
+      [
+        -0.31324788212776183,
+        -0.05510363966226578,
+        -1.208559799194336
+      ],
+      [
+        0.2724682097659371,
+        0.17510363593697548,
+        1.3314792394638062
+      ]
+    ],
+    "nodes": 18,
+    "bones": 16,
+    "meshes": 1,
+    "clips": 5
+  },
+  {
+    "key": "spider",
+    "label": "蜘蛛",
+    "digest": "d0e0bb5b4e52521828eb273510fd125a52fcff9b029080336568f87fc53a9192",
+    "file": "spider_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/spider_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-spider-v1.glb",
+    "bytes": 911596,
+    "sha256": "53907b69f5b9d0661df0c2ed58d846d5a05d4c733d7f59c213fb34afbd26958f",
+    "bounds": [
+      [
+        -0.40635421311235786,
+        -0.003412291761487718,
+        -0.3495000022649765
+      ],
+      [
+        0.40635421311235786,
+        0.2700000143051148,
+        0.29298135184379737
+      ]
+    ],
+    "nodes": 28,
+    "bones": 26,
+    "meshes": 1,
+    "clips": 5
+  },
+  {
+    "key": "knight",
+    "label": "骑士",
+    "pack": "KayKit Adventurers",
+    "file": "Knight.glb",
+    "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+    "digest": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+    "license": "CC0-1.0",
+    "glb": "motion-knight-v1.glb",
+    "bytes": 6266944,
+    "sha256": "b92cd76af9a6974b4e25e9d39c5f68e5c47b9e0925cd31535f24f0cb3a69d9db",
+    "bounds": [
+      [
+        -0.9712531772108345,
+        -0.000026852823589276496,
+        -0.5421846998356443
+      ],
+      [
+        0.971253192802403,
+        2.4665521719403785,
+        0.7114352094508547
+      ]
+    ],
+    "nodes": 50,
+    "bones": 41,
+    "meshes": 8,
+    "clips": 75
+  },
+  {
+    "key": "ual",
+    "label": "人偶",
+    "pack": "Quaternius UAL",
+    "file": "ual.zip",
+    "url": "https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip",
+    "digest": "18ff1a7215f4852b320203e8aaf02a1578b5c8eef9027fbaedfcedc7b85a3ac2",
+    "member": "Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb",
+    "license": "CC0-1.0",
+    "glb": "motion-ual-v1.glb",
+    "bytes": 9703896,
+    "sha256": "1961086e9286eb8f6c48ed83db72a1291acf455951541ceab594dc84addac24b",
+    "bounds": [
+      [
+        -0.972227061720077,
+        0.0004615546117412548,
+        -0.16415404059030603
+      ],
+      [
+        0.9722269542499596,
+        1.8291782994505588,
+        0.2054444637020926
+      ]
+    ],
+    "nodes": 57,
+    "bones": 53,
+    "meshes": 2,
+    "clips": 45
+  },
+  {
+    "key": "ual2",
+    "label": "人偶",
+    "pack": "Quaternius UAL 2",
+    "file": "ual_2.zip",
+    "url": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+    "digest": "ec0e40d6d78fe9aaad59e322f40865a8675c22f0745e291622e54520391a9217",
+    "member": "Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb",
+    "license": "CC0-1.0",
+    "glb": "motion-ual2-v1.glb",
+    "bytes": 11613992,
+    "sha256": "b4fa5027e0bae7e263d4cfee6079ec72aacf9518ee874f7783bfa7b37991d9c4",
+    "bounds": [
+      [
+        -0.972227061720077,
+        0.0004615546117412548,
+        -0.16415404059030603
+      ],
+      [
+        0.9722269542499596,
+        1.8291782994505588,
+        0.2054444637020926
+      ]
+    ],
+    "nodes": 69,
+    "bones": 65,
+    "meshes": 2,
+    "clips": 42
+  }
+]
