@@ -5,6 +5,7 @@ shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
 shell.querySelectorAll('[data-modeling]').forEach(node=>node.remove())
 function go(dest,id,back=false){
+ if(dest!=='studio'||guidedProject?.id!==id)guidedProject=null
  const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
  if(dest==='player'&&!lookup(id))return toast('这个版本在本机不可用。')
  if(!back&&dest==='player')historyStack.push({screen,id:screen==='studio'?pid:chosen,y:scrollY})
@@ -197,22 +198,33 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
  }
  modal(base?'改一项再玩':'带我做一局','<form id="guided" aria-labelledby="guideQuestion"></form>','guidedDialog')
  const form=$('#guided')
- let view,committed=false
+ let view,committed=false,thinking
+ dialog.addEventListener('close',()=>thinking?.abort(),{once:true})
  function active(){return !committed&&dialog.open&&form.isConnected&&!editingLocked()&&!generating}
  function show(next,remember=true){
-  if(remember&&view)stack.push(view)
+  thinking?.abort()
+  if(remember&&view){
+   const answer=$('#guideAnswer')
+   if(answer)view.input=answer.value
+   stack.push(view)
+  }
   view=next
+  view.idea=q
   form.dataset.step=view.step
   form.innerHTML=guidePanel(view,base,stack.length>0)
   dialog.scrollTop=0
   $('#guideQuestion').focus({preventScroll:true})
+  if(!base&&view.words&&view.choices.length&&!view.advice&&['mode','target','time','fix'].includes(view.step)){
+   thinking=new AbortController()
+   suggestGuideChoice(form,view,thinking.signal)
+  }
  }
  function warn(message){
   $('#guideError').textContent=message
   $('#guideError').scrollIntoView({block:'nearest'})
  }
  function offer(id,label,go,detail=''){return {id:String(id),label,go,detail}}
- function preview(candidate,step='review',notice=''){
+ function preview(candidate,step='review',notice='',words=''){
   const problem=validate(candidate.cfg)
   if(problem)return repair(candidate,problem)
   const choices=[],c=candidate.cfg
@@ -229,19 +241,19 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
     // Accepting it is distinct from skipping to the recommendations.
     next.sources.theme='explicit'
     if(next.options.fields.includes('item'))next.sources.item='explicit'
-    choices.push(offer(mode,label,()=>preview(next,guideQuestion(next)),themes[next.cfg.theme]+' · '+modes[mode]))
+    choices.push(offer(mode,label,()=>preview(next,guideQuestion(next),'',words),guideActionHint(next.cfg)))
    }
   }else if(step==='time'||step==='target'){
    const values=step==='time'?[30,45,60]:[...new Set([c.target,8,12])]
    for(const value of values){
     const next=guideSet(candidate,step,value)
-    if(!validate(next.cfg))choices.push(offer(value,guideValue(next.cfg,step),()=>preview(next),step==='target'?items[c.item]:'坚持到时间结束'))
+    if(!validate(next.cfg))choices.push(offer(value,guideValue(next.cfg,step),()=>preview(next),guideGoalHint(c,step,value,values)))
    }
   }else if(step==='adjust'||step==='difficulty'){
    const suggest=(key,value)=>{
     const next=guideSet(candidate,key,value)
     if(value!==undefined&&value!==c[key]&&!validate(next.cfg))choices.push(offer(key,
-     guideValue(c,key)+' 改为 '+guideValue(next.cfg,key),()=>preview(next),labels[key]))
+     guideValue(c,key)+' 改为 '+guideValue(next.cfg,key),()=>preview(next),guideChangeHint(key)))
    }
    if(step==='difficulty'){
     suggest('time',[30,45,60,90,120].find(t=>t>c.time))
@@ -254,7 +266,7 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
     else suggest('lives',c.lives+1)
    }
   }
-  show({candidate,step,choices,notice})
+  show({candidate,step,choices,notice,words})
  }
  function edit(field){
   const {candidate}=view
@@ -283,7 +295,7 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
    const next=guideMerge(prior,answer)
    const problem=validate(next.cfg)
    if(problem)return repair(next,problem,raw,prior,forced)
-   return preview(next,guideQuestion(next))
+   return preview(next,guideQuestion(next),'',raw)
   }
   const choices=[]
   let problem=answer.error
@@ -313,7 +325,7 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
     choices.push(offer(mode,example,()=>read(example,null),'改用这个示例'))
    }
   }
-  show({step:'fix',candidate:prior||guideBase('tap'),problem,raw,choices,prior,forced})
+  show({step:'fix',candidate:prior||guideBase('tap'),problem,raw,choices,prior,forced,words:raw})
  }
  function confirm(){
   const {candidate,step}=view
@@ -346,7 +358,10 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
   if(draft&&!canChange('guide'))return warn(pendingReason()||'请先停止试玩。')
   committed=true
   if(draft)change('调整'+diff(base,cfg).map(k=>labels[k]).join('、'),cfg,'','',undefined,'guide')
-  else makeProject(q||'带我做一局 · '+desc(cfg),cfg)
+  else{
+   makeProject(q||'带我做一局 · '+desc(cfg),cfg)
+   if(!dialog.open)guidedProject=project()
+  }
   if(!dialog.open)game.start()
  }
  form.onclick=e=>{
@@ -356,7 +371,7 @@ function openGuide(draft,{q='',selected='',heard,patch}={}){
   if(a==='guidePick')view.choices.find(choice=>choice.id===id)?.go()
   if(a==='guideField')edit(id)
   if(a==='guideBack'&&stack.length)show(stack.pop(),false)
-  if(a==='guideSkip')preview(view.candidate)
+  if(a==='guideSkip')return view.suggestion?view.suggestion.go():preview(view.candidate)
   if(a==='guideConfirm')confirm()
  }
  form.onsubmit=e=>{

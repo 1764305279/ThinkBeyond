@@ -81,7 +81,8 @@ function studioBar(p){
  </div>`
 }
 function studioStatus(c){
- return `<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div>
+ return `<div class="guideCoach" hidden></div>
+ <div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div>
  <div class="status"><i></i><span id="testCheck"></span><span class="push"></span>
  <span id="pendingStatus" role="status"></span><span class="ratio">16 ∶ 9</span></div>`
 }
@@ -98,6 +99,7 @@ function updateControls(state=$('#board')?.dataset.state||$('.studio')?.dataset.
  $('.boardBar [data-a=restart]').disabled=state==='loading'
  $('#testStatus').textContent=({new:'预览就绪',loading:'正在加载',run:'试玩中',pause:'已暂停',over:'本局结束'})[state]||'预览就绪'
  const checked=playtested.has(studioRevision())
+ updateGuideCoach(state,checked)
  $('#testCheck').textContent=checked?'当前版本已试玩':'当前版本待试玩'
  studio.classList.toggle('checked',checked)
  $('#pendingStatus').textContent=dirtyRules()?'◆ 规则有修改未应用':dirtyDesign()?'◆ 界面有修改未应用':''
@@ -225,6 +227,7 @@ function mountStudio(revision){
  updateControls()
 }
 const studioActions={
+ dismissCoach(){guidedProject=null;updateGuideCoach()},
  testPlay:playCurrent,stop:stopTest,
  undo:()=>travelRevision('undo'),redo:()=>travelRevision('redo'),
  togglePanel(_,button){
