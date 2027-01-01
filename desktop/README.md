@@ -54,6 +54,8 @@ pnpm run desktop:dev
 
 ## 构建安装包
 
+只构建 Windows 安装包使用下面的命令。如需在本机一并生成网页、源码、服务端和安卓测试包，请按[本地打包说明](../CONTRIBUTING.md#在-windows-本地打包)运行 `pnpm run package:local`。
+
 ```sh
 pnpm run desktop:build
 ```
