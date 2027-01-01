@@ -136,6 +136,29 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     assert.ok(await page.getByText('当前版本 · r101').isVisible())
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     assert.ok(await page.locator('.cli-help summary').isVisible())
+    const initialSize=page.viewportSize()
+    const help=page.locator('.cli-help')
+    const wasOpen=await help.evaluate(el=>el.open)
+    if(!wasOpen)await help.locator('summary').click()
+    assert.ok(await help.locator('ol').isVisible())
+    const downloads=page.locator('.download-card')
+    assert.equal(await downloads.locator('a').getAttribute('href'),'/download')
+    assert.ok(await downloads.locator('[data-do="syncDownloads"]').isVisible())
+    for(const width of [1440,1141,768,320]){
+      await page.setViewportSize({width,height:850})
+      const [release,download,settings]=await Promise.all(
+        ['.release-card','.download-card','#updates'].map(selector=>page.locator(selector).boundingBox()))
+      assert.equal(release.x,download.x)
+      assert.equal(release.width,download.width)
+      assert.ok(release.y+release.height<download.y)
+      if(width>1140)assert.ok(download.x+download.width<settings.x)
+      else assert.ok(download.y+download.height<settings.y)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+        [...document.querySelectorAll('.cli-help,.cli-help code,.download-card')].every(
+          el=>el.scrollWidth<=el.clientWidth+1)))
+    }
+    await page.setViewportSize(initialSize)
+    if(!wasOpen)await help.locator('summary').click()
     assert.match(await page.locator('.cli-help').textContent(),/env\[TB_PHP_CLI\] = \/www\/server\/php\/86\/bin\/php/)
     const field=name=>page.locator('#updates [name='+name+']')
     const link=page.locator('#updates label:has([name=githubToken]) + p a')
@@ -238,6 +261,21 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     await reloaded
     await check.waitFor()
     assert.equal(await progress.count(),0)
+    // Simulate the first page load after an updater that only switched the application.
+    let repairs=0
+    await page.route('**/api/admin/updates*',async route=>{
+      const original=await route.fetch()
+      await route.fulfill({response:original,json:{...await original.json(),downloadsPending:true}})
+    })
+    await page.route('**/api/admin/sync-downloads',async route=>{
+      repairs++
+      assert.equal(route.request().postDataJSON().sha,initial)
+      await route.fulfill({status:502,json:{error:'安装包尚未齐备'}})
+    })
+    await page.reload()
+    await page.locator('#update-status').filter({hasText:'请点击「同步安装包」重试'}).waitFor({timeout:8000})
+    assert.equal(repairs,1)
+    assert.ok(await page.locator('[data-do="syncDownloads"]').isEnabled())
   } finally {await browser.close()}
   const formSaved=await api('admin/updates')
   assert.equal(formSaved.proxyType,'http')
@@ -268,7 +306,8 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     if(mode==='no-sums') assets.shift()
     if(mode==='duplicate') assets.push(assets[1])
     if(mode==='bad-digest') assets[1].digest=null
-    if(mode==='ok')packages.forEach((name,i)=>assets.push(asset(name,3+i,samples[i])))
+    if(['ok','broken-apk'].includes(mode))packages.forEach((name,i)=>assets.push(asset(name,3+i,samples[i])))
+    if(mode==='broken-apk')samples[2][0]^=1
     if(req.url.startsWith('/releases/assets/')) downloads++
     if(mode==='unauthorized'||mode==='unreachable') {
       res.writeHead(mode==='unauthorized'?401:503); res.end(); return
@@ -404,7 +443,9 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.ok(percentages.every(value=>value>0 && value<100))
   assert.ok(percentages.some(value=>value>25 && value<70),'received partial package bytes')
   assert.match(events.map(([,stage])=>stage).join(' '),/正式版.*PHP CLI.*校验清单.*下载.*文件.*数据库.*切换/)
-  await run('install','current')
+  const complete=downloads
+  assert.equal((await run('install','current')).downloadsSynced,true)
+  assert.equal(downloads,complete)
   const first=readFileSync(join(cwd,'current'),'utf8')
   assert.equal((await api('admin/updates')).build.revision,102)
   sha='c'.repeat(40)
@@ -453,12 +494,30 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.equal(readFileSync(join(cwd,'current'),'utf8'),first)
   assert.deepEqual(await api('admin/updates'),beforeSkip)
   assert.equal((await api('catalog')).user.balance,44)
-  mode='ok'
+  mode='broken-apk'
   const seen=requests
   const proxied=tunnels
   await run('check','available')
-  assert.equal((await run('scheduled','installed')).downloadsSynced,true)
+  const previous=await downloadsIndex()
+  assert.equal((await run('scheduled','installed')).downloadsSynced,false)
+  assert.deepEqual(await downloadsIndex(),previous)
+  assert.equal((await api('admin/updates')).downloadsPending,true)
+  const active=readFileSync(join(cwd,'current'),'utf8')
+  const failed=downloads
+  assert.equal((await run('check','current')).downloadsSynced,undefined)
+  assert.equal(downloads,failed)
+  assert.equal((await run('scheduled','current')).downloadsSynced,false)
+  assert.deepEqual(await downloadsIndex(),previous)
+  mode='ok'
+  const beforeRetry=downloads
+  assert.equal((await run('scheduled','current')).downloadsSynced,true)
+  assert.equal(downloads-beforeRetry,4,'repair only the checksums and three installers')
+  assert.equal(readFileSync(join(cwd,'current'),'utf8'),active)
+  assert.equal((await api('admin/updates')).downloadsPending,false)
   assert.equal((await downloadsIndex()).tag,'main-'+sha.slice(0,12))
+  const afterRepair=downloads
+  assert.equal((await run('scheduled','current')).downloadsSynced,true)
+  assert.equal(downloads,afterRepair)
   assert.equal(tunnels-proxied,requests-seen)
   assert.ok(tunnels-proxied>=9)
   assert.equal(leaks,0)

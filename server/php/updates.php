@@ -25,9 +25,12 @@ function updateSettings(): array
 {
     $policy = updatePolicy();
     $proxy = updateProxy($policy);
+    $build = defined('TB_HOME') ? currentBuild() : null;
+    $downloadTag = downloadIndex()['tag'] ?? null;
     return $policy + [
-        'build'=>defined('TB_HOME') ? currentBuild() : null,
-        'downloadTag'=>downloadIndex()['tag'] ?? null,
+        'build'=>$build, 'downloadTag'=>$downloadTag,
+        'downloadsPending'=>$build && TB_APP !== TB_HOME.'/app' &&
+            $downloadTag !== 'main-'.substr($build['sha'],0,12),
         'phpCliConfigured'=>updateCli() !== null,
         'proxyType'=>$proxy['type'], 'proxyAuthenticated'=>$proxy['user'] !== '',
     ] + githubTokenStatus();
@@ -246,10 +249,20 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         }
         $assets = $release['assets'] ?? [];
         unset($release['assets']);
-        if (!$release['available'] || $action === 'check') {
+        $same = $release['sha'] === $current['sha'];
+        if ($action === 'check' || (!$release['available'] && !$same)) {
             return $release+['status'=>$release['available']?'available':'current'];
         }
         check($action === 'scheduled' || $expected === $release['sha'],'版本已变化，请重新检查',409);
+        if ($same) {
+            $active = downloadIndex();
+            $synced = $active && $active['tag'] === $release['tag'] && downloadFilesIntact($active);
+            if (!$synced) {
+                $progress?->__invoke(15,'正在补齐当前版本的安装包…');
+                $synced = tryPublishDownloads($assets['release'],$policy,$send,$actor,TB_APP);
+            }
+            return $release+['status'=>'current','downloadsSynced'=>$synced];
+        }
         $progress?->__invoke(15,'正在检查 PHP CLI…');
         checkUpdateCli();
         $progress?->__invoke(20,'正在核对校验清单…');
@@ -275,13 +288,7 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         check(file_put_contents($pointer,$target)===strlen($target) && rename($pointer,$active),'版本切换失败',503);
         $dir = null;
         $progress?->__invoke(98,'正在同步并校验 Windows 和 Android 安装包…');
-        try {
-            publishDownloads($assets['release'],$policy,$send,$actor,TB_HOME.'/'.$target);
-            $synced = true;
-        } catch (\Throwable) {
-            // The new application is already active. Never remove it or expose a partial download set.
-            $synced = false;
-        }
+        $synced = tryPublishDownloads($assets['release'],$policy,$send,$actor,TB_HOME.'/'.$target);
         return $release+['status'=>'installed','downloadsSynced'=>$synced];
     } finally {
         foreach ([$tmp,$pointer] as $file) {
@@ -294,5 +301,16 @@ function updateService(string $action, ?int $actor, ?string $expected=null, ?cal
         }
         flock($lock,LOCK_UN);
         fclose($lock);
+    }
+}
+
+function tryPublishDownloads(array $release, array $policy, callable $send, ?int $actor, string $path): bool
+{
+    try {
+        publishDownloads($release,$policy,$send,$actor,$path);
+        return true;
+    } catch (\Throwable) {
+        // The application is active. Keep serving the previous complete download set.
+        return false;
     }
 }
