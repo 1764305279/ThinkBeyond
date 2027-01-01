@@ -96,6 +96,28 @@ async function projectWindow(t){
   return page
 }
 
+test('desktop checks every 3D revision even when its model list matches an earlier one',async t=>{
+  const page=await projectWindow(t)
+  const versions=await page.evaluate(()=>{
+    const {cfg}=weft.decode3d('3D 密室')
+    const legacy=structuredClone(cfg)
+    delete legacy.fx3d
+    const edited=structuredClone(cfg)
+    edited.fx3d={version:1,unlock:{...cfg.fx3d.unlock,asset:cfg.fx3d.interact.asset}}
+    window.saved={format:'ThinkBeyond',version:1,title:'密室特效',line:[],versions:[edited,cfg,legacy]}
+    return window.saved.versions
+  })
+  await page.keyboard.press('Control+o')
+  await page.locator(pick('saveProject')).waitFor()
+  await page.keyboard.press('Control+s')
+  assert.deepEqual(await page.evaluate(()=>window.saved.versions),versions)
+  // Simulate an installation missing only the sheet used by the older revision.
+  await page.evaluate(()=>mediaEntries().delete(window.saved.versions[1].fx3d.unlock.asset))
+  await page.keyboard.press('Control+o')
+  await page.getByText(/缺少三维特效图集/).waitFor()
+  assert.deepEqual(await page.evaluate(()=>db.projects.map(p=>p.versions.map(v=>v.cfg))),[versions])
+})
+
 for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,target:8}],['bubble','森林，每人两条命',{theme:'wood',lives:2}]]){
   test(mode+' saves and reopens an independent desktop remix with rules and credit', async t=>{
     const page=await projectWindow(t)

@@ -6,6 +6,7 @@ function verifySpatial(cfg){
  if(!isSpatial(cfg))return ''
  let session
  try{
+  spatialMedia(cfg)
   session=weft.spatial(cfg,spatialAssets())
   session.pixels(64,36)
   return ''

@@ -88,6 +88,16 @@ dialog.motifBrowser{width:min(1120px,96vw);max-height:94dvh;padding:22px;overscr
 .motifInfo,.mediaNav,.fxLayerHead,.fxTrack{overflow-wrap:anywhere}
 .motifCard small{flex-shrink:0}
 .motifFilters:has(select){display:flex;flex-wrap:wrap}
+.spatialStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;grid-column:1/-1}
+.spatialStyles button{background:#222b40;color:#b9caea;border:1px solid #3c4862;border-radius:9px;min-height:38px;font-size:13px}
+.spatialStyles button[aria-pressed=true]{border-color:var(--accent);background:#384771;color:#fff}
+.spatialFx .spatialToggle{grid-column:1/-1;display:flex;min-height:30px;cursor:pointer}
+.spatialToggle input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
+.spatialFx .motifInfo{flex-wrap:wrap;gap:4px 10px}
+.spatialFx .motifInfo span{min-width:0}
+.spatialFx [data-replay]:disabled{display:none}
+.spatialFx [data-use]:disabled{opacity:.65;cursor:wait}
+.studio .tabs:has([data-a=spatialEffects]) button{flex:auto}
 @media(max-width:740px){
  .motifShelf .sectionHead{flex-wrap:wrap;gap:6px}
  .mediaLinks,.mediaTabs,.mediaNav{gap:4px;flex-wrap:wrap}
@@ -97,4 +107,16 @@ dialog.motifBrowser{width:min(1120px,96vw);max-height:94dvh;padding:22px;overscr
  .motifFilters select{height:32px;padding:3px 6px;font-size:12px}
  .motifFilters span{font-size:12px}
  .motifInfo{flex-wrap:wrap}
+ .mediaTabs button{min-width:0}
+ .mediaTabs:has([data-kind=spatial]) small{display:none}
+ .spatialFx .motifGrid{max-height:clamp(100px,18dvh,176px)}
+ .spatialFx .motifView{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spatialFx .motifInfo{gap:1px 8px}
+ .spatialFx .motifInfo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .spatialFx .spatialToggle{margin:0}
+ .spatialStyles button{font-size:12px;min-height:35px}
+}
+@media(max-width:380px){
+ .mediaTabs:has([data-kind=spatial]) button{font-size:11px}
+ .studio .tabs:has([data-a=spatialEffects]) button{font-size:12px;letter-spacing:0;min-width:0}
 }

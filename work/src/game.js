@@ -250,6 +250,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,drag=null
  const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input):null
+ let spatialSheets=[]
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const focus=()=>canvas.focus({preventScroll:true})
@@ -307,16 +308,19 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
     scene.onerror=()=>resolve(false)
    }
   })
-  Promise.all([animation,decoded]).then(([,ok])=>{
+  const sheets=spatial&&c.fx3d?decodeSpatialEffects(c).catch(()=>null):[]
+  Promise.all([animation,decoded,sheets]).then(([,ok,loaded])=>{
    if(status!=='loading'||loadingId!==id)return
    clearTimeout(decodeTimer);release()
+   if(!loaded)ok=false
    if(test?.locked()&&(!ok||!startWhenReady||playSuspended()||$('#dialog').open))test.finish()
    if(!ok){
     setStatus('new')
     curtain.className='curtain dark'
-    curtain.innerHTML=`<div class="result" role="alert">场景加载失败，请重试。</div>${btn('run','重新加载','btn playPrimary')}`
+    curtain.innerHTML=`<div class="result" role="alert">${loaded?'场景':'三维特效图集'}加载失败，请重试。</div>${btn('run','重新加载','btn playPrimary')}`
     return
    }
+   spatialSheets=loaded
    texture=scene
    paint()
    ready()
@@ -604,13 +608,19 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
      session=open({reducedMotion:reduce})
      toast('本版特效不可用，本局使用默认反馈。原设置已保留。')
     }
+    if(spatial&&c.fx3d)installSpatialEffects(session,spatialSheets)
     test?.begin()
    }
    catch(err){
-    test?.finish()
+    // Atlas installation can fail after opening a live test. Discard the
+    // incomplete run without sealing it over the last usable recording.
+    if(test){test.abort();session=null}
+    release()
+    texture=null
+    spatialSheets=[]
     setStatus('new')
     curtain.className='curtain dark'
-    curtain.innerHTML='<div class="result" role="alert">'+esc(err.message)+'</div>'
+    curtain.innerHTML='<div class="result" role="alert">'+esc(err.message)+'</div>'+btn('run','重新加载','btn playPrimary')
     return
    }
    present(session.snapshot())

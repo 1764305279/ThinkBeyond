@@ -72,7 +72,11 @@ const projectFiles=(()=>{
    const file=await native.invoke('open_project')
    if(file?.category==='portrait')return toast('请进入手机创作台打开竖屏工程。')
    if(!file)return
-   try{file.effects?.forEach(mediaSelection)}catch(err){return toast(err.message)}
+   // Two revisions can reference the same models but different effect sheets.
+   try{
+    file.effects?.forEach(mediaSelection)
+    file.versions.forEach(spatialMedia)
+   }catch(err){return toast(err.message)}
    const checked=new Set()
    for(const cfg of file.versions){
     if(cfg.mode!=='scene3d')continue

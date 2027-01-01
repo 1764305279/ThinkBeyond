@@ -480,7 +480,10 @@ function publicRelease({id,pid,v,rev,author,avatar,title,intro,cfg,ui,effects,al
 function exportGame(source){
  let r
  let selected
- try{r=publicRelease(source);selected=mediaSelection(r.effects)}catch(err){return toast(err.message)}
+ try{
+  r=publicRelease(source)
+  selected=isSpatial(r.cfg)?spatialMedia(r.cfg):mediaSelection(r.effects)
+ }catch(err){return toast(err.message)}
  const problem=validate(r.cfg)||verifySpatial(r.cfg)
  if(problem)return toast(problem)
  if(projectFiles.enabled)return projectFiles.share(r)
@@ -578,6 +581,7 @@ const actions={
  },
  suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
  effects:editEffects,
+ spatialEffects(){if(canChange('effects'))browseEffects('',null,'spatial',project())},
  fxBrowse(id){browseEffects(id)},
  mediaBrowse(id){browseEffects('',null,id)},
  history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore',false,v)},
