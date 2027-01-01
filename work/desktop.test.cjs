@@ -312,7 +312,7 @@ test('offline project picker, independent histories, cancellation and browser is
     window.__TAURI__ = {core:{async invoke(command, args) {
       window.calls.push(command)
       if (window.cancelPicker) return null
-      if (window.failPicker) throw '测试文件格式有误'
+      if (window.failPicker) throw window.failPicker
       if (command === 'save_game') {window.published=JSON.parse(args.data);return true}
       if (command === 'open_game') return structuredClone(window.published)
       if (command === 'save_project') {
@@ -357,10 +357,20 @@ test('offline project picker, independent histories, cancellation and browser is
   await press('openProject')
   await press('saveProject')
   assert.deepEqual(await projects(), [original])
-  await page.evaluate(() => {window.cancelPicker = false; window.failPicker = true})
-  await press('openProject')
-  assert.match(await page.locator('#notice').innerText(), /格式有误/)
-  assert.deepEqual(await projects(), [original])
+  await page.evaluate(() => {window.cancelPicker = false})
+  for (const [action, message] of [
+    ['openProject', '工程文件格式有误或内容不完整。'],
+    ['openProject', '草稿 v1 的游戏规则无效。'],
+    ['saveProject', '草稿 v2 的界面设置无效。'],
+    ['openProject', '草稿 v3 的特效设置无效。'],
+    ['saveProject', '特效设置记录数与草稿版本数不一致。']
+  ]) {
+    await page.evaluate(error => {window.failPicker = error}, message)
+    await press(action)
+    assert.equal(await page.locator('#notice').innerText(), message)
+    assert.deepEqual(await projects(), [original])
+    assert.deepEqual(await page.evaluate(() => window.saved), file)
+  }
   await page.evaluate(() => {window.failPicker = false})
   await page.keyboard.press('Control+o')
   const [reopened, untouched] = await projects()
