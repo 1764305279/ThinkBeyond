@@ -361,12 +361,12 @@ function arcadeShelf(){
  </article>`).join('')}</div></section>`
 }
 function ideaBox(pc=false){
- return `<div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
+ return `<div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="想做什么游戏？说一句就行，比如「我想做一个森林游戏」"></textarea>
  <div class="composeTools">
  ${cloud&&serviceActions.chooseModel&&!teamMode()?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
  ${pc?creationTools():modelBar('home')}
  ${btn('create','开始创作'+icon(pc?'up':'arrow',18),'btn primary')}</div>
- <span class="generationState" role="status"></span>${pc?'<div class="error" id="err" role="alert"></div>':''}</div>`
+ <span class="generationState" role="status"></span>${pc&&firstCreation()?guideEntry():''}${pc?'<div class="error" id="err" role="alert"></div>':''}</div>`
 }
 function ideaSamples(){
  return `${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('duoHint','双人协作','chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}`
@@ -381,7 +381,7 @@ function home(){
  ${btn('aiCreate',icon('star',19)+'AI 创作<span>选择分类和风格</span>'+icon('right',15),'kicker creationEntry','','AI 创作')}
  <h1>思无界，造万物</h1>
  ${ideaBox()}
- ${btn('guided',icon('idea',18)+'带我做一局'+icon('right',15),'guideStart')}
+ ${guideEntry()}
  <div class="samples">${ideaSamples()}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${starterShelf()}
@@ -504,7 +504,7 @@ function params(c){
  <div class="row"><button class="btn primary" type="submit">应用修改</button>${btn('discardParams','放弃修改','discard')}</div></div></form>`
 }
 const guidedModes=weft.analyzeCreation('','tap').options.modes
-const guideUnit=c=>c.item==='light'?'只':c.item==='mail'?'封':'颗'
+const guideUnit=c=>c.item==='light'?'只':c.item==='mail'?'封':c.item==='bullseye'?'个':'颗'
 const guideValue=(c,key)=>key==='target'?c.target+' '+guideUnit(c):pick(c,key)
 function guidePanel(view,base,canBack){
  const {candidate,step,field,choices=[],problem,raw,notice}=view
@@ -515,9 +515,9 @@ function guidePanel(view,base,canBack){
  const questions={
   mode:sources.theme==='recommended'?'想让玩家做什么？':`想让玩家在${themes[c.theme]}里做什么？`,
   time:'想让玩家坚持多久？',target:`${action}几${object}就过关？`,
-  review:base?'确认这次修改':'看看这一局怎么玩',edit:'修改'+labels[field],
+  review:base?'这次只改这些，行吗？':'这局这样玩，怎么样？',edit:'修改'+labels[field],
   adjust:'这次只想改哪儿？',difficulty:'想多一点时间，还是少找一些？',
-  fix:'这句话需要确认一下'
+  fix:'我还没弄明白，帮我选一下吧'
  }
  const fields=['mode',...options.fields]
  const changes=base?diff(base,c):[]
@@ -532,17 +532,18 @@ function guidePanel(view,base,canBack){
   step==='target'?`例如 12，或「30 秒内${c.mode==='tap'?'点亮':'收集'} 12 ${object}」`:step==='time'?'例如 30 秒':'例如「森林里点击 12 只萤火虫」'
  const loss=c.mode==='avoid'?'碰到尖刺会扣命，时间到时还有生命就赢。':
   (c.mode==='tap'?'点到尖刺会扣命，点空不扣。':'用方向键或拖动角色，碰到尖刺会扣命。')+'超时未达标或生命用完就失败。'
- return `<h3 tabindex="-1" id="guideQuestion">${questions[step]}</h3>
+ return `${guideConversation(view,base)}
+ <h3 tabindex="-1" id="guideQuestion">${questions[step]}</h3>
  ${notice?`<p class="guideNotice" role="status">${esc(notice)}</p>`:''}
  ${problem?`<p class="error" role="alert">${esc(problem)}</p>`:''}
  ${showRules?`<div class="guideGoal" style="background-image:linear-gradient(95deg,#080c23ed,#080c23a8),url(${art[c.theme]})">
  <b>${themes[c.theme]} · ${modes[c.mode]}</b><strong>${desc(c)}</strong><p>${loss}</p></div>`:''}
  ${changed?`<p class="guideDiff">${changed}</p>`:''}
- <div class="guideChoices">${choices.map(({id,label,detail})=>btn('guidePick',`<span>${esc(label)}${detail?`<small>${esc(detail)}</small>`:''}</span>${icon('right',17)}`,'guideChoice',id)).join('')}</div>
+ <div class="guideChoices">${choices.map((choice,index)=>guideOption(view,choice,index)).join('')}</div>
  ${showRules?`<div class="guideFields">${(review&&base?changes:fields).map(rule).join('')}</div>`:''}
  ${answer?`<label for="guideAnswer">${numeric?hint:step==='fix'?'修改原话':'也可以自己说'}</label>
  <div class="guideInput"><input id="guideAnswer" maxlength="240" required autocomplete="off" placeholder="${hint}"
- ${numeric?'type="number" inputmode="numeric" step="1"':''} value="${esc(numeric?c[field]:raw)}"><button type="submit" class="btn">继续</button></div>`:''}
+ ${numeric?'type="number" inputmode="numeric" step="1"':''} value="${esc(view.input??(numeric?c[field]:raw||''))}"><button type="submit" class="btn">继续</button></div>`:''}
  <div id="guideError" class="error" role="alert"></div>
  <div class="guideFoot">${canBack?btn('guideBack',icon('back',15)+'上一步'):''}
  ${btn('cancel',base?'先不改':'取消')}<span class="push"></span>
