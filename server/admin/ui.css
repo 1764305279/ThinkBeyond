@@ -351,6 +351,63 @@ header{height:56px;gap:9px}.menu{display:flex}.title{gap:14px}
   .gate .panel{padding:20px}.channel .diagnostics{column-gap:8px}
   dialog{padding:16px}dl div{grid-template-columns:82px minmax(0,1fr)}
 }
+/* Asset library */
+.assetPanel{--asset-color:#5944c6;--asset-bg:#efebff}
+.assetPanel[data-kind=actions]{--asset-color:#ab5917;--asset-bg:#fff2df}
+.assetPanel[data-kind=models]{--asset-color:#16776b;--asset-bg:#e1f7f1}
+.assetPanel[data-kind=ui]{--asset-color:#2259ad;--asset-bg:#e7f1ff}
+.assetGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px;padding:var(--panel-pad);background:#fafbfe;border-top:1px solid var(--rule)}
+.assetCard{min-width:0;border:1px solid var(--rule);background:white;border-radius:12px;display:flex;flex-direction:column;gap:13px;padding:18px 18px 8px;overflow-wrap:anywhere}
+.assetCard h2{font-size:16px;line-height:1.45;margin-bottom:2px}
+.assetTop,.assetPartName,.assetDetail .assetPart{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;overflow-wrap:anywhere}
+.assetSymbol{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--asset-color);background:var(--asset-bg)}
+.assetCard p{font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.assetTags,.assetBottom{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.assetTags .pill{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.assetBottom{margin-top:auto;justify-content:space-between;border-top:1px solid var(--rule);padding-top:6px}
+.assetBottom .tools{gap:18px}
+.assetBottom .text{min-height:var(--control)}
+.assetEmpty{text-align:center;border-top:1px solid var(--rule);padding:clamp(36px,6vw,84px) 20px}
+.assetEmpty .assetSymbol{width:76px;height:76px;border-radius:22px;margin:0 auto 18px;box-shadow:0 0 0 8px #f8f9fc}
+.assetEmpty p{margin:8px auto 20px;font-size:13px;max-width:440px}
+dialog:has(.assetEditor,.assetDetail,.assetManifest){width:min(690px,calc(100% - 24px))}
+.assetEditor :is(input,textarea),.assetPart,.assetUpload,.assetManifest textarea{min-width:0;max-width:100%}
+.assetPair,.assetRoles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.assetRoles{grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin-top:10px}
+.assetRoles label{margin:0}
+.assetRoles input:not([type=checkbox]){font-weight:400}
+.assetUpload input[type=file]{padding:6px;background:#f8f9ff;border:1px dashed #bbc3df}
+.assetUpload input::file-selector-button{font:inherit;color:var(--brand);padding:7px 12px;background:var(--tint);border:0;border-radius:6px;margin-right:10px;cursor:pointer}
+.assetPart{border:1px solid var(--rule);border-radius:10px;padding:12px;margin-bottom:12px;overflow-wrap:anywhere}
+.assetPartName b{font-size:13px}
+.assetPreview{display:grid;place-items:center;min-width:0;width:44px;height:44px;border-radius:8px;background-color:#f1f3f9;color:var(--brand);background-image:conic-gradient(#e3e7f0 25%,transparent 25% 50%,#e3e7f0 50% 75%,transparent 75%);background-size:16px 16px}
+.assetPreview img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+.assetDetail .assetPart{grid-template-columns:auto minmax(0,1fr)}
+.assetDetail .assetPreview{width:110px;height:90px}
+.assetDetail .assetTags,.assetComponents:not(:empty){margin-block:14px}
+.assetDetail dd,.assetDetail p{overflow-wrap:anywhere;white-space:pre-wrap}
+.assetDetail p{margin:4px 0}
+.assetDetail dl{margin:14px 0}
+.assetManifest textarea{font:13px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .assetPair,.assetRoles,.assetDetail dl div{grid-template-columns:minmax(0,1fr)}
+  .assetRoles{row-gap:10px}
+  .assetCard{padding:14px 12px 6px}
+  .assetGrid{padding:12px}
+  .assetTop{gap:8px;grid-template-columns:minmax(0,1fr) auto}
+  .assetTop .assetSymbol{display:none}
+  .assetDetail .assetPreview{width:66px;height:66px}
+  .assetUpload input[type=file]{font-size:12px}
+  .assetBottom .tools{gap:14px}
+  .assetEditor .check{align-items:flex-start}
+  .assetEditor input[type=checkbox]{flex-shrink:0}
+}
+@media(max-width:400px){
+  header:has(+main .assetPanel) .pill{display:none}
+  .assetPanel .pager{justify-content:center}
+  .assetPanel .pager span{width:100%;text-align:center}
+}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;font-size:13px}

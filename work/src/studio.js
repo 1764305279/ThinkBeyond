@@ -186,6 +186,11 @@ function reviewIdea(input,base,box){
  const q=input.value.trim()
  box.hidden=!q
  if(!q)return
+ if(input.id==='say'&&effectRequest(q,base)){
+  box.classList.remove('invalid')
+  box.textContent='发送后预演特效，确认前不会改动草稿。'
+  return
+ }
  const {cfg,error:msg}=decode(q,base)
  box.classList.toggle('invalid',!!msg)
  box.textContent=msg||renderDifference(base,cfg)||'规则没有变化'
@@ -228,6 +233,7 @@ function mountStudio(revision){
  updateControls()
 }
 const studioActions={
+ effectPresets:()=>openEffectLibrary(),
  testPlay:playCurrent,stop:stopTest,
  undo:()=>travelRevision('undo'),redo:()=>travelRevision('redo'),
  togglePanel(_,button){
