@@ -112,7 +112,7 @@ if (!-f $request_filename) {
 
 独立后台手动或定时升级成功后，服务器会自动从同一正式版拉取安装包。使用已保存的 GitHub 只读授权和网络设置，核对正式标签、后台提交、发布清单与每个文件的 SHA-256。仅公开分发 Windows EXE、MSI 和使用调试签名的 Android 测试版 APK。首次从不支持同步的旧后台升级，或同步失败时，管理员打开「系统管理 → 后台升级 → 同步安装包」，确认「同步并公开下载」。
 
-访客在 Web 首页点「下载」，或直接打开本站 `/download`。无需账号。校验清单仅列出这三个文件。站点安装目录下的 `downloads` 必须可写并置于公开目录之外，保留旧版目录以便排查。同步未完成时继续分发上一次成功的版本。客户端检查 `/download/index.json`，其中 `tag` 为正式版标签，`version` 为 Windows 三段版本号（末段为工作流运行编号），`files` 为各包字节数和摘要。若用 Node 提供网页，设置 `TB_DOWNLOAD_DIR` 指向同一 `downloads` 目录即可只读分发。离线版和导出的游戏无需连接下载站。
+访客在 Web 首页点「下载」，或直接打开本站 `/download`。无需账号。校验清单仅列出这三个文件。站点安装目录下的 `downloads` 必须可写并置于公开目录之外，保留旧版目录以便排查。同步未完成时继续分发上一次成功的版本。客户端检查 `/download/index.json`，其中 `tag` 为正式版标签，`version` 为 Windows 三段版本号（末段为工作流运行编号），`files` 为各包字节数和摘要。离线版和导出的游戏无需连接下载站。
 
 ## 在线升级
 
@@ -176,4 +176,4 @@ env[TB_PHP_CLI] = /www/server/php/86/bin/php
 
 ## 测试
 
-安装 PHP 扩展并将 php、mysqld 加入 PATH。分别将 MySQL 5.7 和 8.x 的 bin 目录置于 PATH 首位进行回归。执行 `pnpm run test:php`，测试在临时目录创建独立的回环 MySQL 实例，只使用虚构数据。`pnpm run test:service` 保留旧服务对照回归。
+安装 PHP 扩展并将 php、mysqld 加入 PATH。分别将 MySQL 5.7 和 8.x 的 bin 目录置于 PATH 首位进行回归。运行 `pnpm run test:service`，依次执行 `pnpm run test:php` 和房间回归。PHP 套件在临时目录创建独立的回环 MySQL 实例，使用虚构数据和本机模拟上游。浏览器覆盖后台管理、团队报价、送审试玩、延迟结果与离线二创。
