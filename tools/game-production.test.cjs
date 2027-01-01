@@ -27,12 +27,35 @@ test('route only relevant roles, distinguish touch simulation, physical phone an
   const scene = plan({...input, format: 'scene2d', features: [], remix: false}).checks
   assert.equal(scene.interaction.skill, 'tb-engine')
   assert.ok(scene.playOnly && !scene.remix && !scene.models && !scene.touch)
-  const full = plan({...input, format: 'scene3d', features: ['phone', 'windows', 'story', 'service']}).checks
+  const full = plan({...input, format: 'scene3d', features: ['phone', 'windows', 'story', 'service', 'character']}).checks
   assert.ok(full.phone && full.touch && full.windows && full.spatial && full.models)
   const roles = new Set(Object.values(full).map(check => check.skill))
   const root = path.resolve(__dirname, '../.agents/skills')
   assert.deepEqual(roles, new Set(fs.readdirSync(root).filter(name => name.startsWith('tb-'))))
   for (const role of roles) assert.ok(fs.statSync(path.join(root, role, 'SKILL.md')).isFile())
+})
+
+test('character work routes through shape, model loading and real views only for explicit 3D requests', () => {
+  const scope = require('../docs/examples/character.json')
+  const scene = {...scope, features: []}
+  assert.ok(!Object.values(plan(scene).checks).some(item => item.skill === 'tb-character'))
+  for (const format of ['template', 'scene2d']) {
+    assert.throws(() => plan({...scope, format}), /character.*scene3d/)
+  }
+  const record = completed(scope)
+  const {characterShape, characterViews, models} = record.checks
+  assert.equal(models.skill, 'tb-models')
+  assert.deepEqual(review(scope, record), [])
+  assert.throws(() => review(scene, record))
+  characterShape.evidence = ''
+  characterViews.status = 'fail'
+  assert.deepEqual(review(scope, record, 'G2'), [
+    {id:'characterShape', stage:'G2', skill:'tb-character', reason:'缺少证据'}
+  ])
+  characterShape.evidence = '正侧背叠图与参数表，虚构测试'
+  assert.deepEqual(review(scope, record, 'G3'), [
+    {id:'characterViews', stage:'G3', skill:'tb-character', reason:'退回'}
+  ])
 })
 
 test('a stage needs all earlier evidence, later failures remain visible at delivery', () => {

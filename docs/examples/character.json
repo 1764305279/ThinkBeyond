@@ -1,0 +1,10 @@
+{
+  "project": "harbor-guide",
+  "revision": 1,
+  "engine": "sample-engine",
+  "assets": "guide-v1",
+  "goal": "让原创三维向导带玩家点亮两座灯塔，转身时看清眼睛与衣摆。",
+  "format": "scene3d",
+  "features": ["character", "touch"],
+  "remix": true
+}

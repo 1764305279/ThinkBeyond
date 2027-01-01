@@ -62,6 +62,49 @@ test('public selection requires an explicit, enabled, fully configured and autho
   assert.deepEqual(list(),[])
 })
 
+test('character direction is opt-in, ordered before modeling, private and removable', async t=>{
+  const {store,admin,save,list,order,owner,run}=setup(t)
+  const id='tb-character'
+  const original=store.agentContext(id)
+  assert.match(original.defaultPrompt,/正侧背/)
+  assert.match(original.defaultPrompt,/七字段/)
+  assert.match(original.defaultPrompt,/GLB/)
+  assert.match(original.defaultPrompt,/Rust/)
+  assert.deepEqual(original.skills,[])
+  assert.ok(store.agentContext('lead').roles.some(role=>role.id===id))
+  assert.ok(!store.agentContext('modeler').defaultPrompt.includes('tb-character'))
+  assert.deepEqual(list(),[])
+  const roles=[id,'modeler','technical-artist']
+  save({roles})
+  const [team]=list()
+  assert.deepEqual(team.members,['三维角色美术 Agent','Three.js 建模 Agent','技术美术 Agent','主要负责人 Agent'])
+  assert.ok(!JSON.stringify(team).includes(original.defaultPrompt))
+  const seen=[]
+  const execute=run(async (_,input,usage)=>{
+    seen.push(input.agent.id)
+    if(input.agent.id===id)assert.equal(input.agent.defaultPrompt,original.defaultPrompt)
+    else assert.equal(input.proposal.target,9)
+    if(input.agent.id==='lead')assert.deepEqual(input.agent.roles.map(role=>role.id),roles)
+    Object.assign(usage,{complete:true,connected:1,input:100,output:30})
+    return {...base,target:9}
+  })
+  const result=await execute(owner,order())
+  assert.deepEqual(seen,[...roles,'lead'])
+  assert.deepEqual(result.cfg,{...base,target:9})
+  const role=store.agentConfig().roles.find(r=>r.id===id)
+  const edited=original.defaultPrompt+' 保留本项目的色板。'
+  store.saveAgentRole(admin,{...role,defaultPrompt:edited,enabled:true})
+  assert.notEqual(list()[0].revision,team.revision)
+  assert.equal(store.agentContext(id).defaultPrompt,edited)
+  store.changeAgentRoleStatus(admin,{id,revision:role.revision+1,enabled:false})
+  assert.deepEqual(list(),[])
+  assert.ok(!store.agentContext('lead').roles.some(role=>role.id===id))
+  assert.throws(()=>store.agentContext(id),{status:409})
+  require('../agent-catalog.cjs').seedAgents(store.run)
+  assert.throws(()=>store.agentContext(id),{status:409})
+  assert.equal(store.agentConfig().roles.find(r=>r.id===id).default_prompt,edited)
+})
+
 test('specialist proposal reaches the lead, with one debit and independent upstream costs',async t=>{
   const {store,owner,model,save,order,run}=setup(t)
   save()

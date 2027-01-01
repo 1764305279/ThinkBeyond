@@ -32,6 +32,7 @@
 
 - 新作品或跨岗位改动由 [`$tb-production`](.agents/skills/tb-production/SKILL.md) 确定范围、基线、责任和验证路线。单点修改按阶段表直接进入相关岗位，保留未改内容。
 - 先验证玩家动作、胜负和可恢复性，再扩展美术、声音与关卡。Rust 统一处理 2D、3D 运行与规则，保留现有 JS 编辑器及 Canvas 兼容层。三维模型遵循 [`$tb-models`](.agents/skills/tb-models/SKILL.md) 的 Three.js 建模、导出、回读与 Rust 实载流程。
+- 二次元、赛璐璐或风格化三维人形角色交 [`$tb-character`](.agents/skills/tb-character/SKILL.md) 做参数化造型、视图对照与姿态复验，交 `$tb-models` 导出并验证，运行时效果交 `$tb-engine`。完整制作单使用 `scene3d` 与 `character`，二维立绘及普通道具不加此项。
 - 每次交接写清当前修订、实测证据、未测项和退回点。发布前复核同一候选的试玩、离线打开、来源、隐私和二创策略。技能与制作单留在开发环境，玩家文件只带公开快照和必要运行资源。
 
 ### 开发与交付
