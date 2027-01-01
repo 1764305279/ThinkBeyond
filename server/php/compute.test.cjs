@@ -34,6 +34,8 @@ test('PHP routes both stages, holds a maximum and posts one settled debit', asyn
     [['game-designer',1,2],['lead',2,12]])
   assert.equal(another('cap').price,23)
   assert.equal(another('missing').error,'usage')
+  assert.equal(another('inconsistent').error,'usage')
+  assert.equal(another('truncated').error,'format')
   assert.ok(another('fail').error)
   assert.equal(query('SELECT compute_points FROM calls ORDER BY id DESC LIMIT 1'),'[[12]]')
   assert.equal(another('stale').error,'stale')

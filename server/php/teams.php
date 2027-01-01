@@ -117,12 +117,13 @@ function teamPlan(array $team, array $directory, array $channels): array
     return compact('model','stages','groups','public');
 }
 
-function publicTeams(array $channels): array
+function publicTeams(array $channels, ?array $rule = null): array
 {
     $directory = teamDirectory($channels);
     $list = [];
     foreach ($directory['teams'] as $team) {
-        if ($team['enabled'] && $team['ready']) {
+        if ($team['enabled'] && $team['ready']
+            && (!$rule || riskAllowed($rule,$directory['models'][$team['model']]))) {
             $list[] = teamPlan($team,$directory,$channels)['public'];
         }
     }

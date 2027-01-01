@@ -5,7 +5,7 @@ const {randomUUID} = require('node:crypto')
 const {lab} = require('./lab.cjs')
 const launch = require('../../work/browser.cjs')
 
-test('PHP admin can enable a team for the editor without advertising unsupported management pages', async t => {
+test('PHP admin saves budgets and risk settings and enables a team for the editor', async t => {
   const {php, serve, query} = await lab(t)
   const demo = {TB_DEMO:'1', TB_DB_NAME:'tb_demo_test'}
   php(['server/php/install.php'], demo)
@@ -17,7 +17,7 @@ test('PHP admin can enable a team for the editor without advertising unsupported
   await p.goto(origin+'/admin#agents')
   await p.click('#access button')
   await p.click('[data-do=agent-team-new]')
-  assert.equal(await p.locator('nav a[href="#budgets"], nav a[href="#risk"]').count(), 0)
+  assert.equal(await p.locator('nav a[href="#budgets"], nav a[href="#risk"]').count(), 2)
   const form = p.locator('dialog[open] form')
   await form.locator('[name=name]').fill('森林协作组')
   await form.locator('[name=role0]').selectOption('game-designer')
@@ -25,6 +25,19 @@ test('PHP admin can enable a team for the editor without advertising unsupported
   await form.locator('button.primary').click()
   await p.locator('.agentRow h3').filter({hasText:'森林协作组'}).waitFor()
 
+  const save = async values => {
+    for (const [key,value] of Object.entries(values)) await form.locator('[name="'+key+'"]').fill(value)
+    await form.locator('button.primary').click()
+    await p.locator('dialog').waitFor({state:'hidden'})
+  }
+  await p.click('nav a[href="#budgets"]')
+  await p.click('[data-do=newBudget]')
+  await save({single:'1',account:'5',day:'20',month:'100','limit-sandbox':'10',note:'测试渠道预算'})
+  await p.locator('h2').filter({hasText:'CNY · #1'}).waitFor()
+  await p.click('nav a[href="#risk"]')
+  await p.click('[data-do=cooldown]')
+  await save({threshold:'5',cooldown:'4',note:'测试冷却设置'})
+  await p.locator('#risk-groups').filter({hasText:'5 次用途无关，冷却 4 分钟'}).waitFor()
   const requests = []
   p.on('request', req => {
     if (req.url() === origin+'/api/generate') requests.push(req.postDataJSON())

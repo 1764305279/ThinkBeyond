@@ -31,11 +31,16 @@ function curl_exec($ch): bool
     if ($mode !== 'missing') {
         $reply['usage'] = ['prompt_tokens'=>$mode === 'cap' ? 9000 : 100,'completion_tokens'=>20];
     }
+    if ($mode === 'inconsistent') {
+        $reply['usage']['total_tokens'] = 1;
+    } elseif ($mode === 'truncated') {
+        $reply['choices'][0]['finish_reason'] = 'length';
+    }
     ($ch->write)($ch,encode($reply));
     return true;
 }
 
-foreach (['core','accounts','mail','models','reports','jobs','agents','compute','teams'] as $module) {
+foreach (['core','accounts','mail','models','reports','jobs','agents','compute','teams','budget','risk'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 ready();
