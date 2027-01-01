@@ -32,6 +32,7 @@
     "test:mobile": "node work/build.cjs && node --test --test-concurrency=1 work/mobile.test.cjs work/mobile-versions.test.cjs",
     "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
     "package": "node work/build.cjs && node work/package.cjs",
+    "package:local": "pwsh -NoProfile -File tools/package-local.ps1",
     "package:admin": "pnpm run build:service && node server/php/package.cjs",
     "desktop:prepare": "node work/desktop.cjs",
     "desktop:dev": "pnpm run desktop:prepare && pnpm exec tauri dev --config desktop/src-tauri/tauri.conf.json",

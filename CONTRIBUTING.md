@@ -135,13 +135,41 @@ git worktree add -b feat/engine .worktrees/engine main
 git worktree add -b feat/browser .worktrees/browser main
 ```
 
+## 在 Windows 本地打包
+
+在仓库根目录使用 Windows x64、PowerShell 7.4 或更高版本、Node.js 24、pnpm 11.25.0、Rust MSVC、Visual Studio C++ 构建工具、Windows SDK 和 WebView2。安卓测试包还需要 JDK 21、Android SDK Platform 35 和 Build-Tools 35.0.0。设置 `JAVA_HOME`，SDK 可放在默认的 `%LOCALAPPDATA%\Android\Sdk` 或通过 `ANDROID_HOME` 指定。
+
+```powershell
+rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
+pnpm install --frozen-lockfile
+pnpm run package:local
+```
+
+本机打包无需注册运行器。命令使用 Rust 自带的链接器交叉编译 Linux 规则程序，生成网页版、源码包、联机服务器、双平台管理端、安卓测试包以及 EXE 和 MSI。在 `outputs/SHA256SUMS.txt` 中查看本次文件和校验值。普通构建沿用源码版本，不上传、不产生正式标签。首次安装工具或获取依赖需要联网。运行 `pnpm run package:local -Verify` 可连同发布前测试一起执行。验证模式和本机自动发布还需按[服务测试说明](server/php/README.md#测试)安装 PHP 8.6、所需扩展（含 pdo_sqlite）和 MySQL 8。请在运行器账户的终端确认 php 和 mysqld 命令可用。手动云端任务会准备这些工具。
+
+### 接入自动打包
+
+为仓库单独准备可信的 Windows 账户和工作目录，使用上面的工具链，确保其可以在终端执行 `pwsh`、`pnpm`、`rustup` 和 `cargo`。使用非管理员账户，在隔离环境中运行。仓库级运行器可能接受其他分支提交的工作流，专用标签只用于调度。只允许可信人员向该仓库写入工作流，禁止在有私人资料的账户下接收不可信任务。
+
+1. 首次安装运行 `pwsh -NoProfile -File tools/prepare-runner.ps1`。它从 GitHub 官方发布页下载 Windows x64 运行器并核对 SHA-256，已有目录时停止。已有安装可直接进入下一步。
+2. 仓库管理员打开 [Actions 运行器设置](https://github.com/1764305279/ThinkBeyond/settings/actions/runners)，选择 **New self-hosted runner → Windows → x64**。只在本机官方交互窗口完成配对，使用下列专用标签并关闭默认标签。保留独立的默认工作目录，选择前台运行。
+
+```powershell
+Set-Location -LiteralPath (Join-Path $env:LOCALAPPDATA 'ThinkBeyond\actions-runner')
+.\config.cmd --url https://github.com/1764305279/ThinkBeyond --labels thinkbeyond-windows-x64 --no-default-labels
+.\run.cmd
+```
+
+3. 在设置页确认运行器为 **Idle** 且标签正确，再启用这版主线工作流。日常只需在运行器目录执行 `.\run.cmd`，保持窗口开启。按 Ctrl+C 停止接单。不要把运行器目录或配对信息放入项目。自托管运行器默认在工具缓存的 `ThinkBeyond/cargo-build` 下复用 Rust 中间文件，已有 `CARGO_BUILD_BUILD_DIR` 设置时沿用本机配置。
+4. 本机离线时自动任务会排队。如需云端备用，先核实目标提交仍为当前主线，取消尚未执行的排队任务，再到 **Actions → ThinkBeyond Release → Run workflow** 选择 `main`。手动启动使用 GitHub 托管的 Windows，普通重跑沿用原任务的执行位置。不要同时为同一提交启动两次发布。
+
 ## 主线自动发布
 
 先执行 `git fetch --no-tags origin` 和 `pnpm run team:status`，核对各分支相对 `origin/main` 的提交差异。该命令只比较历史，不执行合并。验收时记录主线提交号、测试平台和结果。
 
 GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。验证通过且明确获准的改动方可进入 `main`，团队从同一次主线发布下载并验收。工作流核对 EXE 和 MSI 文件名中的版本与 MSI 的产品版本，发布说明标注核对后的 Windows 版本号。提交信息中不要使用跳过 CI 的指令。
 
-1. Windows 构建任务按[服务测试说明](server/php/README.md#测试)准备 PHP 8.6 及 MySQL 8，并按锁文件安装依赖，运行 `node --test tools/release.test.cjs`、`pnpm test`、`pnpm run test:browser`、`pnpm run test:service`、`pnpm run test:team` 和 `pnpm run package`。源码包必须通过 CRC 检查，并重建出逐字节相同的 HTML。主线包含 `desktop/src-tauri/tauri.conf.json` 时，还运行 `pnpm run test:desktop` 和 `pnpm run desktop:build`，分别收集一个 EXE 和一个 MSI。
+1. 主线推送默认交给带有 `thinkbeyond-windows-x64` 标签的本地运行器。Windows 任务按[服务测试说明](server/php/README.md#测试)准备 PHP 8.6 和 MySQL 8，按锁文件安装依赖，调用 `tools/package-local.ps1 -Release`，强制执行发布、引擎、安卓、浏览器、联机、服务端、团队和桌面测试。源码包须通过 CRC 和 HTML 逐字节重建检查。安装包通过版本校验后，任务只上传工作流列明的成品。GitHub 托管的 Linux 任务从这次上传的管理端压缩包中提取规则程序，校验其静态链接和真实运行结果，成功后才允许发布。
 2. 仅发布任务使用仓库写权限和 GitHub 自动提供的短期凭据。它在草稿中上传 `ThinkBeyond.html`、`ThinkBeyond-Source.zip`、包含 Windows 和 Linux x64 规则程序的 `ThinkBeyond-Admin.zip`、适用的安装包和 `SHA256SUMS.txt`，核对大小与 SHA-256 后发布。生成物不提交到 Git。发布规则保存在 [工作流](https://github.com/1764305279/ThinkBeyond/blob/main/.github/workflows/release.yml) 和 [发布脚本](https://github.com/1764305279/ThinkBeyond/blob/main/tools/release.cjs) 中。
 3. 在 [GitHub Releases](https://github.com/1764305279/ThinkBeyond/releases) 核对标签 `main-<提交号前12位>` 与完整提交号。下载后可在 PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\ThinkBeyond.html`，与清单的同名条目比对。较早提交的补发不会把最新正式版回退到旧提交。
 
