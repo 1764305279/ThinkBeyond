@@ -562,7 +562,7 @@ function updates() {
   if (!build) return `<section class="settings panel"><h2>源码运行</h2><p>请使用 Git 更新源码。独立后台包支持在线升级。</p></section>`
   const auth = data.tokenSource === 'environment' ? '已配置 GitHub 授权（环境变量优先）' :
     data.tokenSource === 'private' ? '已配置 GitHub 授权（后台保存）' : '未配置 GitHub 仓库授权'
-  return `<section class="settings panel release-card"><h2>当前版本 · r${build.revision}</h2>
+  return `<div class="release-stack"><section class="settings panel release-card"><h2>当前版本 · r${build.revision}</h2>
     <p>${safe(build.sha.slice(0,12))} · ${auth}</p>
     <p id="update-status" role="status">使用已保存的网络设置检查更新。</p>
     <div class="update-progress" hidden>
@@ -572,15 +572,28 @@ function updates() {
     <div class="tools">${btn('checkUpdate','检查更新','','btn primary')}<span id="update-action"></span></div>
     <details class="cli-help"${data.phpCliConfigured===false?' open':''}>
       <summary>${data.phpCliConfigured===false?'未配置 PHP CLI 路径':'如何配置 PHP CLI 路径'}</summary>
-      <p>在站点使用的 PHP-FPM 配置中找到 <code>[www]</code> 或对应的进程池，加入下面一行。以宝塔 PHP 8.6 为例。</p>
-      <code>env[TB_PHP_CLI] = /www/server/php/86/bin/php</code>
-      <p>请使用实际的 PHP 可执行文件路径。运行 <code>/www/server/php/86/bin/php -v</code>，确认显示 <code>(cli)</code> 且版本与站点一致。保存并重载 PHP-FPM 后刷新本页。</p>
+      <ol>
+        <li>在站点的 PHP-FPM 配置中，找到 <code>[www]</code> 或对应的进程池。</li>
+        <li>加入下面一行，路径替换为实际的 PHP 可执行文件位置。这里以宝塔 PHP 8.6 为例。
+          <code class="cli-example">env[TB_PHP_CLI] = /www/server/php/86/bin/php</code>
+        </li>
+        <li>运行以下命令，确认输出包含 <code>(cli)</code>，且版本与站点一致。
+          <code class="cli-example">/www/server/php/86/bin/php -v</code>
+        </li>
+        <li>保存配置，重载 PHP-FPM 后刷新本页。</li>
+      </ol>
     </details>
-    <h2>网站下载</h2>
-    <p>${data.downloadTag?'当前分发 '+safe(data.downloadTag):'尚未分发安装包'} · <a href="/download" target="_blank" rel="noopener">查看下载页 ↗</a></p>
-    ${data.downloadsPending?'<p>本版安装包尚未就绪。同步失败时可点击「同步安装包」重试。</p>':''}
-    ${btn('syncDownloads','同步安装包','','btn',!!info.demo)}
-    </section><form class="settings panel" id="updates"><h2>获取更新包</h2>
+    </section>
+    <section class="settings panel download-card">
+      <div class="download-heading">
+        <h2>网站下载</h2>
+        <a class="text" href="/download" target="_blank" rel="noopener">查看下载页 ↗</a>
+      </div>
+      <p class="download-version">${data.downloadTag?'当前分发 <code>'+safe(data.downloadTag)+'</code>':'尚未分发安装包'}</p>
+      ${data.downloadsPending?'<p class="download-notice">本版安装包尚未就绪。同步失败时可点击「同步安装包」重试。</p>':''}
+      ${btn('syncDownloads','同步安装包','','btn',!!info.demo)}
+    </section></div>
+    <form class="settings panel" id="updates"><h2>获取更新包</h2>
     <div class="proxy-endpoint">
     <label>代理协议${select('proxyType',{socks5:'SOCKS5',http:'HTTP'},data.proxyType,'代理协议')}</label>
     ${input('host','代理主机名或 IPv4 地址',data.proxy_host,'maxlength="253" placeholder="留空时直连 GitHub"')}

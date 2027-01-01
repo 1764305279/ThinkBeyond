@@ -136,6 +136,29 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     assert.ok(await page.getByText('当前版本 · r101').isVisible())
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     assert.ok(await page.locator('.cli-help summary').isVisible())
+    const initialSize=page.viewportSize()
+    const help=page.locator('.cli-help')
+    const wasOpen=await help.evaluate(el=>el.open)
+    if(!wasOpen)await help.locator('summary').click()
+    assert.ok(await help.locator('ol').isVisible())
+    const downloads=page.locator('.download-card')
+    assert.equal(await downloads.locator('a').getAttribute('href'),'/download')
+    assert.ok(await downloads.locator('[data-do="syncDownloads"]').isVisible())
+    for(const width of [1440,1141,768,320]){
+      await page.setViewportSize({width,height:850})
+      const [release,download,settings]=await Promise.all(
+        ['.release-card','.download-card','#updates'].map(selector=>page.locator(selector).boundingBox()))
+      assert.equal(release.x,download.x)
+      assert.equal(release.width,download.width)
+      assert.ok(release.y+release.height<download.y)
+      if(width>1140)assert.ok(download.x+download.width<settings.x)
+      else assert.ok(download.y+download.height<settings.y)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+        [...document.querySelectorAll('.cli-help,.cli-help code,.download-card')].every(
+          el=>el.scrollWidth<=el.clientWidth+1)))
+    }
+    await page.setViewportSize(initialSize)
+    if(!wasOpen)await help.locator('summary').click()
     assert.match(await page.locator('.cli-help').textContent(),/env\[TB_PHP_CLI\] = \/www\/server\/php\/86\/bin\/php/)
     const field=name=>page.locator('#updates [name='+name+']')
     const link=page.locator('#updates label:has([name=githubToken]) + p a')
