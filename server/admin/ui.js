@@ -535,13 +535,14 @@ function pointPrice(price,variable) {
   return (variable?'最多 ':'')+num(price)+' 积分'
 }
 function compute() {
-  const {accounts,pricing,groups}=data
+  const {accounts,pricing,groups,usage={}}=data
   const canGroup=accounts.length && pricing.length
   return `<section class="panel"><div class="head"><div><h2>自定义 API 账号 <small>　${accounts.length} 个</small></h2>
     <p>填写完整的 HTTPS 接口地址。密钥仅保存在服务端，保存后不可查看。</p></div>${btn('compute-account',icon('add',16)+'新增 API 账号','','btn primary')}</div>
     <div class="scroll"><table><thead><tr><th>名称</th><th>协议</th><th>接口地址</th><th>状态</th><th>操作</th></tr></thead><tbody>
-    ${accounts.map(a=>`<tr><td><b>${safe(a.name)}</b><small>#${a.id}</small></td><td>${safe(a.protocol)}</td><td class="wrap"><code>${safe(a.url)}</code></td>
-      <td>${a.enabled&&a.configured?pill('已启用','ok'):pill(a.enabled?'缺少密钥':'已停用','wait')}</td><td>${btn('compute-account','编辑',a.id)}</td></tr>`).join('')||'<tr><td colspan="5">'+empty('还没有自定义 API 账号')+'</td></tr>'}
+    ${accounts.map(a=>{const u=usage[a.id];return `<tr><td><b>${safe(a.name)}</b><small>#${a.id}</small></td><td>${safe(a.protocol)}</td><td class="wrap"><code>${safe(a.url)}</code></td>
+      <td>${a.enabled&&a.configured?pill('已启用','ok'):pill(a.enabled?'缺少密钥':'已停用','wait')}${u?`<small>30 天 ${num(u.calls)} 次 · ${num(u.points)} 积分</small>`:''}</td>
+      <td>${btn('compute-test','测试',a.id)}${btn('compute-account','编辑',a.id)}</td></tr>`}).join('')||'<tr><td colspan="5">'+empty('还没有自定义 API 账号')+'</td></tr>'}
     </tbody></table></div></section>
   <section class="panel"><div class="head"><div><h2>积分计费规则 <small>　${pricing.length} 条</small></h2><p>多组算力可共用一条规则。整单成功才扣积分，失败会释放所有预留积分。</p></div>${btn('compute-pricing',icon('add',16)+'新增规则','','btn')}</div>
     <div class="scroll"><table><thead><tr><th>规则</th><th>单位</th><th>阶段计量时点</th><th>每阶段积分</th><th>状态</th><th>操作</th></tr></thead><tbody>
@@ -550,7 +551,7 @@ function compute() {
     </tbody></table></div></section>
   <section class="panel"><div class="head"><div><h2>算力分组 <small>　${groups.length} 个</small></h2><p>${canGroup?'将账号、上游模型和计费规则组成分组，在 Agent 编排中按职位分配。':'请先添加 API 账号和积分计费规则。'}</p></div>${btn('compute-group',icon('add',16)+'新增分组','','btn primary',!canGroup)}</div>
     <div class="scroll"><table><thead><tr><th>分组</th><th>API 账号</th><th>上游模型</th><th>计费</th><th>状态</th><th>操作</th></tr></thead><tbody>
-    ${groups.map(g=>`<tr><td class="wrap"><b>${safe(g.name)}</b><small>${safe(g.description)}</small></td><td>${safe(g.account)}</td><td class="wrap"><code>${safe(g.upstream)}</code></td>
+    ${groups.map(g=>`<tr><td class="wrap"><b>${safe(g.name)}</b><small>${safe(g.description)}</small></td><td>${safe(g.account)}${g.members?.length>1?`<small>等 ${g.members.length} 个账号</small>`:''}</td><td class="wrap"><code>${safe(g.upstream)}</code></td>
       <td>${safe(g.pricing?.name)} · ${pointPrice(g.price,g.pricing?.unit==='token')}</td><td>${g.ready?pill('就绪','ok'):pill(g.enabled?'待配置':'已停用','wait')}</td><td>${btn('compute-group','编辑',g.id)}</td></tr>`).join('')||'<tr><td colspan="6">'+empty('还没有算力分组')+'</td></tr>'}
     </tbody></table></div></section>`
 }
@@ -1327,6 +1328,13 @@ const commands = {
     const key=dialog.querySelector('[name=apiKey]')
     dialog.addEventListener('close',()=>{key.value=''},{once:true})
   },
+  'compute-test'(id){
+    const row=data.accounts.find(a=>a.id===id)||{}
+    modal('测试账号连接','<p>向「'+safe(row.name||'')+'」发送一次最小请求，验证接口地址和密钥是否可用。密钥内容不会显示。</p>','开始测试',async()=>{
+      const r=await api('admin/compute/test',{id,revision:row.revision})
+      return r.success?'连接正常 · '+r.latencyMs+' ms':r.message
+    })
+  },
   'compute-pricing'(id){
     const row=data.pricing.find(p=>p.id===id) || {enabled:true,unit:'call',billing_event:'success',price:1,input_rate:0,output_rate:0}
     modal(id?'编辑计费规则':'新增计费规则',
@@ -1353,19 +1361,33 @@ const commands = {
     unit.onchange()
   },
   'compute-group'(id){
-    const row=data.groups.find(g=>g.id===id) || {enabled:true}
+    const row=data.groups.find(g=>g.id===id) || {enabled:true,members:[]}
     const accounts=Object.fromEntries(data.accounts.map(a=>[a.id,a.name+(a.enabled&&a.configured?'':'（未就绪）')]))
     const pricing=Object.fromEntries(data.pricing.map(p=>[p.id,p.name+' · '+pointPrice(p.price,p.unit==='token')+(p.enabled?'':'（停用）')]))
+    const chosen=(row.members||[]).map(m=>m.accountId)
     modal(id?'编辑算力分组':'新增算力分组',
       input('name','分组名称',row.name,'required maxlength="48"')+
       input('description','分组说明',row.description,'maxlength="160"')+
-      '<label>API 账号'+select('accountId',accounts,row.account_id,'API 账号')+'</label>'+
+      '<label>算力账号<small>　按排列顺序作为故障切换优先级，首位为主账号</small></label>'+
+      '<div id="groupMembers"></div>'+
+      '<button type="button" class="btn" id="memberAdd">添加账号</button>'+
       input('upstream','上游模型 ID',row.upstream,'required maxlength="100"')+
       '<label>积分规则'+select('pricingId',pricing,row.pricing_id,'积分规则')+'</label>'+
       check('enabled','启用分组',row.enabled),'保存分组',async b=>{
+        const members=[...dialog.querySelectorAll('#groupMembers select')].map(s=>Number(s.value)).filter(v=>v)
         await api('admin/compute/group',{id:row.id,revision:row.revision,name:b.name,description:b.description,
-          accountId:+b.accountId,upstream:b.upstream,pricingId:+b.pricingId,enabled:!!b.enabled})
+          members:members.map(accountId=>({accountId})),upstream:b.upstream,pricingId:+b.pricingId,enabled:!!b.enabled})
       })
+    const box=dialog.querySelector('#groupMembers')
+    const addRow=value=>{
+      const line=document.createElement('div')
+      line.className='flex'
+      line.innerHTML=select('member',accounts,value==null?'':String(value),'成员账号')+'<button type="button" class="btn" data-member-remove>移除</button>'
+      box.append(line)
+      line.querySelector('[data-member-remove]').onclick=()=>line.remove()
+    }
+    ;(chosen.length?chosen:[null]).forEach(addRow)
+    dialog.querySelector('#memberAdd').onclick=()=>addRow(null)
   },
   checkUpdate(){return requestUpdate()},
   syncDownloads(){

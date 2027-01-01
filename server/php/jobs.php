@@ -39,14 +39,34 @@ function validateGame(mixed $cfg, bool $published = false): void
 function provider(string $channel, ?array $payload, array &$usage, ?array $group = null): array
 {
     if ($group) {
-        // Fetch the exact approved revision only at dispatch time. Never put it into the prompt.
-        $route = one('SELECT protocol,url,api_key FROM compute_accounts WHERE id=? AND revision=? AND enabled=1',
-            [$group['account_id'],$group['accountRevision']]);
-        check($route,'算力账号已变更',409,'stale');
-        $options = [null,$route['protocol'],computeEndpoint($route['url']),$route['api_key'],null];
-    } else {
-        $options = channelOptions()[$channel] ?? null;
+        // Ordered members drive dispatch and failover. Fetch the exact approved revisions only at
+        // dispatch time. Never put them into the prompt. Drifted or failing members fall through.
+        $members = $group['members'] ?: [['accountId'=>$group['account_id'],'accountRevision'=>$group['accountRevision']]];
+        $first = null;
+        foreach ($members as $member) {
+            $route = one('SELECT protocol,url,api_key FROM compute_accounts WHERE id=? AND revision=? AND enabled=1',
+                [$member['accountId'],$member['accountRevision']]);
+            if (!$route) {
+                $first ??= ['算力账号已变更',409,'stale'];
+                continue;
+            }
+            try {
+                $result = computeRequest([null,$route['protocol'],computeEndpoint($route['url']),$route['api_key'],null],$payload,$usage);
+            } catch (Problem $e) {
+                $first ??= [$e->getMessage(),$e->status,$e->tag];
+                continue;
+            }
+            $usage['compute_account'] = (int)$member['accountId'];
+            return $result;
+        }
+        [$message,$status,$tag] = $first;
+        throw new Problem($status,$message,$tag);
     }
+    return computeRequest(channelOptions()[$channel] ?? null,$payload,$usage);
+}
+
+function computeRequest(?array $options, ?array $payload, array &$usage): array
+{
     check($options && !demo(), '渠道不可用', 409, 'unavailable');
     $url = $payload ? $options[2] : $options[4];
     check(secureUrl($url) && $options[3], '未配置该渠道或模型目录', 409, 'unavailable');
@@ -343,11 +363,11 @@ function finishCall(array $call, array $usage, ?string $reason): void
     $rule = $call['row']['group']['pricing'] ?? null;
     $points = $rule ? stagePoints($rule,$usage,$status) : null;
     sql("UPDATE calls SET status=?,reason=?,duration=?,input=?,output=?,connected=?,structured=?,validated=?,
-        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?,compute_points=?
+        cache_read=?,cache_write=?,response_model=?,response_id=?,usage_invalid=?,cost_pico=?,posted_pico=?,anomaly=?,compute_points=?,compute_account=?
         WHERE job=? AND attempt=? AND status='pending'",
         [$status,$reason,now()-$call['started'],$usage['input'],$usage['output'],$usage['connected'] ?? null,$usage['structured'] ?? null,
         $usage['validated'] ?? null,$usage['read'] ?? null,$usage['write'] ?? null,$usage['response_model'] ?? null,
-        $usage['response_id'] ?? null,(int)($usage['invalid'] ?? false),$cost,$posted,$anomaly,$points,$call['id'],$call['attempt']]);
+        $usage['response_id'] ?? null,(int)($usage['invalid'] ?? false),$cost,$posted,$anomaly,$points,$usage['compute_account'] ?? null,$call['id'],$call['attempt']]);
 }
 
 function checkActiveTeam(int $owner, array $job): void

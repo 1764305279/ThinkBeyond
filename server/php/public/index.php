@@ -86,7 +86,7 @@ function adminGet(string $page): array
         'assets/item'=>transaction(fn()=>readAsset()),
         'budgets'=>['policies'=>budgets(),'channels'=>array_keys(channelOptions())],
         'risk'=>riskConfig(),
-        'compute'=>computeConfig(),
+        'compute'=>computeConfig(true),
         'agents'=>agentConfig() + adminTeams(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'mail'=>mailSettings(),
         'updates'=>updateSettings(),
@@ -134,6 +134,9 @@ function adminWrite(string $page, array $user, array $body): array
     }
     if ($page === 'updates') {
         return savePolicy($body,$id);
+    }
+    if ($page === 'compute/test') {
+        return testComputeAccount($body, $id);
     }
     return transaction(fn()=>match ($page) {
         'compute/account','compute/pricing','compute/group'=>saveCompute($page,$body,$id),
@@ -209,6 +212,10 @@ function dispatch(): array
     }
     if ($get && $route === 'catalog') {
         return catalog($user);
+    }
+    if ($get && $route === 'admin/compute/usage') {
+        check($user['role'] === 'admin', '无管理权限', 403);
+        return computeConfig(true)['usage'] ?? [];
     }
     if (!$get) {
         if ($route === 'logout') {

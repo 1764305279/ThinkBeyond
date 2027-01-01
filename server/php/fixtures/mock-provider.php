@@ -69,7 +69,7 @@ try {
         foreach ([1,2] as $id) {
             sql("INSERT INTO compute_accounts VALUES(?,?,'compatible',?,UUID(),1,1,1,1)",
                 [$id,"模拟$id","https://route$id.invalid/chat"]);
-            saveCompute('compute/group',['name'=>"算力$id",'accountId'=>$id,'pricingId'=>$id,
+            saveCompute('compute/group',['name'=>"算力$id",'members'=>[['accountId'=>$id]],'pricingId'=>$id,
                 'upstream'=>"model-$id",'enabled'=>true],$owner);
         }
         saveTeam(['name'=>'小组','model'=>1,'roles'=>['game-designer'],'enabled'=>true,
