@@ -5,7 +5,7 @@ namespace ThinkBeyond;
 use Throwable;
 
 ini_set('display_errors', '0');
-foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents','teams'] as $module) {
+foreach (['core','accounts','mail','models','reports','jobs','reviews','community','updates','agents','teams','assets'] as $module) {
     require dirname(__DIR__)."/$module.php";
 }
 
@@ -57,6 +57,9 @@ function requestBody(string $path): array
     check(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]) === 'application/json', '请使用 JSON', 415);
     $limit = in_array($path,['/api/admin/agents/settings','/api/admin/agents/role','/api/admin/agents/lead-skill'],true)
         ? 128 * 1024 : 16384;
+    if ($path === '/api/admin/assets') {
+        $limit = 17 * 1024 * 1024;
+    }
     $raw = file_get_contents('php://input', false, null, 0, $limit+1);
     check(strlen($raw) <= $limit, '请求过大', 413);
     $payload = json_decode($raw, true, 64);
@@ -79,6 +82,8 @@ function adminGet(string $page): array
         return ['models'=>$models,'channels'=>array_values(channels())];
     }
     return match ($page) {
+        'assets','agents/assets'=>listAssets($page === 'agents/assets'),
+        'assets/item'=>transaction(fn()=>readAsset()),
         'agents'=>agentConfig() + adminTeams(), 'agents/context'=>agentContext(text($_GET['id'] ?? null,48)),
         'mail'=>mailSettings(),
         'updates'=>updateSettings(),
@@ -129,6 +134,7 @@ function adminWrite(string $page, array $user, array $body): array
     }
     return transaction(fn()=>match ($page) {
         'agents/team'=>saveTeam($body,$id),
+        'assets'=>saveAsset($body,$id),
         'agents/settings','agents/role','agents/role-status','agents/lead-skill','agents/skill-status'=>saveAgent($page,$body,$id),
         'adjust','settings','status'=>changeAccount($page,$body,$id),
         'models'=>saveModel($body,$id), 'channels'=>changeChannel($body,$id),
@@ -172,6 +178,11 @@ function dispatch(): array
     check(str_starts_with($path, '/api/'), '找不到接口', 404);
     check($get || $_SERVER['REQUEST_METHOD'] === 'POST', '不支持该请求方式', 405);
     check($get || ($_SERVER['HTTP_ORIGIN'] ?? '') === $origin, '站点不匹配', 403);
+    if (!$get && $path === '/api/admin/assets') {
+        ready();
+        $u = current();
+        check(($u['role'] ?? null) === 'admin','请使用管理员账号', $u ? 403 : 401);
+    }
     $body = $get ? [] : requestBody($path);
     if ($installer) {
         check(!$get, '请提交安装表单', 405);
