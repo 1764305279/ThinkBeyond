@@ -97,37 +97,12 @@ struct Release {
 struct Installers {
     #[serde(rename = "ThinkBeyond.exe")]
     exe: FileInfo,
-    #[serde(rename = "ThinkBeyond.msi")]
-    msi: FileInfo,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 struct FileInfo {
     size: usize,
     sha256: String,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Format {
-    Exe,
-    Msi,
-}
-
-impl Format {
-    fn extension(self) -> &'static str {
-        match self {
-            Self::Exe => "exe",
-            Self::Msi => "msi",
-        }
-    }
-
-    fn file(self, release: &Release) -> &FileInfo {
-        match self {
-            Self::Exe => &release.files.exe,
-            Self::Msi => &release.files.msi,
-        }
-    }
 }
 
 fn version(value: &str) -> Option<[u32; 3]> {
@@ -153,10 +128,9 @@ fn manifest(bytes: &[u8]) -> Option<Release> {
     if !hex(release.tag.strip_prefix("main-")?, 12) || version(&release.version)?[2] == 0 {
         return None;
     }
-    for item in [&release.files.exe, &release.files.msi] {
-        if !(1..=MAX_INSTALLER).contains(&item.size) || !hex(&item.sha256, 64) {
-            return None;
-        }
+    let item = &release.files.exe;
+    if !(1..=MAX_INSTALLER).contains(&item.size) || !hex(&item.sha256, 64) {
+        return None;
     }
     Some(release)
 }
@@ -171,14 +145,14 @@ fn windows_dir() -> Option<PathBuf> {
 // manifest(), never from the webview. Ignore any URLs supplied by the server.
 enum Resource<'a> {
     Index,
-    Installer(&'a Release, Format),
+    Installer(&'a Release),
 }
 
 impl Resource<'_> {
     fn url(&self) -> String {
         match self {
             Self::Index => format!("{LATEST}/index.json"),
-            Self::Installer(r, f) => format!("{LATEST}/{}/ThinkBeyond.{}", r.tag, f.extension()),
+            Self::Installer(r) => format!("{LATEST}/{}/ThinkBeyond.exe", r.tag),
         }
     }
 }
@@ -198,7 +172,7 @@ fn response(mut bytes: Vec<u8>, success: bool, limit: usize) -> Result<Vec<u8>, 
 async fn fetch(resource: Resource<'_>) -> Result<Vec<u8>, Phase> {
     let (limit, seconds) = match resource {
         Resource::Index => (16384, 15),
-        Resource::Installer(r, f) => (f.file(r).size, 300),
+        Resource::Installer(r) => (r.files.exe.size, 300),
     };
     let system = windows_dir().ok_or(Phase::Unreachable)?.join("System32");
     let mut cmd = Command::new(system.join("curl.exe"));
@@ -287,7 +261,6 @@ fn save_verified(path: &Path, data: &[u8], file: &FileInfo) -> Result<(), &'stat
 pub async fn download_installer(
     window: WebviewWindow,
     updates: State<'_, Updates>,
-    format: Format,
     tag: String,
 ) -> Result<bool, &'static str> {
     let _guard = updates
@@ -295,7 +268,7 @@ pub async fn download_installer(
         .try_lock()
         .map_err(|_| "已有安装包正在下载。")?;
     let release = updates.status.lock().unwrap().available(&tag)?;
-    let ext = format.extension();
+    let ext = "exe";
     let Some(target) = rfd::AsyncFileDialog::new()
         .set_parent(&window)
         .set_title("保存思无界安装包")
@@ -311,17 +284,17 @@ pub async fn download_installer(
         .extension()
         .is_some_and(|value| value.eq_ignore_ascii_case(ext))
     {
-        return Err("请保留所选安装包的文件扩展名。");
+        return Err("请保留安装包的 .exe 扩展名。");
     }
     // The platform serves only its active tag. Pin the bytes to the release
     // displayed at the click, even if the user left the file picker open.
     if updates.status.lock().unwrap().available(&tag)? != release {
         return Err("平台版本已变化，请重新检查更新。");
     }
-    let data = fetch(Resource::Installer(&release, format))
+    let data = fetch(Resource::Installer(&release))
         .await
         .map_err(|_| "平台安装包暂不可用，请检查网络并重新检查更新。")?;
-    tokio::task::spawn_blocking(move || save_verified(&path, &data, format.file(&release)))
+    tokio::task::spawn_blocking(move || save_verified(&path, &data, &release.files.exe))
         .await
         .map_err(|_| "无法保存安装包，请重试。")??;
     Ok(true)
@@ -395,20 +368,27 @@ mod tests {
     const NAME: &str = "main-1234567890ab";
 
     fn sample(v: &str) -> Release {
-        // Independently computed digests of the two test fixtures.
+        // Independently computed digest of the test fixture.
         let data = json!({"tag":NAME,"version":v,"files":{
-            "ThinkBeyond.exe":{"size":10,"sha256":"873010dd93934077512100b14803ed10ee674ad32097092826e4de507dd83be9"},
-            "ThinkBeyond.msi":{"size":10,"sha256":"1d1904609643d6f9f6ca4793dc551436a8a4df0ea7c518dddbafdf3ef72f4be4"}
+            "ThinkBeyond.exe":{"size":10,"sha256":"873010dd93934077512100b14803ed10ee674ad32097092826e4de507dd83be9"}
         }});
         manifest(data.to_string().as_bytes()).unwrap()
     }
 
     #[test]
-    fn requires_both_windows_installers_and_complete_metadata() {
+    fn requires_valid_exe_metadata_and_accepts_legacy_manifests() {
         let file = json!({"size":1,"sha256":"a".repeat(64)});
-        let good = json!({"tag":NAME,"version":"0.3.10","files":{"ThinkBeyond.exe":file,"ThinkBeyond.msi":file}});
+        let good = json!({"tag":NAME,"version":"0.3.10","files":{"ThinkBeyond.exe":file}});
         let parse = |value: &serde_json::Value| manifest(value.to_string().as_bytes());
         assert_eq!(parse(&good).unwrap().tag, NAME);
+        let mut legacy = good.clone();
+        legacy["files"]["ThinkBeyond.msi"] = file;
+        assert_eq!(parse(&legacy), parse(&good));
+        legacy["files"]
+            .as_object_mut()
+            .unwrap()
+            .remove("ThinkBeyond.exe");
+        assert!(parse(&legacy).is_none());
         for (key, bad) in [
             ("/tag", json!("main-01234567890z")),
             ("/version", json!("0.3.0")),
@@ -416,9 +396,9 @@ mod tests {
             ("/version", json!("0.3.02")),
             ("/version", json!("0.3.-1")),
             ("/files/ThinkBeyond.exe", json!(null)),
-            ("/files/ThinkBeyond.msi/size", json!(0)),
+            ("/files/ThinkBeyond.exe/size", json!(0)),
             ("/files/ThinkBeyond.exe/size", json!(67108865)),
-            ("/files/ThinkBeyond.msi/sha256", json!("z".repeat(64))),
+            ("/files/ThinkBeyond.exe/sha256", json!("z".repeat(64))),
             ("/files/ThinkBeyond.exe/sha256", json!("a".repeat(63))),
         ] {
             let mut invalid = good.clone();
@@ -436,16 +416,10 @@ mod tests {
             Resource::Index.url(),
             "https://tb.jihutuku.cn/download/index.json"
         );
-        for format in [Format::Exe, Format::Msi] {
-            assert_eq!(
-                Resource::Installer(&release, format).url(),
-                format!(
-                    "https://tb.jihutuku.cn/download/{NAME}/ThinkBeyond.{}",
-                    format.extension()
-                )
-            );
-        }
-        assert!(serde_json::from_str::<Format>(r#""../other.exe""#).is_err());
+        assert_eq!(
+            Resource::Installer(&release).url(),
+            format!("https://tb.jihutuku.cn/download/{NAME}/ThinkBeyond.exe")
+        );
         assert_eq!(response(b"abc200".to_vec(), true, 3).unwrap(), b"abc");
         assert_eq!(response(b"404".to_vec(), false, 3), Err(Phase::Pending));
         for (bytes, ok) in [
@@ -463,22 +437,21 @@ mod tests {
     fn saves_only_matching_installer_with_internet_zone_and_never_overwrites() {
         let dir = tempfile::tempdir().unwrap();
         let r = sample("0.4.2");
-        for (format, data) in [(Format::Exe, b"sample-exe"), (Format::Msi, b"sample-msi")] {
-            let path = dir.path().join(format!("测试.{}", format.extension()));
-            let info = format.file(&r);
-            for bad in [&data[..4], &b"corrupted!"[..]] {
-                assert!(save_verified(&path, bad, info).is_err());
-                assert!(!path.exists());
-            }
-            save_verified(&path, data, info).unwrap();
-            assert_eq!(std::fs::read(&path).unwrap(), data);
-            let zone = format!("{}:Zone.Identifier", path.display());
-            assert!(std::fs::read_to_string(zone).unwrap().contains("ZoneId=3"));
-            std::fs::write(&path, b"keep").unwrap();
-            assert!(save_verified(&path, data, info).is_err());
-            assert_eq!(std::fs::read(&path).unwrap(), b"keep");
+        let data = b"sample-exe";
+        let path = dir.path().join("测试.exe");
+        let info = &r.files.exe;
+        for bad in [&data[..4], &b"corrupted!"[..]] {
+            assert!(save_verified(&path, bad, info).is_err());
+            assert!(!path.exists());
         }
-        assert_eq!(dir.path().read_dir().unwrap().count(), 2);
+        save_verified(&path, data, info).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), data);
+        let zone = format!("{}:Zone.Identifier", path.display());
+        assert!(std::fs::read_to_string(zone).unwrap().contains("ZoneId=3"));
+        std::fs::write(&path, b"keep").unwrap();
+        assert!(save_verified(&path, data, info).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep");
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
     }
 
     #[test]

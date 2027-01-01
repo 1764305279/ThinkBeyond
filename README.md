@@ -6,7 +6,7 @@
 
 **在线创作与试玩**　<https://tb.jihutuku.cn/>
 
-**[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。首次安装一般选 EXE，升级时请选择与上次相同的 EXE 或 MSI。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
+**[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。新版只提供 EXE。旧客户端若未提示升级，请从下载页手动下载一次。升级前请保存工程并退出思无界。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
 
 仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
 
@@ -256,7 +256,7 @@ const elevation = map.heights[10 * map.width + 20] // 从左上角起，第 20 �
 
 ### 在 Windows 上保存闯关工程
 
-运行 `pnpm install --frozen-lockfile` 和 `pnpm run desktop:dev` 打开桌面版。选择《双灯渡桥》并二创，输入「只玩一关」。按 **Ctrl+S** 保存工程，再用 **Ctrl+O** 打开，检查副本仍为一关。通过版本记录可恢复三关，原文件不变。需要安装包时运行 `pnpm run desktop:build`，在 `target/release/bundle/` 中选择安装程序。详见[桌面说明](desktop/README.md)。
+运行 `pnpm install --frozen-lockfile` 和 `pnpm run desktop:dev` 打开桌面版。选择《双灯渡桥》并二创，输入「只玩一关」。按 **Ctrl+S** 保存工程，再用 **Ctrl+O** 打开，检查副本仍为一关。通过版本记录可恢复三关，原文件不变。需要安装包时运行 `pnpm run desktop:build`，在 `target/release/bundle/nsis/` 中找到 EXE。详见[桌面说明](desktop/README.md)。
 
 横版跳跃、躲机关和双人闯关使用本地规则。若在服务版中使用，请先切换到本地规则。服务端的模拟演示与配置见[服务说明](server/README.md)。
 

@@ -9,7 +9,7 @@ const {lab,unpack} = require('./lab.cjs')
 const {bundle} = require('./package.cjs')
 const launch = require('../../work/browser.cjs')
 const sha='a'.repeat(40),tag='main-'+sha.slice(0,12)
-const names=['ThinkBeyond.exe','ThinkBeyond.msi','ThinkBeyond-Player-debug.apk']
+const names=['ThinkBeyond.exe','ThinkBeyond-Player-debug.apk']
 const digest=data=>createHash('sha256').update(data).digest('hex')
 const fixture=String.raw`
 namespace ThinkBeyond;
@@ -22,20 +22,23 @@ $sha=str_repeat('a',40);
 $bytes=[1=>'example-exe',2=>'example-msi',3=>'example-apk',4=>'private archive'];
 $names=[1=>INSTALLERS[0],2=>INSTALLERS[1],3=>INSTALLERS[2],4=>ADMIN_ASSET,5=>CHECKSUMS];
 $bytes[5]='';
-foreach ([1,2,3,4] as $i) $bytes[5].=hash('sha256',$bytes[$i]).'  '.$names[$i]."\n";
+if ($case!=='legacy' && $case!=='missing-msi') unset($bytes[2]);
+foreach (array_keys($bytes) as $i) if ($i!==5) $bytes[5].=hash('sha256',$bytes[$i]).'  '.$names[$i]."\n";
 if ($case==='bad-list') $bytes[5].=hash('sha256','wrong').'  '.$names[1]."\n";
 if ($case==='corrupt') $bytes[1]='new-release';
 if ($case==='corrupt') $bytes[5]=str_replace(hash('sha256','example-exe'),hash('sha256',$bytes[1]),$bytes[5]);
 $assets=[];
 foreach ($bytes as $id=>$b) $assets[]=['id'=>$id,'name'=>$names[$id],'size'=>strlen($b),
   'digest'=>'sha256:'.hash('sha256',$b),'state'=>'uploaded'];
-if ($case==='missing') unset($assets[2]);
+if ($case==='missing') unset($assets[1]);
+if ($case==='missing-exe') unset($assets[0]);
+if ($case==='missing-msi') unset($assets[1]);
 if ($case==='duplicate') $assets[]=$assets[0];
 if ($case==='corrupt') $bytes[3]='wrong-bytes';
 $send=static function($url) use($sha,$bytes,$assets,$case){
     $path=substr($url,strlen(GITHUB_API));
     if($path==='/releases/latest') return [200,encode(['tag_name'=>'main-'.substr($sha,0,12),
-        'draft'=>false,'prerelease'=>false,'body'=>'Windows 版 0.3.42 可任选 EXE 或 MSI 安装包。',
+        'draft'=>false,'prerelease'=>false,'body'=>'Windows 版 0.3.42 请下载 EXE 安装包。',
         'target_commitish'=>$sha,'assets'=>array_values($assets)]),null];
     if(str_starts_with($path,'/git/ref/tags/')) return [200,encode(['object'=>['sha'=>$case==='wrong-tag'?'bad':$sha]]),null];
     $id=(int)basename($path);
@@ -63,7 +66,11 @@ test('publish a complete verified installer set atomically and serve only those 
   const sync=kind=>php(['-r',fixture,kind],{},0,site)
   const index=async()=>(await fetch(origin+'/download/index.json')).json()
   assert.deepEqual(await index(),{tag:null})
-  for(const kind of ['missing','duplicate','wrong-tag','bad-list'])assert.equal(sync(kind),'502',kind)
+  for(const kind of ['missing','missing-exe','missing-msi','duplicate','wrong-tag','bad-list'])assert.equal(sync(kind),'502',kind)
+  assert.equal(sync('legacy'),tag)
+  const legacy=await index()
+  assert.ok(legacy.files['ThinkBeyond.msi'])
+  assert.equal((await fetch(origin+'/download/'+tag+'/ThinkBeyond.msi')).status,200)
   assert.equal(sync('ok'),tag)
   const pointer=()=>JSON.parse(readFileSync(join(root,'current.json'),'utf8'))
   const before=pointer()
@@ -76,6 +83,7 @@ test('publish a complete verified installer set atomically and serve only those 
   const url=origin+'/download/'+tag+'/'
   const data=await index()
   assert.deepEqual(data,{tag,version:'0.3.42',files:before.files})
+  assert.deepEqual(Object.keys(data.files),names)
   for(const width of [1366,360]){
     const page=await browser.newPage({viewport:{width,height:800},hasTouch:width===360})
     await page.goto(origin)
@@ -84,7 +92,8 @@ test('publish a complete verified installer set atomically and serve only those 
     await page.goto(origin+'/download')
     await page.getByText('下载 APK',{exact:true}).waitFor({timeout:5000})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
-    assert.equal(await page.locator('a[download][href]').count(),4)
+    assert.equal(await page.locator('a[download][href]').count(),3)
+    assert.equal(await page.getByText('下载 MSI',{exact:true}).count(),0)
     await page.close()
   }
   for(const name of names){
@@ -96,7 +105,7 @@ test('publish a complete verified installer set atomically and serve only those 
   }
   assert.equal(await (await fetch(url+'SHA256SUMS.txt')).text(),
     names.map(n=>data.files[n].sha256+'  '+n+'\n').join(''))
-  for(const name of ['ThinkBeyond-Admin.zip','ThinkBeyond-Source.zip','ThinkBeyond.html','current.json','unknown']){
+  for(const name of ['ThinkBeyond.msi','ThinkBeyond-Admin.zip','ThinkBeyond-Source.zip','ThinkBeyond.html','current.json','unknown']){
     assert.equal((await fetch(url+name)).status,404)
   }
   assert.equal((await fetch(url.replace(tag,'main-000000000000')+names[0])).status,404)

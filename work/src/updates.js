@@ -12,7 +12,7 @@ const desktopUpdates=(()=>{
  const messages={
   checking:'正在从思无界平台检查更新…',
   current:'已是最新正式版。',
-  available:'发现新版本。请先保存工程，选择与原安装方式相同的安装包。',
+  available:'发现新版本。请先保存工程，再下载 Windows EXE 安装包。',
   local:'这是本地构建，可在思无界平台查看最新正式版。',
   pending:'平台安装包或版本清单尚未就绪，稍后会自动重试。',
   unreachable:'暂时无法连接思无界平台。请检查网络连接，稍后会自动重试。'
@@ -34,7 +34,7 @@ const desktopUpdates=(()=>{
    ].filter(Boolean).join('\n')
    panel.querySelector('[data-a="refreshUpdate"]').disabled=downloading||status.phase==='checking'
    const installers=panel.querySelector('.installers')
-   installers.innerHTML=available()?btn('downloadInstaller','下载 EXE','btn primary','exe')+btn('downloadInstaller','下载 MSI','btn','msi'):''
+   installers.innerHTML=available()?btn('downloadInstaller','下载 EXE','btn primary') : ''
    for(const b of installers.children)b.disabled=downloading
    panel.querySelector('.downloadResult').textContent=feedback
   }
@@ -71,14 +71,14 @@ const desktopUpdates=(()=>{
   receive({...status,phase:'checking'})
   read(true)
  }
- async function downloadInstaller(format){
-  if(downloading||!available()||!['exe','msi'].includes(format))return
-  const tag=status.latest,name='v'+status.latest_version+' '+format.toUpperCase()
+ async function downloadInstaller(){
+  if(downloading||!available())return
+  const tag=status.latest,name='v'+status.latest_version+' EXE'
   downloading=true
   feedback='请选择保存位置，随后将从平台下载并校验 '+name+'。'
   paint()
   try{
-   const saved=await api.core.invoke('download_installer',{format,tag})
+   const saved=await api.core.invoke('download_installer',{tag})
    feedback=saved?name+' 已校验并保存。请保存工程并退出思无界，再运行安装包。':'已取消下载。'
   }catch(err){
    feedback=typeof err==='string'?err:'未能下载安装包，请重新检查更新。'
