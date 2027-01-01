@@ -318,6 +318,41 @@ test('touch creators can use an adventure preset without a supplement',async t=>
   assert.deepEqual(await p.evaluate(()=>newest(project())),await p.evaluate(()=>scenePreset('island',2,30,'aurora')))
 })
 
+test('seeded water terrain survives publishing and rerolls only on an explicit offline remix',async t=>{
+  const author=await player(t,{reducedMotion:'reduce'})
+  const browser=author.context().browser()
+  await author.fill('#idea','挖土引水，随机地形，种子 42')
+  await click(author,'create')
+  const cfg=await author.evaluate(()=>newest(project()))
+  assert.equal(cfg.terrainSeed,42)
+  const initial=await author.evaluate(()=>{
+    const g=weft.newGame(newest(project()),0)
+    try{return g.snapshot()}finally{g.free()}
+  })
+  const row=initial.drops.filter(p=>p.y===66)
+  const x=(row[0].x+row.at(-1).x)/2
+  const route=[[initial.bath.x,420],[x,96]]
+  await run(author)
+  await digChannel(author,route)
+  await author.waitForSelector('#board[data-state=cleared]',{timeout:8000})
+  await click(author,'exitGame')
+  const original=await publish(author,true,'seeded-water')
+  const guest=await player(t,{hasTouch:true,viewport:{width:844,height:390},reducedMotion:'reduce'},original,browser)
+  assert.deepEqual(await guest.evaluate(()=>gift.cfg),cfg)
+  await run(guest)
+  await digChannel(guest,route)
+  await guest.waitForSelector('#board[data-state=cleared]',{timeout:8000})
+  await click(guest,'exitGame')
+  await click(guest,'remix')
+  await guest.fill('#forkidea','随机地形')
+  const preview=await guest.innerText('#forkDiff')
+  const seed=Number(preview.match(/地形种子 (\d+)/g).at(-1).split(' ')[1])
+  assert.notEqual(seed,42)
+  await guest.click('#fork [type=submit]')
+  assert.equal(await guest.evaluate(()=>newest(project()).terrainSeed),seed)
+  assert.equal(await guest.evaluate(()=>gift.cfg.terrainSeed),42)
+})
+
 test('water puzzle requires digging to publish and keeps the original rules and credits after an offline touch remix',async t=>{
   const author=await player(t,{reducedMotion:'reduce'})
   const browser=author.context().browser()

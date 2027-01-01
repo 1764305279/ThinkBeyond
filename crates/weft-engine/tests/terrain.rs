@@ -64,7 +64,7 @@ fn relief_is_spatially_coherent_and_controllable() {
     let fine = HeightMap::generate(TerrainSpec { scale: 4, ..spec }).unwrap();
     let variation = |map: &HeightMap| {
         let mut total = 0_u32;
-        for row in map.heights().chunks_exact(80) {
+        for row in map.heights().as_chunks::<80>().0 {
             for pair in row.windows(2) {
                 total += u32::from(pair[0].abs_diff(pair[1]));
             }

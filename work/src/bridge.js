@@ -133,7 +133,7 @@ function createWeft(source) {
     classify: (text, kind, old, forced) => checked({op:'classify', text, kind, old, forced:forced || null}),
     splitPreview: (text, target) => call({op:'splitPreview',text,target}),
     decode: (text, old, forced) => call({op: 'decode', text, old, forced: forced || null}),
-    decodeWater: (text, old, forced) => call({op:'decodeWater', text,
+    decodeWater: (text, old, forced, seed = Math.floor(Math.random() * 0x100000000)) => call({op:'decodeWater', text, seed,
       old:old?.mode==='water' ? old : null, forced:forced==='water'}),
     decodeDuel: (text, old) => call({op: 'decodeDuel', text, old}),
     decodeBadminton: (text, old) => call({op: 'decodeBadminton', text, old}),

@@ -10,6 +10,95 @@ fn channel(game: &mut WaterGame, points: &[(f64, f64)]) {
     }
 }
 
+fn generated(seed: u32) -> WaterSpec {
+    WaterSpec {
+        version: 2,
+        terrain_seed: Some(seed),
+        time: 20,
+        target: 40,
+        ..WaterSpec::default()
+    }
+}
+
+// Use only visible pool and bath positions. Dig the lower section first so
+// that an open spring can never run ahead of the player's brush.
+fn dig_generated(game: &mut WaterGame) {
+    let state = game.snapshot();
+    let bath = state.bath.x as f64;
+    let level = state.level;
+    let springs = if level == 3 { 2 } else { 1 };
+    let row: Vec<_> = state.drops.iter().filter(|p| p.y == 66.).collect();
+    let centers: Vec<_> = row
+        .chunks(row.len() / springs)
+        .map(|p| (p[0].x + p.last().unwrap().x) / 2.)
+        .collect();
+    assert_eq!(centers.len(), springs);
+    for x in centers {
+        if level == 2 {
+            channel(game, &[(bath, 420.), (bath, 384.), (x, 240.), (x, 96.)]);
+        } else {
+            channel(
+                game,
+                &[(bath, 420.), (x, if level == 1 { 96. } else { 72. })],
+            );
+        }
+        game.step(0.5);
+    }
+}
+
+#[test]
+fn generated_terrain_is_playable_at_maximum_goal_and_survives_retry_and_next_level() {
+    for seed in (0..64).chain([u32::MAX, 111111, 0x8000_0000]) {
+        let spec = generated(seed);
+        let mut game = WaterGame::new(spec).unwrap();
+        for level in 1..=3 {
+            let mut retry = WaterGame::new(WaterSpec { level, ..spec }).unwrap();
+            assert_eq!(game.snapshot(), retry.snapshot());
+            let initial = game.snapshot();
+            assert_eq!(initial.drops.len(), if level == 3 { 56 } else { 94 });
+            assert!(initial.grid.iter().any(|line| line.contains('#')));
+            retry.step(1.);
+            assert_eq!(retry.snapshot().drops, initial.drops);
+            assert_eq!(retry.snapshot().count, 0);
+            dig_generated(&mut game);
+            game.step(20.);
+            let end = game.snapshot();
+            assert_eq!(end.count, 40, "seed {seed}, level {level}");
+            assert_eq!(
+                end.outcome,
+                if level == 3 {
+                    WaterOutcome::Won
+                } else {
+                    WaterOutcome::Cleared
+                }
+            );
+            game.next_level();
+        }
+    }
+}
+
+#[test]
+fn generated_terrain_changes_with_the_seed_and_replays_the_same_inputs() {
+    let mut game = WaterGame::new(generated(42)).unwrap();
+    let mut replay = WaterGame::new(generated(42)).unwrap();
+    let other = WaterGame::new(generated(43)).unwrap();
+    assert_ne!(game.snapshot().grid, other.snapshot().grid);
+    dig_generated(&mut game);
+    dig_generated(&mut replay);
+    for _ in 0..100 {
+        game.step(1. / 30.);
+        for _ in 0..4 {
+            replay.step(1. / 120.);
+        }
+        replay.step(0.);
+        let a = game.snapshot();
+        let b = replay.snapshot();
+        assert_eq!(a.grid, b.grid);
+        assert_eq!(a.drops, b.drops);
+        assert_eq!((a.count, a.outcome), (b.count, b.outcome));
+    }
+}
+
 #[test]
 fn all_levels_work_at_the_largest_goal_and_shortest_deadline() {
     let spec = WaterSpec {

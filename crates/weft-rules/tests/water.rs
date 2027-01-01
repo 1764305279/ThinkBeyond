@@ -1,5 +1,44 @@
-use weft_rules::decode_water;
+use weft_rules::{decode_water, decode_water_with_seed};
 use weft_spec::{Theme, WaterSpec};
+
+#[test]
+fn terrain_changes_are_explicit_and_survive_unrelated_edits() {
+    let random = decode_water_with_seed("挖土引水，随机地形", None, false, Some(42))
+        .unwrap()
+        .unwrap();
+    assert_eq!(random.terrain_seed, Some(42));
+    assert_eq!(random.version, 2);
+    assert_eq!(
+        decode_water("挖土引水，地形种子４２", None, false),
+        Ok(Some(random))
+    );
+    let edit = |text| decode_water(text, Some(&random), false);
+    assert_eq!(
+        edit("每关 30 秒"),
+        Ok(Some(WaterSpec { time: 30, ..random }))
+    );
+    assert_eq!(edit("恢复固定地形"), Ok(Some(WaterSpec::default())));
+    assert_eq!(
+        edit("随机地形，种子 0").unwrap().unwrap().terrain_seed,
+        Some(0)
+    );
+    assert_eq!(
+        edit("种子4294967295").unwrap().unwrap().terrain_seed,
+        Some(u32::MAX)
+    );
+    for invalid in [
+        "种子",
+        "种子-1",
+        "种子4294967296",
+        "种子1.5",
+        "种子1，种子2",
+        "固定地形，种子1",
+        "随机地形，加入怪物",
+    ] {
+        assert!(edit(invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(decode_water("随机地形", None, false), Ok(None));
+}
 
 #[test]
 fn selects_water_only_for_its_own_prompts() {

@@ -102,6 +102,17 @@ pub fn decode_water(
     old: Option<&WaterSpec>,
     forced: bool,
 ) -> Result<Option<WaterSpec>, String> {
+    decode_water_with_seed(prompt, old, forced, None)
+}
+
+/// The host supplies entropy only at creation/edit time. A saved spec never
+/// needs the host seed again, even when jumping straight to another level.
+pub fn decode_water_with_seed(
+    prompt: &str,
+    old: Option<&WaterSpec>,
+    forced: bool,
+    random_seed: Option<u32>,
+) -> Result<Option<WaterSpec>, String> {
     let folded = text::fold(prompt);
     let mut q = folded.as_str();
     let requested = contains(q, WATER);
@@ -109,7 +120,48 @@ pub fn decode_water(
         return Ok(None);
     }
     let (mut theme, mut level, mut time, mut target) = (None, None, None, None);
+    let (mut random, mut fixed, mut seed) = (false, false, None);
     while !q.is_empty() {
+        if take(
+            &mut q,
+            &[
+                "随机生成地形",
+                "随机地形",
+                "程序化地形",
+                "换个地形",
+                "换一张地形",
+            ],
+        ) {
+            if fixed || random {
+                return Err(HELP.into());
+            }
+            random = true;
+            continue;
+        }
+        if take(
+            &mut q,
+            &["恢复固定地形", "恢复原版地形", "固定地形", "原版地形"],
+        ) {
+            if fixed || random || seed.is_some() {
+                return Err(HELP.into());
+            }
+            fixed = true;
+            continue;
+        }
+        if take(&mut q, &["地形种子", "种子"]) {
+            if fixed || seed.is_some() {
+                return Err(HELP.into());
+            }
+            take(&mut q, &["设为", "改为", "为"]);
+            let rest = q.trim_start_matches(|c: char| c.is_ascii_digit());
+            seed = Some(
+                q[..q.len() - rest.len()]
+                    .parse::<u32>()
+                    .map_err(|_| "地形种子请填写 0 至 4294967295 的整数。")?,
+            );
+            q = rest;
+            continue;
+        }
         if take(&mut q, WATER) || take(&mut q, PHRASING) {
             continue;
         }
@@ -147,11 +199,36 @@ pub fn decode_water(
             return Err(HELP.into());
         }
     }
-    if !requested && theme.is_none() && level.is_none() && time.is_none() && target.is_none() {
+    if !requested
+        && !fixed
+        && !random
+        && seed.is_none()
+        && theme.is_none()
+        && level.is_none()
+        && time.is_none()
+        && target.is_none()
+    {
         return Err(HELP.into());
     }
     let base = old.copied().unwrap_or_default();
+    base.validate()?;
+    let terrain_seed = if fixed {
+        None
+    } else if seed.is_some() {
+        seed
+    } else if random {
+        let value = random_seed.ok_or("请指定地形种子，例如「随机地形，种子 42」。")?;
+        Some(if Some(value) == base.terrain_seed {
+            value.wrapping_add(1)
+        } else {
+            value
+        })
+    } else {
+        base.terrain_seed
+    };
     let cfg = WaterSpec {
+        version: if terrain_seed.is_some() { 2 } else { 1 },
+        terrain_seed,
         theme: theme.unwrap_or(base.theme),
         level: level.unwrap_or(base.level),
         time: time.unwrap_or(base.time),

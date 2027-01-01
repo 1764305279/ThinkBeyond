@@ -344,6 +344,39 @@ test('solo badminton ignores second-player input, returns the serve and serves a
   }
 })
 
+test('random water terrain freezes the chosen seed, validates edits and restores the authored grid', () => {
+  const cfg = weft.decodeWater('挖土引水，随机地形', null, '', 42).cfg
+  assert.equal(cfg.version, 2)
+  assert.equal(cfg.terrainSeed, 42)
+  const same = weft.decodeWater('挖土引水，种子４２').cfg
+  assert.deepEqual(same, cfg)
+  const other = weft.decodeWater('随机地形', cfg, '', 42).cfg
+  assert.notEqual(other.terrainSeed, 42)
+  assert.equal(weft.decodeWater('目标改为20滴', cfg).cfg.terrainSeed, 42)
+  assert.ok(weft.decodeWater('种子4294967296', cfg).error)
+  assert.ok(weft.validate({...cfg, version:1}))
+  assert.ok(weft.validate({...cfg, terrainSeed:null}))
+  const classic = weft.decodeWater('恢复固定地形', cfg).cfg
+  assert.deepEqual(classic, weft.decodeWater('挖土引水').cfg)
+  const a = weft.newGame(cfg, 1)
+  const b = weft.newGame(same, 99)
+  const c = weft.newGame(other, 1)
+  try {
+    const start = a.snapshot()
+    assert.deepEqual(start, b.snapshot())
+    assert.notDeepEqual(start.grid, c.snapshot().grid)
+    const row = start.drops.filter(p => p.y === 66)
+    const x = (row[0].x + row.at(-1).x) / 2
+    a.dig({x:start.bath.x,y:420}, {x,y:96})
+    for (let i=0; i<200 && a.snapshot().outcome==='running'; i++) a.step(0.05,0,0)
+    assert.equal(a.snapshot().outcome, 'cleared')
+    a.nextLevel()
+    const next = weft.newGame({...cfg,level:2}, 0)
+    try { assert.deepEqual(a.snapshot(), next.snapshot()) } finally { next.free() }
+    assert.deepEqual(b.snapshot(), start)
+  } finally { a.free(); b.free(); c.free() }
+})
+
 test('water revisions and live terrain stay independent across WASM sessions and levels', () => {
   assert.equal(weft.decodeWater('森林里找萤火虫', weft.defaults()), null)
   const {cfg, error} = weft.decodeWater('挖土引水，帮小水獭泡温泉，每关 60 秒，接满 30 滴水。')

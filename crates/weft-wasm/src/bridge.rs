@@ -174,6 +174,7 @@ enum Request {
         text: String,
         old: Option<WaterSpec>,
         forced: bool,
+        seed: Option<u32>,
     },
     ValidateDuo {
         cfg: DuoSpec,
@@ -841,8 +842,13 @@ impl Bridge {
             Request::NewWater { cfg } => {
                 self.insert(Session::Water(Box::new(WaterGame::new(cfg)?)))
             }
-            Request::DecodeWater { text, old, forced } => {
-                let cfg = weft_rules::decode_water(&text, old.as_ref(), forced)?;
+            Request::DecodeWater {
+                text,
+                old,
+                forced,
+                seed,
+            } => {
+                let cfg = weft_rules::decode_water_with_seed(&text, old.as_ref(), forced, seed)?;
                 encode(cfg.map(|cfg| json!({ "cfg": cfg, "error": "" })))
             }
             Request::ValidateDuo { cfg } => {

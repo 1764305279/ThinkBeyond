@@ -1,7 +1,7 @@
 //! A finite reservoir of water flows through channels dug in a 960 × 540 hillside.
-use crate::{EPS, Point};
+use crate::{EPS, Point, Random, terrain::HeightMap};
 use serde::Serialize;
-use weft_spec::WaterSpec;
+use weft_spec::{TerrainSpec, WaterSpec};
 
 const COLS: usize = 80;
 const ROWS: usize = 45;
@@ -13,13 +13,16 @@ const HALF_WIDTH: usize = 7;
 
 // Geometry is in cells. A pool is (center column, half-width, depth) and a
 // rock is (left column, top row, width, height), with chamfered corners.
-struct Level {
+type Pool = (usize, usize, usize);
+
+#[derive(Clone, Copy)]
+struct Level<'a> {
     bath: usize,
-    pools: &'static [(usize, usize, usize)],
+    pools: &'a [Pool],
     rocks: &'static [(usize, usize, usize, usize)],
 }
 
-const LEVELS: [Level; 3] = [
+const LEVELS: [Level<'static>; 3] = [
     Level {
         bath: 55,
         pools: &[(22, 8, 6)],
@@ -48,9 +51,87 @@ const LEVELS: [Level; 3] = [
     },
 ];
 
-impl Level {
-    fn terrain(&self, x: usize, y: usize) -> char {
-        let surface = [6, 5, 6, 7, 6, 6, 5, 6][(x / 4) % 8];
+/// Temporary, immutable inputs to the same grid that digging and flow use.
+/// Deriving each stage directly also lets a player retry or skip to stage 3.
+struct Hillside {
+    bath: usize,
+    pools: Vec<Pool>,
+    relief: HeightMap,
+    level: i32,
+}
+
+impl Hillside {
+    fn generate(seed: u32, level: i32) -> Self {
+        let mut rng = Random((u64::from(seed) << 32) | level as u64);
+        let relief = HeightMap::generate(TerrainSpec {
+            version: 1,
+            seed: rng.next_u64() as u32,
+            width: COLS as u16,
+            height: ROWS as u16,
+            scale: 12,
+            roughness: 36,
+        })
+        .expect("water grid fits the terrain limits");
+        let mut pick = |choices| (rng.next_u64() % choices) as usize;
+        let (bath, pools) = if level == 3 {
+            let bath = 34 + pick(13);
+            (
+                bath,
+                vec![(bath - 17 - pick(9), 5, 3), (bath + 17 + pick(9), 5, 3)],
+            )
+        } else {
+            let source = 13 + pick(17);
+            let goal = source + 20 + pick(13);
+            let mirror = pick(2) == 1;
+            let place = |x| if mirror { COLS - x } else { x };
+            (place(goal), vec![(place(source), 8, 6)])
+        };
+        Self {
+            bath,
+            pools,
+            relief,
+            level,
+        }
+    }
+
+    fn rock(&self, x: usize, y: usize) -> bool {
+        if !(13..=38).contains(&y) {
+            return false;
+        }
+        // Reserve a downhill band of diggable soil around each route. Cell
+        // centers are offset by half a cell. Widen the horizontal clearance
+        // on steep diagonals so a whole brush fits perpendicular to the path.
+        for &(source, _, _) in &self.pools {
+            let (top, bottom) = match self.level {
+                1 => (8., 35.),
+                2 => (20., 32.),
+                _ => (6., 35.),
+            };
+            let t = ((y as f64 + 0.5 - top) / (bottom - top)).clamp(0., 1.);
+            let center = source as f64 + t * (self.bath as f64 - source as f64);
+            let slope = (self.bath as f64 - source as f64) / (bottom - top);
+            let radius = BRUSH / CELL as f64 + 1.;
+            if (x as f64 + 0.5 - center).powi(2) <= radius.powi(2) * (1. + slope * slope) {
+                return false;
+            }
+            // A shelf in stage two makes the player dig down before turning.
+            if self.level == 2
+                && y <= 19
+                && (source.min(self.bath)..source.max(self.bath)).contains(&x)
+            {
+                return true;
+            }
+        }
+        self.relief.heights()[y * COLS + x] >= 159
+    }
+}
+
+impl Level<'_> {
+    fn terrain(&self, x: usize, y: usize, hills: Option<&Hillside>) -> char {
+        let surface = match hills {
+            Some(h) => 4 + usize::from(h.relief.heights()[x]) / 40,
+            None => [6, 5, 6, 7, 6, 6, 5, 6][(x / 4) % 8],
+        };
         let lip = self
             .pools
             .iter()
@@ -60,6 +141,9 @@ impl Level {
         }
         if y >= INTAKE_ROW - 2 && (self.bath - 9..self.bath + 9).contains(&x) {
             return '.';
+        }
+        if let Some(h) = hills {
+            return if h.rock(x, y) { '#' } else { 's' };
         }
         for &(left, top, width, height) in self.rocks {
             if (left..left + width).contains(&x) && (top..top + height).contains(&y) {
@@ -128,9 +212,23 @@ impl WaterGame {
     }
 
     fn start(spec: WaterSpec) -> Self {
-        let level = &LEVELS[spec.level as usize - 1];
+        let hills = spec
+            .terrain_seed
+            .map(|seed| Hillside::generate(seed, spec.level));
+        let level = match &hills {
+            Some(h) => Level {
+                bath: h.bath,
+                pools: &h.pools,
+                rocks: &[],
+            },
+            None => LEVELS[spec.level as usize - 1],
+        };
         let mut grid: Vec<String> = (0..ROWS)
-            .map(|y| (0..COLS).map(|x| level.terrain(x, y)).collect())
+            .map(|y| {
+                (0..COLS)
+                    .map(|x| level.terrain(x, y, hills.as_ref()))
+                    .collect()
+            })
             .collect();
         let mut water = vec![[false; COLS]; ROWS];
         let mut available = 0;
