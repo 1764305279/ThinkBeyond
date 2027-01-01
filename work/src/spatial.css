@@ -2,6 +2,13 @@
 .board[data-dock^=b] .spatialPad{bottom:calc(var(--side) + 20px)}
 .spatialPad button{pointer-events:auto;touch-action:none;user-select:none;background:#0a243bdf;color:#fff;border:1px solid #a0e2eb77;border-radius:14px;box-shadow:0 2px 7px #00172940;font:600 14px system-ui;padding:0 12px;height:var(--side)}
 .spatialPad button:active,.spatialPad .inReach{background:#70f3ce;color:#073830}
+.spatialTools{position:relative;display:grid;justify-items:end;gap:4px}
+.spatialPad [data-orbit-toggle]{font-size:13px;height:var(--side);min-width:64px}
+.spatialPad [data-orbit-toggle][aria-expanded=true]{background:#70f3ce;color:#073830}
+.spatialPad .orbitPanel{position:absolute;right:0;bottom:calc(100% + 4px);display:flex;gap:3px;padding:4px;background:#06182fe8;border:1px solid #a0e2eb66;border-radius:14px;pointer-events:auto}
+.spatialPad .orbitPanel[hidden]{display:none}
+.spatialPad .orbitPanel button{min-width:var(--side);height:var(--side);padding:0 6px;font-size:20px;border-radius:10px}
+.spatialPad [data-orbit=reset]{font-size:13px;white-space:nowrap}
 .spatialPad .directions{display:grid;gap:3px;grid-template-columns:repeat(3,var(--side))}
 .spatialPad .directions button{padding:0;font-size:20px}
 .spatialPad [data-move=w]{grid-column:2}

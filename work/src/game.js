@@ -221,7 +221,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
  const painter=gamePainter(x,c,reduce),{reef,tap}=painter
  const keys=new Set(),pressed=new Set()
  let session=null,status='new',raf,prev,drag=null
- const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input):null
+ const spatial=isSpatial(c)?connectSpatial(board,canvas,()=>status==='run',input,action=>{
+  session.camera(action)
+  paint()
+ }):null
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const focus=()=>canvas.focus({preventScroll:true})

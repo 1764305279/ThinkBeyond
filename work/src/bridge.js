@@ -82,6 +82,7 @@ function createWeft(source) {
         renderer.load(key,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))
       }
       return {...renderer,...timed(id),
+        camera:action=>checked({op:'camera3d',id,action}),
         advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
     } catch(err) {
       renderer.free()
