@@ -201,6 +201,7 @@ test('offline original and exported remix play their own frozen effects without 
     assert.equal(release.cfg.target,target)
     assert.equal(release.effects.pickup[0].params.color,color)
     assert.deepEqual(release.effects.damage,[])
+    assert.equal(release.effects.win[0].params.style,'firework')
     assert.equal(release.effects.loss.length,0)
     await page.evaluate(()=>{
       window.rings=[]
@@ -229,6 +230,10 @@ test('offline original and exported remix play their own frozen effects without 
   await click('save')
   await page.selectOption('#fxEvent','damage')
   await click('off')
+  await page.selectOption('#fxEvent','win')
+  await click('browse')
+  await page.click('.motifBrowser [data-motif="firework"]')
+  await page.click('.motifBrowser [data-use]')
   await click('apply')
   const original=await publish('original.html')
   const gold=await playFile(original,'#ffd45a',12)
@@ -240,6 +245,7 @@ test('offline original and exported remix play their own frozen effects without 
   await click('apply')
   const child=await publish('remix.html')
   const blue=await playFile(child,'#2266ee',8)
+  assert.deepEqual(blue.effects.win,gold.effects.win)
   assert.deepEqual(blue.line,[{id:gold.id,title:gold.title,v:gold.v,author:gold.author}])
   assert.deepEqual(await playFile(original,'#ffd45a',12),gold)
 })
@@ -260,4 +266,208 @@ test('saving an effect combination protects newer work in a second window',async
   assert.equal(await page.evaluate(()=>localStorage.getItem(dbkey)),other)
   assert.equal(await page.evaluate(()=>storageIssue===changedElsewhere),true)
   assert.equal(await page.evaluate(()=>db.effectLibrary),undefined)
+})
+
+test('home catalog renders every Rust motif, filters by genre and creates an editable revision',async t=>{
+  const {page,press,click,history}=await open(t)
+  await page.fill('#idea','保留首页输入')
+  assert.equal(await page.locator('.motifShelf [data-motif]').count(),6)
+  await press('fxBrowse')
+  const dialog=page.locator('.motifBrowser')
+  assert.equal(await dialog.locator('[data-group]').count(),9)
+  assert.equal(await dialog.locator('[data-motif]').count(),40)
+  const samples=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=384;canvas.height=208
+    const result=[]
+    for(const item of fxCatalog){
+      const h=fxHandle(item)
+      try{
+        let frame,drawn=0
+        for(let i=0;i<65;i++){
+          frame=h.frame(.05)
+          if(!frame)break
+          if(frame.layers[0]?.marks?.length)drawn++
+        }
+        fxStill(canvas,item)
+        const bytes=canvas.getContext('2d').getImageData(0,0,384,208).data
+        let pixels=0
+        for(let i=3;i<bytes.length;i+=4)if(bytes[i]>110)pixels++
+        result.push({style:item.style,pixels,drawn,expired:!frame})
+      }finally{h.free()}
+    }
+    return result
+  })
+  assert.equal(new Set(samples.map(s=>s.style)).size,40)
+  assert.deepEqual(samples.filter(s=>s.pixels<50||s.drawn<4||!s.expired),[])
+  await dialog.locator('[data-group="武器攻击"]').click()
+  assert.equal(await dialog.locator('[data-motif]').count(),6)
+  await dialog.locator('input').fill('FPS')
+  assert.equal(await dialog.locator('.motifInfo strong').innerText(),'枪口焰火')
+  await dialog.locator('input').fill('没有此特效')
+  assert.ok(await dialog.locator('[data-use]').isHidden())
+  await dialog.locator('[data-clear]').click()
+  await dialog.locator('input').fill('修仙 御剑')
+  assert.equal(await dialog.locator('[data-motif]').count(),1)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({state:'detached'})
+  assert.equal(await page.inputValue('#idea'),'保留首页输入')
+  assert.equal(await page.evaluate(()=>db.projects.length),0)
+  await page.locator('.motifShelf [data-motif="flight"]').click()
+  await dialog.locator('[data-use]').click()
+  const first=await history()
+  assert.equal(first[0].cfg.mode,'tap')
+  assert.equal(first[0].effects.pickup[0].params.style,'flight')
+  await press('effects')
+  await click('browse')
+  await dialog.locator('[data-motif="swords"]').click()
+  await dialog.locator('[data-use]').press('Enter')
+  assert.ok(await page.locator(fx('browse')).evaluate(button=>document.activeElement===button),
+    'choosing a preset returns keyboard focus to the editor catalog button')
+  assert.match(await page.innerText('.fxLayerHead'),/万剑归宗/)
+  await click('undo')
+  assert.match(await page.innerText('.fxLayerHead'),/御剑飞行/)
+  await click('redo')
+  await page.locator('#effectEditor [name=accent]').fill('#aabbcc')
+  await click('apply')
+  const updated=await history()
+  assert.equal(updated[0].effects.pickup[0].params.style,'swords')
+  assert.equal(updated[0].effects.pickup[0].params.accent,'#aabbcc')
+  assert.deepEqual(updated[1],first[0])
+  await page.reload()
+  await press('fxBrowse')
+  await dialog.locator('[data-draft]').selectOption('0')
+  await dialog.locator('[data-trigger]').selectOption('win')
+  await dialog.locator('[data-motif="complete"]').click()
+  await dialog.locator('[data-use]').click()
+  assert.equal(await page.inputValue('#fxEvent'),'win')
+  await page.locator('#dialog [data-a=cancel]').first().click()
+  assert.deepEqual(await history(),updated)
+  await press('effects')
+  await page.selectOption('#fxEvent','win')
+  await click('browse')
+  await dialog.locator('[data-motif="complete"]').click()
+  await dialog.locator('[data-use]').click()
+  await click('apply')
+  const applied=await history()
+  assert.deepEqual(applied.slice(1),updated)
+  assert.deepEqual(applied[0].effects.pickup,updated[0].effects.pickup)
+  assert.equal(applied[0].effects.win[0].params.style,'complete')
+  await press('undo')
+  assert.deepEqual((await history())[0].effects,updated[0].effects)
+  await press('redo')
+  assert.deepEqual((await history())[0].effects,applied[0].effects)
+})
+
+test('final hit and victory animate in the studio, release gallery, player and offline file',async t=>{
+  const {page,press,click}=await open(t)
+  const scratch=path.join(__dirname,'tmp')
+  fs.mkdirSync(scratch,{recursive:true})
+  const folder=fs.mkdtempSync(path.join(scratch,'motifs-'))
+  t.after(()=>fs.rmSync(folder,{recursive:true,force:true}))
+  async function observe(){
+    await page.evaluate(()=>{
+      const paint=drawMotif
+      window.painted={surface:[],gallery:[]}
+      drawMotif=(ctx,layer)=>{
+        paint(ctx,layer)
+        const dest=ctx.canvas.id==='surface'?'surface':ctx.canvas.closest('.feature')?'gallery':null
+        if(dest&&layer.alpha>0&&layer.marks.length&&!painted[dest].includes(layer.color))painted[dest].push(layer.color)
+      }
+    })
+  }
+  async function verify(dest){
+    await page.waitForFunction(key=>painted[key].length>=2,dest)
+    assert.deepEqual(await page.evaluate(key=>painted[key],dest),['#ff3e42','#18ba97'])
+  }
+  async function win(start){
+    await page.evaluate(()=>{painted.surface=[]})
+    await press(start)
+    await page.waitForSelector('#board[data-state=run]')
+    const r=await page.locator('#surface').boundingBox()
+    await page.mouse.click(r.x+290*r.width/960,r.y+280*r.height/540)
+    await page.waitForSelector('#board[data-state=over]')
+    await verify('surface')
+    assert.equal(await page.innerText('#score'),'1 / 1')
+  }
+  await page.fill('#idea','森林里，30 秒内点击 1 只萤火虫。')
+  await press('create')
+  await press('effects')
+  for(const [event,style] of [['pickup','critical'],['win','complete']]){
+    await page.selectOption('#fxEvent',event)
+    await click('browse')
+    await page.click('.motifBrowser [data-motif="'+style+'"]')
+    await page.click('.motifBrowser [data-use]')
+  }
+  await click('apply')
+  await observe()
+  await win('run')
+  await press('exitGame')
+  await press('publish')
+  await page.check('[name=confirm]')
+  await page.click('#publishForm [type=submit]')
+  const [dl]=await Promise.all([page.waitForEvent('download'),press('export')])
+  const file=path.join(folder,'final.html')
+  await dl.saveAs(file)
+  await page.click('#dialog [data-a=play]')
+  await page.click('[data-slide="1"]')
+  await verify('gallery')
+  await win('launch')
+  await page.goto(pathToFileURL(file).href)
+  assert.equal(await page.locator(action('remix')).count(),0)
+  await observe()
+  await win('run')
+})
+
+test('a new collect draft uses the selected effect and cannot overwrite another window',async t=>{
+  const {page,press,history}=await open(t)
+  await press('fxBrowse')
+  const dialog=page.locator('.motifBrowser')
+  await dialog.locator('[data-draft]').selectOption('new1')
+  await dialog.locator('[data-motif="cannon"]').click()
+  await dialog.locator('[data-use]').click()
+  const [first]=await history()
+  assert.equal(first.cfg.mode,'collect')
+  assert.equal(first.effects.pickup[0].params.style,'cannon')
+  await page.reload()
+  await press('fxBrowse')
+  const latest=await page.evaluate(()=>{
+    const changed=JSON.parse(localStorage.getItem(dbkey))
+    changed.projects[0].title='另一窗口的草稿'
+    const raw=JSON.stringify(changed)
+    localStorage.setItem(dbkey,raw)
+    return raw
+  })
+  await dialog.locator('[data-use]').click()
+  assert.match(await dialog.locator('[role=alert]').innerText(),/其他页面/)
+  assert.equal(await page.evaluate(()=>localStorage.getItem(dbkey)),latest)
+  assert.deepEqual(await page.evaluate(()=>db.projects.map(p=>p.versions)),[[first]])
+})
+
+test('touch catalog, static keyframes and event choices fit compact screens',async t=>{
+  const {page,press,history}=await open(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'})
+  await press('fxBrowse')
+  const dialog=page.locator('.motifBrowser')
+  for(const width of [320,360,390,740,768,1024,1280]){
+    await page.setViewportSize({width,height:740})
+    const overflow=await dialog.evaluate(root=>[root,...root.querySelectorAll('*')].filter(el=>
+      el.clientWidth&&el.scrollWidth>el.clientWidth+3&&!el.matches('input,select,svg')).map(el=>el.className))
+    assert.deepEqual(overflow,[],String(width))
+  }
+  await page.setViewportSize({width:320,height:568})
+  await dialog.locator('[data-group="任务探索"]').tap()
+  await dialog.locator('[data-motif="guide"]').tap()
+  const canvas=dialog.locator('.motifStage canvas')
+  const still=await canvas.evaluate(c=>c.toDataURL())
+  await canvas.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  assert.equal(await canvas.evaluate(c=>c.toDataURL()),still)
+  await dialog.locator('[data-replay]').tap()
+  await page.waitForFunction(before=>document.querySelector('.motifStage canvas').toDataURL()!==before,still)
+  await dialog.locator('[data-draft]').selectOption('new2')
+  assert.equal(await dialog.locator('[data-trigger] option[value=pickup]').count(),0)
+  await dialog.locator('[data-trigger]').selectOption('win')
+  await dialog.locator('[data-use]').tap()
+  const [revision]=await history()
+  assert.equal(revision.cfg.mode,'avoid')
+  assert.equal(revision.effects.win[0].params.style,'guide')
 })

@@ -330,9 +330,11 @@ function home(){
  ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span></div>
  ${btn('guided',icon('idea',18)+'带我做一局'+icon('right',15),'guideStart')}
+ ${btn('fxBrowse',icon('star',18)+'特效预设库'+icon('right',15),'guideStart motifEntry')}
  <div class="samples">${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('duoHint','双人协作','chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${starterShelf()}
+ ${fxShelf()}
  ${cloud?platformShelf(true):''}
  ${arcadeShelf()}
     ${offlineShelf()}
@@ -548,6 +550,7 @@ function render(top=true){
  $('#app').innerHTML=({home,creation,discover,mine,player,studio,unavailable,modeling})[screen]()
  if(screen==='modeling')openModeler()
  if(screen==='creation')setupCreation()
+ if(screen==='home')fxThumbnails($('.motifShelf'))
  if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='home')
  if(screen==='studio'){

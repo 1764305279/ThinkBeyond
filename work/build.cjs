@@ -58,13 +58,13 @@ function build(wasm, solo = '', modelWasm) {
   if (engine.validate(engine.defaults()) !== '') throw new Error('Invalid engine defaults')
   const models = Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duo.js', 'duo-art.js', 'duo-controls.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'detail.js', 'detail-media.js', 'community.js', 'live-preview.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'effects.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
+  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duo.js', 'duo-art.js', 'duo-controls.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'detail.js', 'detail-media.js', 'community.js', 'live-preview.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'motif-library.js', 'effects.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'actions.js'].map(read)].join('\n')
   new Function('art', src) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
     .replace('__STARTUP__', () => read('startup.html')
       .replace('__STARTUP_ERROR__', JSON.stringify('引擎启动失败。请重新加载，或检查当前环境是否支持 WebAssembly。')))
     .replaceAll('__LOGO__', fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('live-preview.css') + read('effects.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('duo.css') + read('spatial.css') + read('workshop.css') + read('creation.css') + read('detail.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('live-preview.css') + read('effects.css') + read('motif-library.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('duo.css') + read('spatial.css') + read('workshop.css') + read('creation.css') + read('detail.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(offlineGames))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__KIT_DATA__', () => JSON.stringify({

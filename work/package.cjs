@@ -102,6 +102,7 @@ async function buildArchive() {
   addFiles('work/art', /^(hero|neon|sea|sky|wood|hellas|modern|palace|ink|orbit|egypt|aurora|gothic|classic-(snake|bricks|memory|mole|fish))\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
+  add('work/effects.test.cjs')
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')
