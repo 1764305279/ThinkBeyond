@@ -43,6 +43,32 @@ function confirmSceneAsset(entity,next,apply){
 }
 
 // The editor owns a private draft. A completed drag or a numeric edit is one undo step.
+function sceneSearch(form,list,entities){
+ const input=form.querySelector('input[type=search]')
+ let previous
+ function filter(){
+  const term=input.value.trim().toLowerCase()
+  entities().forEach((item,i)=>{
+   const row=list.children[i]
+   row.hidden=!(row.textContent+' '+item.id).toLowerCase().includes(term)
+  })
+  form.querySelector('.sceneEmpty').hidden=!!list.querySelector('button:not([hidden])')
+ }
+ input.addEventListener('input',filter)
+ input.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.isComposing)event.preventDefault()
+  event.stopPropagation()
+ })
+ return selected=>{
+  filter()
+  if(previous!==selected&&list.querySelector('[aria-pressed=true][hidden]')){
+   input.value=''
+   filter()
+  }
+  previous=selected
+ }
+}
+
 function openSceneEditor(cfg,onApply){
  const kinds=sceneLabels(cfg)
  const menu=choices=>Object.entries(choices).map(([key,name])=>opt(key,name)).join('')
@@ -62,7 +88,9 @@ function openSceneEditor(cfg,onApply){
      <h3>场景对象 <small id="sceneTotal"></small></h3><span class="push"></span>
      <button type="button" data-scene="add">${icon('plus',16)}添加对象</button>
     </div>
+   <input type="search" aria-label="搜索场景对象" placeholder="搜索名称或对象 ID">
     <div class="sceneObjects" role="group" aria-label="选择对象"></div>
+   <small class="sceneEmpty" hidden>没有匹配对象，请更换关键词。</small>
     <div class="sceneRequest">
      <label>助手选区<select id="assistantScope">
       <option value="">当前对象</option><option value="topLeft">左上区域</option>
@@ -195,6 +223,7 @@ function openSceneEditor(cfg,onApply){
   return !error
  }
  // Keep the stage buttons mounted while dragging so pointer capture survives repaint.
+ const updateSearch=sceneSearch(form,list,()=>draft.entities)
  function refresh(){
   revision++
   dismiss()
@@ -222,6 +251,7 @@ function openSceneEditor(cfg,onApply){
    node.setAttribute('aria-pressed',String(p===e))
    list.children[i].setAttribute('aria-pressed',String(p===e))
   })
+  updateSearch(selected)
   const values={x:e.x,y:e.y,kind:e.kind,action:tap(e.id).action,visibility:e.visible?'shown':'hidden',
    time:draft.time,target:rule.value,theme:draft.theme}
   fields.target.max=items.length-1
@@ -305,6 +335,7 @@ function openSceneEditor(cfg,onApply){
  })
  form.addEventListener('input',event=>{
   const input=event.target
+  if(input.type==='search')return
   if(input===prompt||input===scope){dismiss();check();return}
   if(drag)return refresh()
   const numeric=input.type==='number',before=snapshot()

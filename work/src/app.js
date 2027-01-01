@@ -241,6 +241,46 @@ function studioPlaytest(revision){
  update()
  return api
 }
+// The device frame scales the existing board. No second game, timer or input handler.
+const studioDevices=new WeakMap()
+function mountDevice(p){
+ const chooser=$('#previewDevice')
+ if(!chooser)return
+ const root=$('.studio'),stage=root.querySelector('.stage'),inner=stage.querySelector('.stageIn')
+ const sizes={portrait:[390,844],landscape:[844,390]}
+ function fit(){
+  const device=chooser.value,size=sizes[device]
+  if(!size){
+   delete root.dataset.device
+   studioDevices.delete(p)
+   return
+  }
+  root.dataset.device=device
+  studioDevices.set(p,device)
+  const [width,height]=size
+  const space=inner.clientWidth-12
+  if(space<=0)return
+  const available=stage.clientHeight-12
+  const scale=Math.min(1,space/width,Math.max(1,available)/height)
+  root.style.setProperty('--device-zoom',scale)
+  $('#deviceSize').textContent=`模拟 ${width} × ${height} · ${Math.round(scale*100)}% · 仅模拟视口尺寸`
+ }
+ chooser.value=studioDevices.get(p)||'fit'
+ chooser.onchange=()=>{
+  if(root.dataset.play==='run')game.pause()
+  game.test.pause()
+  fit()
+ }
+ const observer=new ResizeObserver(fit)
+ observer.observe(stage)
+ observer.observe(inner)
+ window.addEventListener('resize',fit)
+ fit()
+ return ()=>{
+  observer.disconnect()
+  window.removeEventListener('resize',fit)
+ }
+}
 function mountPlaytest(p){
  const revision=p.versions[0]
  if(lastPlaytest?.revision!==revision)discardPlaytest()
@@ -252,8 +292,9 @@ function mountPlaytest(p){
   }
  },test,revision.effects)
  const destroy=game.destroy
+ const unmountDevice=mountDevice(p)
  game.test=test
- game.destroy=()=>{test.destroy();destroy()}
+ game.destroy=()=>{unmountDevice?.();test.destroy();destroy()}
 }
 function editingLocked(){return !!game?.test?.locked()}
 

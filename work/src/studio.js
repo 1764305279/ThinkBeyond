@@ -81,12 +81,13 @@ function studioBar(p){
  </div>`
 }
 function studioGoal(c){
- return `<div class="goal"><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div>`
+ return `<div class="goal"><span id="deviceSize" role="status"></span><p id="playtestInfo" hidden></p><div class="row"><strong>${desc(c)}</strong>${tag(modeName(c))}</div><p>${guide(c)} · ${c.mode==='salvage'?'Esc':'空格'}暂停</p></div>`
 }
 function studioStatus(c){
  return `${studioGoal(c)}
  <div class="status"><i></i><span id="testCheck"></span><span class="push"></span>
- <span id="pendingStatus" role="status"></span><span class="ratio">16 ∶ 9</span></div>`
+ <span id="pendingStatus" role="status"></span><span class="ratio">16 ∶ 9</span>
+ ${['bubble','chop'].includes(c.mode)?'':`<select id="previewDevice" aria-label="预览设备"><option value="fit">适应窗口</option><option value="portrait">手机竖屏</option><option value="landscape">手机横屏</option></select>`}</div>`
 }
 function updateControls(state=$('#board')?.dataset.state||$('.studio')?.dataset.play){
  const studio=$('.studio')

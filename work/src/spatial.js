@@ -103,9 +103,11 @@ function openSpatialEditor(cfg,onApply){
  const floors=Object.keys(assets).filter(key=>/^floor-v[1-9]\d*$/.test(key)&&assets['wall-v1'])
  const floorLabel=key=>key==='floor-v1'?'经典蓝砖':catalog[key]?.label||'随作品提供的地面 · '+key.slice(6)
  modal('编辑三维场景',`<form id="spatialEditor" novalidate><button type="button" class="btn" id="openKit">组件与预制件</button>
-  <p>以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
+  <p>点击可见模型或从列表选择对象。以场地中心为原点，向右为 X 正方向，向下为 Z 正方向。每次移动 0.1 米。</p>
   <label>移动对象<select name="entity">${options}<option value="wall">矮墙</option></select></label>
+  <input type="search" aria-label="搜索场景对象" placeholder="搜索名称或对象 ID">
   <div class="spatialObjects" role="group" aria-label="选择对象">${entities.map((_,i)=>`<button type="button" data-spatial-select="${i}"></button>`).join('')}</div>
+  <small class="sceneEmpty" hidden>没有匹配对象，请更换关键词。</small>
   <label id="groupAssignment"><input type="checkbox" name="group2"> 将所选对象计入第二组</label>
   <label id="groupThreshold" hidden>第二组达标数量<input type="number" name="secondary" min="1" max="11" step="1"></label>
   <canvas width="480" height="270" aria-label="场地预览"></canvas>
@@ -178,6 +180,7 @@ function openSpatialEditor(cfg,onApply){
   const object=draft.entities.find(e=>problem.startsWith('对象 '+e.id+' '))?.id
   return [{message:problem,object,field:object?'x':null}]
  }
+ const updateSearch=sceneSearch(form,objects,()=>draft.entities)
  function display(){
   if(fields.floor)fields.floor.value=draft.wall?'floor-v'+draft.stage.version:'floor-v1'
   const group=draft.secondary
@@ -199,6 +202,7 @@ function openSpatialEditor(cfg,onApply){
    objects.children[i].textContent=name+' '+counts[e.kind]+(e.id===sceneGoal(draft).target?'（终点）':'')
    objects.children[i].setAttribute('aria-pressed',String(e===entity))
   })
+  updateSearch(fields.entity.value)
   fields.model.closest('fieldset').hidden=editingWall()
   if(!editingWall()){
    fields.model.value=entity.model.id
@@ -215,12 +219,14 @@ function openSpatialEditor(cfg,onApply){
    if(item.field&&(!item.object||item.object===entity.id))fields[item.field].setAttribute('aria-invalid','true')
   }
   form.querySelector('#spatialIssues').innerHTML=problems.filter(item=>item.field).map(item=>`<button type="button" class="propertyIssue" data-wall="${item.wall?1:0}" data-issue-field="${item.field}" data-issue-object="${esc(item.object||'')}">${esc(item.message)}</button>`).join('')
+  view=null
   let session
   submit.disabled=openKit.disabled=true
   if(problems.length){$('#sceneError').textContent=problems[0].message;return}
   try{
    session=weft.spatial(draft,assets)
-   ctx.putImageData(new ImageData(session.pixels(480,270),480,270),0,0)
+   view=session.editorView(canvas.width,canvas.height)
+   outline(entity.id)
    $('#sceneError').textContent=''
    openKit.disabled=false
    submit.disabled=!diff(cfg,draft).length
@@ -252,6 +258,43 @@ function openSpatialEditor(cfg,onApply){
    fields[issue.dataset.issueField].focus()
   }
  })
+ let view
+ function outline(selected){
+  const {width,height}=canvas,{pixels,slots,ids}=view
+  const slot=ids.indexOf(selected)+1
+  ctx.putImageData(new ImageData(pixels,width,height),0,0)
+  if(!slot)return
+  // Decorate the visible bounds only. The hit map is still the exact Rust depth result.
+  let left=width,right=-1,top=height,bottom=-1
+  for(let i=slots.indexOf(slot);i!==-1;i=slots.indexOf(slot,i+1)){
+   left=Math.min(left,i%width)
+   right=Math.max(right,i%width)
+   top=Math.min(top,Math.floor(i/width))
+   bottom=Math.floor(i/width)
+  }
+  if(right>=0){
+   ctx.beginPath()
+   ctx.roundRect(left-6,top-6,right-left+13,bottom-top+13,5)
+   ctx.lineWidth=4
+   ctx.strokeStyle='#10182b'
+   ctx.stroke()
+   ctx.lineWidth=2
+   ctx.strokeStyle='#78ffe0'
+   ctx.stroke()
+  }
+ }
+ canvas.onclick=event=>{
+  if(!view)return
+  const rect=canvas.getBoundingClientRect()
+  const id=view.pick(Math.floor((event.clientX-rect.left)*canvas.width/rect.width),
+   Math.floor((event.clientY-rect.top)*canvas.height/rect.height))
+  if(!id)return
+  const index=view.ids.indexOf(id)
+  if(index<0)return
+  form.querySelector('input[type=search]').value=''
+  fields.entity.value=String(index)
+  display()
+ }
  canvas.addEventListener('dblclick',assetInfo)
  form.onchange=e=>{
   if(e.target===fields.entity)return display()
