@@ -30,6 +30,10 @@ function detailMedia(gallery,c){
   else if(bubble)state=session.bubbleStep(dt,{dir:[2,3,4,1][Math.floor(n/72)%4],drop:n%96===30})
   else if(isBadminton(c))state=session.badminton([{dx:0,hit:n%24===0,smash:false},{}])
   else if(isDuel(c))state=session.duel([1,-1].map(dx=>({dx,jump:n===28,attack:n%30<12,guard:false,skill:n%110===90})))
+  else if(isForestDuo(c)){
+   const axis=c.level===1?1:-1
+   state=session.stepDuo(dt,[axis,-axis],[n%60===38,n%60===38])
+  }
   else if(isPlatform(c.mode))state=session.platformStep(dt,1,n%51===13,1,n%51===24)
   else{
    if(isWater(c)&&n===48)session.dig({x:250,y:110},{x:365,y:370})

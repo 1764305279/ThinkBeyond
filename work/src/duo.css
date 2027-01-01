@@ -1,0 +1,95 @@
+.duoBoard .intro{
+ background:linear-gradient(#041b2980,#0920342b 34%,#071b32bc 83%,#060e22cf),radial-gradient(ellipse,#061c2c75,transparent 72%);
+ gap:clamp(12px,3.3cqh,30px)
+}
+.duoBoard .intro h2{
+ font-weight:900;color:#fff6cb;letter-spacing:.1em;text-indent:.1em;
+ text-shadow:0 3px #a86a42,0 6px #36263b,0 9px 20px #08202a;
+ -webkit-text-stroke:clamp(1px,.35cqh,3px) #35263c;paint-order:stroke fill
+}
+.duoBoard .introText p{margin-top:2.8cqh;text-wrap:balance;text-shadow:0 2px 4px #061926}
+.duoBoard .intro .playGuide{color:#fffbec;text-wrap:balance}
+.duoBoard .intro .playPrimary{box-shadow:0 4px #1a6d61,0 6px 0 2px #102438,0 12px 32px #0620367a}
+.duoPortrait{position:relative;aspect-ratio:16/9;height:min(26cqh,46cqw);margin:-4cqh 0 -3cqh;pointer-events:none}
+.duoPortrait img{image-rendering:pixelated}
+.duoBoard[data-state=run] canvas{cursor:default}
+.duoBoard:not([data-state=run]) .duoControls{display:none}
+.duoBoard .score{color:#ffea95}
+.duoBoard .score b{color:white}
+
+/* The highest jump reaches y=84 and the ground ends at y=461. Keep both
+   visible between the toolbar and the two independent touch pads. */
+.duoBoard .arena{
+ --key-size:clamp(44px,min(7.1cqw,10cqh),66px);
+ --bar-top:calc(max(env(safe-area-inset-top),var(--edge)) + 44px);
+ --bar-bottom:calc(max(env(safe-area-inset-bottom),1.8cqh) + var(--key-size) + 5px);
+ --unit:min(100cqw / 960,100cqh / 540,(100cqh - var(--bar-top) - var(--bar-bottom)) / 377);
+ width:calc(960 * var(--unit));
+ top:clamp(var(--bar-top) - 84 * var(--unit),50cqh - 270 * var(--unit),100cqh - var(--bar-bottom) - 461 * var(--unit));
+ bottom:auto
+}
+.duoBoard:not([data-state=run]):not([data-state=pause]):not([data-state=over]) .arena{inset:0;width:min(100cqw,177.7778cqh)}
+.duoControls{
+ display:flex;align-items:center;justify-content:space-between;z-index:2;
+ position:absolute;left:max(env(safe-area-inset-left),var(--edge));right:max(env(safe-area-inset-right),var(--edge));
+ bottom:max(env(safe-area-inset-bottom),1.8cqh);touch-action:none;-webkit-touch-callout:none;
+ pointer-events:none;-webkit-tap-highlight-color:transparent
+}
+.duoPad{
+ display:flex;align-items:center;gap:clamp(4px,1cqw,12px);color:#88ffef;pointer-events:auto
+}
+.duoPad:last-child{color:#ffc17a}
+.duoPad b{font-size:clamp(14px,1.55cqw,20px);letter-spacing:.1em;text-shadow:0 2px 5px #09152b}
+.duoPad:last-child b{order:1}
+.duoPad button{
+ width:clamp(44px,min(7.1cqw,10cqh),66px);aspect-ratio:1;touch-action:none;
+ border:2px solid currentColor;border-radius:var(--round);background:#0b2236ed;
+ box-shadow:inset 0 -4px #0003,0 3px #080f1b;transition:none
+}
+.duoPad svg{pointer-events:none;stroke-width:2.5}
+.duoPad button:last-child{background:currentColor}
+.duoPad button:last-child svg,.duoPad .held svg{color:#112036}
+.duoPad .held,.duoPad .held:last-child{transform:translateY(3px);background:#fff;box-shadow:0 0 16px currentColor}
+#duoHint{
+ text-align:center;text-wrap:balance;line-height:1.5;letter-spacing:.04em;
+ font-size:clamp(12px,1.65cqw,20px);font-weight:600;text-shadow:0 2px 3px #081423;
+ padding:0 .6em;color:#fff9d9
+}
+.duoBoard[data-dock^=b] .arena{--bar-bottom:calc(max(env(safe-area-inset-bottom),var(--edge)) + 54px + var(--key-size))}
+.duoBoard[data-dock^=b] .duoControls{bottom:calc(max(env(safe-area-inset-bottom),var(--edge)) + 52px)}
+@container (max-width:980px){
+ .duoPad b{display:none}
+}
+@container (max-width:640px){
+ .duoBoard .arena{--bar-bottom:calc(max(env(safe-area-inset-bottom),1.8cqh) + var(--key-size) + 30px)}
+ .duoBoard[data-dock^=b] .arena{--bar-bottom:calc(max(env(safe-area-inset-bottom),var(--edge)) + 78px + var(--key-size))}
+ #duoHint{position:absolute;bottom:calc(100% + 8px);width:100%;font-size:13px}
+ .duoBoard .introText p{max-width:21em}
+}
+@container (max-width:370px){
+ .duoBoard .hud>*{padding:0 3px}
+ .duoBoard .gameControls{gap:1px}
+ .duoBoard .hud svg{display:none}
+}
+@container (min-height:600px) and (max-width:640px){
+ .duoControls{bottom:12cqh}
+ #duoHint{bottom:calc(100% + 4cqh);font-size:16px}
+ .duoBoard .intro h2{font-size:10cqw}
+ .duoBoard .introText p{font-size:16px}
+ .duoBoard .intro .playGuide{font-size:14px;max-width:19em}
+ .duoBoard .duoPortrait{height:42cqw;margin-bottom:0}
+ .duoBoard .intro{gap:4cqh}
+}
+@container (max-height:450px){
+ .duoBoard .intro .gameMode{display:none}
+ .duoBoard .intro{gap:3cqh}
+ .duoBoard .intro .playGuide{display:block}
+ .duoBoard .duoPortrait{height:29cqh;margin-top:-5cqh}
+}
+@container (max-height:280px){
+ .duoBoard .intro .playGuide,.duoBoard .duoPortrait{display:none}
+ .duoBoard .duoPad button{width:min(12cqw,34px)}
+ .duoBoard .arena{--key-size:34px;--bar-top:40px}
+ .duoBoard[data-dock^=b] .duoControls{bottom:48px}
+ .duoBoard[data-dock^=b] .arena{--bar-bottom:100px}
+}
