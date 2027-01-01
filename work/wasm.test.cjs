@@ -1269,6 +1269,50 @@ test('usage decisions are shared with the server and never mutate a published ba
   assert.throws(()=>classify('森林寻宝','publish'))
 })
 
+test('effect catalog and agent proposals are bounded, atomic and replayable in the embedded engine',()=>{
+  const cfg={...weft.defaults(),theme:'wood',mode:'tap',target:3}
+  const old={schemaVersion:1,damage:[]}
+  const use={op:'usePreset',event:'pickup',id:'firefly',version:1}
+  const request=operations=>({schemaVersion:1,baseRevision:7,operations})
+  const plan=(...ops)=>weft.planEffects(cfg,old,7,request(ops))
+  const entry=weft.effectCatalog(cfg).find(p=>p.id===use.id)
+  assert.equal(entry.recommended,true)
+  assert.equal(entry.anchor,'hitPoint')
+  const complete=plan({op:'complete'})
+  assert.deepEqual(complete.changed,['pickup','win','loss'])
+  assert.deepEqual(complete.effects.pickup,entry.layers)
+  const bind={op:'setBinding',event:'pickup',anchor:entry.anchor,layers:entry.layers}
+  const edit={op:'updateLayer',event:'pickup',id:'stars',params:{count:4}}
+  assert.deepEqual(plan(use,edit),plan(bind,edit))
+  assert.equal(plan(use,edit).effects.pickup[1].params.count,4)
+  assert.equal(plan(use).effects.pickup[1].params.count,8)
+  const ring=entry.layers[0]
+  for(const bad of [
+    {...use,version:2},{...use,event:'win'},{...use,id:'unknown'},{...use,target:1},
+    {...bind,anchor:'screen'},{...bind,layers:[ring,ring]},{...bind,layers:[{...ring,delayMs:-1}]},
+    {...bind,layers:[{...ring,params:{...ring.params,script:'unknown'}}]},
+    {...edit,params:{count:65}},{...edit,id:'unknown'},{op:'complete',target:1},
+    {op:'describe',text:'金色光圈过80毫秒'},{op:'describe',text:'萤火绽放，目标改成2个'}
+  ])assert.throws(()=>plan(use,bad,use))
+  assert.throws(()=>weft.planEffects(cfg,old,8,request([use])))
+  assert.throws(()=>weft.planEffects(cfg,old,7,{...request([use]),cfg}))
+  assert.throws(()=>plan(...Array(9).fill(use)))
+  assert.throws(()=>plan({op:'describe',text:'星'.repeat(17000)}))
+  assert.deepEqual(old,{schemaVersion:1,damage:[]})
+  const avoid={...cfg,mode:'avoid',target:0}
+  assert.ok(weft.effectCatalog(avoid).every(p=>p.event!=='pickup'))
+  assert.throws(()=>weft.planEffects(avoid,old,7,request([use])))
+  for(const p of weft.effectCatalog(cfg)){
+    const effects=plan({...use,id:p.id,event:p.event}).effects
+    const preview=weft.previewEffects(effects,p.event)
+    try {
+      assert.ok(preview.frame(.04))
+      for(let i=0;i<60;i++)preview.frame(.05)
+      assert.equal(preview.frame(.01),null)
+    } finally {preview.free()}
+  }
+})
+
 test('offline hit feedback is read-only, bounded and independent of game state', () => {
   const cfg = {...weft.defaults(), mode: 'tap', target: 2}
   const layer = {preset:'burst', version:1, id:'blue', delayMs:80,
