@@ -29,7 +29,13 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: pnpm install --frozen-lockfile
       - run: node --test tools/release.test.cjs
-      - run: pnpm run package
+      - name: Rebuild offline in the Windows user temp directory
+        shell: pwsh
+        run: |
+          # Exercise the system drive even when the checkout lives on the data drive.
+          $env:TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
+          $env:TMP = $env:TEMP
+          pnpm run package
       - run: pnpm test
       - run: pnpm run test:browser
       - run: pnpm run test:multiplayer

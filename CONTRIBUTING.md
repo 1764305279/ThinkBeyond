@@ -139,6 +139,8 @@ git worktree add -b feat/browser .worktrees/browser main
 
 合入前检查见 [Release checks](.github/workflows/release-check.yml)。向 `integration/**`、`fix/release-*` 推送或向 `main` 提交拉取请求时，Windows 作业会先验证发布脚本和源码包离线重建，再运行工作区、浏览器、多人、服务端及版本测试。检查使用只读权限，不创建标签或发布资产。合入前请核对候选提交对应的全部检查结果。源码包失败时，作业注释会标明失败阶段，离线安装失败时还会列出可用的 pnpm 错误编号。
 
+源码包验证会在项目根目录查询 `pnpm store path`，只给解压后的离线安装指定这个存储目录。Windows 检查使用用户临时目录解压，覆盖项目和临时目录分属两块盘时的重建。手动复测时，在已按锁文件安装依赖的工作树中，将当前终端的 `TEMP` 和 `TMP` 设为另一块盘上的可写临时目录，再运行 `pnpm run package`。应通过 CRC 校验和页面逐字节比较，无需在另一块盘预装依赖。
+
 先执行 `git fetch --no-tags origin` 和 `pnpm run team:status`，核对各分支相对 `origin/main` 的提交差异。该命令只比较历史，不执行合并。验收时记录主线提交号、测试平台和结果。
 
 GitHub 收到 `main` 的推送后，[ThinkBeyond Release](https://github.com/1764305279/ThinkBeyond/actions/workflows/release.yml) 为本次推送的最终提交编译一次。直接提交、快进合并、合并提交和通过 GitHub 合入的 PR 都适用。开发分支、集成分支、未合并的 PR 和标签推送都不发布。验证通过且明确获准的改动方可进入 `main`，团队从同一次主线发布下载并验收。工作流核对 EXE 和 MSI 文件名中的版本与 MSI 的产品版本，发布说明标注核对后的 Windows 版本号。提交信息中不要使用跳过 CI 的指令。

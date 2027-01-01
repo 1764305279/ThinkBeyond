@@ -146,11 +146,15 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    // Resolve the locked Three.js and esbuild packages from the existing pnpm store.
+    // pnpm chooses a store per volume. The Windows runner can extract on a
+    // different drive from the checkout where dependencies were installed.
+    phase = 'locate project dependency store'
+    const store = execSync('pnpm store path', {cwd: root, encoding: 'utf8', stdio: 'pipe'}).trim()
+    if (!path.isAbsolute(store)) throw new Error('Expected an absolute pnpm store path')
     phase = 'install locked dependencies offline'
     try {
       execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
-        {cwd: temp, stdio: 'pipe'})
+        {cwd: temp, stdio: 'pipe', env: {...process.env, pnpm_config_store_dir: store}})
     } catch (error) {
       const code = /\bERR_PNPM_[A-Z_]+\b/.exec(String(error.stdout) + '\n' + String(error.stderr))
       throw new Error(code ? code[0] : 'pnpm install failed (exit ' + error.status + ')')
