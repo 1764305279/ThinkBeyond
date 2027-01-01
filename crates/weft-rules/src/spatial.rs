@@ -1,5 +1,6 @@
 //! The offline 3D vocabulary is intentionally small. Reject unconsumed text
 //! before returning a candidate revision.
+use crate::text::is_numeral;
 use weft_spec::{
     CountAction, EntityKind, ModelRef, Scene3dSpec, SceneRule, SpatialEntity, SpatialMode,
     TapAction, Theme,
@@ -88,78 +89,132 @@ pub fn preset(island: bool) -> Scene3dSpec {
     cfg
 }
 
-const HELP: &str =
-    "三维场景未应用这条描述。可输入「3D 密室」「3D 灯塔救援」，或在已有场景中修改目标数量、限时。";
-fn number(text: &str) -> Result<i32, String> {
-    match text {
+const HELP: &str = "三维场景未应用这条描述。可输入「3D 密室」「3D 灯塔救援」，已有场景可用「目标改为 1 个，限时 45 秒」。";
+
+fn digit(s: &str) -> Result<i32, &'static str> {
+    match s {
         "一" => Ok(1),
-        "两" | "二" => Ok(2),
+        "二" | "两" => Ok(2),
         "三" => Ok(3),
-        "十" => Ok(10),
-        "二十" => Ok(20),
-        "三十" => Ok(30),
-        "四十" => Ok(40),
-        "六十" => Ok(60),
-        "九十" => Ok(90),
-        _ if !text.is_empty() && text.bytes().all(|c| c.is_ascii_digit()) => {
-            text.parse().map_err(|_| HELP.into())
-        }
-        _ => Err(HELP.into()),
+        "四" => Ok(4),
+        "五" => Ok(5),
+        "六" => Ok(6),
+        "七" => Ok(7),
+        "八" => Ok(8),
+        "九" => Ok(9),
+        _ => Err(HELP),
     }
 }
 
+// Parse the entire quantity. Bounds depend on the scene and are checked by the engine.
+fn number(s: &str) -> Result<i32, &'static str> {
+    if s.bytes().all(|c| c.is_ascii_digit()) {
+        return s.parse().map_err(|_| HELP);
+    }
+    let (hundred, rest) = match s.strip_prefix("一百") {
+        Some("") => return Ok(100),
+        Some(rest) if rest.starts_with('零') => return Ok(100 + digit(&rest['零'.len_utf8()..])?),
+        Some(rest) if rest.starts_with(['一', '二']) && rest.contains('十') => (100, rest),
+        Some(_) => return Err(HELP),
+        None => (0, s),
+    };
+    let Some((tens, ones)) = rest.split_once('十') else {
+        return digit(rest);
+    };
+    let tens = if tens.is_empty() { 1 } else { digit(tens)? };
+    let ones = if ones.is_empty() { 0 } else { digit(ones)? };
+    Ok(hundred + tens * 10 + ones)
+}
+
+fn edit_count(cfg: &mut Scene3dSpec, text: &str) -> Result<(), &'static str> {
+    let text = text.strip_prefix(['把', '将']).unwrap_or(text);
+    let rest = ["目标数量", "达标数量", "目标"]
+        .iter()
+        .find_map(|label| text.strip_prefix(label))
+        .unwrap_or(text);
+    let raw = ["改成", "改为", "设为", "调整为", "设置为"]
+        .iter()
+        .find_map(|verb| rest.strip_prefix(verb))
+        .ok_or(HELP)?;
+    let suffix = raw.trim_start_matches(is_numeral);
+    let amount = number(&raw[..raw.len() - suffix.len()])?;
+    let kind = match suffix {
+        "" | "个" => None,
+        "把" | "把钥匙" => Some(EntityKind::Key),
+        "座" | "座灯塔" => Some(EntityKind::Beacon),
+        _ => return Err(HELP),
+    };
+    let Some(SceneRule::Count { value, target, .. }) = cfg
+        .rules
+        .iter_mut()
+        .find(|r| matches!(r, SceneRule::Count { .. }))
+    else {
+        return Err(HELP);
+    };
+    // A replacement mesh never changes what an object represents.
+    if let Some(kind) = kind
+        && cfg
+            .entities
+            .iter()
+            .any(|e| e.id != *target && e.kind != kind)
+    {
+        return Err(
+            "量词与场景目标不符，整条描述未应用。钥匙用「把」，灯塔用「座」，也可用「个」。",
+        );
+    }
+    *value = amount;
+    Ok(())
+}
+
+fn normalize(text: &str) -> Result<String, &'static str> {
+    let mut q = String::with_capacity(text.len());
+    let mut separated = false;
+    for c in text.chars() {
+        if c.is_whitespace() || "，。,！!、；;".contains(c) {
+            separated = true;
+            continue;
+        }
+        if separated && is_numeral(c) && q.ends_with(is_numeral) {
+            return Err(HELP);
+        }
+        separated = false;
+        q.push(c);
+    }
+    Ok(q.replace("三维", "3D").replace("3d", "3D"))
+}
+
 pub fn decode(text: &str, base: Option<&Scene3dSpec>) -> Result<Scene3dSpec, String> {
-    let mut q = text
-        .replace([' ', '，', '。', ',', '！', '!', '、', '\n', '\t'], "")
-        .replace("三维", "3D")
-        .replace("3d", "3D");
+    let mut q = normalize(text)?;
     let mut time = None;
     if let Some(end) = q.find('秒') {
-        let start = q[..end]
-            .trim_end_matches(|c: char| c.is_ascii_digit() || "一二三四五六七八九十".contains(c))
-            .len();
+        let start = q[..end].trim_end_matches(is_numeral).len();
         time = Some(number(&q[start..end])?);
         let mut before = &q[..start];
-        for prefix in ["限时改为", "时间改为", "限时改成", "限时", "时间", "时长"]
-        {
+        for prefix in [
+            "限时改为",
+            "时间改为",
+            "限时改成",
+            "时间改成",
+            "限时",
+            "时间",
+            "时长",
+        ] {
             if let Some(s) = before.strip_suffix(prefix) {
                 before = s;
                 break;
             }
         }
-        q = format!(
-            "{}{}",
-            before,
-            q[end + '秒'.len_utf8()..].trim_start_matches('内')
-        );
+        let after = &q[end + '秒'.len_utf8()..];
+        let after = after.strip_prefix('内').unwrap_or(after);
+        if base.is_some() && !before.is_empty() && !after.is_empty() {
+            return Err(HELP.into());
+        }
+        q = format!("{before}{after}");
     }
     let mut cfg = if let Some(old) = base {
         let mut next = old.clone();
         if !q.is_empty() {
-            let raw = [
-                "目标改为",
-                "目标改成",
-                "目标数量改为",
-                "目标设为",
-                "改成",
-                "改为",
-            ]
-            .iter()
-            .find_map(|p| q.strip_prefix(p))
-            .ok_or(HELP)?;
-            let digits = raw.trim_end_matches(['个', '把', '座']);
-            let amount = number(digits)?;
-            if !matches!(&raw[digits.len()..], "" | "个" | "把" | "座") {
-                return Err(HELP.into());
-            }
-            let Some(SceneRule::Count { value, .. }) = next
-                .rules
-                .iter_mut()
-                .find(|r| matches!(r, SceneRule::Count { .. }))
-            else {
-                return Err(HELP.into());
-            };
-            *value = amount;
+            edit_count(&mut next, &q)?;
         } else if time.is_none() {
             return Err(HELP.into());
         }
@@ -194,6 +249,55 @@ pub fn decode(text: &str, base: Option<&Scene3dSpec>) -> Result<Scene3dSpec, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn count_units_must_describe_the_existing_tasks() {
+        let room = preset(false);
+        let island = preset(true);
+        for (cfg, bad) in [
+            (&room, "目标改为两座"),
+            (&island, "限时60秒，目标改为一把"),
+            (&room, "目标改为一座灯塔"),
+            (&island, "目标改为一把钥匙"),
+            (&room, "目标改为两把钥匙并添加怪物"),
+            (&room, "限时1，5秒"),
+            (&room, "限时十十秒"),
+            (&room, "限时二十三十秒"),
+            (&room, "限时三十秒，限时四十秒"),
+            (&room, "目标改为1个，目标改为2个"),
+        ] {
+            assert!(decode(bad, Some(cfg)).is_err(), "{bad}");
+        }
+        assert_eq!(room, preset(false));
+        assert_eq!(island, preset(true));
+    }
+
+    #[test]
+    fn natural_remix_keeps_placement_models_and_original_rules() {
+        let mut room = preset(false);
+        room.entities[0].model = model("starlight");
+        room.entities[0].x = -39;
+        let mut expected = room.clone();
+        expected.time = 45;
+        let SceneRule::Count { value, .. } = &mut expected.rules[3] else {
+            unreachable!()
+        };
+        *value = 2;
+        for prompt in [
+            "把目标改成两把钥匙，限时四十五秒",
+            "限时45秒，目标改为2把",
+            "将达标数量设为两个，时间改为45秒",
+        ] {
+            assert_eq!(decode(prompt, Some(&room)).unwrap(), expected);
+        }
+        assert_eq!(room.time, 30);
+        assert_eq!(room.rules, preset(false).rules);
+        let island = preset(true);
+        let edited = decode("限时一百二十秒，目标改为一座灯塔", Some(&island)).unwrap();
+        assert_eq!(edited.time, 120);
+        assert!(matches!(edited.rules[2], SceneRule::Count { value: 1, .. }));
+        assert_eq!(decode("3D密室，限时十五秒", None).unwrap().time, 15);
+    }
+
     #[test]
     fn chinese_creation_and_non_destructive_edits() {
         let room = decode("做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去", None).unwrap();
