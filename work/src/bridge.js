@@ -288,6 +288,8 @@ function createWeft(source) {
         free: () => checked({op: 'free', id})
       }
     },
+    effectCatalog: cfg => checked({op:'effectCatalog',cfg}),
+    planEffects: (cfg,effects,revision,request) => checked({op:'planEffects',cfg,effects,revision,request}),
     normalizeEffects: (effects, resolve = false) => checked({op:'normalizeEffects', effects, resolve}),
     previewEffects(effects, event, reducedMotion = false) {
       const {id} = checked({op:'previewEffects', effects, event, reducedMotion})
