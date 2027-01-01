@@ -132,8 +132,8 @@ function displayStep(s,step){
  const stage=area.querySelector('.stageIn')
  if(s.kind==='edit'){
   stage.innerHTML=board(step.cfg,true)
-  area.querySelector('.goal').remove()
-  area.querySelector('.status').outerHTML=studioStatus(step.cfg)
+  area.querySelector('.goal').outerHTML=studioGoal(step.cfg)
+  $('#testCheck').textContent='预览未应用'
  }else stage.innerHTML=stageContent(step.cfg)
  mountGame(step.cfg,s.title,{...step.ui,display:'inline'},null,null,null,null,{seed:s.seed,hud:step.hud,onState:()=>{
   if(previewCurrent(s))updatePreviewPanel(s)
@@ -186,7 +186,7 @@ function storageSnapshot(){
 }
 function applyPreview(s){
  if(!previewCurrent(s)||s.busy||s.paused||s.original||s.queued||s.invalid||s.stale||playingPreview())return
- if(s.saved!==storageSnapshot()){
+ if(s.saved===undefined||s.saved!==storageSnapshot()){
   s.stale='本机草稿已更新，请刷新后重新对比。'
   return updatePreviewPanel(s)
  }
@@ -239,7 +239,7 @@ async function startPreview({kind,prompt,base,plan,local,remote,source}){
  panel.setAttribute('aria-label','制作进度')
  const initial=edit&&prior?prior.visible:old
  const s=live={kind,prompt,plan,base,old,remote,project:p,revision,version:p?.versions.length,
-  key:dbkey,saved:prior?.saved??storageSnapshot(),controller:new AbortController(),seed:prior?.seed??Math.floor(Math.random()*0x100000000),
+  key:dbkey,saved:prior?prior.saved:storedDrafts,controller:new AbortController(),seed:prior?.seed??Math.floor(Math.random()*0x100000000),
   title:p?.title||'新游戏',panel,visible:initial,candidate:initial,omit:new Set(),
   busy:true,original:false,paused:false,status:remote?'正在提交生成请求…':'正在核对规则…',receipt:''}
  if(edit){

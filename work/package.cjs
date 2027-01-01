@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
-const {execFileSync} = require('node:child_process')
+const {execFileSync, execSync} = require('node:child_process')
 const Zip = require('jszip')
 
 const root = path.resolve(__dirname, '..')
@@ -12,7 +12,7 @@ const zip = new Zip()
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
   const source = read(file)
-  if (/\.(js|cjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
+  if (/\.(js|cjs|mjs|py|rs|md|html|css|toml|yaml|json)$/.test(file) &&
       /(?:[A-Z]:[\\/]Users[\\/]|[\\/](?:\.codex|generated_images)[\\/])/i.test(source.toString('utf8'))) {
     throw new Error('Unexpected machine-specific path in ' + file)
   }
@@ -31,11 +31,11 @@ async function buildArchive() {
     'android/AndroidManifest.xml', 'android/MainActivity.java', 'work/android.cjs',
     'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
     'work/startup.test.cjs', 'work/live-preview.cjs', 'work/artwork.cjs', 'work/android-library.test.cjs',
-    'work/models/build.mjs', 'work/models/catalog.json', 'work/model.test.cjs',
+    'work/model.test.cjs', 'work/modeling.test.cjs',
     'docs/ADMIN-UPGRADE-PLAN.md','docs/archive/MODEL-PRICING.md','docs/model-cost.html',
     'docs/GUIDED-CREATION-PLAN.md','docs/MOBILE-PLATFORM-PLAN.md','docs/PLAN-STATUS.md',
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
-    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml',
+    'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
     'desktop/README.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
@@ -65,7 +65,7 @@ async function buildArchive() {
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
     const dir = 'crates/' + name
     add(dir + '/Cargo.toml')
-    addFiles(dir + '/src', /^[\w-]+\.rs$/)
+    addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
   for (const dir of ['weft-engine/src/run', 'weft-engine/src/scene', 'weft-wasm/src/bin', 'weft-wasm/src/bridge', 'weft-model/examples']) {
@@ -76,7 +76,7 @@ async function buildArchive() {
   addFiles('work/multiplayer', /^[\w.-]+\.(js|cjs|css|html|md)$/)
   addFiles('work/racing', /^[\w-]+\.(mjs|cjs|js|css|toml|html|md)$/)
   addFiles('work/racing/src', /^[\w-]+\.(rs|vert|frag)$/)
-  addFiles('work/models', /^(assets|controls|editor|preview|shapes)\.mjs$/)
+  addFiles('work/models', /^[\w.-]+\.(mjs|css|json)$/)
   add('work/standalone.cjs')
   add('work/rabbit/models.mjs')
   add('work/rabbit/catalog.json')
@@ -96,6 +96,7 @@ async function buildArchive() {
   add('work/art.cjs')
   for (const name of require('./art.cjs')) add('work/art/' + name + '.webp')
   addFiles('work/shrine', /^[\w-]+\.mjs$/)
+  addFiles('work/art/standalone', /^[\w-]+\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
   add('work/detail.test.cjs')
@@ -130,7 +131,9 @@ async function verify(data) {
       fs.mkdirSync(path.dirname(dest), {recursive: true})
       fs.writeFileSync(dest, await file.async('nodebuffer'))
     }
-    // Rebuild with the documented explicit path in a clean directory, including the standalone fish game.
+    // Resolve the locked Three.js and esbuild packages from the existing pnpm store.
+    execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
+      {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
     execFileSync(process.execPath, ['-e', "const a = require('./server/main.cjs').createApp({demo:true}); a.store.db.close()"],
       {cwd: temp, stdio: 'inherit'})

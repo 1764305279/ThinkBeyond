@@ -273,7 +273,16 @@ const btn=(a,t,cls='',id='',title='')=>`<button type="button" class="${cls}" dat
 const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','思无界 ThinkBeyond 首页')
-const nav=()=>`<header><div class="wrap bar">${brand()}<nav>${[['home','创作首页'],['discover','发现游戏'],['mine','我的作品']].map(([a,t])=>btn(a,t.slice(0,2)+'<span>'+t.slice(2)+'</span>',screen===a?'sel':'','',t)).join('')}</nav><div class="push"></div><div class="tools">${desktopUpdates.button()}${projectFiles.tools()}${accountTools()}</div></div></header>`
+function nav(){
+ const pages=[['home','创作首页']]
+ if(!gift&&$('#modelScript'))pages.push(['modeling','3D 建模'])
+ pages.push(['discover','发现游戏'],['mine','我的作品'])
+ const links=pages.map(([a,t])=>{
+  const label=a==='modeling'?'<span>3D&nbsp;</span>建模':t.slice(0,2)+'<span>'+t.slice(2)+'</span>'
+  return btn(a,label,screen===a?'sel':'','',t)
+ }).join('')
+ return `<header><div class="wrap bar">${brand()}<nav>${links}</nav><div class="push"></div><div class="tools">${desktopUpdates.button()}${screen==='modeling'?'':projectFiles.tools()}${accountTools()}</div></div></header>`
+}
 const minor=()=>`<footer class="wrap"><span>思无界 ThinkBeyond</span><span>${cloud?.demo?'本机模拟 · ':''}${volatile?'修改仅在本页有效':'作品保存在本机'} · 社区精选为示例</span>${cloud?'<a href="/admin">管理后台</a>':''}</footer>`
 const options=(o,val)=>Object.entries(o).map(([k,v])=>opt(k,v,val)).join('')
 const chips=(arr,a)=>arr.map((t,i)=>btn(a,esc(t),'chip',String(i))).join('')
@@ -515,13 +524,32 @@ function studio(){
  <div class="stage"><div class="stageIn">${board(c,true)}</div></div>
  ${studioStatus(c)}</main></div></div>`
 }
+let closeModeler
+function modeling(){return nav()+'<main id="modeling" class="wrap" aria-label="3D 建模"></main>'}
+function openModeler(){
+ const root=$('#modeling')
+ try{
+  if(!window.ThinkBeyondModeler){
+   const script=document.createElement('script')
+   script.textContent=$('#modelScript').textContent
+   document.head.append(script)
+   script.remove()
+  }
+  const key='ThinkBeyond.model.v1'+dbkey.slice(guestKey.length)
+  closeModeler=window.ThinkBeyondModeler.mount(root,$('#modelWasm').textContent,toast,icon,key)
+ }catch{
+  root.textContent='建模工具加载失败。请使用完整的思无界创作台重新打开。'
+ }
+}
 function render(top=true){
+ closeModeler?.();closeModeler=null
  closeDetail?.()
  clearPreview()
  game?.destroy();game=null
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
- $('#app').innerHTML=({home,creation,discover,mine,player,studio,unavailable})[screen]()
+ $('#app').innerHTML=({home,creation,discover,mine,player,studio,unavailable,modeling})[screen]()
+ if(screen==='modeling')openModeler()
  if(screen==='creation')setupCreation()
  if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
  if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='home')

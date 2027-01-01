@@ -3,6 +3,7 @@ const shell=document.documentElement.cloneNode(true)
 shell.removeAttribute('data-service')
 shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
+shell.querySelectorAll('[data-modeling]').forEach(node=>node.remove())
 function go(dest,id,back=false){
  const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
  if(dest==='player'&&!lookup(id))return toast('这个版本在本机不可用。')
@@ -90,6 +91,9 @@ function submitIdea(prompt,kind,source=null){
  })
 }
 function localGame({prompt,base,forced,guided,kind,source},apply){
+ if(kind==='edit'&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone)){
+  return canChange('chat')&&localStudioEdit(prompt)
+ }
  if(!guided&&!badmintonIntent(prompt,base,forced)&&!duelIntent(prompt,base,forced)&&!weft.decodeWater(prompt,base,forced))return localIdea(prompt,kind,source,base,forced)
  if(guided&&!prompt)return apply(base,'',prompt)
  // Parse the supplement on its own so a valid preset cannot mask an unknown request.
@@ -507,6 +511,7 @@ const actions={
  },
  ...desktopUpdates.actions,
  home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
+ modeling(){if(screen!=='modeling'&&!gift&&$('#modelScript'))go('modeling')},
  back(){
   const previous=historyStack.pop()
   if(!previous)return go('discover')
