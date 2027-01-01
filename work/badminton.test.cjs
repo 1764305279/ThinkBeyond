@@ -43,6 +43,7 @@ test('badminton opens from the featured card and the computer returns an unatten
   const browser = await launchBrowser()
   t.after(() => browser.close())
   const page = await open(t, browser, editor)
+  if(await page.locator('.pcCreate').count())await page.click('[data-a=catalog]')
   await page.click('[data-a=play][data-id=badminton]')
   await page.click('[data-a=previewFull]')
   await start(page)

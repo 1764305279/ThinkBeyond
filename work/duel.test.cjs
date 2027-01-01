@@ -31,6 +31,7 @@ test('featured duel accepts both players on one keyboard, clears held keys on pa
   const browser = await launchBrowser()
   t.after(()=>browser.close())
   const page = await open(t,browser)
+  if(await page.locator('.pcCreate').count())await page.click('[data-a=catalog]')
   await page.click('[data-a=play][data-id=duel]')
   await page.click('[data-a=previewFull]')
   await freezeAtIntro(page)

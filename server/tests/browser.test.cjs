@@ -473,7 +473,7 @@ test('guided creation keeps choices through login and repricing, and blocks clou
   assert.equal(await form.locator('[name=genre]:checked').inputValue(),'shooting')
   assert.equal(await form.locator('[name=theme]:checked').inputValue(),'palace')
   assert.equal(await p.inputValue('#idea'),prompt)
-  for(const width of [320,390,768,1440])await layout(p,'guided creation',width)
+  for(const width of [320,390,760,761,768,860,1440])await layout(p,'guided creation',width)
   store.saveModel({...store.model(1),price:3,enabled:true},1)
   await submit.click()
   await p.waitForSelector('#err:has-text("价格已变动")')
@@ -534,7 +534,7 @@ test('generation progress keeps the local sample playable and ignores a stopped 
   await p.click('.modelTrigger')
   await p.click('#homeModels [data-model="1"]')
   await p.fill('#idea','森林寻宝，点击 12 只萤火虫，限时 30 秒，帮新手平衡难度')
-  const pending=Promise.withResolvers()
+  const pending=Promise.withResolvers(),sent=Promise.withResolvers()
   let requests=0,reads=0
   await p.route('**/api/progress?*',route=>{
     reads++
@@ -542,6 +542,7 @@ test('generation progress keeps the local sample playable and ignores a stopped 
   })
   await p.route('**/api/generate',async route=>{
     requests++
+    sent.resolve()
     await pending.promise
     await route.abort().catch(()=>{})
   })
@@ -630,7 +631,7 @@ test('creator chooses model through login, updates and remixes with server price
   const p=await ctx.newPage()
   await p.goto(url)
   await p.waitForSelector('.modelTrigger')
-  for(const w of [320,360,390,430,501,768,980,1440])await layout(p,'guest',w)
+  for(const w of [320,360,390,430,501,760,761,768,860,980,1440])await layout(p,'guest',w)
   await p.fill('#idea','森林寻宝，点击 12 只萤火虫，帮新手平衡难度')
   await p.click('.modelTrigger')
   await p.keyboard.press('ArrowDown')
@@ -795,7 +796,9 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   await layout(visitor,'platform discovery',360)
   await visitor.tap('.platformShelf .card')
   await visitor.tap('[data-a=previewFull]')
-  await visitor.waitForSelector('#board')
+  await visitor.waitForSelector('#playWindow #board')
+  await visitor.tap('[data-a=exitGame]')
+  await visitor.waitForSelector('#playWindow',{state:'hidden'})
   assert.equal(await visitor.textContent('.meta h1'),'收集八封信')
   await visitor.tap('.playNow')
   await visitor.waitForSelector('#playWindow #board[data-state=run]')

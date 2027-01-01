@@ -372,11 +372,17 @@ test('secondary group editor keeps explicit membership, both thresholds and revi
  assert.equal(await field('group2').isChecked(),false)
 })
 
+async function openIslandTemplate(p){
+ await p.click('.creationTools summary')
+ await click(p,'ideas')
+ await click(p,'kitStart')
+}
+
 test('offline workshop: edit rules, place a local prefab, reject broken geometry and preserve the old revision',async t=>{
  const b=await launch()
  t.after(()=>b.close())
  const p=await offline(b,t)
- await click(p,'kitStart')
+ await openIslandTemplate(p)
  const old=await p.evaluate(()=>JSON.stringify(newest(project())))
  assert.equal(JSON.parse(old).behaviors.counters[0].target,3)
  await click(p,'sceneEdit')
@@ -442,7 +448,7 @@ test('island escape: publish, remix three keys to two offline and finish both is
  const b=await launch()
  t.after(()=>b.close())
  const p=await offline(b,t)
- await click(p,'kitStart')
+ await openIslandTemplate(p)
  await p.evaluate(()=>{project().versions[0].q='私有测试文字'})
  const before=await p.evaluate(()=>newest(project()))
  await escapeIsland(p,3)

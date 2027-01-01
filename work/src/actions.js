@@ -5,6 +5,7 @@ shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
 shell.querySelectorAll('[data-modeling]').forEach(node=>node.remove())
 function go(dest,id,back=false){
+ if(dest==='catalog'&&!pcHome())dest='home'
  const previous=screen==='creation'&&dest==='home'?$('#creation').homeInput:null
  if(dest==='player'&&!lookup(id))return toast('这个版本在本机不可用。')
  if(!back&&dest==='player')historyStack.push({screen,id:screen==='studio'?pid:chosen,y:scrollY})
@@ -13,7 +14,9 @@ function go(dest,id,back=false){
  if(dest==='studio'){pid=id;tab='chat'}
  if(dest==='discover'&&!back){filter=id==='classic'?'classic':'all';search=''}
  if(dest==='mine'&&!back)library='all'
+ const created=screen==='home'&&dest==='studio'
  screen=dest;render()
+ if(created)pendingIdea=null
  if(previous?.dbkey===dbkey){
   $('#idea').value=previous.idea
   if($('#mode'))$('#mode').value=previous.mode||''
@@ -510,8 +513,10 @@ const actions={
   $('#idea').value=homeInput.idea
  },
  ...desktopUpdates.actions,
- home(){go('home')},discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
+ home(id,b){if(b?.closest('.workspaceSwitch'))return switchWorkspace('home');go('home')},
  modeling(){if(screen!=='modeling'&&!gift&&$('#modelScript'))go('modeling')},
+ catalog(){switchWorkspace('catalog')},friendGame(id){go('player',id)},ideas:showIdeas,
+ discover(){go('discover')},classics(){go('discover','classic')},mine(){go('mine')},help,
  back(){
   const previous=historyStack.pop()
   if(!previous)return go('discover')

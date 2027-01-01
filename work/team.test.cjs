@@ -40,6 +40,7 @@ test('the offline version panel works at phone and desktop sizes and preserves i
   await page.goto(pathToFileURL(pagePath).href)
   const btn=page.locator('[data-a="teamVersion"]').first()
   await page.fill('#idea','森林里找萤火虫')
+  if(await page.locator('.pcCreate').count())await page.click('.creationTools summary')
   await btn.click()
   const panel=page.locator('dialog[open] .teamBuild')
   const info=await page.evaluate(()=>JSON.parse(document.querySelector('#buildInfo').textContent))

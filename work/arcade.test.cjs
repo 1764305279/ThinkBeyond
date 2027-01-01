@@ -19,7 +19,8 @@ const pageFor=async(browser,mobile=false,file=release)=>{
   p.on('pageerror',err=>errors.push(err.message.slice(0,80)))
   await p.context().setOffline(true)
   await p.goto(file)
-  await p.waitForSelector('.board,.cards')
+  const landing=mobile?'.cards':'.pcCreate #idea'
+  await p.waitForSelector(file===release?landing:'.board')
   return p
 }
 const button=(p,name,id)=>p.locator('[data-a="'+name+'"]'+(id?'[data-id="'+id+'"]':'')).first()
@@ -146,6 +147,7 @@ async function saveClassic(p,browser,mode){
 async function desktopGames(browser){
   const p=await pageFor(browser)
   await observe(p)
+  await button(p,'catalog').click()
   await p.locator('.classics').screenshot({path:shot('gallery')})
   for(const mode of modes){
     await button(p,'play','classic-'+mode).click()
@@ -191,8 +193,9 @@ async function desktopGames(browser){
       assert.ok((await board(p)).paddle>265)
     }
     await exitGame(p)
-    await button(p,'home').click()
+    await button(p,'catalog').click()
   }
+  await button(p,'home').click()
   for(const [i,mode] of modes.entries()){
     await p.locator('#idea').fill('做一个'+names[i]+'，目标改为1')
     await button(p,'create').click()
@@ -292,6 +295,7 @@ async function tryRevision(p,mode){
 async function sharing(browser,mode,unit,source){
   const p=await pageFor(browser)
   await observe(p)
+  await button(p,'catalog').click()
   await button(p,'play','classic-'+mode).click()
   await p.click('[data-a=previewFull]')
   await fork(p,4,unit)
@@ -560,7 +564,9 @@ async function exportRevision(p,cfg,play,allow){
 }
 async function independentReleases(browser,{title,prompt,cfg,edit,patch,play,seed}){
   const author=await pageFor(browser)
-  await author.getByRole('button',{name:title,exact:true}).click()
+  await author.click('.creationTools summary')
+  await button(author,'ideas').click()
+  await author.locator('.samples').getByRole('button',{name:title,exact:true}).click()
   assert.equal(await author.inputValue('#idea'),prompt)
   assert.equal(await author.locator('#mode').count(),0)
   assert.ok(await author.locator('#idea').evaluate(el=>!el.readOnly&&document.activeElement===el))

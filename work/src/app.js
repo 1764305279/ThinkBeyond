@@ -274,6 +274,7 @@ const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','思无界 ThinkBeyond 首页')
 function nav(){
+ if(pcHome()&&screen!=='modeling')return catalogHeader()
  const pages=[['home','创作首页']]
  if(!gift&&$('#modelScript'))pages.push(['modeling','3D 建模'])
  pages.push(['discover','发现游戏'],['mine','我的作品'])
@@ -318,25 +319,35 @@ function arcadeShelf(){
  </button>${btn('template',icon('pen',14)+'用此模板创作','useTemplate',r.id,`用${modes[r.cfg.mode]}模板创作`)}
  </article>`).join('')}</div></section>`
 }
+function ideaBox(pc=false){
+ return `<div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
+ <div class="composeTools">
+ ${cloud&&serviceActions.chooseModel&&!teamMode()?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
+ ${pc?creationTools():modelBar('home')}
+ ${btn('create','开始创作'+icon(pc?'up':'arrow',18),'btn primary')}</div>
+ <span class="generationState" role="status"></span>${pc?'<div class="error" id="err" role="alert"></div>':''}</div>`
+}
+function ideaSamples(){
+ return `${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}`
+}
+function classicShelf(){
+ return `<section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>`
+}
 function home(){
+ if(pcHome())return creationHome()
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
  ${btn('aiCreate',icon('star',19)+'AI 创作<span>选择分类和风格</span>'+icon('right',15),'kicker creationEntry','','AI 创作')}
  <h1>思无界，造万物</h1>
- <div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="描述你的游戏，例如让纸飞机穿越云海，收集 10 颗星星就能通关…"></textarea>
- <div class="composeTools">
- ${cloud&&serviceActions.chooseModel&&!teamMode()?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
- ${modelBar('home')}
- ${btn('create','开始创作'+icon('arrow',18),'btn primary')}</div>
- <span class="generationState" role="status"></span></div>
+ ${ideaBox()}
  ${btn('guided',icon('idea',18)+'带我做一局'+icon('right',15),'guideStart')}
- <div class="samples">${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}</div><div class="error" id="err" role="alert"></div></div>
+ <div class="samples">${ideaSamples()}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${starterShelf()}
  ${cloud?platformShelf(true):''}
  ${arcadeShelf()}
     ${offlineShelf()}
- <section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>
+ ${classicShelf()}
  <section class="wrap featured"><div class="sectionHead"><h2>社区精选</h2>${btn('discover','发现更多'+icon('right',17),'more')}</div>${cards([duelSeed,spring,badmintonSeed,...featuredSeeds])}</section>${minor()}`
 }
 // Only the model service supplies a catalog. Offline snapshots have no picker.
@@ -543,15 +554,17 @@ function openModeler(){
 }
 function render(top=true){
  closeModeler?.();closeModeler=null
+ rememberIdea()
  closeDetail?.()
  clearPreview()
  game?.destroy();game=null
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
- $('#app').innerHTML=({home,creation,discover,mine,player,studio,unavailable,modeling})[screen]()
+ $('#app').innerHTML=({home,catalog,creation,discover,mine,player,studio,unavailable,modeling})[screen]()
  if(screen==='modeling')openModeler()
+ if(screen==='home')restoreIdea()
  if(screen==='creation')setupCreation()
- if(volatile&&(screen==='mine'||screen==='home'))$('#app').insertAdjacentHTML('afterbegin',storageWarning())
+ if(volatile&&['mine','home','catalog'].includes(screen))($('.pcCreate .composer')||$('#app')).insertAdjacentHTML('afterbegin',storageWarning())
  if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='home')
  if(screen==='studio'){
   mountPlaytest(project())

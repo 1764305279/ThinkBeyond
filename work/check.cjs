@@ -17,6 +17,7 @@ async function checkGuide(browser){
  const home=()=>click('home')
  async function prompt(q,action='create'){
   await page.fill('#idea',q)
+  if(action==='guided')await page.click('.creationTools summary')
   await click(action)
  }
  const forest={theme:'wood',mode:'tap',item:'light',time:30,target:12,lives:3,speed:2}
@@ -173,13 +174,14 @@ const shot=async(name)=>{
  if(!name.startsWith('mobile'))await sharp(dest).resize({width:850}).png().toFile('work/shots/'+name+'-sm.png')
 }
 assert.equal(await p.title(),'思无界 ThinkBeyond · 游戏创作台')
-assert.equal(await get('.brand').innerText(),'ThinkBeyond')
-assert.equal(await get('.hero h1').innerText(),'思无界，造万物')
+assert.equal(await get('.workspaceSwitch [aria-pressed=true]').innerText(),'创作')
+assert.equal(await p.locator('.featured,.hero,.samples').count(),0)
 await shot('home')
 assert.equal(await p.locator('#mode,.modelTrigger,[data-model]').count(),0)
 assert.doesNotMatch(await p.innerText('.composer'),/本地规则|创作模型|自动玩法/)
 await size(390,844)
 assert.equal(await get('.brand').innerText(),'ThinkBeyond')
+assert.equal(await get('.hero h1').innerText(),'思无界，造万物')
 await shot('mobileHome')
 await size(1440,920)
 await click('create');assert.equal(await get('#guided').getAttribute('data-step'),'mode');await click('cancel')
@@ -223,6 +225,7 @@ assert.equal((await db()).projects[0].versions[0].cfg.item,'gem')
 await click('mine');await shot('mine')
 await p.reload({timeout:30000})
 assert.equal((await db()).projects[0].versions[0].cfg.theme,'sea')
+await click('catalog')
 await click('discover')
 await shot('discover');await fill('#search','投递');assert.equal(await p.locator('.card').count(),1)
 await fill('#search','');await click('play','[data-id="sea"]');assert.equal(await p.locator('[data-a="remix"]').count(),0)
