@@ -501,8 +501,10 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   if(water)return finishWater()
   const {time:t,hp,count}=state,won=court?c.players===2||state.outcome==='p1':duel?state.outcome!=='draw':state.outcome==='won'
   if(timed&&!test)lastReplay=session.replay()
+  // Keep both the last hit and result animation alive when finish seals the recording.
+  if(test&&state.feedback)session=session.takeFeedback()
   setStatus('over');test?.finish();cancelAnimationFrame(raf);clearInput()
-  if(state.feedback&&!test){prev=performance.now();raf=requestAnimationFrame(settle)}
+  if(state.feedback){prev=performance.now();raf=requestAnimationFrame(settle)}
   else release()
   sound.play(won?'won':'lost')
   curtain.className='curtain dark'
@@ -806,7 +808,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
    }
    state=snapshot;refresh();paint()
   },
-  get active(){return session!==null||status==='loading'},
+  get active(){return status==='loading'||(session!==null&&!(test&&status==='over'))},
   stop(){
    if(status==='destroyed')return
    exit();cancelLoading();release()
