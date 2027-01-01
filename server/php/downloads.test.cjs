@@ -18,6 +18,10 @@ require TB_APP.'/server/php/core.php';
 require TB_APP.'/server/php/updates.php';
 ready();
 $case=$argv[1];
+$version=match ($case) {
+    'old'=>'0.3.41','old-major'=>'0.2.43','old-android'=>'0.4.41','same-android'=>'0.4.42',
+    default=>'0.3.42',
+};
 $sha=str_repeat('a',40);
 $bytes=[1=>'example-exe',2=>'example-msi',3=>'example-apk',4=>'private archive'];
 $names=[1=>INSTALLERS[0],2=>INSTALLERS[1],3=>INSTALLERS[2],4=>ADMIN_ASSET,5=>CHECKSUMS];
@@ -35,10 +39,10 @@ if ($case==='missing-exe') unset($assets[0]);
 if ($case==='missing-msi') unset($assets[1]);
 if ($case==='duplicate') $assets[]=$assets[0];
 if ($case==='corrupt') $bytes[3]='wrong-bytes';
-$send=static function($url) use($sha,$bytes,$assets,$case){
+$send=static function($url) use($sha,$bytes,$assets,$case,$version){
     $path=substr($url,strlen(GITHUB_API));
     if($path==='/releases/latest') return [200,encode(['tag_name'=>'main-'.substr($sha,0,12),
-        'draft'=>false,'prerelease'=>false,'body'=>'Windows 版 0.3.42 请下载 EXE 安装包。',
+        'draft'=>false,'prerelease'=>false,'body'=>"Windows 版 $version 请下载 EXE 安装包。",
         'target_commitish'=>$sha,'assets'=>array_values($assets)]),null];
     if(str_starts_with($path,'/git/ref/tags/')) return [200,encode(['object'=>['sha'=>$case==='wrong-tag'?'bad':$sha]]),null];
     $id=(int)basename($path);
@@ -109,6 +113,10 @@ test('publish a complete verified installer set atomically and serve only those 
   const pointer=()=>JSON.parse(readFileSync(join(root,'current.json'),'utf8'))
   const before=pointer()
   assert.equal(sync('repeat'),tag)
+  for(const kind of ['old','old-major','old-android','same-android']){
+    assert.equal(sync(kind),'409',kind)
+    assert.deepEqual(pointer(),before)
+  }
   assert.equal(sync('corrupt'),'502')
   assert.deepEqual(pointer(),before)
   assert.equal((await api('admin/updates')).downloadTag,tag)
@@ -131,12 +139,18 @@ test('publish a complete verified installer set atomically and serve only those 
     assert.match(await page.locator('#version').textContent(),new RegExp(tag))
     for(const name of names)assert.equal(await page.locator('a[download="'+name+'"]').getAttribute('href'),'/download/'+tag+'/'+name)
     if(width===360){
-      for(const path of ['**/download/index.json','**/ThinkBeyond.exe']){
-        await page.route(path,route=>route.fulfill(path.endsWith('.json')?
-          {json:{...data,files:{...data.files,'ThinkBeyond.exe':null}}}:{status:404}))
+      for(const [path,reply] of [
+        ['**/download/index.json',{json:{...data,files:{...data.files,'ThinkBeyond.exe':null}}}],
+        ['**/download/index.json',{json:{...data,files:{...data.files,[names[1]]:{...data.files[names[1]],sha256:'bad'}}}}],
+        ['**/ThinkBeyond.exe',{status:404}],
+        ['**/ThinkBeyond-Player-debug.apk',{status:200,contentType:'application/octet-stream',headers:{'content-length':'1'}}],
+        ['**/download/index.json',null],
+      ]){
+        await page.route(path,route=>reply?route.fulfill(reply):route.abort())
         await page.reload()
         await page.getByText(/暂时无法确认安装包/).waitFor({timeout:5000})
         assert.equal(await page.locator('a[download][href]').count(),0)
+        assert.ok(await page.locator('a[href="/#create"]').first().isVisible())
         await page.unroute(path)
         await page.getByRole('button',{name:'重新检查'}).click()
         await checkPlatforms(page,true)
@@ -160,7 +174,17 @@ test('publish a complete verified installer set atomically and serve only those 
   assert.equal((await fetch(url.replace(tag,'main-000000000000')+names[0])).status,404)
   writeFileSync(join(root,before.dir,names[0]),'damaged-exe')
   assert.equal((await fetch(url+names[0])).status,503)
+  assert.deepEqual(await index(),{tag:null},'do not announce a damaged package of the correct size')
   assert.equal(sync('repair'),tag)
-  assert.notEqual(pointer().dir,before.dir)
+  assert.deepEqual(await index(),data)
+  const repaired=pointer()
+  writeFileSync(join(root,repaired.dir,names[1]),'')
+  assert.deepEqual(await index(),{tag:null})
+  assert.equal(sync('old'),'409','preserve version even while a package is missing')
+  assert.deepEqual(pointer(),repaired)
+  assert.equal(sync('repair'),tag)
+  assert.notEqual(repaired.dir,before.dir)
+  assert.notEqual(pointer().dir,repaired.dir)
+  assert.deepEqual(await index(),data)
   assert.doesNotMatch(readFileSync('outputs/ThinkBeyond.html','utf8'),/downloadLink|sync-downloads|\/download\/index\.json/)
 })

@@ -7,7 +7,8 @@ const LEGACY_MSI = 'ThinkBeyond.msi';
 const INSTALLERS = ['ThinkBeyond.exe',LEGACY_MSI,'ThinkBeyond-Player-debug.apk'];
 const MAX_INSTALLER = 67108864;
 
-function downloadIndex(): ?array
+// Keep the last published version as a lower bound even while a file needs repair.
+function downloadRecord(): ?array
 {
     if (!defined('TB_HOME')) {
         return null;
@@ -33,12 +34,26 @@ function downloadIndex(): ?array
         $sha256 = $index['files'][$name]['sha256'] ?? null;
         $size = $index['files'][$name]['size'] ?? null;
         if (!is_string($sha256) || !preg_match('/^[a-f0-9]{64}$/D',$sha256) ||
-            !is_int($size) || $size<1 || $size>MAX_INSTALLER || @filesize("$root/$dir/$name") !== $size) {
+            !is_int($size) || $size<1 || $size>MAX_INSTALLER) {
             return null;
         }
         $files[$name] = compact('sha256','size');
     }
     return compact('tag','version','dir','files');
+}
+
+function downloadIndex(): ?array
+{
+    $record = downloadRecord();
+    if (!$record) {
+        return null;
+    }
+    foreach ($record['files'] as $name=>$info) {
+        if (@filesize(TB_HOME.'/downloads/'.$record['dir'].'/'.$name) !== $info['size']) {
+            return null;
+        }
+    }
+    return $record;
 }
 
 function sendDownloadText(string $text, bool $head): never
@@ -54,7 +69,7 @@ function serveDownload(string $key, bool $head): never
 {
     $index = downloadIndex();
     if ($key === 'index.json') {
-        sendDownloadText(encode($index ? ['tag'=>$index['tag'],'version'=>$index['version'],'files'=>$index['files']] : ['tag'=>null]),$head);
+        sendDownloadText(encode($index && downloadFilesIntact($index) ? ['tag'=>$index['tag'],'version'=>$index['version'],'files'=>$index['files']] : ['tag'=>null]),$head);
     }
     check($index && str_starts_with($key,$index['tag'].'/'),'该下载版本不可用，请刷新下载页',404);
     $name = substr($key,strlen($index['tag'])+1);
@@ -126,6 +141,14 @@ function publishDownloads(array $release, array $policy, callable $send, ?int $a
         check(preg_match_all('/^Windows 版 (\d{1,5}\.\d{1,5}\.[1-9]\d{0,4}) /m',$release['body'] ?? '',$matches) === 1,
             '无法核对客户端版本号',502);
         $version = $matches[1][0];
+        $active = downloadRecord();
+        if ($active) {
+            // Windows compares the whole version. Android uses only the build number.
+            $repair = $active['tag'] === $tag && $active['version'] === $version;
+            $newer = version_compare($version,$active['version'],'>') &&
+                (int)explode('.',$version)[2] > (int)explode('.',$active['version'])[2];
+            check($repair || $newer,'客户端版本未前进，已保留原下载版本',409);
+        }
         $assets = [];
         foreach ($release['assets'] ?? [] as $asset) {
             $name = $asset['name'] ?? '';
@@ -153,7 +176,6 @@ function publishDownloads(array $release, array $policy, callable $send, ?int $a
             check(count($matches) === 1 && reset($matches) === $sha256.'  '.$name,'安装包清单与摘要不符',502);
             $files[$name] = ['sha256'=>$sha256,'size'=>$assets[$name]['size']];
         }
-        $active = downloadIndex();
         if ($active && $active['tag'] === $tag && $active['version'] === $version &&
             $active['files'] === $files && downloadFilesIntact($active)) {
             return ['tag'=>$tag];
