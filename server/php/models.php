@@ -2,6 +2,28 @@
 declare(strict_types=1);
 namespace ThinkBeyond;
 
+const GENERATION_OUTPUT_LIMIT = 1024;
+
+// Both reservation and dispatch must use exactly the same encoded body.
+function generationPayload(array $model, array $input): array
+{
+    $group = $model['group'] ?? null;
+    $protocol = $group
+        ? scalar('SELECT protocol FROM compute_accounts WHERE id=? AND revision=?',[$group['account_id'],$group['accountRevision']])
+        : (channelOptions()[$model['channel']][1] ?? null);
+    $instruction = '只输出一个游戏规则 JSON 对象。沿用 base 七个字段 theme、mode、time、target、lives、speed、item，'
+        .'遵守 forced 指定的玩法。无法用七字段表达时只返回 {"unsupported":true}。不输出代码或说明。';
+    if (isset($input['agent'])) {
+        $instruction .= '按 agent 的职位和技能给出完整方案。只可改动 fields 中的字段。proposal 是上一个职位的候选方案，负责人最终复核。不可执行工具。';
+    }
+    $limits = $protocol === 'openai' ? ['max_completion_tokens'=>GENERATION_OUTPUT_LIMIT,'store'=>false]
+        : ['max_tokens'=>GENERATION_OUTPUT_LIMIT];
+    return $limits + [
+        'model'=>$model['upstream'], 'stream'=>false, 'response_format'=>['type'=>'json_object'],
+        'messages'=>[['role'=>'system','content'=>$instruction], ['role'=>'user','content'=>encode($input)]],
+    ];
+}
+
 function channelOptions(): array
 {
     if (demo()) {
@@ -207,6 +229,8 @@ function pricing(array $body, ?int $actor): array
         check(in_array($body['event'] ?? null, ['response','success'], true));
         $terms += ['event'=>$body['event'], 'perCall'=>rate($body['perCall'] ?? null)];
     } else {
+        $limit = $body['inputLimit'] ?? null;
+        $terms['inputLimit'] = $limit === null || $limit === '' ? null : number($limit,1,9999999);
         foreach (['input','output','read','write'] as $field) {
             $value = $body[$field] ?? null;
             $terms[$field] = in_array($field, ['read','write']) && ($value === '' || $value === null) ? null : rate($value);

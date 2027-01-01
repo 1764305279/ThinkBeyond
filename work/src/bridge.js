@@ -94,7 +94,6 @@ function createWeft(source) {
             return ids[slots[y*width+x]-1]??null
           }}
         },
-        pause:()=>checked({op:'pause3d',id}),
         advance:(dt,input)=>checked({op:'advance3d',id,dt,input})}
     } catch(err) {
       renderer.free()

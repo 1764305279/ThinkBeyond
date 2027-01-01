@@ -77,6 +77,20 @@ jobs:
           cargo build --release --locked -p weft-multiplayer
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Compress-Archive -LiteralPath 'target/release/thinkbeyond-multiplayer.exe','work/multiplayer/README.md' -DestinationPath 'outputs/ThinkBeyond-Multiplayer.zip' -Force
+      - name: Set up PHP for service and SQLite migration tests
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.6'
+          extensions: pdo_mysql, pdo_sqlite, mbstring, ctype, bcmath, curl, zip
+          coverage: none
+      - name: Locate MySQL for isolated service tests
+        shell: pwsh
+        run: |
+          if (-not (Get-Command mysqld -ErrorAction SilentlyContinue)) {
+            $server = Get-Item -Path "$env:ProgramFiles\MySQL\MySQL Server 8*\bin\mysqld.exe" | Select-Object -First 1
+            if (-not $server) { throw "MySQL 8 server executable missing" }
+            $server.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
       - run: pnpm run test:service
       - run: pnpm run test:team
       - run: pnpm run package
@@ -85,8 +99,6 @@ jobs:
           artifact-ids: ${{ needs.linux-rules.outputs.artifact }}
           path: outputs/native
           merge-multiple: true
-      - run: cargo build --locked --release -p weft-wasm --bin thinkbeyond-rules --features php-service
-      - run: node server/php/build.cjs
       - run: node server/php/package.cjs --universal
       - name: Build Windows installers when the desktop project is present
         id: desktop

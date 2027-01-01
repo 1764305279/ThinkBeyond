@@ -25,8 +25,7 @@ async function offline(t, file = html, mobile = false) {
     await page.context().close()
     assert.deepEqual(errors, [])
   })
-  await page.context().setOffline(true)
-  await page.goto(pathToFileURL(file).href)
+  await launchBrowser.gotoOffline(page, pathToFileURL(file).href)
   return page
 }
 

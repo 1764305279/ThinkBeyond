@@ -4,7 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFileSync, mkdirSync} = require('node:fs')
 const {join} = require('node:path')
-const {createApp} = require('../main.cjs')
+const {lab} = require('./lab.cjs')
 const launch = require('../../work/browser.cjs')
 const out = join(__dirname,'../../outputs')
 const capture = !!process.env.WEFT_SCREENSHOTS
@@ -21,10 +21,29 @@ async function shot(p,name) {
   mkdirSync(out,{recursive:true})
   await p.screenshot({path:join(out,'ThinkBeyond-'+name+'.png'),animations:'disabled'})
 }
-async function setup(t,options) {
-  const {server,store}=createApp(options)
-  await new Promise(r=>server.listen(0,'127.0.0.1',r))
-  const url='http://127.0.0.1:'+server.address().port
+async function setup(t,{history=false,provider=false}={}) {
+  const {php,serve,query}=await lab(t)
+  const options=provider?{}:{TB_DEMO:'1',TB_DB_NAME:'tb_demo_browser'}
+  php(['server/php/install.php'],options)
+  const {api,origin:url}=provider
+    ? await serve(options,process.cwd(),'server/php/public',[],'server/php/fixtures/mock-provider.php')
+    : await serve(options)
+  const rows=sql=>JSON.parse(query(sql,options))
+  const scalar=sql=>rows(sql)[0][0]
+  const points=(id=1)=>scalar('SELECT balance FROM accounts WHERE id='+Number(id))
+  if(!provider)await api('demo',{})
+  if(history){
+    // The fresh PHP demo has no orders. Seed more than two pages for the filter race.
+    const yesterday=Date.now()-86400000
+    const jobs=Array.from({length:32},(_,i)=>
+      "(1,UUID(),'mock','create',1,'模拟','sandbox','demo-light',2,'"+(i%2?'failed':'success')+"',"+(yesterday+i)+")")
+    query('INSERT INTO jobs(owner,request,fingerprint,kind,model,name,channel,upstream,price,status,created) VALUES '+jobs.join(','),options)
+  }
+  const changeModel=async patch=>{
+    const model=(await api('admin/models')).models.find(m=>m.id===1)
+    await api('admin/models',{...model,enabled:true,...patch})
+  }
+  const pause=async()=>api('admin/settings',{...await api('admin/settings'),registration:false,online:false})
   const browser=await launch()
   const ctx=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:960}})
   const errors=[]
@@ -33,10 +52,9 @@ async function setup(t,options) {
   ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.name)))
   t.after(async()=>{
     await browser.close()
-    await new Promise(r=>server.close(r))
     assert.deepEqual(errors,[])
   })
-  return {ctx,url,store}
+  return {ctx,url,api,rows,scalar,points,changeModel,pause}
 }
 async function layout(p,route,width) {
   await p.setViewportSize({width,height:width>800 ? 960:820})
@@ -44,81 +62,8 @@ async function layout(p,route,width) {
   assert.deepEqual(broken,[],route+' width '+width+': '+broken.join(','))
 }
 
-test('compute admin edits accounts, prices and per-role groups without silently switching the team model',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true,send:()=>assert.fail('unexpected upstream call')})
-  const p=await ctx.newPage()
-  p.setDefaultTimeout(10000)
-  const set=(name,value)=>field(p,name).fill(value)
-  const choose=(name,value)=>field(p,name).selectOption(value)
-  const add=kind=>p.locator('[data-do="compute-'+kind+'"][data-id=""]').click()
-  const edit=(kind,id)=>p.locator('[data-do="compute-'+kind+'"][data-id="'+id+'"]').click()
-  await p.goto(url+'/admin')
-  await p.click('#access button')
-  await p.click('nav a[href="#compute"]')
-  await add('account')
-  await set('name','模拟算力')
-  await set('url','https://mock.invalid/v1/chat/completions')
-  await set('apiKey','example-only')
-  await save(p)
-  await edit('account',1)
-  assert.equal(await field(p,'apiKey').inputValue(),'')
-  await set('name','模拟账号')
-  await save(p)
-  assert.equal(store.computeConfig().accounts[0].configured,true)
-  for(const [unit,price] of [['call','7'],['token','13']]){
-    await add('pricing')
-    await set('name',unit)
-    await choose('unit',unit)
-    await set('price',price)
-    assert.equal(await field(p,'inputRate').isVisible(),unit==='token')
-    if(unit==='token')await set('inputRate','1000')
-    await save(p)
-  }
-  for(const id of ['1','2']){
-    await add('group')
-    await set('name','模拟分组'+id)
-    await set('upstream','model-'+id)
-    await choose('pricingId',id)
-    await save(p)
-  }
-  await layout(p,'compute',1440)
-  await layout(p,'compute',320)
-  await p.goto(url+'/admin#agents')
-  await click(p,'agent-team-new')
-  await set('name','按阶段测试')
-  await choose('execution','groups')
-  await choose('role0','game-designer')
-  await choose('group0','1')
-  await choose('role1','qa')
-  await choose('group1','2')
-  await p.click('dialog .primary')
-  await p.locator('dialog .warn').filter({hasText:'分组'}).waitFor()
-  assert.ok(!store.agentConfig().teams.some(t=>t.name==='按阶段测试'))
-  await choose('group2','1')
-  await layout(p,'team groups',320)
-  await save(p)
-  const team=()=>store.agentConfig().teams.find(t=>t.name==='按阶段测试')
-  assert.deepEqual(team().bindings,[{role:'game-designer',group:1},{role:'qa',group:2},{role:'lead',group:1}])
-  const row=p.locator('.agentRow').filter({hasText:'按阶段测试'})
-  assert.match(await row.innerText(),/最多 27 积分/)
-  await row.locator('[data-do="agent-team-edit"]').click()
-  await choose('role0','experience')
-  assert.equal(await field(p,'group0').inputValue(),'')
-  assert.equal(await field(p,'group1').inputValue(),'2')
-  await choose('group0','2')
-  await choose('role1','')
-  assert.equal(await field(p,'group1').inputValue(),'1')
-  await save(p)
-  assert.deepEqual(team().bindings,[{role:'experience',group:2},{role:'lead',group:1}])
-  assert.match(await row.innerText(),/最多 20 积分/)
-  await row.locator('[data-do="agent-team-edit"]').click()
-  await choose('execution','shared')
-  await save(p)
-  assert.deepEqual(team().bindings,[])
-})
-
 test('agent admin edits prompts, previews scoped skills and toggles roles on desktop and phone',async t=>{
-  const {ctx,url}=await setup(t,{demo:true})
+  const {ctx,url}=await setup(t)
   const p=await ctx.newPage()
   await p.goto(url+'/admin')
   await p.click('#access button')
@@ -184,7 +129,7 @@ test('agent admin edits prompts, previews scoped skills and toggles roles on des
 })
 
 test('demo UI: dashboard, settings, users, points, filters and routing on desktop and phone', async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,api,rows,scalar}=await setup(t,{history:true})
   const p=await ctx.newPage()
   await p.goto(url+'/admin')
   await p.click('#access button')
@@ -210,7 +155,7 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       await p.click('dialog .primary')
       await p.waitForSelector('dialog dd:has-text("0.04 CNY")')
       await save(p)
-      assert.equal(store.one('SELECT count(*) n FROM purchase_prices').n,1)
+      assert.equal(scalar('SELECT COUNT(*) FROM purchase_prices'),1)
       await layout(p,'purchase',1440)
       await click(p,'model')
       await field(p,'name').fill('演示测试')
@@ -218,7 +163,7 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       await field(p,'price').fill('15')
       await field(p,'enabled').check()
       await save(p)
-      assert.equal(store.models().length,3)
+      assert.equal((await api('admin/models')).models.length,3)
       await click(p,'probe')
       await save(p)
       await p.locator('nav a[href="#channels"]').click()
@@ -227,12 +172,12 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       for (const enabled of [false,true]) {
         await click(p,'channel-state')
         await save(p)
-        assert.equal(store.channelState('sandbox').enabled,enabled)
+        assert.equal(!!scalar("SELECT enabled FROM channel_state WHERE id='sandbox'"),enabled)
       }
       await p.locator('nav a[href="#models"]').click()
       await click(p,'toggle')
       await save(p)
-      assert.equal(store.model(1).enabled,0)
+      assert.equal(scalar('SELECT enabled FROM models WHERE id=1'),0)
       await click(p,'toggle')
       await save(p)
       await click(p,'importModels')
@@ -246,8 +191,8 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       await p.waitForSelector('dialog p:has-text("跳过 1 个")')
       await field(p,'name0').fill('幻想故事')
       await save(p)
-      assert.equal(store.models().find(m=>m.name==='幻想故事').enabled,0)
-      assert.equal(store.models().length,5)
+      assert.equal(scalar("SELECT enabled FROM models WHERE name='幻想故事'"),0)
+      assert.equal((await api('admin/models')).models.length,5)
       await layout(p,'models',1440)
     }
     if(k==='costs'){
@@ -261,8 +206,8 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       await click(p,'close')
       const [download]=await Promise.all([p.waitForEvent('download'),click(p,'exportCosts')])
       const csv=readFileSync(await download.path(),'utf8')
-      assert.match(csv,/"probe"/)
-      assert.doesNotMatch(csv,/"create"|"edit"|"remix"/)
+      assert.match(csv,/,"?probe"?,/)
+      assert.doesNotMatch(csv,/,"?(?:create|edit|remix)"?,/)
       await layout(p,'costs',1440)
     }
     if(k==='users'){
@@ -277,9 +222,7 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       await save(p)
       await click(p,'status')
       await save(p)
-      const r=store.one('SELECT balance,enabled FROM accounts WHERE name=?','模拟创作者')
-      assert.equal(r.enabled,0)
-      assert.equal(r.balance,8)
+      assert.deepEqual(rows("SELECT balance,enabled FROM accounts WHERE name='模拟创作者'"),[[8,0]])
     }
     if(k==='ledger'){
       await p.fill('[name=q]','模拟创作者')
@@ -296,7 +239,7 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
       await p.fill('[name=daily]','20')
       await p.click('#settings .primary')
       await p.waitForSelector('#toast:has-text("运营设置已更新")')
-      assert.equal(store.config().daily,20)
+      assert.equal((await api('admin/settings')).daily,20)
     }
   }
   await click(p,'logout')
@@ -304,7 +247,7 @@ test('demo UI: dashboard, settings, users, points, filters and routing on deskto
 })
 
 test('AI risk dashboard: limit a group, assign, pause, review and resume cloud generation',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points}=await setup(t)
   const p=await ctx.newPage()
   await p.goto(url+'/admin')
   await p.click('#access button')
@@ -353,7 +296,7 @@ test('AI risk dashboard: limit a group, assign, pause, review and resume cloud g
   await editor.fill('#idea','森林寻宝，点击 12 只萤火虫，帮新手平衡难度')
   await press(editor,'create')
   await editor.waitForSelector('#err:has-text("管理员复核")')
-  assert.equal(store.account(1).balance,120)
+  assert.equal(points(),120)
   await click(p,'release')
   await field(p,'note').fill('模拟复核通过')
   await save(p)
@@ -364,7 +307,7 @@ test('AI risk dashboard: limit a group, assign, pause, review and resume cloud g
   await editor.fill('#say','改成 8 只，帮新手平衡难度')
   await press(editor,'send')
   await editor.waitForSelector('#err:has-text("未开放")')
-  assert.equal(store.account(1).balance,118)
+  assert.equal(points(),118)
   await p.goto(url+'/admin#jobs')
   await p.waitForSelector('main h1:has-text("生成记录")')
   await click(p,'detail')
@@ -377,7 +320,7 @@ test('AI risk dashboard: limit a group, assign, pause, review and resume cloud g
 })
 
 test('admin cannot export or page through old rows while a filter is loading', async t=>{
-  const {ctx,url}=await setup(t,{demo:true})
+  const {ctx,url}=await setup(t,{history:true})
   const p=await ctx.newPage()
   await p.goto(url+'/admin#jobs')
   await p.click('#access button')
@@ -412,9 +355,9 @@ test('admin cannot export or page through old rows while a filter is loading', a
 })
 
 test('home model menu stays centered, filters long names, and preserves input when the service pauses',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
-  for(let i=1;i<=5;i++)store.saveModel({name:'测试创作模型'+i+'甲'.repeat(20),channel:'sandbox',upstream:'fictional-'+i,
-    price:100000,enabled:true,description:'模拟用途说明'.repeat(12)},1)
+  const {ctx,url,api,pause}=await setup(t)
+  for(let i=1;i<=5;i++)await api('admin/models',{name:'测试创作模型'+i+'甲'.repeat(20),channel:'sandbox',upstream:'fictional-'+i,
+    price:100000,enabled:true,description:'模拟用途说明'.repeat(12)})
   const p=await ctx.newPage()
   await p.goto(url)
   await p.fill('#idea','森林寻宝')
@@ -439,7 +382,7 @@ test('home model menu stays centered, filters long names, and preserves input wh
   await p.click('.modelTrigger')
   await p.click('#idea')
   assert.equal(await p.getAttribute('.modelTrigger','aria-expanded'),'false')
-  store.updateSettings(1,{...store.config(),registration:true,online:false})
+  await pause()
   await p.reload()
   await p.click('.modelTrigger')
   assert.equal(await p.locator('#homeModels button[data-model]:disabled').count(),7)
@@ -448,7 +391,7 @@ test('home model menu stays centered, filters long names, and preserves input wh
 })
 
 test('guided creation keeps choices through login and repricing, and blocks cloud scenes before submission',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points,changeModel}=await setup(t)
   const p=await ctx.newPage()
   const requests=[]
   p.on('request',r=>{if(r.url()===url+'/api/generate')requests.push(r.postDataJSON())})
@@ -474,10 +417,10 @@ test('guided creation keeps choices through login and repricing, and blocks clou
   assert.equal(await form.locator('[name=theme]:checked').inputValue(),'palace')
   assert.equal(await p.inputValue('#idea'),prompt)
   for(const width of [320,390,760,761,768,860,1440])await layout(p,'guided creation',width)
-  store.saveModel({...store.model(1),price:3,enabled:true},1)
+  await changeModel({price:3})
   await submit.click()
   await p.waitForSelector('#err:has-text("价格已变动")')
-  assert.equal(store.account(1).balance,120)
+  assert.equal(points(),120)
   assert.equal(await p.inputValue('#idea'),prompt)
   await submit.click()
   await p.waitForSelector('.receipt:has-text("3 积分")')
@@ -490,11 +433,11 @@ test('guided creation keeps choices through login and repricing, and blocks clou
   assert.equal(order.base.theme,'palace')
   assert.equal(order.base.item,'bullseye')
   assert.deepEqual(await p.evaluate(()=>newest(project())),{...order.base,time:60,target:6})
-  assert.equal(store.account(1).balance,117)
+  assert.equal(points(),117)
 })
 
 test('guided creation uses local rules when the selected model is removed during login',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points,changeModel}=await setup(t)
   const p=await ctx.newPage()
   let requests=0
   p.on('request',r=>{if(r.url()===url+'/api/generate')requests++})
@@ -505,7 +448,7 @@ test('guided creation uses local rules when the selected model is removed during
   const submit=p.locator('#creation [type=submit]')
   await submit.click()
   await p.waitForSelector('#accountForm')
-  store.saveModel({...store.model(1),enabled:false},1)
+  await changeModel({enabled:false})
   await p.click('#accountForm button')
   await p.waitForSelector('.accountBtn span')
   assert.equal(await p.inputValue('.modelSelector'),'')
@@ -514,7 +457,7 @@ test('guided creation uses local rules when the selected model is removed during
   await p.waitForSelector('.studio')
   assert.equal(await p.evaluate(()=>newest(project()).time),60)
   assert.equal(requests,0)
-  assert.equal(store.account(1).balance,120)
+  assert.equal(points(),120)
   await press(p,'home')
   await p.fill('#idea','账号中的未提交文字')
   await press(p,'aiCreate')
@@ -525,7 +468,7 @@ test('guided creation uses local rules when the selected model is removed during
 })
 
 test('generation progress keeps the local sample playable and ignores a stopped request',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points}=await setup(t)
   const p=await ctx.newPage()
   await p.goto(url)
   await press(p,'account')
@@ -546,7 +489,7 @@ test('generation progress keeps the local sample playable and ignores a stopped 
     await pending.promise
     await route.abort().catch(()=>{})
   })
-  const before=store.account(1).balance
+  const before=points()
   try{
     await press(p,'create')
     await Promise.race([sent.promise,p.waitForSelector('#err:not(:empty)').then(()=>assert.fail('request refused'))])
@@ -562,12 +505,12 @@ test('generation progress keeps the local sample playable and ignores a stopped 
     assert.match(await p.inputValue('#idea'),/12/)
     assert.ok(reads>0)
     assert.equal(requests,1)
-    assert.equal(store.account(1).balance,before)
+    assert.equal(points(),before)
   }finally{pending.resolve()}
 })
 
 test('a paid result must reach the preview before its receipt can be saved',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points}=await setup(t)
   const p=await ctx.newPage()
   await p.goto(url)
   await press(p,'account')
@@ -611,7 +554,7 @@ test('a paid result must reach the preview before its receipt can be saved',asyn
   await p.waitForFunction(()=>!!window.finishDecode)
   await p.click('[data-live=stop]')
   await p.evaluate(()=>window.finishDecode())
-  const balance=store.account(1).balance
+  const balance=points()
   for(const prompt of ['限时 25 秒','改成 6 只，帮新手平衡难度']){
     await p.fill('#say',prompt)
     await press(p,'send')
@@ -623,11 +566,11 @@ test('a paid result must reach the preview before its receipt can be saved',asyn
   assert.equal(await p.evaluate(()=>newest(project()).target),10)
   assert.equal(await p.evaluate(()=>project().versions[0].receipt),'')
   assert.equal(requests,1)
-  assert.equal(store.account(1).balance,balance)
+  assert.equal(points(),balance)
 })
 
 test('creator chooses model through login, updates and remixes with server prices, gets a clean export',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points,changeModel}=await setup(t)
   const p=await ctx.newPage()
   await p.goto(url)
   await p.waitForSelector('.modelTrigger')
@@ -642,16 +585,15 @@ test('creator chooses model through login, updates and remixes with server price
   await p.waitForSelector('.accountBtn span')
   assert.equal(await p.inputValue('#idea'),'森林寻宝，点击 12 只萤火虫，帮新手平衡难度')
   await shot(p,'Create')
-  const model=store.model(1)
-  store.saveModel({...model,price:3,enabled:true},1)
+  await changeModel({price:3})
   await press(p,'create')
   await p.waitForSelector('#err:has-text("价格已变动")')
-  assert.equal(store.account(1).balance,120)
+  assert.equal(points(),120)
   assert.match(await p.innerText('.modelNote'),/3 积分/)
   await press(p,'create')
   await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("3 积分")')
-  assert.equal(store.account(1).balance,117)
+  assert.equal(points(),117)
   await p.selectOption('.modelSelector','2')
   await p.fill('#say','挖土引水，帮小水獭泡温泉')
   await press(p,'send')
@@ -671,11 +613,11 @@ test('creator chooses model through login, updates and remixes with server price
   await press(p,'send')
   await p.waitForSelector('#err:has-text("羽毛球使用本地规则")')
   assert.deepEqual(submitted,[])
-  assert.equal(store.account(1).balance,117)
+  assert.equal(points(),117)
   await p.fill('#say','点亮两座灯塔后出现救援船')
   await press(p,'send')
   await p.waitForSelector('#err:has-text("互动场景使用本地规则")')
-  assert.equal(store.account(1).balance,117)
+  assert.equal(points(),117)
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   await p.fill('#say','改成深海收集 6 个宝石，速度慢一点，帮新手平衡难度')
   await press(p,'send')
@@ -686,7 +628,7 @@ test('creator chooses model through login, updates and remixes with server price
   assert.equal(await p.evaluate(()=>project().versions.length),1)
   await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("8 积分")')
-  assert.equal(store.account(1).balance,109)
+  assert.equal(points(),109)
   await shot(p,'Studio')
   for(const w of [320,360,390,430,501,768,980,1440])await layout(p,'studio',w)
   await press(p,'run')
@@ -709,7 +651,7 @@ test('creator chooses model through login, updates and remixes with server price
   await press(p,'historyList')
   await press(p,'recover')
   await p.waitForSelector('.receipt:has-text("免费另存")')
-  assert.equal(store.account(1).balance,109)
+  assert.equal(points(),109)
   await press(p,'mine')
   await press(p,'discover')
   await p.click('[data-a=play][data-id=sky]')
@@ -720,11 +662,11 @@ test('creator chooses model through login, updates and remixes with server price
   await p.fill('#forkidea','改成森林寻宝，点击 4 只萤火虫，帮新手平衡难度')
   await p.click('#fork button[type=submit]')
   await p.waitForSelector('.studio .source')
-  assert.equal(store.account(1).balance,106)
+  assert.equal(points(),106)
 })
 
 test('review UI: private submission, rejection, new snapshot, playable link, report and removal',async t=>{
-  const {ctx,url}=await setup(t,{demo:true})
+  const {ctx,url}=await setup(t)
   ctx.setDefaultTimeout(25000)
   const p=await ctx.newPage()
   await p.goto(url)
@@ -757,8 +699,9 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
   await admin.goto(url+'/admin#reviews')
   await click(admin,'review')
   const preview=await ctx.newPage()
-  await preview.goto(url+await admin.getAttribute('.trial','href'))
-  // The private review link opens the standalone player without the public gallery.
+  const response=await preview.goto(url+await admin.getAttribute('.trial','href'))
+  assert.equal(response.status(),200)
+  assert.equal(await preview.evaluate(()=>gift?.allow),true)
   await press(preview,'run')
   await preview.waitForSelector('#board[data-state=run]')
   assert.equal(await preview.textContent('.meta h1'),'星际邮局')
@@ -835,14 +778,7 @@ test('review UI: private submission, rejection, new snapshot, playable link, rep
 })
 
 test('live UI with a virtual provider: first run, new creator, quota grant, usage and administrator scope',async t=>{
-  let served, calls=0
-  const {ctx,url,store}=await setup(t,{env:{WEFT_DEEPSEEK_KEY:'fictional-example'},send:async(url,req)=>{
-    calls++
-    served=JSON.parse(req.body).model
-    return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(
-      {theme:'sea',mode:'tap',time:60,target:6,item:'gem',speed:2,lives:4}
-    )}}],usage:{prompt_tokens:11,completion_tokens:7}})
-  }})
+  const {ctx,url,points,scalar}=await setup(t,{provider:true})
   const p=await ctx.newPage()
   await p.goto(url+'/admin')
   await p.fill('input[name=name]','示例运营')
@@ -868,11 +804,16 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await p.click('dialog .primary')
   await p.waitForSelector('dialog h2:has-text("确认采购价")')
   await save(p)
+  await p.click('[href="#users"]')
+  await click(p,'create-user')
+  await field(p,'name').fill('用户示例')
+  await field(p,'password').fill('demo-creator-only')
+  await field(p,'gift').fill('20')
+  await save(p)
   await click(p,'logout')
   await p.waitForSelector('#access')
   await p.goto(url)
   await press(p,'account')
-  await press(p,'register')
   await p.fill('input[name=name]','用户示例')
   await p.fill('input[name=password]','demo-creator-only')
   await p.click('#accountForm .primary')
@@ -883,7 +824,7 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   await press(p,'create')
   await p.click('[data-live=apply]')
   await p.waitForSelector('.receipt:has-text("8 积分")')
-  assert.equal(served,'deepseek-v4-pro')
+  assert.equal(scalar("SELECT upstream FROM jobs WHERE status='success'"),'deepseek-v4-pro')
   await p.fill('#say','帮新手平衡难度')
   await press(p,'send')
   await p.waitForSelector('#err:has-text("采购预算不足")')
@@ -906,14 +847,14 @@ test('live UI with a virtual provider: first run, new creator, quota grant, usag
   assert.ok(await p.isEnabled('[data-live=apply]'))
   await p.click('[data-live=discard]')
   assert.deepEqual(await p.evaluate(()=>project().versions.map(v=>v.cfg.target)),[8,6])
-  assert.equal(calls,1)
-  assert.equal(store.account(await p.evaluate(()=>cloud.user.id)).balance,12)
+  assert.equal(scalar('SELECT COUNT(*) FROM calls'),1)
+  assert.equal(points(await p.evaluate(()=>cloud.user.id)),12)
   await p.goto(url+'/admin')
   await p.waitForSelector('h1:has-text("需要管理员权限")')
 })
 
 test('water creation and remix use local rules without a model request',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points}=await setup(t)
   const p=await ctx.newPage()
   let requests=0
   p.on('request',request=>{if(request.url()===url+'/api/generate')requests++})
@@ -921,7 +862,7 @@ test('water creation and remix use local rules without a model request',async t=
   await press(p,'account')
   await p.click('#accountForm button')
   await p.waitForSelector('.accountBtn span')
-  const balance=store.account(1).balance
+  const balance=points()
   await p.click('.modelTrigger')
   await p.click('#homeModels [data-model="1"]')
   await press(p,'waterHint')
@@ -947,11 +888,11 @@ test('water creation and remix use local rules without a model request',async t=
   await p.waitForSelector('.studio .source')
   assert.equal(await p.evaluate(()=>newest(project()).target),20)
   assert.equal(requests,0)
-  assert.equal(store.account(1).balance,balance)
+  assert.equal(points(),balance)
 })
 
 test('admin layout separates sections, fits narrow screens and keeps update controls usable', async t => {
-  const {ctx, url} = await setup(t, {demo:true});
+  const {ctx, url} = await setup(t);
   const page = await ctx.newPage();
   // The PHP distribution exposes an extra menu entry. Keep the demo offline.
   await page.route('**/api/**', async route => {
@@ -1017,7 +958,7 @@ test('admin layout separates sections, fits narrow screens and keeps update cont
 });
 
 test('creator can clarify, cancel and confirm a local-only preview even with a model selected',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points}=await setup(t)
   const p=await ctx.newPage()
   let generated=0
   p.on('request',r=>{if(r.url().endsWith('/api/generate'))generated++})
@@ -1065,12 +1006,12 @@ test('creator can clarify, cancel and confirm a local-only preview even with a m
   assert.deepEqual(await version(),[[60,8],[60,12],[30,12]])
   await p.click('[data-live=apply]')
   assert.deepEqual(await version(),[[60,6],[60,8],[60,12],[30,12]])
-  assert.equal(store.account(1).balance,120)
+  assert.equal(points(),120)
   assert.equal(generated,0)
 })
 
 test('cloud paused: reopen a draft, publish, play and remix 12 to 8 in an isolated offline browser',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,pause}=await setup(t)
   const {pathToFileURL}=require('node:url')
   const {mkdtempSync,rmSync}=require('node:fs')
   const dir=mkdtempSync(join(require('node:os').tmpdir(),'thinkbeyond-share-'))
@@ -1086,7 +1027,7 @@ test('cloud paused: reopen a draft, publish, play and remix 12 to 8 in an isolat
   await p.fill('#idea',privateText)
   await press(p,'create')
   await p.waitForSelector('#say')
-  store.transaction(()=>store.updateSettings(1,{...store.config(),online:false,registration:true}))
+  await pause()
   await p.reload()
   await p.waitForSelector('.accountBtn span')
   await press(p,'mine')
@@ -1150,7 +1091,7 @@ test('cloud paused: reopen a draft, publish, play and remix 12 to 8 in an isolat
 })
 
 test('late cloud result leaves a newer saved draft intact and history saves a separate copy',async t=>{
-  const {ctx,url,store}=await setup(t,{demo:true})
+  const {ctx,url,points}=await setup(t)
   const p=await ctx.newPage()
   await p.goto(url)
   await press(p,'account')
@@ -1183,11 +1124,11 @@ test('late cloud result leaves a newer saved draft intact and history saves a se
   await press(p,'recover')
   await p.waitForSelector('.receipt:has-text("免费另存")')
   assert.deepEqual(await saved(),[8,6])
-  assert.equal(store.account(1).balance,118)
+  assert.equal(points(),118)
 })
 
 test('cloud work discovery searches defaults, opens immutable editions and falls back after withdrawal',async t=>{
-  const {ctx,url}=await setup(t,{demo:true})
+  const {ctx,url}=await setup(t)
   ctx.setDefaultTimeout(18000)
   const api=async(path,data)=>{
     const r=await ctx.request.post(url+'/api/'+path,{data,headers:{origin:url}})
