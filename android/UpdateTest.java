@@ -1,5 +1,6 @@
 package com.thinkbeyond.player;
 
+import android.app.Activity;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -73,6 +74,51 @@ public final class UpdateTest {
         require(!Update.sameSigners(new Object[]{}, new Object[]{}));
     }
 
+    private static void systemResults() {
+        UpdateRequests requests = new UpdateRequests();
+        int[] prompts = {0};
+        Runnable confirm = () -> prompts[0]++;
+
+        require(requests.begin(UpdateRequests.ALLOW));
+        requests.launchFailed();
+        require(!requests.busy());
+        require(!requests.finish(UpdateRequests.ALLOW, Activity.RESULT_OK));
+        requests.resume(() -> true, confirm);
+        require(prompts[0] == 0);
+
+        // A denied permission must not be retried on a later foreground transition.
+        require(requests.begin(UpdateRequests.ALLOW));
+        require(!requests.finish(UpdateRequests.ALLOW, Activity.RESULT_CANCELED));
+        require(requests.busy());
+        require(!requests.begin(UpdateRequests.INSTALL));
+        requests.resume(() -> false, confirm);
+        requests.resume(() -> true, confirm);
+        require(!requests.busy() && prompts[0] == 0);
+
+        // Permission only enables one new confirmation. It never starts installation.
+        require(requests.begin(UpdateRequests.ALLOW));
+        require(!requests.begin(UpdateRequests.INSTALL));
+        require(!requests.finish(UpdateRequests.INSTALL, Activity.RESULT_CANCELED));
+        require(!requests.finish(UpdateRequests.ALLOW, Activity.RESULT_OK));
+        requests.resume(() -> true, confirm);
+        requests.resume(() -> true, confirm);
+        require(!requests.busy() && prompts[0] == 1);
+
+        // Cancelling in the installer must not re-open either system screen.
+        require(requests.begin(UpdateRequests.INSTALL));
+        require(!requests.finish(UpdateRequests.INSTALL, Activity.RESULT_CANCELED));
+        require(!requests.finish(UpdateRequests.ALLOW, Activity.RESULT_OK));
+        requests.resume(() -> true, confirm);
+        require(!requests.busy() && prompts[0] == 1);
+
+        require(requests.begin(UpdateRequests.SAVE));
+        require(!requests.finish(UpdateRequests.SAVE, Activity.RESULT_CANCELED));
+        require(!requests.finish(UpdateRequests.SAVE, Activity.RESULT_OK));
+        require(requests.begin(UpdateRequests.SAVE));
+        require(requests.finish(UpdateRequests.SAVE, Activity.RESULT_OK));
+        require(!requests.finish(UpdateRequests.SAVE, Activity.RESULT_OK));
+    }
+
     private static class Site extends HttpsURLConnection {
         Site(URL url) { super(url); }
         @Override public int getResponseCode() throws IOException {
@@ -120,12 +166,17 @@ public final class UpdateTest {
         require(!NEXT.available());
         require(gets == 0 && heads == 3);
         rejects(() -> NEXT.obtain(cache));
+        response = 404;
+        rejects(() -> NEXT.obtain(cache));
+        require(cache.list().length == 0);
         response = 503;
         require(!NEXT.available());
         rejects(() -> NEXT.obtain(cache));
         require(cache.list().length == 0);
         response = -1;
         rejects(NEXT::available);
+        rejects(() -> NEXT.obtain(cache));
+        require(cache.list().length == 0);
         response = 200;
         length = 4;
         require(!NEXT.available());
@@ -141,9 +192,20 @@ public final class UpdateTest {
         int before = gets;
         File apk = NEXT.obtain(cache);
         require(Arrays.equals(Files.readAllBytes(apk.toPath()), DATA));
+        // A killed download of another release can leave a partial beside a good APK.
+        File partial = new File(cache, "download.part");
+        Files.write(partial.toPath(), new byte[]{'a'});
         require(NEXT.obtain(cache).equals(apk) && gets == before + 1);
+        require(!partial.exists());
         Files.write(apk.toPath(), new byte[]{'x','y','z'});
         require(NEXT.obtain(cache).equals(apk) && gets == before + 2);
+        require(Arrays.equals(Files.readAllBytes(apk.toPath()), DATA));
+        Files.write(apk.toPath(), new byte[]{'a'});
+        body = new byte[]{'x','y','z'};
+        rejects(() -> NEXT.obtain(cache));
+        require(cache.list().length == 0);
+        body = DATA;
+        require(NEXT.obtain(cache).equals(apk) && gets == before + 4);
         ByteArrayOutputStream copy = new ByteArrayOutputStream();
         NEXT.verify(new ByteArrayInputStream(DATA), copy);
         require(Arrays.equals(copy.toByteArray(), DATA));
@@ -173,6 +235,7 @@ public final class UpdateTest {
 
     public static void main(String[] args) throws Exception {
         policy();
+        systemResults();
         File cache = Files.createTempDirectory("player-update-test").toFile();
         try { transport(cache); }
         finally {

@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -362,6 +363,9 @@ final class Update {
 
     File obtain(File directory) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException();
+        // A previous process may have stopped mid-download, even on a cache hit.
+        File partial = new File(directory, "download.part");
+        if (partial.exists() && !partial.delete()) throw new IOException();
         File apk = new File(directory, sha + ".apk");
         if (apk.isFile()) {
             try {
@@ -371,7 +375,6 @@ final class Update {
                 if (apk.exists()) throw invalid;
             }
         }
-        File partial = new File(directory, "download.part");
         HttpsURLConnection connection = request(url(), "GET");
         try {
             if (connection.getResponseCode() != 200) throw new IOException();
@@ -405,15 +408,46 @@ final class Consent {
     }
 }
 
+/** Only a return from settings may lead to another confirmation on resume. */
+final class UpdateRequests {
+    static final int ALLOW = 41, INSTALL = 42, SAVE = 43;
+    private int pending;
+    private boolean returnedFromSettings;
+
+    boolean busy() { return pending != 0 || returnedFromSettings; }
+
+    boolean begin(int request) {
+        if (busy()) return false;
+        pending = request;
+        return true;
+    }
+
+    void launchFailed() { pending = 0; }
+
+    // Only a successful document picker result may be used to save a copy.
+    boolean finish(int request, int result) {
+        if (request == 0 || request != pending) return false;
+        pending = 0;
+        returnedFromSettings = request == ALLOW;
+        return request == SAVE && result == Activity.RESULT_OK;
+    }
+
+    void resume(BooleanSupplier allowed, Runnable confirm) {
+        if (!returnedFromSettings) return;
+        returnedFromSettings = false;
+        // System settings may return without a meaningful result code.
+        if (allowed.getAsBoolean()) confirm.run();
+    }
+}
+
 /** All state changes and consent prompts run on the activity thread. */
 final class PlayerUpdater {
-    private static final int ALLOW = 41, INSTALL = 42, SAVE = 43;
     // Serial even across activity recreation, so two launches cannot write the same file.
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private final MainActivity activity;
-    private boolean pageReady, foreground, checking, working, returnedFromSettings;
+    private final UpdateRequests requests = new UpdateRequests();
+    private boolean pageReady, foreground, checking, working;
     private volatile boolean closed;
-    private int external;
     private Update candidate;
     private String current, index;
     private AlertDialog dialog;
@@ -427,10 +461,7 @@ final class PlayerUpdater {
 
     void resume() {
         foreground = true;
-        if (returnedFromSettings) {
-            returnedFromSettings = false;
-            if (canInstall()) confirmInstall();
-        }
+        requests.resume(this::canInstall, this::confirmInstall);
         check();
     }
 
@@ -451,7 +482,7 @@ final class PlayerUpdater {
     }
 
     private boolean busy() {
-        return working || external != 0 || returnedFromSettings || (dialog != null && dialog.isShowing());
+        return working || requests.busy() || (dialog != null && dialog.isShowing());
     }
 
     private static long code(PackageInfo info) {
@@ -555,13 +586,13 @@ final class PlayerUpdater {
                     working = false;
                     if (closed || !foreground) return;
                     verified = apk;
-                    if (compatible) confirmInstall();
+                    if (compatible) requestInstall();
                     else ask("测试包签名不同",
                         "大小和 SHA-256 校验通过，但无法覆盖安装。卸载将清除收藏、游玩记录和本机作品。"
                         + "请先另行备份。可以只保存 APK，当前应用不会被卸载。",
                         "另存 APK", () -> launch(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                             .addCategory(Intent.CATEGORY_OPENABLE).setType(Update.APK_TYPE)
-                            .putExtra(Intent.EXTRA_TITLE, Update.APK), SAVE));
+                            .putExtra(Intent.EXTRA_TITLE, Update.APK), UpdateRequests.SAVE));
                 });
             } catch (IOException | PackageManager.NameNotFoundException | RuntimeException invalid) {
                 activity.runOnUiThread(() -> {
@@ -580,13 +611,17 @@ final class PlayerUpdater {
         }
     }
 
-    private void confirmInstall() {
+    private void requestInstall() {
         if (!canInstall()) {
             ask("需要系统授权", "如要安装已校验的新版，请在系统设置中允许思无界玩家请求安装应用。"
                 + "返回后仍需确认安装。", "打开设置", () -> launch(new Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())), ALLOW));
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())), UpdateRequests.ALLOW));
             return;
         }
+        confirmInstall();
+    }
+
+    private void confirmInstall() {
         Update release = candidate;
         File apk = verified;
         ask("安装思无界玩家 " + release.version + "？",
@@ -611,29 +646,23 @@ final class PlayerUpdater {
                 if (closed || !foreground || activity.isFinishing() || candidate != release || !canInstall()) return;
                 Uri uri = Uri.parse(MainActivity.UpdateProvider.BASE + apk.getName());
                 launch(new Intent(Intent.ACTION_INSTALL_PACKAGE, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT, true), INSTALL);
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT, true), UpdateRequests.INSTALL);
             });
         });
     }
 
     private void launch(Intent intent, int request) {
-        if (external != 0 || closed || !foreground) return;
+        if (closed || !foreground || !requests.begin(request)) return;
         try {
-            external = request;
             activity.startActivityForResult(intent, request);
         } catch (RuntimeException unavailable) {
-            external = 0;
+            requests.launchFailed();
             message("无法打开系统界面，未安装");
         }
     }
 
     void result(int request, int result, Intent data) {
-        if (request == 0 || request != external) return;
-        external = 0;
-        if (request == ALLOW) {
-            // Pin the verified release until onResume, without reopening settings if denied.
-            returnedFromSettings = true;
-        } else if (request == SAVE && result == Activity.RESULT_OK && data != null) {
+        if (requests.finish(request, result) && data != null) {
             Uri uri = data.getData();
             if (uri == null || !"content".equals(uri.getScheme())) return;
             Update release = candidate;
