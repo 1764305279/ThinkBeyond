@@ -64,6 +64,7 @@ pnpm run mcp:config
 ### 为新作补齐反馈
 
 1. 用 `thinkbeyond_decode` 得到作品的 `cfg`。飞行收集、点选寻宝和极限躲避可以查询 `thinkbeyond_effect_catalog`。只使用该作品可用的事件，极限躲避没有拾取。
+   返回条目中带 `group` 的是 52 款图形特效。`event` 和 `anchor` 表示默认事件与位置，可用 `usePreset` 指定该玩法支持的其他事件。例如把 `fx-ascend` 的版本 1 用于 `win`，会在胜利时从屏幕中心播放「羽化飞升」。未带 `group` 的组合只适用于其指定事件。
 2. 调用 `thinkbeyond_effects`，传入同一个 `cfg`、当前 `revision`（新作填 1）和下方的 `request`。改已有作品时另传它当前的 `effects`。先补齐未设置的事件，再按创作者明确要求替换胜利组合。只需自动搭配时，保留第一项即可。
 
 ```json

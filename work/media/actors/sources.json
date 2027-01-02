@@ -1,0 +1,114 @@
+[
+  {
+    "key": "barbarian",
+    "label": "野蛮人",
+    "digest": "cefc311a0e10c7858b6141f5ada7e33268727564fb8ac1347aab97d000669cc6",
+    "file": "Barbarian.glb",
+    "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Barbarian.glb",
+    "pack": "KayKit Adventurers",
+    "license": "CC0-1.0",
+    "glb": "motion-barbarian-v1.glb",
+    "bytes": 6251576,
+    "sha256": "f0364760067aac0c50f974a1be4a17332bf8aff1e3fea310422ad99b51acfa25",
+    "bounds": [
+      [
+        -0.9712575886715626,
+        -0.000026840226097998363,
+        -0.5253045757823571
+      ],
+      [
+        0.9712487829999267,
+        2.397774257224249,
+        0.7385945121235267
+      ]
+    ],
+    "nodes": 50,
+    "bones": 41,
+    "meshes": 8,
+    "clips": 75
+  },
+  {
+    "key": "mage",
+    "label": "法师",
+    "digest": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+    "file": "Mage.glb",
+    "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb",
+    "pack": "KayKit Adventurers",
+    "license": "CC0-1.0",
+    "glb": "motion-mage-v1.glb",
+    "bytes": 6248352,
+    "sha256": "b8a63603ce59576ff571ecc543f34f46adab17c5068e6103a5290f98a84b144d",
+    "bounds": [
+      [
+        -1.0464541912078857,
+        -0.000026840226097998363,
+        -1.017150084337665
+      ],
+      [
+        1.0464543104171753,
+        2.7156481449907246,
+        1.0224609646751999
+      ]
+    ],
+    "nodes": 50,
+    "bones": 41,
+    "meshes": 8,
+    "clips": 75
+  },
+  {
+    "key": "rogue",
+    "label": "游侠",
+    "digest": "e825437cd4d2ee9c1960b517a74a69101e33eb409ae7fa8cedc7134a998fbb7d",
+    "file": "Rogue.glb",
+    "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb",
+    "pack": "KayKit Adventurers",
+    "license": "CC0-1.0",
+    "glb": "motion-rogue-v1.glb",
+    "bytes": 6242316,
+    "sha256": "38d578f0af23c1084e5c4e1e5ceaed44e610a975177c6d5cefa6546124bc752a",
+    "bounds": [
+      [
+        -0.9712531772108345,
+        -0.000026840225237619046,
+        -0.4963023364544055
+      ],
+      [
+        0.971253192802403,
+        2.1869784688715357,
+        0.5192026495933683
+      ]
+    ],
+    "nodes": 49,
+    "bones": 41,
+    "meshes": 7,
+    "clips": 75
+  },
+  {
+    "key": "rogue-hooded",
+    "label": "兜帽游侠",
+    "digest": "93e6e25213009952276d9cf34f5d96a243767334c66f280db0433ddfabb91545",
+    "file": "Rogue_Hooded.glb",
+    "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue_Hooded.glb",
+    "pack": "KayKit Adventurers",
+    "license": "CC0-1.0",
+    "glb": "motion-rogue-hooded-v1.glb",
+    "bytes": 6223580,
+    "sha256": "d340a9c9720c914a9253ebb58ae10c4c73047c8ca1c099f4ca176eb7e6518509",
+    "bounds": [
+      [
+        -0.9712531772108345,
+        -0.000026840225237619046,
+        -0.5674518942833108
+      ],
+      [
+        0.971253192802403,
+        2.2512406244199976,
+        0.5891403555870224
+      ]
+    ],
+    "nodes": 49,
+    "bones": 41,
+    "meshes": 7,
+    "clips": 75
+  }
+]

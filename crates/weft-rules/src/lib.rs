@@ -5,14 +5,17 @@ mod coverage;
 mod duel;
 pub mod effect_library;
 mod intent;
+mod motif_catalog;
 pub use intent::{IntentReport, analyze_intent};
 mod numbers;
+mod physics;
 mod platform;
 pub mod preview;
 pub mod spatial;
 mod text;
 pub mod usage;
 mod water;
+pub use physics::{analyze_physics, decode_physics, mentions_physics, validate_physics};
 
 pub use badminton::{decode_badminton, validate_badminton};
 pub use duel::{decode_duel, validate_duel};

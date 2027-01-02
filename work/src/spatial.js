@@ -6,6 +6,7 @@ function verifySpatial(cfg){
  if(!isSpatial(cfg))return ''
  let session
  try{
+  spatialMedia(cfg)
   session=weft.spatial(cfg,spatialAssets())
   session.pixels(64,36)
   return ''
@@ -98,7 +99,7 @@ function openSpatialEditor(cfg,onApply){
  const upgraded=weft.upgrade3d(cfg)
  const options=entities.map((e,i)=>opt(String(i),sceneNames[e.kind]+' · '+esc(e.id))).join('')
  // Shared files only contain the models used by their published snapshot.
- const models=['key','beacon','door','boat'].filter(id=>assets[id+'-v1'])
+ const models=['key','starlight','beacon','door','boat'].filter(id=>assets[id+'-v1'])
  const catalog=JSON.parse($('#kitData')?.textContent||'{}').catalog||{}
  const floors=Object.keys(assets).filter(key=>/^floor-v[1-9]\d*$/.test(key)&&assets['wall-v1'])
  const floorLabel=key=>key==='floor-v1'?'经典蓝砖':catalog[key]?.label||'随作品提供的地面 · '+key.slice(6)
@@ -329,7 +330,7 @@ function openSpatialEditor(cfg,onApply){
   confirmSceneAsset(entity,model,()=>{
    record(snapshot())
    entity.model=model
-   entity.kind=id
+   entity.kind=id==='starlight'?'key':id
    display()
   })
  }

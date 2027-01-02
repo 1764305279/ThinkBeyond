@@ -121,6 +121,377 @@ pub fn draw(marks: &mut Vec<Mark>, style: Style, t: f64) {
     let rise = 16. - 32. * ease;
     p.halo(O, 82. * swell, MAIN, 0.33);
     match style {
+        Crosscut => {
+            // The second edge catches the first just as the sparks leave the crossing.
+            for (delay, angle, ink) in [(0., -0.56, MAIN), (0.16, 0.56, EDGE)] {
+                let u = ((t - delay) / 0.28).clamp(0., 1.);
+                if u == 0. {
+                    continue;
+                }
+                let tip = 1. - (1. - u).powi(2);
+                let at = polar(angle, 92. * (tip - 1.));
+                let size = tip * (1. - 0.28 * (t - delay));
+                p.fill(
+                    "M-104 1Q-7 -20 108 0Q6 13 -104 1Z",
+                    ink,
+                    1.,
+                    at,
+                    angle,
+                    size,
+                );
+                p.fill("M-99 1Q4 -7 108 0Q16 5 -99 1Z", WHITE, 1., at, angle, size);
+                p.line("M-72 7Q0 17 74 6", ink, at, angle, size, 2.);
+                p.glint(polar(angle, 92. * (2. * tip - 1.)), 0.9);
+            }
+            p.glint(O, 0.7 + 1.4 * (PI * t).sin());
+            p.spray(t, 90., SHARD, 14);
+        }
+        BladeDance => {
+            let radius = 36. * swell;
+            for i in 0..5 {
+                let angle = TAU * (i as f64 / 5. + t * 0.9 + ease * 0.3);
+                let at = polar(angle, radius);
+                p.fill(
+                    "M-7 -20Q33 0 5 37L6 18L-6 23Q4 3 -7 -20Z",
+                    MAIN,
+                    1.,
+                    at,
+                    angle,
+                    swell,
+                );
+                p.fill(
+                    "M-4 -16Q26 4 5 37Q12 13 -4 -16Z",
+                    EDGE,
+                    1.,
+                    at,
+                    angle,
+                    swell,
+                );
+                p.line("M-5 -19Q23 -2 13 20", WHITE, at, angle, swell, 1.8);
+                p.fill("M-15 -10L-3 -1L-15 9L-10 -1Z", EDGE, 1., at, angle, swell);
+            }
+            p.line(CIRCLE, MAIN, O, 0., radius / 1.95, 0.14);
+            p.line(CIRCLE, EDGE, O, 0., 1.65, 1.1);
+            p.glint(O, 1.28);
+        }
+        Swordfall => {
+            let drop = (t / 0.33).min(1.);
+            let strike = ((t - 0.33) / 0.67).max(0.);
+            let y = -42. + 30. * drop.powi(2);
+            p.line(OVAL, MAIN, [0., 37.], 0., 0.55 + 1.45 * strike.sqrt(), 2.);
+            for side in [-1., 1.] {
+                p.fill(
+                    "M0 -58L8 31L-1 27Z",
+                    MAIN,
+                    0.72 * (1. - strike),
+                    [side * 12., 0.],
+                    0.,
+                    1.,
+                );
+                for j in 0..5 {
+                    let a = -PI / 2. + side * (0.32 + j as f64 * 0.28);
+                    let [x, dy] = polar(a, (79. + 12. * (j % 2) as f64) * strike.sqrt());
+                    p.fill(
+                        SHARD,
+                        j % 2,
+                        1.,
+                        [x, 37. + dy + 30. * strike * strike],
+                        a,
+                        1.3 * strike.sqrt(),
+                    );
+                }
+            }
+            p.sword([0., y], PI / 2., 0.83 * drop);
+            p.glint([0., y + 49. * drop], 1. + 1.25 * drop);
+        }
+        Ricochet => {
+            let route: [Pos; 4] = [[-112., 12.], [-45., -43.], [31., 39.], [114., -28.]];
+            for (i, pair) in route.windows(2).enumerate() {
+                let u = (3. * t - i as f64).clamp(0., 1.);
+                if u == 0. {
+                    break;
+                }
+                let [x, y] = pair[0];
+                let dx = pair[1][0] - x;
+                let dy = pair[1][1] - y;
+                let angle = dy.atan2(dx);
+                let size = u * dx.hypot(dy) / 100.;
+                let tip = [x + dx * u, y + dy * u];
+                p.fill("M0 0L98 -4L100 0L98 4Z", MAIN, 1., [x, y], angle, size);
+                p.line("M0 0H100", EDGE, [x, y], angle, size, 1.9);
+                p.glint(tip, if u < 1. { 1.34 } else { 0.77 });
+                if u == 1. && i < 2 {
+                    for j in 0..7 {
+                        let a = TAU * j as f64 / 7.;
+                        let [rx, ry] = polar(a, 18. * swell);
+                        p.fill(SHARD, j % 3, 0.95, [tip[0] + rx, tip[1] + ry], a, 0.78);
+                    }
+                }
+            }
+        }
+        Railgun => {
+            let head = -93. + 203. * (t / 0.29).min(1.);
+            let size = (head + 114.) / 224.;
+            let at = [head, 0.];
+            p.fill(
+                "M-224 -18H-70L0 0L-70 18H-224Z",
+                MAIN,
+                0.72 * swell,
+                at,
+                0.,
+                size,
+            );
+            p.fill("M-224 -7H-46L0 0L-46 7H-224Z", EDGE, 1., at, 0., size);
+            p.fill("M-224 -3L0 -1V1L-224 3Z", WHITE, 1., at, 0., size);
+            for i in 0..4 {
+                let phase = (i as f64 * 0.25 + t).fract();
+                let x = -92. + phase * 175.;
+                let s = 0.53 + 0.64 * phase;
+                p.line(OVAL, MAIN, [x - 5., 0.], 1.39, s, 3.);
+                p.line(OVAL, EDGE, [x, 0.], 1.39, s, 1.8);
+                p.glint([x - 9. * s, 49. * s], 0.58);
+            }
+            p.glint(at, 1.48);
+        }
+        Barrage => {
+            // Stagger the arcs so one impact blooms beneath the following shell.
+            for i in 0..3 {
+                let phase = (t - i as f64 * 0.155).max(0.);
+                if phase == 0. {
+                    continue;
+                }
+                let u = (phase / 0.36).min(1.);
+                let origin = -114. + 31. * i as f64;
+                let arc = |v: f64| [origin + 128. * v, 26. - 292. * v * (1. - v)];
+                let at = arc(u);
+                if u < 1. {
+                    for j in 1..=6 {
+                        let k = j as f64;
+                        p.fill(
+                            CIRCLE,
+                            MAIN,
+                            1. - 0.14 * k,
+                            arc((u - k * 0.035).max(0.)),
+                            0.,
+                            0.78 - k * 0.084,
+                        );
+                    }
+                    p.fill(CIRCLE, EDGE, 1., at, 0., 0.87);
+                    p.glint(at, 0.86);
+                } else {
+                    let shock = ((phase - 0.36) / 0.64).sqrt();
+                    p.fill(
+                        "M-30 7L-40 -18L-14 -8L-19 -39L0 -22L14 -46L16 -13L41 -23L26 7Z",
+                        MAIN,
+                        1. - shock,
+                        at,
+                        0.,
+                        0.45 + shock,
+                    );
+                    p.fill(
+                        "M-19 9L-26 -13L-6 -5L4 -27L13 -7L24 -11L15 9Z",
+                        EDGE,
+                        1. - shock,
+                        at,
+                        0.,
+                        0.61 + shock,
+                    );
+                    p.line(OVAL, EDGE, at, 0., 0.33 + 0.65 * shock, 1.75);
+                    p.glint(at, 1.66 - shock);
+                }
+            }
+        }
+        Talisman => {
+            let paper = "M-21 -46H21V46H-21Z";
+            let rune = "M-13 -31L-7 -36L0 -31L7 -36L13 -31M-13 -25H13M-10 -19H10L-9 -7L8 -1L-10 8L8 14M0 -23V17L-7 12M-12 -11L11 -12M-12 1L12 6";
+            for side in [-1., 1.] {
+                let at = [side * (24. + 40. * ease), rise * 0.53];
+                let angle = side * (0.23 + 0.45 * ease);
+                p.fill(paper, MAIN, 0.66, at, angle, 0.74);
+                p.line(paper, EDGE, at, angle, 0.74, 2.);
+                p.line(rune, EDGE, at, angle, 0.74, 2.);
+            }
+            let angle = 0.27 * (1. - ease);
+            p.fill(paper, EDGE, 1., O, angle, 1.14);
+            p.line(paper, MAIN, O, angle, 1.04, 1.9);
+            p.line(rune, DARK, O, angle, 1., 2.9);
+            let stamp = [0., 31.];
+            let size = ((t - 0.21) * 7.).clamp(0., 1.);
+            p.fill("M-10 -10H10V10H-10Z", MAIN, 1., stamp, -0.12, size);
+            p.line(
+                "M-6 -5H-2V5H-6ZM2 6V-5H6V1H3",
+                EDGE,
+                stamp,
+                -0.12,
+                size,
+                1.7,
+            );
+            p.glint([13. * (TAU * t).sin(), -41. + 82. * ease], 0.95);
+        }
+        Ascend => {
+            let feather = "M0 23Q-15 -2 -3 -16L-4 -8L1 -18L8 -23Q12 -7 4 1L10 -1Q8 11 0 23Z";
+            p.fill("M-34 44L-17 -70H17L34 44Z", MAIN, 0.45, O, 0., swell);
+            p.fill("M-11 44L-3 -70H3L11 44Z", EDGE, 0.92, O, 0., swell);
+            p.line(OVAL, EDGE, [0., 44.], 0., 1.37 * swell, 1.4);
+            p.line(OVAL, WHITE, [0., 39. - 88. * ease], 0., 0.7 + 0.28 * t, 1.6);
+            for i in 0..8 {
+                let side = if i % 2 == 0 { -1. } else { 1. };
+                let u = (i as f64 * 0.137 + 0.83 * t).fract();
+                let at = [side * (29. + 56. * u + 8. * (TAU * u).sin()), 49. - 97. * u];
+                let angle = side * (0.92 - 0.58 * (TAU * u).cos());
+                let size = 0.24 + 0.71 * (PI * u).sin();
+                p.fill(feather, EDGE, 1., at, angle, size);
+                p.line("M0 23Q0 -1 7 -19", MAIN, at, angle, size, 1.85);
+                p.fill(
+                    SPARK,
+                    WHITE,
+                    0.88,
+                    [at[0] + 13. * side, at[1] + 13.],
+                    0.,
+                    0.47,
+                );
+            }
+            p.glint([0., 39. - 88. * ease], 1.5);
+        }
+        Taiji => {
+            let angle = t * PI * 1.5;
+            let fish = "M0 -39A39 39 0 0 1 0 39A19.5 19.5 0 0 1 0 0A19.5 19.5 0 0 0 0 -39Z";
+            for i in 0..2 {
+                let a = angle + i as f64 * PI;
+                let ink = if i == 0 { DARK } else { EDGE };
+                let eye = if i == 0 { EDGE } else { DARK };
+                p.fill(fish, ink, 1., O, a, swell);
+                p.fill(
+                    CIRCLE,
+                    eye,
+                    1.,
+                    polar(a + PI / 2., 19.5 * swell),
+                    0.,
+                    0.55 * swell,
+                );
+            }
+            p.line(CIRCLE, MAIN, O, 0., 4.1 * swell, 0.47);
+            p.line(CIRCLE, EDGE, O, 0., 4.5 * swell, 0.22);
+            for i in 0..8 {
+                let a = i as f64 * PI / 4. - 0.6 * t;
+                for bit in 0..3 {
+                    let path = if i & (1 << bit) == 0 {
+                        "M-12 0H-3M3 0H12"
+                    } else {
+                        "M-12 0H12"
+                    };
+                    let at = polar(a, (51. + 5. * bit as f64) * swell);
+                    p.line(
+                        path,
+                        if bit == 1 { MAIN } else { EDGE },
+                        at,
+                        a + PI / 2.,
+                        swell,
+                        2.6,
+                    );
+                }
+            }
+        }
+        Blink => {
+            let runner = "M-5 -18L9 -25L24 -16L35 -25L39 -21L27 -7L12 -11L6 5L27 17L18 44L10 42L14 23L-3 16L-17 34L-44 28L-44 22L-23 24L-12 5L-6 -9L-20 -6L-30 4L-35 0L-24 -14Z";
+            for i in 0..7 {
+                let x = -80. + 99. * (i as f64 * 0.373 + t).fract();
+                p.fill(
+                    "M-42 0L36 -2L52 0L32 2Z",
+                    i % 2,
+                    0.67,
+                    [x, (i as f64 - 3.) * 12.],
+                    -0.06,
+                    1.,
+                );
+            }
+            for i in (0..3).rev() {
+                let phase = ((t - 0.13 * i as f64) / 0.61).clamp(0., 1.);
+                let x = -73. * (PI * phase).cos();
+                let y = -13. * (PI * phase).sin();
+                let alpha = 1. - i as f64 * 0.35;
+                let ink = if i == 0 { EDGE } else { MAIN };
+                p.fill(runner, ink, alpha, [x, y], 0., 1.);
+                p.fill(CIRCLE, ink, alpha, [x + 13., y - 36.], 0., 0.98);
+                if i == 0 {
+                    p.line(
+                        "M3 -20L-25 -23L-52 -12M17 43L25 17L5 5",
+                        WHITE,
+                        [x, y],
+                        0.,
+                        1.,
+                        2.,
+                    );
+                    p.glint([x + 19., y - 35.], 0.65);
+                }
+            }
+        }
+        Roar => {
+            let mane = "M0 -32L17 -48L20 -36L41 -43L35 -25L48 -14L36 -10L44 14L27 9L28 28L0 47L-28 28L-27 9L-44 14L-36 -10L-48 -14L-35 -25L-41 -43L-20 -36L-17 -48Z";
+            let s = 0.89 + 0.09 * (2. * TAU * t).sin();
+            p.fill(mane, MAIN, 1., O, 0., s);
+            p.line(mane, EDGE, O, 0., s, 1.7);
+            p.fill(
+                "M-31 -28L0 -12L31 -28L19 -7L22 20L0 35L-22 20L-19 -7Z",
+                DARK,
+                0.97,
+                O,
+                0.,
+                s,
+            );
+            p.fill(
+                "M-23 -19L-6 -11L-16 -10ZM23 -19L6 -11L16 -10Z",
+                WHITE,
+                1.,
+                O,
+                0.,
+                s,
+            );
+            p.fill(
+                "M-10 -9H10L0 1ZM-21 6L-10 5L-15 21ZM21 6L10 5L15 21Z",
+                EDGE,
+                1.,
+                O,
+                0.,
+                s,
+            );
+            p.halo([0., 18.], 23. * swell, EDGE, 1.);
+            p.glint([0., 18.], 1.14 * swell);
+            for side in [-1., 1.] {
+                for i in 0..3 {
+                    let u = (i as f64 / 3. + t * 1.28).fract();
+                    let at = [side * (45. + 57. * u), 6.];
+                    p.fill(
+                        "M-2 -43Q32 0 -2 43Q17 0 -2 -43Z",
+                        i % 2,
+                        1. - u * u,
+                        at,
+                        if side < 0. { PI } else { 0. },
+                        0.7 + 0.65 * u,
+                    );
+                }
+            }
+        }
+        Revive => {
+            let heart = "M0 38C-11 27 -45 8 -42 -16C-39 -40 -13 -43 0 -22C13 -43 39 -40 42 -16C45 8 11 27 0 38Z";
+            let pulse = 0.86 + 0.23 * (TAU * (t - 0.39)).cos().max(0.).powi(4);
+            for side in [-1., 1.] {
+                for i in 0..4 {
+                    let angle = side * (1.02 + 0.27 * i as f64 - 0.2 * (TAU * t).sin());
+                    let at = [side * 29., 6. + 5. * i as f64];
+                    let size = 1.44 - 0.18 * i as f64;
+                    p.fill(BLOOM, EDGE, 0.93, at, angle, size);
+                    p.line(BLOOM, MAIN, at, angle, size, 1.3);
+                }
+            }
+            p.fill(heart, MAIN, 1., O, 0., pulse);
+            p.line(heart, EDGE, O, 0., pulse, 2.);
+            let ecg = "M-56 4H-18L-10 -7L-3 15L6 -18L13 4H56";
+            p.line(ecg, DARK, O, 0., 1., 6.);
+            p.line(ecg, WHITE, O, 0., 1., 3.);
+            p.glint([0., -16. - 43. * ease], 1.03);
+            p.fill(CROSS, EDGE, 1., [0., -16. - 43. * ease], 0., swell);
+        }
         Slash => {
             let a = -1.35 + 2.2 * ease;
             for (shift, ink, size) in [(-0.24, MAIN, 0.88), (-0.1, EDGE, 1.), (0., WHITE, 0.99)] {

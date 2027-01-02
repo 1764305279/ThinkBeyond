@@ -37,7 +37,9 @@ async function coverLayout(page, links) {
 test('bundled games open offline and close without leaving the library', async () => {
   const browser = await launch()
   try {
-    const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
+    // The desktop home opens the creation workspace. Enter the library before
+    // resizing so the responsive home switch cannot replace the cards mid-check.
+    const page = await browser.newPage({viewport:{width:1440,height:844},hasTouch:true})
     await page.context().setOffline(true)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -59,6 +61,10 @@ test('bundled games open offline and close without leaving the library', async (
       const ready = await coverLayout(page, links)
       assert.deepEqual(ready, games.map(() => true), 'cover layout at ' + width)
     }
+    // Also exercise direct entry from the phone home at the final viewport.
+    await page.reload()
+    await openLibrary(page, links)
+    assert.equal(await links.count(), games.length)
     for (const [i, game] of games.entries()) {
       const link = links.nth(i)
       assert.equal(await link.getAttribute('href'), './' + game.name)

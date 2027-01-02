@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>思无界 · 云端试玩</title>
+  <link rel="stylesheet" href="/cloud.css">
+  <script type="module" src="/cloud-player.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand" aria-label="思无界首页"><span>∞</span> 思无界</a>
+    <span class="channel">云端试玩</span>
+    <a href="/" id="back" hidden>← 返回目录</a>
+  </header>
+  <main>
+    <section id="catalog">
+      <p class="kicker">THINKBEYOND　/　PREVIEW</p>
+      <h1>试玩目录</h1>
+      <div id="cards"></div>
+    </section>
+    <section id="play" hidden>
+      <div class="heading">
+        <div><h1 id="title">准备游戏</h1><p id="byline"></p></div>
+        <div id="timer" aria-label="剩余时间"></div>
+      </div>
+      <div class="stage">
+        <canvas width="960" height="540" aria-label="点按游戏画面"></canvas>
+        <div id="overlay">
+          <p id="status" role="status"></p>
+          <button id="action" hidden></button>
+        </div>
+      </div>
+      <div class="controls">
+        <div><p id="guide"></p><p id="history"></p></div>
+        <button id="pause" hidden>暂停</button>
+      </div>
+    </section>
+    <p id="notice" role="alert"></p>
+  </main>
+</body>
+</html>

@@ -13,8 +13,35 @@ fn model(id: &str) -> ModelRef {
     }
 }
 
+pub fn default_effects(island: bool) -> weft_spec::SpatialEffects {
+    use weft_spec::{SpatialEffect, SpatialEffects, SpatialStyle::*};
+    let fx = |style, asset: &str| {
+        Some(SpatialEffect {
+            style,
+            asset: asset.into(),
+        })
+    };
+    let (interact, unlock) = if island {
+        (
+            fx(Helix, "fx-ps-level-up-pillar"),
+            fx(Fountain, "fx-ps-water-splash"),
+        )
+    } else {
+        (
+            fx(Nova, "fx-ps-coin-pickup-glint"),
+            fx(Orbit, "fx-ps-teleport-warp"),
+        )
+    };
+    SpatialEffects {
+        version: 1,
+        interact,
+        unlock,
+    }
+}
+
 pub fn preset(island: bool) -> Scene3dSpec {
     let mut cfg = Scene3dSpec {
+        fx3d: Some(Box::new(default_effects(island))),
         version: 3,
         mode: SpatialMode::Scene3d,
         theme: if island { Theme::Sea } else { Theme::Wood },
@@ -296,6 +323,21 @@ mod tests {
         assert_eq!(edited.time, 120);
         assert!(matches!(edited.rules[2], SceneRule::Count { value: 1, .. }));
         assert_eq!(decode("3D密室，限时十五秒", None).unwrap().time, 15);
+    }
+
+    #[test]
+    fn edits_preserve_legacy_and_partly_disabled_effects() {
+        let mut room = preset(false);
+        room.fx3d = None;
+        assert_eq!(decode("目标改为两把", Some(&room)).unwrap().fx3d, None);
+        let mut island = preset(true);
+        island.fx3d.as_mut().unwrap().interact = None;
+        assert_eq!(
+            decode("限时 45 秒", Some(&island)).unwrap().fx3d,
+            island.fx3d
+        );
+        assert!(decode("限时 45 秒再加怪物", Some(&island)).is_err());
+        assert_eq!(island.time, 30);
     }
 
     #[test]

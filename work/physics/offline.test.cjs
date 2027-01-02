@@ -1,0 +1,67 @@
+'use strict'
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {readFile} = require('node:fs/promises')
+const {resolve} = require('node:path')
+const {pathToFileURL} = require('node:url')
+const launch = require('../browser.cjs')
+
+async function strike(page) {
+  const {x, y, width, height} = await page.locator('#court').boundingBox()
+  await page.mouse.move(x + width * .35, y + height * .58)
+  await page.mouse.down()
+  await page.mouse.move(x + width * .45, y + height * .58)
+  await page.mouse.up()
+  assert.equal(await page.innerText('#shots'), '1 / 5')
+}
+
+test('pool draft survives discarded edits and exports only the fixed edition to a fresh offline player', async t => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const creator = await browser.newContext({offline:true})
+  const page = await creator.newPage()
+  await page.goto(pathToFileURL(resolve(__dirname, '../../outputs/ThinkBeyond-Physics.html')).href)
+  await page.fill('#request', '台球，球数3，进1球，最多5杆')
+  await page.click('#generate')
+  await page.click('#save')
+  const draft = await page.inputValue('#saved')
+  assert.ok(draft)
+
+  await page.fill('#request', '目标改为2球')
+  await page.click('#generate')
+  assert.equal(await page.innerText('#score'), '0 / 2')
+  await page.click('#cancel')
+  await page.fill('#request', '目标改为3球')
+  await page.click('#generate')
+  assert.match(await page.innerText('#note'), /白球|目标/)
+  await page.reload()
+  await page.selectOption('#saved', draft)
+  assert.equal(await page.innerText('#score'), '0 / 1')
+  assert.equal(await page.innerText('#shots'), '0 / 5')
+
+  const author = '夜空球房'
+  const privateText = '草稿备注只留在本机'
+  await page.fill('#author', author)
+  await page.uncheck('#allow')
+  await page.click('#publish')
+  assert.match(await page.innerText('#note'), /出手/)
+  await strike(page)
+  await page.fill('#request', privateText)
+  await page.click('#publish')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
+  const file = (await download.path()) + '.html'
+  await download.saveAs(file)
+  const html = await readFile(file, 'utf8')
+  assert.ok(!html.includes(privateText))
+  assert.ok(!html.includes(draft.split('.').at(-1)))
+
+  const recipient = await browser.newContext({offline:true})
+  const gift = await recipient.newPage()
+  await gift.goto(pathToFileURL(file).href)
+  assert.ok((await gift.innerText('#credit')).includes(author))
+  assert.equal(await gift.isVisible('#remix'), false)
+  assert.equal(await gift.isVisible('#create'), false)
+  assert.equal(await gift.innerText('#score'), '0 / 1')
+  assert.equal(await gift.innerText('#shots'), '0 / 5')
+  await strike(gift)
+})

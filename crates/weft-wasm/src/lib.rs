@@ -6,6 +6,9 @@ mod assistant;
 pub mod bridge;
 
 #[cfg(target_arch = "wasm32")]
+mod abi_exports;
+
+#[cfg(target_arch = "wasm32")]
 mod wasm {
     use crate::bridge::{Bridge, MAX_INPUT};
     use std::cell::RefCell;
@@ -37,6 +40,15 @@ mod wasm {
         CHANNEL.with_borrow_mut(|ch| {
             ch.bridge
                 .prepare_model(len)
+                .map_or(std::ptr::null_mut(), |b| b.as_mut_ptr())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn prepare_atlas(len: usize) -> *mut u8 {
+        CHANNEL.with_borrow_mut(|ch| {
+            ch.bridge
+                .prepare_atlas(len)
                 .map_or(std::ptr::null_mut(), |b| b.as_mut_ptr())
         })
     }

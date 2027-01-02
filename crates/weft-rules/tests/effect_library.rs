@@ -26,6 +26,63 @@ fn text(value: &str) -> Operation {
 }
 
 #[test]
+fn motif_names_and_ids_resolve_to_the_same_layers_on_supported_events() {
+    let cfg = forest();
+    let entries = catalog(&cfg).unwrap();
+    let motifs: Vec<_> = entries.iter().filter(|p| p.id.starts_with("fx-")).collect();
+    assert_eq!(motifs.len(), 52);
+    for entry in motifs {
+        assert!(!entry.recommended);
+        let [Layer::Motif { id, .. }] = entry.layers.as_slice() else {
+            panic!("{} is not a single graphic", entry.id)
+        };
+        assert_eq!(entry.id, id);
+        let named = plan(
+            &cfg,
+            &Effects::default(),
+            7,
+            request(vec![text(&format!("胜利时用{}", entry.name))]),
+        )
+        .unwrap();
+        assert_eq!(named.changed, [Event::Win]);
+        assert_eq!(named.effects.win.as_ref().unwrap(), &entry.layers);
+        let by_id = Operation::UsePreset {
+            id: entry.id.into(),
+            version: 1,
+            event: Event::Damage,
+        };
+        let with_damage = plan(&cfg, &named.effects, 7, request(vec![by_id])).unwrap();
+        assert_eq!(with_damage.effects.damage.as_ref().unwrap(), &entry.layers);
+        assert_eq!(with_damage.effects.win, named.effects.win);
+    }
+    let avoid = GameSpec {
+        mode: Mode::Avoid,
+        ..cfg
+    };
+    for bad in [
+        "拾取时用回旋刀阵",
+        "胜利时用战吼震荡，把目标改成3",
+        "太极化境和双刃交锋",
+    ] {
+        assert!(plan(&avoid, &Effects::default(), 7, request(vec![text(bad)])).is_err());
+    }
+    let selected = Operation::Describe {
+        event: Some(Event::Loss),
+        text: "瞬影移形".into(),
+    };
+    let result = plan(&avoid, &Effects::default(), 7, request(vec![selected])).unwrap();
+    assert_eq!(result.changed, [Event::Loss]);
+    assert_eq!(
+        result.effects.loss.unwrap(),
+        entries
+            .iter()
+            .find(|p| p.name == "瞬影移形")
+            .unwrap()
+            .layers
+    );
+}
+
+#[test]
 fn complete_preserves_opt_out_custom_layers_and_the_base_game() {
     let cfg = forest();
     let mut old = Effects {

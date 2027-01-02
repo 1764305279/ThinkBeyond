@@ -2,12 +2,16 @@
 
 #[cfg(any(windows, test))]
 mod mcp;
+#[cfg(windows)]
+mod player;
 #[cfg(any(windows, test))]
 mod project;
 #[cfg(any(windows, test))]
 mod publication;
 #[cfg(windows)]
 mod updates;
+#[cfg(windows)]
+mod window;
 
 #[cfg(windows)]
 mod files {
@@ -82,6 +86,17 @@ mod files {
     }
 }
 
+#[cfg(windows)]
+#[tauri::command]
+async fn play_game(cfg: project::Revision, title: String) -> Result<bool, String> {
+    if !project::label(&title, 24) {
+        return Err("请检查游戏名称。".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || window::play(cfg, &title))
+        .await
+        .map_err(|_| "游戏窗口已意外关闭。".to_string())?
+}
+
 fn main() {
     // A stdio client owns this process. Never start the GUI or its update check here.
     #[cfg(windows)]
@@ -103,6 +118,7 @@ fn main() {
             updates::update_status,
             updates::download_installer,
             updates::open_release_page,
+            play_game,
             files::open_game,
             files::save_game,
             files::open_project,

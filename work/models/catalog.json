@@ -126,6 +126,20 @@
     "axes": "metres / +Y up / +Z front"
   },
   {
+    "id": "starlight",
+    "version": 1,
+    "file": "starlight-v1.glb",
+    "sha256": "78cb2c7655e6429f7e1470c30b8a8833bed84af22f62099fb60f8d8f86e6963e",
+    "size": [
+      0.54172,
+      0.9818,
+      0.306
+    ],
+    "triangles": 388,
+    "license": "ThinkBeyond original",
+    "axes": "metres / +Y up / +Z front"
+  },
+  {
     "id": "floor",
     "version": 2,
     "file": "floor-v2.glb",

@@ -80,6 +80,19 @@ pub struct Illustration {
     clock: Clock,
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Sprite {
+    pub center: Point,
+    pub radius: u16,
+    pub asset: String,
+    pub frame: u16,
+    pub alpha: f64,
+    #[serde(skip)]
+    frames: u16,
+    #[serde(skip)]
+    clock: Clock,
+}
+
 // Draw particles and lights in one pass without duplicating the v1 particle payload.
 // Each Burst consumes the next cloud in feedback.bursts, including delayed clouds.
 #[derive(Debug, PartialEq, Serialize)]
@@ -89,6 +102,7 @@ pub enum Draw {
     Ring(Light),
     Glow(Light),
     Motif(Illustration),
+    Sprite(Sprite),
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -205,6 +219,26 @@ impl EffectPlayer {
                 clock: Clock::new(delay, duration),
             };
             let cloud = match layer {
+                Layer::Sprite {
+                    delay_ms, params, ..
+                } => {
+                    if !reduced {
+                        frame.layers.push(Draw::Sprite(Sprite {
+                            center: point,
+                            radius: params.radius_px,
+                            asset: params.asset.clone(),
+                            frame: 0,
+                            frames: params.frames,
+                            alpha: 0.,
+                            clock: Clock::new(*delay_ms, params.duration_ms),
+                        }));
+                        continue;
+                    }
+                    if frame.space(1, hit) == 0 {
+                        continue;
+                    }
+                    marker("#fff6a6", *delay_ms, params.duration_ms)
+                }
                 Layer::Motif {
                     delay_ms, params, ..
                 } => {
@@ -358,6 +392,16 @@ impl EffectPlayer {
         let mut clouds = self.frame.bursts.iter_mut();
         self.frame.layers.retain_mut(|draw| {
             match draw {
+                Draw::Sprite(layer) => {
+                    if !layer.clock.tick(dt) {
+                        return false;
+                    }
+                    if let Some(t) = layer.clock.progress() {
+                        layer.frame =
+                            (((t + EPS) * f64::from(layer.frames)) as u16).min(layer.frames - 1);
+                        layer.alpha = ((1. - t) * 5.).min(1.);
+                    }
+                }
                 Draw::Motif(layer) => {
                     if !layer.clock.tick(dt) {
                         return false;

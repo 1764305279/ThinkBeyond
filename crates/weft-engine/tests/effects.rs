@@ -7,6 +7,68 @@ use weft_spec::effects::{Effects, MAX_PARTICLES};
 
 const STILL: Point = Point { x: 0., y: 0. };
 
+fn sprite() -> serde_json::Value {
+    json!({"id":"cue","version":1,"preset":"sprite","delayMs":50,
+        "params":{"asset":"act-walk","frames":4,"durationMs":200,"radiusPx":80}})
+}
+
+#[test]
+fn sprites_use_the_same_clock_in_preview_and_game_without_affecting_play() {
+    let fx = configured(json!([sprite()]), json!([]));
+    let mut game = Game::with_effects(tap_spec(), 7, fx.clone(), false).unwrap();
+    let mut plain = Game::new(tap_spec(), 7);
+    let mut preview =
+        weft_engine::Preview::new(fx.clone(), weft_spec::effects::Event::Pickup, false).unwrap();
+    game.tap(290., 280.);
+    plain.tap(290., 280.);
+    assert_eq!(json!(game.feedback())["layers"][0]["alpha"], 0.);
+    for index in 0..4 {
+        game.step(0.05, 0, 0, None);
+        plain.step(0.05, 0, 0, None);
+        assert_eq!(game.snapshot(), plain.snapshot());
+        let layer = &json!(game.feedback())["layers"][0];
+        assert_eq!(layer["kind"], "sprite");
+        assert_eq!(layer["asset"], "act-walk");
+        assert_eq!(layer["center"], json!({"x":290.0,"y":280.0}));
+        assert_eq!(layer["frame"], index);
+        assert_eq!(
+            layer["frame"],
+            json!(preview.advance(0.05))["layers"][0]["frame"]
+        );
+        assert!(layer["alpha"].as_f64().unwrap() > 0.);
+    }
+    game.step(0.05, 0, 0, None);
+    assert!(!game.feedback().active());
+    let mut still = Game::with_effects(tap_spec(), 7, fx, true).unwrap();
+    still.tap(290., 280.);
+    still.step(0.06, 0, 0, None);
+    assert_eq!(still.feedback().bursts[0].particles.len(), 1);
+    assert_eq!(still.feedback().offset, STILL);
+}
+
+#[test]
+fn sprite_rejects_paths_urls_extra_payload_and_out_of_bounds_values() {
+    for (key, value) in [
+        ("asset", json!("")),
+        ("asset", json!("../walk")),
+        ("asset", json!("https://example.org")),
+        ("asset", json!("a".repeat(65))),
+        ("frames", json!(0)),
+        ("frames", json!(257)),
+        ("radiusPx", json!(0)),
+        ("radiusPx", json!(481)),
+        ("src", json!("data:image/webp")),
+    ] {
+        let mut layer = sprite();
+        layer["params"][key] = value;
+        let parsed = serde_json::from_value::<Effects>(json!({"schemaVersion":1,"pickup":[layer]}));
+        assert!(
+            parsed.is_err() || parsed.unwrap().validate().is_err(),
+            "{key}"
+        );
+    }
+}
+
 fn motif() -> serde_json::Value {
     json!({"id":"blade","version":1,"preset":"motif","delayMs":50,
         "params":{"style":"slash","color":"#ff6611","accent":"#ffcc99",

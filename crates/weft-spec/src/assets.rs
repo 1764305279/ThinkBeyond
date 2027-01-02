@@ -564,6 +564,7 @@ mod tests {
             version: 4,
         };
         let scene = Scene3dSpec {
+            fx3d: None,
             version: 1,
             mode: crate::SpatialMode::Scene3d,
             theme: crate::Theme::Wood,
