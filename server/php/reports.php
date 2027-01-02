@@ -45,7 +45,10 @@ function records(string $type, ?int $owner = null): array
             "jobs a JOIN accounts u ON u.id=a.owner LEFT JOIN calls c ON c.job=a.id AND c.attempt=1
                 LEFT JOIN (SELECT job,IF(COUNT(input)=COUNT(*),CAST(SUM(input) AS SIGNED),NULL) inputs,
                     IF(COUNT(output)=COUNT(*),CAST(SUM(output) AS SIGNED),NULL) outputs,
-                    GROUP_CONCAT(compute_upstream ORDER BY attempt SEPARATOR ' → ') models FROM calls GROUP BY job) stages
+                    GROUP_CONCAT(compute_upstream ORDER BY attempt SEPARATOR ' → ') models FROM calls s
+                    WHERE NOT (s.compute_group IS NOT NULL AND s.status='failed'
+                        AND EXISTS (SELECT 1 FROM calls n WHERE n.job=s.job AND n.attempt=s.attempt+1))
+                    GROUP BY job) stages
                     ON stages.job=a.id",
             "CONCAT_WS(' ',u.name,a.name,a.id)", 'a.status', 'a.id'],
         'ledger' => ['a.id,a.owner,u.name username,a.kind,a.delta,a.balance,a.note,b.name actor,a.job,a.created',
@@ -150,7 +153,7 @@ function costs(bool $csv = false): array
         IF(c.compute_group IS NULL,j.channel,CONCAT('compute:',c.compute_group)) channel,
         COALESCE(c.compute_upstream,j.upstream) upstream,j.quote_revision,j.price,j.policy_revision,j.policy_group,
         c.id `call`,c.reserved_pico,c.posted_pico,c.reviewed,c.anomaly,c.budget_revision,
-        c.agent_role,c.compute_group,c.compute_rule,c.compute_points,
+        c.agent_role,c.compute_group,c.compute_account,c.compute_rule,c.compute_points,
         l.id ledger,l.delta,c.attempt,c.purchase,c.response_id,c.response_model,IF(c.id IS NULL,j.input,c.input) input,
         IF(c.id IS NULL,j.output,c.output) output,c.cache_read,c.cache_write,COALESCE(c.started,j.created) created,
         COALESCE(c.duration,j.duration) duration,COALESCE(c.status,j.status) status,c.reason,j.reason job_reason,

@@ -69,8 +69,13 @@ test('compute admin edits accounts, prices and per-role groups without silently 
     await set('name','模拟分组'+id)
     await set('upstream','model-'+id)
     await choose('pricingId',id)
+    await p.locator('#groupMembers select').first().selectOption(id,{timeout:2000}).catch(async()=>{
+      // Only one account exists in this flow; the member select defaults to it, mirroring the old single-account picker.
+    })
     await save(p)
   }
+  const cfg=await api('admin/compute')
+  for(const g of cfg.groups) assert.deepEqual(g.members.map(m=>m.accountId),[g.account_id])
   await layout(p,'compute',1440)
   await layout(p,'compute',320)
   await p.goto(url+'/admin#agents')

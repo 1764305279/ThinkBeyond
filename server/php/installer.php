@@ -81,6 +81,8 @@ const EXTENSIONS = [
     8=>['jobs'=>['team'=>'INT','team_revision'=>'CHAR(64)'],'calls'=>['agent_role'=>'VARCHAR(48)']],
     9=>['agent_teams'=>['bindings'=>"VARCHAR(1024) NOT NULL DEFAULT '[]'"],
         'calls'=>['compute_group'=>'INT','compute_upstream'=>'VARCHAR(100)','compute_points'=>'INT','compute_rule'=>'TEXT']],
+    // Key 11 exceeds every legacy SQLite layout, so imports always project this column away.
+    11=>['calls'=>['compute_account'=>'INT']],
 ];
 
 function extendSchema(array $versions): void
@@ -211,7 +213,7 @@ function importLegacy(string $path): void
     }
     // Do not silently drop data from a mixed-version backup. Only empty leftover tables are harmless.
     foreach (['budgets','risk_policies','risk_decisions','agent_roles','agent_settings','agent_lead_skills',
-        'agent_teams','compute_accounts','compute_pricing','compute_groups','asset_catalog','asset_parts'] as $name) {
+        'agent_teams','compute_accounts','compute_pricing','compute_groups','compute_group_members','asset_catalog','asset_parts'] as $name) {
         if ($has($name) && !in_array($name,$tables,true)) {
             check(!$old->query("SELECT 1 FROM $name LIMIT 1")->fetchColumn(), '旧库版本与业务表不匹配，请保留备份');
         }
@@ -345,7 +347,7 @@ function installationChecks(?string $directory = null): array
     $add('PHP', PHP_VERSION_ID >= 80600 && PHP_INT_SIZE === 8, '请切换站点至 64 位 PHP 8.6 或更高版本',
         PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION.' · 64 位');
     foreach (['pdo_mysql','mbstring','bcmath','curl','zip','ctype'] as $ext) {
-        $add($ext, extension_loaded($ext), "请在宝塔当前站点的 PHP 扩展中启用 $ext，重启 PHP 服务");
+        $add($ext, extension_loaded($ext), "请在宝塔当前站点的 PHP 扩展中启用 {$ext}，重启 PHP 服务");
     }
     $canRun = true;
     foreach (['proc_open','proc_close'] as $function) {
@@ -415,8 +417,10 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
     $mailTables = ['account_emails','mail_attempts'];
     $assetTables = ['asset_catalog','asset_parts'];
     $serviceTables = ['budgets','risk_policies','risk_decisions','compute_accounts','compute_pricing','compute_groups'];
+    $memberTables = ['compute_group_members'];
     // Two v7 releases introduced different tables. Resume only the missing side.
-    if ($version === 7) {
+    // v8 keeps the same partial-layout repair: rebuild whichever side is missing.
+    if ($version === 7 || $version === 8) {
         if (!array_diff($assetTables,$tables) && !in_array('compute_groups',$tables,true)) {
             $version = 6;
         } elseif (!array_diff($serviceTables,$tables) && !in_array('asset_parts',$tables,true)) {
@@ -448,6 +452,7 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         check($legacy === null, '已安装，禁止再次导入');
         $required = array_filter($known[1],fn($table)=>match (true) {
             in_array($table,$mailTables,true) => false,
+            in_array($table,$memberTables,true) => $version >= 8,
             in_array($table,$serviceTables,true) || in_array($table,$assetTables,true) => $version >= 7,
             in_array($table,['game_forks','game_comments'],true) => $version >= 5,
             $table === 'work_versions' => $version >= 6,
@@ -540,6 +545,18 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
         });
         createTables($ddl,[...$serviceTables,...$assetTables]);
         sql('UPDATE service_meta SET schema_version=7 WHERE id=1');
+        $version = 7;
+    }
+    if ($version === 7) {
+        // v8 adds ordered group members and records the account that served each call.
+        createTables($ddl,$memberTables);
+        extendSchema([11]);
+        transaction(function () {
+            sql('INSERT IGNORE INTO compute_group_members(group_id,account_id,priority,created,updated)
+                SELECT id,account_id,0,created,updated FROM compute_groups');
+            sql('UPDATE service_meta SET schema_version=8 WHERE id=1');
+        });
+        $version = 8;
     }
     ready($mode);
     check(one("SELECT id FROM agent_settings WHERE id=1 AND main_role='lead'"), '负责人配置不完整');

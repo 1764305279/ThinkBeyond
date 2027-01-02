@@ -107,7 +107,8 @@ function teamPlan(array $team, array $directory, array $channels): array
     $groups = $assigned ? array_map(fn($stage)=>$directory['groups'][$assigned[$stage['id']]],$stages) : [];
     $price = $groups ? array_sum(array_column($groups,'price')) : $model['price'];
     $route = $groups ? array_map(fn($g)=>[$g['id'],$g['revision'],$g['account_id'],$g['accountRevision'],
-        $g['pricing_id'],$g['pricing']['revision']],$groups) : $channels[$model['channel']]['revision'];
+        $g['pricing_id'],$g['pricing']['revision'],
+        array_map(fn($m)=>[$m['accountId'],$m['accountRevision']],$g['members'] ?? [])],$groups) : $channels[$model['channel']]['revision'];
     $revision = hash('sha256',encode([$team['id'],$team['revision'],$model['id'],$model['revision'],$route,$stages]));
     $public = ['id'=>$team['id'],'name'=>$team['name'],'description'=>$team['description'],
         'price'=>$price,'revision'=>$revision,'members'=>array_column($stages,'name')];
