@@ -665,7 +665,7 @@ test('PC workspaces separate the prompt from games and keep unfinished input', a
   }
 })
 
-test('PC title bar switches games and creation without replacing the current editor',async t=>{
+async function openPC(t){
   const browser=await launch()
   t.after(()=>browser.close())
   const page=await browser.newPage({offline:true,viewport:{width:1024,height:700},reducedMotion:'reduce'})
@@ -674,9 +674,15 @@ test('PC title bar switches games and creation without replacing the current edi
   page.on('pageerror',err=>errors.push(err.message))
   await page.addInitScript(()=>{
     const calls=window.windowActions=[]
+    let maximized=false
     const frame={
-      setDecorations:on=>calls.push(['frame',on]),isMaximized:async()=>false,
-      minimize:()=>calls.push('minimize'),toggleMaximize:()=>calls.push('toggle'),close:()=>calls.push('close')
+      setDecorations:on=>calls.push(['frame',on]),isMaximized:async()=>maximized,
+      minimize:()=>calls.push('minimize'),close:()=>calls.push('close'),
+      toggleMaximize(){
+        calls.push('toggle')
+        maximized=!maximized
+        window.dispatchEvent(new Event('resize'))
+      }
     }
     window.__TAURI__={core:{invoke:async()=>null},window:{getCurrentWindow:()=>frame}}
   })
@@ -684,16 +690,28 @@ test('PC title bar switches games and creation without replacing the current edi
   const bar=page.locator('#pcTitlebar'),modes=page.getByRole('combobox',{name:'创作模式'})
   const games=bar.getByRole('button',{name:'游戏',exact:true})
   const create=bar.getByRole('button',{name:'创作',exact:true})
+  return {page,bar,modes,games,create,errors}
+}
+
+test('PC title bar switches games and creation without replacing the current editor',async t=>{
+  const {page,bar,modes,games,create,errors}=await openPC(t)
   const visible=selector=>page.locator(selector).filter({visible:true}).count()
   const click=a=>page.locator(pick(a)).filter({visible:true}).first().click()
   assert.deepEqual(await bar.locator('[aria-pressed]').allTextContents(),['游戏','创作'])
   assert.equal(await games.getAttribute('aria-pressed'),'true')
   assert.equal(await visible('.gameCatalog'),1)
   assert.equal(await page.locator('#app .workspaceSwitch').count(),0)
-  assert.ok(await bar.locator('[data-tauri-drag-region]').count())
+  assert.equal(await page.locator('[data-tauri-drag-region]').count(),1)
+  assert.equal(await bar.locator('.pcCaption[data-tauri-drag-region]').count(),1)
+  assert.equal(await bar.locator('[data-tauri-drag-region] button, button:not([type=button])').count(),0)
   const box=await games.boundingBox()
   assert.ok(box.x<20&&box.y<12)
-  await games.focus()
+  await page.keyboard.press('Tab')
+  assert.ok(await games.evaluate(b=>b===document.activeElement))
+  await page.keyboard.press('ArrowRight')
+  assert.ok(await create.evaluate(b=>b===document.activeElement))
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await games.getAttribute('aria-pressed'),'true')
   await page.keyboard.press('ArrowRight')
   assert.equal(await modes.inputValue(),'ai')
   assert.deepEqual(await modes.locator('option').allTextContents(),['AI创作','工作台'])
@@ -722,6 +740,11 @@ test('PC title bar switches games and creation without replacing the current edi
   await click('params')
   const target=page.locator('#params [name=target]')
   await target.fill('9')
+  await games.click()
+  await create.click()
+  assert.equal(await modes.inputValue(),'studio')
+  assert.ok(await target.isVisible(),'return to the open workbench panel')
+  assert.equal(await target.inputValue(),'9')
   await modes.selectOption('ai')
   assert.equal(await page.inputValue('#say'),'下次再改目标')
   await games.click()
@@ -741,6 +764,52 @@ test('PC title bar switches games and creation without replacing the current edi
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   for(const name of ['最小化','最大化','关闭'])await bar.getByRole('button',{name,exact:true}).click()
   assert.deepEqual(await page.evaluate(()=>window.windowActions),[['frame',false],'minimize','toggle','close'])
+  assert.deepEqual(errors,[])
+})
+
+test('PC pointer, window events and text editing do not switch workspaces',async t=>{
+  const {page,bar,games,create,modes,errors}=await openPC(t)
+  await create.click()
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await create.getAttribute('aria-pressed'),'true','mouse clicks must not arm arrow navigation')
+  const idea=page.locator('#idea')
+  await idea.fill('森林里，30 秒点亮 12 只萤火虫')
+  await idea.press('ArrowLeft')
+  await idea.evaluate(el=>{el.setSelectionRange(3,6);window.originalIdea=el})
+  const caption=bar.locator('.pcCaption')
+  const box=await caption.boundingBox()
+  await page.mouse.move(box.x+10,box.y+18)
+  await page.mouse.down()
+  await page.mouse.move(box.x-20,box.y+18,{steps:4})
+  await page.mouse.up()
+  await caption.dblclick()
+  assert.deepEqual(await page.evaluate(()=>window.windowActions),[['frame',false]])
+  await bar.getByRole('button',{name:'最大化'}).click()
+  await page.setViewportSize({width:1440,height:920})
+  await bar.getByRole('button',{name:'还原'}).click()
+  await page.setViewportSize({width:940,height:700})
+  await page.setViewportSize({width:1024,height:700})
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event('blur'))
+    window.dispatchEvent(new Event('focus'))
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  assert.equal(await bar.count(),1)
+  assert.equal(await page.locator('#app .workspaceSwitch').count(),0)
+  assert.equal(await modes.inputValue(),'ai')
+  assert.ok(await idea.evaluate(el=>el===window.originalIdea))
+  assert.deepEqual(await idea.evaluate(el=>[el.selectionStart,el.selectionEnd]),[3,6])
+  await create.focus()
+  await page.keyboard.press('Control+ArrowLeft')
+  await create.dispatchEvent('keydown',{key:'ArrowLeft',repeat:true})
+  await create.dispatchEvent('keydown',{key:'ArrowLeft',isComposing:true})
+  assert.equal(await create.getAttribute('aria-pressed'),'true')
+  await games.click()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await games.getAttribute('aria-pressed'),'true')
+  await create.click()
+  assert.equal(await idea.inputValue(),'森林里，30 秒点亮 12 只萤火虫')
   assert.deepEqual(errors,[])
 })
 
@@ -778,6 +847,13 @@ test('empty PC workbench keeps the unsent idea and reopens a real project and co
   assert.equal(await page.inputValue('#say'),'稍后修改跳跃')
   await projects.first().click()
   assert.equal(await page.inputValue('#say'),'保留第二条输入')
+  await page.locator('.pcNew').click()
+  assert.equal(await page.inputValue('#idea'),'')
+  await page.fill('#idea','下一款游戏还没想好')
+  await projects.first().click()
+  await page.locator('.pcNew').click()
+  assert.equal(await page.inputValue('#idea'),'下一款游戏还没想好')
+  await projects.first().click()
   await page.locator('.pcSessions button').first().click()
   assert.equal(await page.evaluate(()=>project().id),second)
   assert.equal(await page.locator('.chatlog .ask').first().innerText(),idea)

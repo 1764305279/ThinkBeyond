@@ -16,9 +16,7 @@ function go(dest,id,back=false){
  if(dest==='studio'){pid=id;tab='chat'}
  if(dest==='discover'&&!back){filter=id==='classic'?'classic':'all';search=''}
  if(dest==='mine'&&!back)library='all'
- const created=screen==='home'&&dest==='studio'
  screen=dest;render()
- if(created)pendingIdea=null
  if(previous?.dbkey===dbkey){
   $('#idea').value=previous.idea
   if($('#mode'))$('#mode').value=previous.mode||''
@@ -62,7 +60,9 @@ function makeProject(q,c,r=null,receipt='',report='',preview=null,initialEffects
  }
  db.projects.unshift(p)
  if(r)countUp(r,'forks')
+ const fromHome=screen==='home'
  save();go('studio',p.id)
+ if(fromHome)pendingIdea=null
 }
 function change(q,c,note,receipt='',design=project().versions[0].ui,from='chat',assistant=false,settings=project().versions[0],preview=null){
  if(editingLocked())return toast('请先停止试玩再编辑草稿。')

@@ -14,6 +14,7 @@ function restoreIdea(){
  input.setSelectionRange(pendingIdea.start,pendingIdea.end)
 }
 function workspaceSwitch(){
+ if(pcFrame)return ''
  const item=(page,symbol,label)=>`<button type="button" data-a="${page}" aria-pressed="${screen===page}">${icon(symbol,17)}${label}</button>`
  return `<div class="workspaceSwitch" role="group" aria-label="切换工作区">${item('home','pen','创作')}${item('catalog','game','游戏目录')}</div>`
 }
@@ -56,6 +57,7 @@ document.addEventListener('keydown',event=>{
   menu.open=false
   menu.querySelector('summary').focus()
  }
+ if(pcFrame)return
  const group=event.target.closest('.workspaceSwitch')
  if(!group||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
  event.preventDefault()
