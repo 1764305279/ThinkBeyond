@@ -1,6 +1,14 @@
 # 思无界并行开发约定
 
-主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 用于首轮集成。当前分工见[项目管理流程](docs/PROJECT-MANAGEMENT.md)，由 OpenCode 统筹，Codex CLI 专职会话在独立工作树执行和复核。
+主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 用于首轮集成。当前范围见[项目需求总清单](docs/REQUIREMENTS.md)。
+
+## 需求入口与专职会话
+
+用户只向 **OpenCode 唯一总控** 提交需求与验收标准。OpenCode 依照[项目管理流程](docs/PROJECT-MANAGEMENT.md)把闭环任务直接派到独立分支、工作树和 Codex CLI 会话。废止 Codex 总协调与 Codex 之间的总协调单交接。专职禁止自行总控、派工或开启子代理（`--no-subagents`）。
+
+默认首轮用 `codex exec` 完成开发和自测，第二轮由 OpenCode 用 `codex exec resume` 指定原会话复查、修复、执行全量回归、提交并核对同步。保留实际测试证据，严禁拆成短会话或为计数空跑。
+
+按[单会话质量与接续](docs/PROJECT-MANAGEMENT.md#单会话质量与接续)，建议至少 2 轮用户对话、至少 15 轮有效历史助手消息，含工具声明、实际工具调用及配对结果。Gemini 有配对工具结果且历史助手消息达到 15 轮时，用户提问 1 次即可。GPT 上限 100 轮、100 次调用，Gemini 上限 140 轮、140 次调用。提前保存进度，任一上限先到，由 OpenCode 核对现场后为未完任务新开专职会话继续。
 
 ## GitHub 同步
 
@@ -39,7 +47,7 @@ git config --bool --get thinkbeyond.autoPush
 
 ## 分支预检与整合
 
-OpenCode 按[任务单](docs/PROJECT-MANAGEMENT.md#盘点和派工)盘点已有工作并安排负责人，每批由一名集成负责人维护一个队列。最多并行 3 个 Codex CLI 专职会话。公共入口、协议、锁文件、构建脚本及同一份说明文档由一人串行改动。OpenCode [复核原会话的交付](docs/PROJECT-MANAGEMENT.md#执行与复核)，验收通过后按依赖入队。尽量把新功能和测试放在独立文件中。
+OpenCode 按[任务单](docs/PROJECT-MANAGEMENT.md#盘点和派工)盘点已有工作并安排负责人，每批由一名集成负责人维护一个队列。常规并行 3 路，仅在赶工且工作树和可写路径完全隔离时可扩至最多 6 路。同一公共文件同时只允许 1 名写入者，涉及公共入口、协议、锁文件、构建脚本或同一份文档时串行排队。OpenCode [复核原会话的交付](docs/PROJECT-MANAGEMENT.md#执行与复核)，验收通过后按依赖入队。
 
 请在完整的 Git 工作树里运行分支预检。发布的源码包不含 Git 历史和分支管理工具。使用 Node.js 24 和支持 `git merge-tree --write-tree --stdin` 的 Git（本机验证为 2.56）。核对 origin 的唯一收发地址及访问权限后更新引用。检查器只读取本地快照，不联网、不改变引用、索引或工作文件。
 

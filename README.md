@@ -41,7 +41,7 @@
 
 ### 独立离线游戏《夜幕台球》
 
-运行 `node work/billiards/build.cjs` 后，用新版 Edge 或 Chrome 打开 [夜幕台球](outputs/ThinkBeyond-Billiards.html)。支持第一人称与俯视瞄准、击打点和力度调整、人机对战及本机双人轮流击球。详见[玩法、模型和重建说明](work/billiards/README.md)。
+运行 `node work/billiards/build.cjs` 后，用新版 Edge 或 Chrome 打开 《夜幕台球》的本机文件 `outputs/ThinkBeyond-Billiards.html`。支持第一人称与俯视瞄准、击打点和力度调整、人机对战及本机双人轮流击球。详见[玩法、模型和重建说明](work/billiards/README.md)。
 
 ### 拾灯谷
 
@@ -52,6 +52,8 @@
 在首页的「独立游戏」选《兔子快跑！》，或单独打开 `outputs/ThinkBeyond-Rabbit.html`。左右换道，上跳下滑，踩绿垫越过高墙。手机可滑动或点按钮。详见[玩法、离线分享与模型重建](work/rabbit/README.md)。
 
 ## 项目进度
+
+查看[项目需求总清单](docs/REQUIREMENTS.md)，按七个领域查找 R01–R32 的主线进度、整合范围、待验收项和后续规划。研发分工与验收步骤见[项目管理流程](docs/PROJECT-MANAGEMENT.md)。
 
 网页和 Windows 编辑器共用离线页面。可以从中文描述开始，也可以先试玩横版闯关、经典街机或剁鱼挑战，再从喜欢的版本创作。
 
@@ -147,7 +149,7 @@ const elevation = map.heights[10 * map.width + 20] // 从左上角起，第 20 �
 
 ### 3D 赛车《逐风环线》
 
-双击打开[《逐风环线》离线游玩页](outputs/racing/ThinkBeyond-Racing.html)，选择赛车与赛道，点「开始比赛」。分享时只需这个 HTML 文件。请使用支持 WebGL 2 的浏览器并开启图形加速。
+运行 `pnpm run build:racing` 后，双击 `outputs/racing/ThinkBeyond-Racing.html` 打开《逐风环线》，选择赛车与赛道，点「开始比赛」。分享时只需这个 HTML 文件。请使用支持 WebGL 2 的浏览器并开启图形加速。
 
 单人闯关时与三辆电脑车比赛。在晴湾海岸跑一圈进入前三，解锁落日峡谷。在峡谷跑一圈进入前二，解锁霓虹之城。最后跑两圈夺冠即可通关。进度尽量保存在当前浏览器中，移动文件或清理浏览器数据可能影响读取。双人对战开放全部赛道，先后点 1P、2P 独立选车，一圈定胜负。
 
