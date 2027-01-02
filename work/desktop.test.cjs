@@ -441,6 +441,48 @@ test('offline project picker, independent histories, cancellation and browser is
   assert.deepEqual(errors, [])
 })
 
+test('desktop 3D remix changes the imported goal and time while preserving models and attribution',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true})
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(()=>{
+    window.__TAURI__={core:{async invoke(command){
+      if(command==='open_game')return structuredClone(window.received)
+      throw new Error('unexpected operation')
+    }}}
+  })
+  await openEditor(page)
+  await page.click(pick('catalog'),{timeout:15000})
+  const original=await page.evaluate(()=>{
+    const cfg=weft.decode3d('3D 密室').cfg
+    cfg.entities.find(e=>e.kind==='key').model.id='starlight'
+    const release={id:'room-desktop',v:1,title:'星芒密室',author:'测试作者',intro:'开门',allow:true,line:[],cfg,ui:gameDesign()}
+    window.received={format:'ThinkBeyond.Game',version:1,release}
+    return release
+  })
+  await page.click(pick('openGame'))
+  await page.click('#playWindow [data-a=remix]')
+  await page.locator('#fork [data-a=forkHint]').filter({hasText:'2 把钥匙'}).click()
+  assert.equal(await page.inputValue('#forkidea'),'目标改为 2 把钥匙')
+  await page.fill('#forkidea','限时四十五秒，目标改为两把钥匙')
+  await page.click('#fork [type=submit]')
+  await page.click(pick('sceneEdit'))
+  assert.equal(await page.inputValue('#spatialEditor [name=target]'),'2')
+  assert.equal(await page.inputValue('#spatialEditor [name=time]'),'45')
+  await page.fill('#spatialEditor [name=time]','50')
+  await page.click('#spatialEditor [type=submit]')
+  const {child,source,line}=await page.evaluate(()=>({
+    child:project().versions[0].cfg,source:db.imports[0].cfg,line:project().line
+  }))
+  assert.equal(child.rules.find(r=>r.event==='count').value,2)
+  assert.equal(child.time,50)
+  assert.deepEqual(child.entities,original.cfg.entities)
+  assert.deepEqual(source,original.cfg)
+  assert.equal(line[0].id,original.id)
+  assert.equal(line[0].author,original.author)
+})
+
 test('only desktop subscribes, shows update details and preserves edits across background checks',async t=>{
   assert.doesNotMatch(fs.readFileSync(index,'utf8'),/api\.github\.com|github\.com\/[^/\s]+\/ThinkBeyond\/releases/i)
   const browser=await launch()

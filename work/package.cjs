@@ -27,7 +27,7 @@ function addFiles(dir, pattern) {
 
 async function buildArchive() {
   const files = [
-    'README.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
+    'README.md', 'AGENTS.md', 'CONTRIBUTING.md', '.gitignore', '.gitattributes',
     'docs/archive/ENGINE-BASELINE.md', 'docs/AI-ENGINE-PLAN.md', 'docs/CLIENTS.md', 'docs/3D-ENGINE-PLAN.md',
     'android/AndroidManifest.xml', 'android/MainActivity.java', 'work/android.cjs',
     'work/build-clients.cjs', 'work/test-clients.cjs', 'work/client-roles.test.cjs', 'work/portrait.test.cjs',
