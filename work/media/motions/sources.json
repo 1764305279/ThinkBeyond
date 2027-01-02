@@ -1,0 +1,690 @@
+[
+  {
+    "key": "humanoid",
+    "label": "木偶",
+    "digest": "193fafe9128df66309b72e6cda1c585876497317f4ba8556f560f27c127eae88",
+    "file": "humanoid_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/humanoid_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-humanoid-v1.glb",
+    "bytes": 1431724,
+    "sha256": "66fc899a1bfd4aae4eead5070488684e5ec6f704821b676c8892ecc79abfd509",
+    "bounds": [
+      [
+        -0.29933046877384184,
+        -0.009099999596178687,
+        -0.12961573898792267
+      ],
+      [
+        0.29933046877384184,
+        1.8539999769210813,
+        0.15822315216064453
+      ]
+    ],
+    "nodes": 22,
+    "bones": 19,
+    "meshes": 2,
+    "clips": 40
+  },
+  {
+    "key": "dog",
+    "label": "猎犬",
+    "digest": "c582e19894dc52f24355bf72d48341652ef67cd38cfe3306ca790f80bb972b8e",
+    "file": "dog_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/dog_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-dog-v1.glb",
+    "bytes": 711392,
+    "sha256": "92e3f03801def16f101cc5a62ad7d7d2900d6871e6d095a214343976556177e9",
+    "bounds": [
+      [
+        -0.17000000178813934,
+        -0.007007348649203771,
+        -0.746640796661377
+      ],
+      [
+        0.17000000178813934,
+        0.9965000009536743,
+        0.7120686173439026
+      ]
+    ],
+    "nodes": 22,
+    "bones": 20,
+    "meshes": 1,
+    "clips": 6
+  },
+  {
+    "key": "dragon",
+    "label": "飞龙",
+    "digest": "11cce0c6d0210b7d13c4249d768ac58a1153cbfc2d00553070eb7f37536ea84b",
+    "file": "dragon_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/dragon_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-dragon-v1.glb",
+    "bytes": 1103512,
+    "sha256": "f2a2353107c054eae1121ae8c9033cf627cdaf620d1caa2f2fa62cec7ba44f32",
+    "bounds": [
+      [
+        -2.8148935079574584,
+        -0.025906880050897585,
+        -3.0122893810272218
+      ],
+      [
+        2.8148935079574584,
+        2.44125018119812,
+        1.7727777242660523
+      ]
+    ],
+    "nodes": 32,
+    "bones": 29,
+    "meshes": 2,
+    "clips": 7
+  },
+  {
+    "key": "bird",
+    "label": "飞鸟",
+    "digest": "a57a7871478e9dc2660f44f025c6c68539af83b3ff4d1f5cbfc3dca50db86313",
+    "file": "bird_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/bird_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-bird-v1.glb",
+    "bytes": 665836,
+    "sha256": "8a118cc019e75c110d1b059e13c8ec8309b4d015400030c0c311e582fc06edd2",
+    "bounds": [
+      [
+        -0.45220293402671813,
+        -0.0006956021813675772,
+        -0.31999998569488525
+      ],
+      [
+        0.45220293402671813,
+        0.4049999964237213,
+        0.22628015220165254
+      ]
+    ],
+    "nodes": 22,
+    "bones": 19,
+    "meshes": 2,
+    "clips": 6
+  },
+  {
+    "key": "fish",
+    "label": "游鱼",
+    "digest": "7b8b881ec17eee0b52d2e32df3e63fb4cb4e8db4ce111a2578c9a4c2291ab7cb",
+    "file": "fish_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/fish_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-fish-v1.glb",
+    "bytes": 374780,
+    "sha256": "674d55bc8cd9e8fda7ec1ed569c476c6e2f48bb3b1e809ea359449477a3b6b2b",
+    "bounds": [
+      [
+        -0.1494828760623932,
+        0.4505170941352844,
+        -0.5499999976158142
+      ],
+      [
+        0.1494828760623932,
+        0.8700334787368774,
+        0.4889608812332154
+      ]
+    ],
+    "nodes": 12,
+    "bones": 9,
+    "meshes": 2,
+    "clips": 5
+  },
+  {
+    "key": "snake",
+    "label": "灵蛇",
+    "digest": "20e4b1062beb48c238059b94162fe3de3bc649824f5f0c206632a868c8f131d1",
+    "file": "snake_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/snake_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-snake-v1.glb",
+    "bytes": 610472,
+    "sha256": "d558a4642fc83aa0cdf9e5a5ee3b7e7a6889a65504f275e04f66c514142b1ba1",
+    "bounds": [
+      [
+        -0.31324788212776183,
+        -0.05510363966226578,
+        -1.208559799194336
+      ],
+      [
+        0.2724682097659371,
+        0.17510363593697548,
+        1.3314792394638062
+      ]
+    ],
+    "nodes": 18,
+    "bones": 16,
+    "meshes": 1,
+    "clips": 5
+  },
+  {
+    "key": "spider",
+    "label": "蜘蛛",
+    "digest": "d0e0bb5b4e52521828eb273510fd125a52fcff9b029080336568f87fc53a9192",
+    "file": "spider_all_motions.glb",
+    "url": "https://raw.githubusercontent.com/johnisking/free-3d-game-animations/91cb9c205d4790f8d184bb271bcd97d29b7a78ff/creatures/spider_all_motions.glb",
+    "pack": "GameShipKit",
+    "license": "CC0-1.0",
+    "glb": "motion-spider-v1.glb",
+    "bytes": 911596,
+    "sha256": "53907b69f5b9d0661df0c2ed58d846d5a05d4c733d7f59c213fb34afbd26958f",
+    "bounds": [
+      [
+        -0.40635421311235786,
+        -0.003412291761487718,
+        -0.3495000022649765
+      ],
+      [
+        0.40635421311235786,
+        0.2700000143051148,
+        0.29298135184379737
+      ]
+    ],
+    "nodes": 28,
+    "bones": 26,
+    "meshes": 1,
+    "clips": 5
+  },
+  {
+    "key": "knight",
+    "label": "骑士",
+    "pack": "KayKit Adventurers",
+    "file": "Knight.glb",
+    "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+    "digest": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+    "license": "CC0-1.0",
+    "glb": "motion-knight-v1.glb",
+    "bytes": 6266944,
+    "sha256": "b92cd76af9a6974b4e25e9d39c5f68e5c47b9e0925cd31535f24f0cb3a69d9db",
+    "bounds": [
+      [
+        -0.9712531772108345,
+        -0.000026852823589276496,
+        -0.5421846998356443
+      ],
+      [
+        0.971253192802403,
+        2.4665521719403785,
+        0.7114352094508547
+      ]
+    ],
+    "nodes": 50,
+    "bones": 41,
+    "meshes": 8,
+    "clips": 75
+  },
+  {
+    "key": "ual",
+    "label": "人偶",
+    "pack": "Quaternius UAL",
+    "file": "ual.zip",
+    "url": "https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip",
+    "digest": "18ff1a7215f4852b320203e8aaf02a1578b5c8eef9027fbaedfcedc7b85a3ac2",
+    "member": "Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb",
+    "license": "CC0-1.0",
+    "glb": "motion-ual-v1.glb",
+    "bytes": 9703896,
+    "sha256": "1961086e9286eb8f6c48ed83db72a1291acf455951541ceab594dc84addac24b",
+    "bounds": [
+      [
+        -0.972227061720077,
+        0.0004615546117412548,
+        -0.16415404059030603
+      ],
+      [
+        0.9722269542499596,
+        1.8291782994505588,
+        0.2054444637020926
+      ]
+    ],
+    "nodes": 57,
+    "bones": 53,
+    "meshes": 2,
+    "clips": 45
+  },
+  {
+    "key": "ual2",
+    "label": "人偶",
+    "pack": "Quaternius UAL 2",
+    "file": "ual_2.zip",
+    "url": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+    "digest": "ec0e40d6d78fe9aaad59e322f40865a8675c22f0745e291622e54520391a9217",
+    "member": "Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb",
+    "license": "CC0-1.0",
+    "glb": "motion-ual2-v1.glb",
+    "bytes": 11613992,
+    "sha256": "b4fa5027e0bae7e263d4cfee6079ec72aacf9518ee874f7783bfa7b37991d9c4",
+    "bounds": [
+      [
+        -0.972227061720077,
+        0.0004615546117412548,
+        -0.16415404059030603
+      ],
+      [
+        0.9722269542499596,
+        1.8291782994505588,
+        0.2054444637020926
+      ]
+    ],
+    "nodes": 69,
+    "bones": 65,
+    "meshes": 2,
+    "clips": 42
+  },
+  {
+    "key": "kay-m-general",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_General.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+    "digest": "5f725c0f745f36078c7238968cd5c04843cbc6260689eb6e7f5e2bbd7ffdd7ad",
+    "tags": "通用",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-general-v1.glb",
+    "bytes": 1155768,
+    "sha256": "d97316496d406e2bd222edc43ec6e4338e50e1aa2d6c28447edd82e4ed7eb533",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 15
+  },
+  {
+    "key": "kay-m-movementbasic",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_MovementBasic.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+    "digest": "11422afd50abf7e8c92ea107e2e0bc94abd38023d6d15f55ad580347efbfa29e",
+    "tags": "基础移动",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-movementbasic-v1.glb",
+    "bytes": 904328,
+    "sha256": "87dfb980168f3168214e64361da61f20f97f54c1a62a64690151fd3f35d99997",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 10
+  },
+  {
+    "key": "kay-m-movementadvanced",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_MovementAdvanced.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_MovementAdvanced.glb",
+    "digest": "8b2317cf81e3f24149e4b791c27e1932bebd46cd378ed962e7d27d642fad8c56",
+    "tags": "进阶移动",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-movementadvanced-v1.glb",
+    "bytes": 985644,
+    "sha256": "dc07abf170246cb8479e7744ff996e63e65b5e850675b7257a55acf12e4cf1c6",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 12
+  },
+  {
+    "key": "kay-m-combatmelee",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_CombatMelee.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb",
+    "digest": "c55e6ec1c79e83ae21d46fe1cd921c1b64be8b9a524a24517e51c6ba99231459",
+    "tags": "近战",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-combatmelee-v1.glb",
+    "bytes": 1442652,
+    "sha256": "3e34d537eaa2d38b15be3c44b47d77aa28d8c63c33495a594067ee5205e50f62",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 21
+  },
+  {
+    "key": "kay-m-combatranged",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_CombatRanged.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb",
+    "digest": "7fef1fc0e7b0feafd34b8e12d23f514c8c1f9d068047a691b854b56f1774dff5",
+    "tags": "远程",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-combatranged-v1.glb",
+    "bytes": 1423328,
+    "sha256": "81cf16b495a49a51a146a1f8e00e0bc9fe121b889b7d0ae1f2785b295f468bac",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 19
+  },
+  {
+    "key": "kay-m-simulation",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_Simulation.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_Simulation.glb",
+    "digest": "ab6ffeed40c8281dd0ce0506534eadf7385151f1c266643a10fa2a0f0a7ba3b1",
+    "tags": "生活",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-simulation-v1.glb",
+    "bytes": 1146472,
+    "sha256": "040f2ad716f8b05ad69879a2caa7d88b3d55ae6f48f784e2bf9f5e9f3fc827c3",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 13
+  },
+  {
+    "key": "kay-m-special",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_Special.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_Special.glb",
+    "digest": "74047dd2178fbed388656051664158e921b7bfc613abb119860aeb7b646bd640",
+    "tags": "特殊",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-special-v1.glb",
+    "bytes": 1203804,
+    "sha256": "63c830057757e60f7047f1c2144adb587471cce125b537f6453732fa4f68750b",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 14
+  },
+  {
+    "key": "kay-m-tools",
+    "label": "中型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Medium_Tools.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/Rig_Medium_Tools.glb",
+    "digest": "e3b62dc122c5073373376a846e354137add2088ddcce8731c389fc5c20734aad",
+    "tags": "工具",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-m-tools-v1.glb",
+    "bytes": 2090052,
+    "sha256": "c78556a2e49bcaeaeb966959f4e45c3c60e8d9328ab384f5fa0f0ead7202d0bd",
+    "bounds": [
+      [
+        -0.9892377936329395,
+        -0.000027055000384685245,
+        -0.469743013381958
+      ],
+      [
+        0.9892378110424855,
+        2.2036775455657307,
+        0.5358706712722778
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 28
+  },
+  {
+    "key": "kay-l-general",
+    "label": "大型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Large_General.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Large/Rig_Large_General.glb",
+    "digest": "ec263b40704d996692033fc716fc0fcaa11a5089393845fe27877e5f773b2f3e",
+    "tags": "通用",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-l-general-v1.glb",
+    "bytes": 826940,
+    "sha256": "c63812c0d8bd4c551348961907d1a024b9e8e19ad817992a60c313e559384aa5",
+    "bounds": [
+      [
+        -2.81921649351353,
+        -0.00005304064360510609,
+        -0.6757532397503572
+      ],
+      [
+        2.819218401569727,
+        3.981184482574463,
+        0.7194778972825262
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 6
+  },
+  {
+    "key": "kay-l-movementbasic",
+    "label": "大型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Large_MovementBasic.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Large/Rig_Large_MovementBasic.glb",
+    "digest": "2798a62b6f2a1f0f73b8481468fc0aeb7dd3118ceeb1be7db2fc947b7a1221ad",
+    "tags": "基础移动",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-l-movementbasic-v1.glb",
+    "bytes": 628904,
+    "sha256": "83c973ab2f9b83627b681ce14837bca01efd388ac90e532c191887ce78f334c3",
+    "bounds": [
+      [
+        -2.81921649351353,
+        -0.00005304064360510609,
+        -0.6757532397503572
+      ],
+      [
+        2.819218401569727,
+        3.981184482574463,
+        0.7194778972825262
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 2
+  },
+  {
+    "key": "kay-l-movementadvanced",
+    "label": "大型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Large_MovementAdvanced.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Large/Rig_Large_MovementAdvanced.glb",
+    "digest": "fe5161d66734d3123eed22d9196fd0e627025f5bb52e25d96c3158046993caaf",
+    "tags": "进阶移动",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-l-movementadvanced-v1.glb",
+    "bytes": 676984,
+    "sha256": "075f6fdc930353d577797050ded145755dc480ce5007820ef3440ab6e5ee83cd",
+    "bounds": [
+      [
+        -2.81921649351353,
+        -0.00005304064360510609,
+        -0.6757532397503572
+      ],
+      [
+        2.819218401569727,
+        3.981184482574463,
+        0.7194778972825262
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 4
+  },
+  {
+    "key": "kay-l-combatmelee",
+    "label": "大型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Large_CombatMelee.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Large/Rig_Large_CombatMelee.glb",
+    "digest": "485dcde864e015f76901b0832d9dceadecfa3fc1f9fa31df2423a6af9ec66ad8",
+    "tags": "近战",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-l-combatmelee-v1.glb",
+    "bytes": 1380764,
+    "sha256": "0eacffb017c4d5a510bf0aac84e00d1a226baf003bc1fd9610b2ae2254aaf6fd",
+    "bounds": [
+      [
+        -2.81921649351353,
+        -0.00005304064360510609,
+        -0.6757532397503572
+      ],
+      [
+        2.819218401569727,
+        3.981184482574463,
+        0.7194778972825262
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 15
+  },
+  {
+    "key": "kay-l-simulation",
+    "label": "大型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Large_Simulation.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Large/Rig_Large_Simulation.glb",
+    "digest": "fd25a4521cc8cd31f5345848a652590523f7eacec643d6dc6924dbeb444e617c",
+    "tags": "生活",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-l-simulation-v1.glb",
+    "bytes": 616552,
+    "sha256": "8a3e8252ac55d347d7d3dc8c79afa2e0d36beb61c35f19e2c9e4eb39fe200d71",
+    "bounds": [
+      [
+        -2.81921649351353,
+        -0.00005304064360510609,
+        -0.6757532397503572
+      ],
+      [
+        2.819218401569727,
+        3.981184482574463,
+        0.7194778972825262
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 1
+  },
+  {
+    "key": "kay-l-special",
+    "label": "大型人偶",
+    "pack": "KayKit Character Animations 1.1",
+    "file": "Rig_Large_Special.glb",
+    "url": "https://raw.githubusercontent.com/GeorgeQLe/assets-kaykit-3d-characters/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Large/Rig_Large_Special.glb",
+    "digest": "7d7254b1e98145f73173b006d0b0a8b1a4c03a2ea22580568bd7aee359d763c2",
+    "tags": "特殊",
+    "license": "CC0-1.0",
+    "glb": "motion-kay-l-special-v1.glb",
+    "bytes": 592808,
+    "sha256": "fecce4064b21082f0de4ded3745cf59d3b6d473afefe395fafc47d83176a08f9",
+    "bounds": [
+      [
+        -2.81921649351353,
+        -0.00005304064360510609,
+        -0.6757532397503572
+      ],
+      [
+        2.819218401569727,
+        3.981184482574463,
+        0.7194778972825262
+      ]
+    ],
+    "nodes": 30,
+    "bones": 23,
+    "meshes": 6,
+    "clips": 1
+  }
+]

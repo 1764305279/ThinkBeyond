@@ -53,6 +53,7 @@ const projectFiles=(()=>{
    const r=file.release
    const problem=validate(r.cfg)||verifySpatial(r.cfg)
    if(problem)return toast(problem)
+   try{mediaSelection(r.effects)}catch(err){return toast(err.message)}
    const existing=lookup(r.id)
    if(existing){
     if(canonical(existing)!==canonical(r))
@@ -85,6 +86,11 @@ const projectFiles=(()=>{
    const file=await native.invoke('open_project')
    if(file?.category==='portrait')return toast('请进入手机创作台打开竖屏工程。')
    if(!file)return
+   // Two revisions can reference the same models but different effect sheets.
+   try{
+    file.effects?.forEach(mediaSelection)
+    file.versions.forEach(spatialMedia)
+   }catch(err){return toast(err.message)}
    const checked=new Set()
    for(const cfg of file.versions){
     if(cfg.mode!=='scene3d')continue

@@ -162,8 +162,8 @@ function studioPlaytest(revision){
   live=weft.playtest(cfg,seed,assets,options)
   return live
  }
- function finish(extra={}){
-  if(live&&started){
+ function finish(extra={},discard=false){
+  if(live&&started&&!discard){
    const record=live.seal()
    discardPlaytest()
    if(record)lastPlaytest={revision,record,...extra}
@@ -242,7 +242,7 @@ function studioPlaytest(revision){
   for(const field of editor.querySelectorAll('input,textarea,select'))field.inert=false
   heading.innerHTML=badge
  }
- const api={open,begin,finish,locked,stop,replay,pause,toggle,step,destroy}
+ const api={open,begin,finish,abort:()=>finish({},true),locked,stop,replay,pause,toggle,step,destroy}
  update()
  return api
 }
@@ -578,7 +578,7 @@ function studio(){
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${savedLabel()}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
  ${storageWarning()}<div class="workbench"><aside id="editorTools" class="assistant" aria-label="创作工具">
- <div class="tabs">${btn('chat',icon('star',16)+'用中文改',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'规则',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面',tab==='design'?'sel':'')}${supportsEffects(c)?btn('effects',icon('idea',16)+'特效'):''}</div>
+ <div class="tabs">${btn('chat',icon('star',16)+'用中文改',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'规则',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面',tab==='design'?'sel':'')}${supportsEffects(c)?btn('effects',icon('idea',16)+'特效'):''}${supportsSpatialFx(c)?btn('spatialEffects',icon('idea',16)+'3D 特效'):''}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  <div id="chatPanel">${chat(p)}</div>${isScene(c)?'':params(c)}${designForm(p.versions[0].ui)}</aside>
  <main class="preview">${studioBar(p)}

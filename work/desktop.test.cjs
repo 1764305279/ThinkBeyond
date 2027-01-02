@@ -96,6 +96,28 @@ async function projectWindow(t){
   return page
 }
 
+test('desktop checks every 3D revision even when its model list matches an earlier one',async t=>{
+  const page=await projectWindow(t)
+  const versions=await page.evaluate(()=>{
+    const {cfg}=weft.decode3d('3D 密室')
+    const legacy=structuredClone(cfg)
+    delete legacy.fx3d
+    const edited=structuredClone(cfg)
+    edited.fx3d={version:1,unlock:{...cfg.fx3d.unlock,asset:cfg.fx3d.interact.asset}}
+    window.saved={format:'ThinkBeyond',version:1,title:'密室特效',line:[],versions:[edited,cfg,legacy]}
+    return window.saved.versions
+  })
+  await page.keyboard.press('Control+o')
+  await page.locator(pick('saveProject')).waitFor()
+  await page.keyboard.press('Control+s')
+  assert.deepEqual(await page.evaluate(()=>window.saved.versions),versions)
+  // Simulate an installation missing only the sheet used by the older revision.
+  await page.evaluate(()=>mediaEntries().delete(window.saved.versions[1].fx3d.unlock.asset))
+  await page.keyboard.press('Control+o')
+  await page.getByText(/缺少三维特效图集/).waitFor()
+  assert.deepEqual(await page.evaluate(()=>db.projects.map(p=>p.versions.map(v=>v.cfg))),[versions])
+})
+
 for(const [mode,edit,goal] of [['chop','限时 20 秒，命中 8 刀',{time:20,target:8}],['bubble','森林，每人两条命',{theme:'wood',lives:2}]]){
   test(mode+' saves and reopens an independent desktop remix with rules and credit', async t=>{
     const page=await projectWindow(t)
@@ -230,6 +252,15 @@ test('effects follow each revision through restore, file round trip, publication
   const effects = {schemaVersion:1,damage:[],pickup:[{
     id:'gold',version:1,preset:'ring',delayMs:80,
     params:{color:'#ffdd88',radiusPx:42,durationMs:350,lineWidthPx:4}
+  },{
+    id:'celebrate',version:1,preset:'sprite',delayMs:0,
+    params:{asset:'fx-ps-coin-pickup-glint',frames:6,radiusPx:80,durationMs:600}
+  },{
+    id:'fishing',version:1,preset:'sprite',delayMs:0,
+    params:{asset:'motion-kay-m-tools-fishing-cast',frames:16,radiusPx:96,durationMs:2000}
+  },{
+    id:'hammer',version:1,preset:'sprite',delayMs:0,
+    params:{asset:'act-urban-30-hammer',frames:8,radiusPx:96,durationMs:800}
   }]}
   await page.addInitScript(file => {
     window.saved = file
@@ -259,6 +290,13 @@ test('effects follow each revision through restore, file round trip, publication
   }),true)
   await press('saveProject')
   assert.deepEqual(await page.evaluate(() => window.saved.effects),[effects,effects,null,effects,null])
+  const before=await page.evaluate(()=>db.projects)
+  // Even a bad reference in an older revision must leave all local drafts untouched.
+  await page.evaluate(()=>{ window.saved.effects[3].pickup[1].params.frames++ })
+  await press('openProject')
+  await page.getByText(/缺少匹配的图集/).waitFor()
+  assert.deepEqual(await page.evaluate(()=>db.projects),before)
+  await page.evaluate(()=>{ window.saved.effects[3].pickup[1].params.frames-- })
   const playRevision=async()=>{
     await press('run')
     await page.waitForSelector('#board[data-state=run]')
@@ -425,6 +463,16 @@ test('offline project picker, independent histories, cancellation and browser is
   },pack)
   await openEditor(receiver)
   await receiver.click(pick('catalog'))
+  await receiver.evaluate(()=>{
+    window.received.release.effects.pickup=[{
+      id:'future',version:1,preset:'sprite',delayMs:0,
+      params:{asset:'fx-future-unknown',frames:8,radiusPx:80,durationMs:500}
+    }]
+  })
+  await receiver.click(pick('openGame'))
+  await receiver.getByText(/缺少匹配的图集/).waitFor()
+  assert.equal(await receiver.evaluate(()=>db.imports?.length||0),0)
+  await receiver.evaluate(file=>{window.received=file},pack)
   await receiver.click(pick('openGame'))
   await receiver.waitForSelector('.gameGrid')
   await receiver.click(pick('exitGame'))

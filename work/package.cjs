@@ -72,6 +72,7 @@ async function buildArchive() {
     'compute-browser.test.cjs','compute-editor.test.cjs','downloads.test.cjs','install.test.cjs',
     'legacy.test.cjs','mail.test.cjs','package.test.cjs','risk.test.cjs','setup.test.cjs',
     'smoke.test.cjs','teams.test.cjs','update.test.cjs']) add('server/php/' + file)
+  add('crates/weft-engine/src/render/spatial_effect.rs')
   zip.file('work/version.json',JSON.stringify(require('./version.cjs').snapshot(read('outputs/ThinkBeyond.html'))))
   for (const {file} of require('./models/catalog.cjs')()) add('work/models/generated/'+file)
   for (const name of ['weft-spec', 'weft-rules', 'weft-engine', 'weft-wasm', 'weft-rabbit', 'weft-clockout', 'ambervale', 'weft-billiards', 'weft-multiplayer', 'weft-camera', 'weft-model']) {
@@ -120,6 +121,11 @@ async function buildArchive() {
   addFiles('work/art/standalone', /^[\w-]+\.webp$/)
   add('work/art/ThinkBeyond.svg')
   add('work/player.test.cjs')
+  add('work/spatial-effects.test.cjs')
+  addFiles('work/media', /^import-[a-z]+\.[cm]js$/)
+  for (const folder of ['vfx','sprites','motions','actors']) {
+    addFiles('work/media/'+folder, /^[\w-]+\.(webp|glb|mjs|json|md)$/)
+  }
   add('work/detail.test.cjs')
   add('work/badminton.test.cjs')
   add('work/duel.test.cjs')

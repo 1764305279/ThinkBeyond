@@ -139,8 +139,14 @@ function openEffectLibrary(prompt=''){
   find('[data-preset-event="'+event+'"]').focus({preventScroll:true})
  }
  find('[data-preset-browse]').onclick=()=>{
-  const style=candidate[event]?.[0]?.params.style
-  browseEffects(style,({id,version})=>propose({op:'usePreset',event,id,version}),labels[event])
+  const params=candidate[event]?.[0]?.params
+  browseEffects(params?.asset||params?.style,item=>{
+   if(item.media){
+    const {anchor}=recipes.find(p=>p.event===event)
+    return propose({op:'setBinding',event,anchor,layers:[item.layer]})
+   }
+   return propose({op:'usePreset',event,id:item.id,version:item.version})
+  },'vector',null,labels[event])
  }
  find('.presetList').onclick=e=>{
   const b=e.target.closest('[data-preset-id]')

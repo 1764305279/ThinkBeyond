@@ -13,7 +13,8 @@ const effectFields={
  radiusPx:['半径（像素）',1,480],lineWidthPx:['线宽（像素）',1,24],
  amplitudePx:['幅度（像素）',1,12],intensity:['亮度（%）',1,100]
 }
-const effectName=l=>l.preset==='motif'?fxByStyle[l.params.style].name:
+const effectName=l=>l.preset==='sprite'?esc(mediaEntries().get(l.params.asset)?.name||'缺失的图集'):
+ l.preset==='motif'?fxByStyle[l.params.style].name:
  l.preset==='burst'&&l.params.shape==='square'?'方块散开':effectPresets[l.preset][0]
 const effectDefaults=weft.normalizeEffects({schemaVersion:1},true)
 
@@ -31,7 +32,7 @@ function effectPreview(root){
   if(frame)x.translate(frame.offset.x,frame.offset.y)
   x.fillStyle='#c3d5ff25'
   for(let a=0;a<=960;a+=48)for(let b=30;b<=540;b+=48)x.fillRect(a-2,b-2,4,4)
-  if(!frame?.layers.some(l=>l.kind==='motif')){
+  if(!frame?.layers.some(l=>l.kind==='motif'||l.kind==='sprite')){
    x.fillStyle='#f4f7ff';x.beginPath();x.arc(480,270,7,0,Math.PI*2);x.fill()
   }
   drawEffects(x,frame)
@@ -199,7 +200,7 @@ function editEffects(initialPreset){
    if(key==='colors')return `<div class="fxPalette"><span>彩纸配色</span>${value.map((c,i)=>`<input type="color" data-color="${i}" aria-label="彩纸颜色 ${i+1}" value="${c}">`).join('')}
     ${button('moreColor','＋',value.length===6,'增加颜色')}${button('lessColor','−',value.length===1,'减少颜色')}</div>`
    if(key==='shape')return `<label>形状<select name="shape">${options({star:'星形',square:'方块'},value)}</select></label>`
-   if(key==='style')return ''
+   if(key==='style'||key==='asset'||key==='frames')return ''
    if(key==='color'||key==='accent')return `<label>${key==='accent'?'辅色':'颜色'}<input type="color" name="${key}" value="${value}"></label>`
    const [label,min,max]=effectFields[key]
    return `<label>${label}<input type="number" required name="${key}" min="${min}" max="${max}" value="${value}"></label>`
@@ -230,7 +231,7 @@ function editEffects(initialPreset){
      ${button('reset','恢复默认',inherited&&!state.hidden[event]?.length)}${button('off','关闭特效',!inherited&&!list.length)}</div>
     <div class="fxRuler"><b>时间轴 ${list.length}/4</b><div><span>0</span><span>1</span><span>2</span><span>3 秒</span></div></div>
     ${list.map(track).join('')}
-    <div class="fxAdd">${button('browse','特效预设库')}${presets.map(k=>button('add-'+k,'＋ '+effectPresets[k][0],list.length>=4||(k==='shake'&&list.some(l=>l.preset===k)))).join('')}</div>
+    <div class="fxAdd">${button('browse','特效预设库与动作库')}${presets.map(k=>button('add-'+k,'＋ '+effectPresets[k][0],list.length>=4||(k==='shake'&&list.some(l=>l.preset===k)))).join('')}</div>
     <small data-time>拖动圆点调整开始时间。每层须在 3000 毫秒内结束。</small>
    </section>
    <section>${controls(list[selected])}
@@ -294,7 +295,7 @@ function editEffects(initialPreset){
   const bad=root.querySelector(':invalid')
   if(bad){bad.reportValidity();return}
   if(action==='apply')return apply()
-  if(action==='browse')return browseEffects(layers()[selected]?.params.style,item=>replace([copy(item.layer)]))
+  if(action==='browse')return browseEffects(layers()[selected]?.params.style||layers()[selected]?.params.asset,item=>replace([copy(item.layer)]))
   if(action==='play')return play()
   if(action==='save')return saveCombo()
   if(action==='reuse')return reuse()

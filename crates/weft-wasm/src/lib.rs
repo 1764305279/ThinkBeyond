@@ -45,6 +45,15 @@ mod wasm {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn prepare_atlas(len: usize) -> *mut u8 {
+        CHANNEL.with_borrow_mut(|ch| {
+            ch.bridge
+                .prepare_atlas(len)
+                .map_or(std::ptr::null_mut(), |b| b.as_mut_ptr())
+        })
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn pixels() -> *const u8 {
         CHANNEL.with_borrow(|ch| ch.bridge.pixels().as_ptr())
     }

@@ -1,5 +1,6 @@
 // Keep a pristine scaffold so only a single published snapshot travels in a shared file.
 const shell=document.documentElement.cloneNode(true)
+shell.querySelector('#mediaLibrary').textContent='[]'
 shell.removeAttribute('data-service')
 shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
@@ -471,6 +472,7 @@ function submitRelease(f,exportOnly=false){
  if(supportsEffects(cfg))try{
   const {effects:bindings={schemaVersion:1}}=p.versions[0]
   effects=weft.normalizeEffects(bindings,true)
+  mediaSelection(effects)
  }catch(err){return error('特效无法发布，请检查特效设置。'+err.message)}
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),...(effects===undefined?{}:{effects}),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  r.ui=gameDesign(p.versions[0].ui)
@@ -502,11 +504,16 @@ function publicRelease({id,pid,v,rev,author,avatar,title,intro,cfg,ui,effects,al
 }
 function exportGame(source){
  let r
- try{r=publicRelease(source)}catch(err){return toast(err.message)}
+ let selected
+ try{
+  r=publicRelease(source)
+  selected=isSpatial(r.cfg)?spatialMedia(r.cfg):mediaSelection(r.effects)
+ }catch(err){return toast(err.message)}
  const problem=validate(r.cfg)||verifySpatial(r.cfg)
  if(problem)return toast(problem)
  if(projectFiles.enabled)return projectFiles.share(r)
  const documentCopy=shell.cloneNode(true)
+ documentCopy.querySelector('#mediaLibrary').textContent=JSON.stringify(selected).replace(/</g,'\\u003c')
  documentCopy.querySelector('#kitData')?.remove()
  const assets=isSpatial(r.cfg)?spatialAssets():{}
  documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
@@ -601,7 +608,9 @@ const actions={
  },
  suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
  effects:editEffects,
+ spatialEffects(){if(canChange('effects'))browseEffects('',null,'spatial',project())},
  fxBrowse(id){browseEffects(id)},
+ mediaBrowse(id){browseEffects('',null,id)},
  history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore',false,v)},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},
