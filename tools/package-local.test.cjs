@@ -69,3 +69,24 @@ test('Windows requires a readable file version matching the installer', () => {
   check('0.4.678')
   check('0.4.678.0')
 })
+
+test('slow mobile startup has its own 30s budget and keeps 5s controls', async () => {
+  const mobile = readFileSync(join(__dirname,'../work/mobile.test.cjs'), 'utf8')
+  const player = mobile.slice(mobile.indexOf('async function openPlayer('), mobile.indexOf('// Observe pointer'))
+  const page = {
+    setDefaultTimeout(ms) { this.timeout = ms },
+    on(){}, context:() => ({setOffline(){}}), clock:{install(){}, pauseAt(){}},
+    goto(url, options) {
+      const navigation = options?.timeout ?? this.timeout
+      assert.ok(navigation >= 8000, 'slow initial load timed out')
+      assert.equal(navigation, 30000)
+    },
+    locator:() => ({first:() => ({tap(){}})}),
+    click(){ assert.equal(this.timeout, 5000) }
+  }
+  const open = require('node:vm').runInNewContext(player + '\nopenPlayer', {
+    browser:{newPage:()=>page}, portrait:{}, url:'about:blank',
+    control:()=>({tap(){}}), state(){}, assert
+  })
+  await open({after(){}})
+})
