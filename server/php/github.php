@@ -163,7 +163,8 @@ function latestRelease(array $current, array $policy, callable $send): array
     $tag = $release['tag_name'];
     $result = ['available'=>false,'revision'=>$current['revision'],'sha'=>$sha,'tag'=>$tag];
     if ($sha === $current['sha']) {
-        return $result;
+        // Keep the verified release for a repair without fetching the admin archive again.
+        return $result + ['assets'=>['release'=>$release]];
     }
 
     // Older desktop releases may have a checksums file but no admin package.
