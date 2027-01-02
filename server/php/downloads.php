@@ -7,6 +7,13 @@ const LEGACY_MSI = 'ThinkBeyond.msi';
 const INSTALLERS = ['ThinkBeyond.exe',LEGACY_MSI,'ThinkBeyond-Player-debug.apk'];
 const MAX_INSTALLER = 67108864;
 
+// Windows and Android both require canonical decimal fields and a positive build number.
+function validDownloadVersion(mixed $version): bool
+{
+    return is_string($version) &&
+        preg_match('/^(?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d{0,4})\.[1-9]\d{0,4}$/D',$version) === 1;
+}
+
 // Keep the last published version as a lower bound even while a file needs repair.
 function downloadRecord(): ?array
 {
@@ -19,7 +26,7 @@ function downloadRecord(): ?array
     $version = $index['version'] ?? null;
     $dir = $index['dir'] ?? null;
     if (!is_string($tag) || !preg_match('/^main-[a-f0-9]{12}$/D',$tag) ||
-        !is_string($version) || !preg_match('/^\d{1,5}\.\d{1,5}\.[1-9]\d{0,4}$/D',$version) ||
+        !validDownloadVersion($version) ||
         !is_string($dir) || !preg_match('/^[a-f0-9]{16}$/D',$dir)) {
         return null;
     }
@@ -138,7 +145,8 @@ function publishDownloads(array $release, array $policy, callable $send, ?int $a
     $pointer = "$root/$dir.json";
     try {
         $tag = $release['tag_name'];
-        check(preg_match_all('/^Windows 版 (\d{1,5}\.\d{1,5}\.[1-9]\d{0,4}) /m',$release['body'] ?? '',$matches) === 1,
+        check(preg_match_all('/^Windows 版 (\S+) /m',$release['body'] ?? '',$matches) === 1 &&
+            validDownloadVersion($matches[1][0]),
             '无法核对客户端版本号',502);
         $version = $matches[1][0];
         $active = downloadRecord();

@@ -169,7 +169,8 @@ async function load(){
    retry.hidden=false
    return
   }
-  if(typeof tag!=='string'||typeof version!=='string'||!/^main-[a-f0-9]{12}$/.test(tag)||!/^\d{1,5}\.\d{1,5}\.[1-9]\d{0,4}$/.test(version))throw Error()
+  if(typeof tag!=='string'||!/^main-[a-f0-9]{12}$/.test(tag)||
+     typeof version!=='string'||!/^(?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d{0,4})\.[1-9]\d{0,4}$/.test(version))throw Error()
   const links=[...document.querySelectorAll('a[download]')]
   const url=link=>'/download/'+tag+'/'+link.download
   const hashes=document.createDocumentFragment()
