@@ -317,8 +317,8 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
       packages.map((name,i)=>hash(samples[i])+'  '+name+'\n').join(''))
     const asset=(name,id,data)=>({name,id,size:data.length,state:'uploaded',digest:'sha256:'+hash(data)})
     const assets=[asset('SHA256SUMS.txt',1,sums),asset('ThinkBeyond-Admin.zip',2,bytes)]
-    if(mode==='max-archive') assets[1].size=96*1024*1024
-    if(mode==='oversize-archive') assets[1].size=96*1024*1024+1
+    if(mode==='max-archive') assets[1].size=64*1024*1024
+    if(mode==='oversize-archive') assets[1].size=64*1024*1024+1
     if(mode==='oversize-sums') assets[0].size=16385
     if(mode==='missing') assets.pop()
     if(mode==='no-sums') assets.shift()
