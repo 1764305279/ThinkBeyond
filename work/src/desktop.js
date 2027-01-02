@@ -131,15 +131,23 @@ function mountDesktopBar(frame,navigate){
  games.insertAdjacentHTML('afterbegin',icon('game'))
  create.insertAdjacentHTML('afterbegin',icon('pen',16))
  bar.querySelector('.pcCaption').insertAdjacentHTML('afterbegin',mark)
- games.onclick=()=>navigate(false)
- create.onclick=()=>navigate(true)
- bar.querySelector('[role=group]').onkeydown=event=>{
+ const switcher=bar.querySelector('[role=group]')
+ switcher.onclick=event=>{
+  const button=event.target.closest('button')
+  if(!button)return
+  navigate(button===create)
+  // A mouse click must not leave the next game or text arrow on the title bar.
+  if(event.detail>0)button.blur()
+ }
+ switcher.onkeydown=event=>{
+  if(event.target!==document.activeElement||![games,create].includes(event.target))return
+  if(event.defaultPrevented||event.isComposing||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
   const target=event.key==='ArrowLeft'?games:event.key==='ArrowRight'?create:null
-  if(!target||event.isComposing)return
+  if(!target)return
   event.preventDefault()
   event.stopPropagation()
-  target.click()
-  target.focus()
+  navigate(target===create)
+  target.focus({preventScroll:true})
  }
  const fail=()=>toast('窗口操作失败，请使用系统窗口菜单。')
  const control=action=>async()=>{try{await action()}catch{fail()}}
@@ -186,7 +194,10 @@ const pcFrame=(()=>{
  }
  function navigate(editing){
   if(!canLeave())return
-  if(!editing&&screen!=='catalog')go('catalog')
+  if(!editing&&screen!=='catalog'){
+   if(screen==='studio'&&mode==='studio')panels.set(pid,tab)
+   go('catalog')
+  }
   if(editing&&screen!=='studio'&&screen!=='home'){
    if(selected&&db.projects.some(p=>p.id===selected))go('studio',selected)
    else go('home')
@@ -258,7 +269,6 @@ const pcFrame=(()=>{
   if(mode==='ai')showTurn(activeTurn(project()))
  }
  function mount(){
-  for(const old of $$('#app .workspaceSwitch'))old.remove()
   markSpace(['studio','home','creation','modeling'].includes(screen))
   if(screen==='home'){
    selected=''
