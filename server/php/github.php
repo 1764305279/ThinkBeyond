@@ -156,6 +156,11 @@ function verifiedRelease(array $policy, callable $send): array
     return $release;
 }
 
+function validUpdateAssetSize(string $name, int $size): bool
+{
+    return $size > 0 && $size <= ($name === CHECKSUMS ? 16384 : 64 * 1024 * 1024);
+}
+
 function latestRelease(array $current, array $policy, callable $send): array
 {
     $release = verifiedRelease($policy,$send);
@@ -187,7 +192,7 @@ function latestRelease(array $current, array $policy, callable $send): array
     foreach ($assets as $name=>$asset) {
         check(($asset['state'] ?? '') === 'uploaded'
             && is_int($asset['id'] ?? null) && $asset['id']>0 && is_int($asset['size'] ?? null)
-            && $asset['size']>0 && $asset['size']<=($name===CHECKSUMS ? 16384 : 33554432)
+            && validUpdateAssetSize($name, $asset['size'])
             && is_string($asset['digest'] ?? null) && preg_match('/^sha256:[0-9a-f]{64}$/D',$asset['digest']),
             '发布文件信息无效',502);
     }

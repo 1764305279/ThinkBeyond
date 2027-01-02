@@ -232,9 +232,20 @@ test('release gates bind the Windows handoff to its commit, build and canonical 
   const handoff = 'sha256=' + digest + '\n'
   writeFileSync(output, handoff)
   const verify = {...identity, RELEASE_SHA256: digest}
+  const {verifiedUpload} = require('./release-gates.cjs')
+  const local = {...verify, THINKBEYOND_RELEASE_SHA: sha, INSTALLER_VERSION: '0.4.23'}
+  const upload = verifiedUpload(root, local)
+  assert.equal(upload.installerVersion, '0.4.23')
+  assert.deepEqual(upload.files.get('SHA256SUMS.txt'), sums)
+  for (const version of [undefined, '', '  ', '0.5.23', '0.4.22']) {
+    assert.throws(() => verifiedUpload(root, {...local, INSTALLER_VERSION: version}), /installer version/)
+  }
+  assert.throws(() => verifiedUpload(root, {...local, RELEASE_SHA256: '0'.repeat(64)}), /digest mismatch/)
+  assert.throws(() => verifiedUpload(root, {...local, GITHUB_RUN_NUMBER: undefined}), /local release/)
   // The publish checkout has the source version, without the build job's patch number.
   setVersion('0.4.0')
   rmSync(manifest)
+  assert.throws(() => verifiedUpload(root, local), /manifest/)
   const accepted = run('verify', verify)
   assert.equal(accepted.status, 0, accepted.stderr)
   function rejected(step, env, message) {

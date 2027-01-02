@@ -143,6 +143,12 @@ function runPhp(array $args, string $failure='新版本预检失败，请检查 
     check(proc_close($process) === 0,$failure,503);
 }
 
+function validUpdateEntrySize(string $name, int $size, int $total): bool
+{
+    $page = in_array($name, ['outputs/ThinkBeyond.html', 'outputs/ThinkBeyond-Service.html'], true);
+    return $size > 0 && $size <= ($page ? 64 : 16) * 1024 * 1024 && $total <= 160 * 1024 * 1024;
+}
+
 function stageVersion(string $dir, string $path, array $release, ?\Closure $progress=null): void
 {
     $zip = new ZipArchive();
@@ -180,7 +186,7 @@ function stageVersion(string $dir, string $path, array $release, ?\Closure $prog
                     || in_array($name,['target/release/thinkbeyond-rules','target/release/thinkbeyond-rules.exe'],true)),
                 '升级包文件范围异常',502);
             $total += $entry['size'];
-            check($entry['size']>0 && $entry['size']<=16777216 && $total<=67108864,'解压文件过大',502);
+            check(validUpdateEntrySize($name, $entry['size'], $total),'解压文件过大',502);
             $bytes = $zip->getFromIndex($i,$entry['size']);
             check(is_string($bytes) && strlen($bytes)===$entry['size'] && hash('sha256',$bytes)===$files[$name],
                 '升级包内文件损坏',502);
@@ -190,6 +196,7 @@ function stageVersion(string $dir, string $path, array $release, ?\Closure $prog
                 check(mkdir(dirname($file),0750,true),'无法创建新版本目录',503);
             }
             check(file_put_contents($file,$bytes)===strlen($bytes),'版本文件写入失败',503);
+            unset($bytes);
             if ($name === $engine && PHP_OS_FAMILY !== 'Windows') {
                 check(chmod($file,0750),'无法设置规则程序权限',503);
             }

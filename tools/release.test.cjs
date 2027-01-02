@@ -2,7 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
-const {mkdtempSync, readFileSync, writeFileSync, rmSync} = require('node:fs')
+const {mkdtempSync, readFileSync, writeFileSync, rmSync, truncateSync} = require('node:fs')
+const {spawnSync} = require('node:child_process')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {collect, publish} = require('./release.cjs')
@@ -58,9 +59,31 @@ function fixture(t) {
     }
     assert.fail(method + ' ' + path)
   }
-  state.run = () => publish({api, repo: 'example/demo', run: '123', sha, files: state.files, installerVersion: state.installerVersion})
+  state.run = () => publish({api, repo: 'example/demo', run: '12', sha, files: state.files, installerVersion: state.installerVersion})
   return state
 }
+
+test('the release CLI rejects CI before reading any local release inputs', () => {
+  for (const env of [{CI:'true'}, {GITHUB_ACTIONS:'true'}]) {
+    const result = spawnSync(process.execPath, [join(__dirname, 'release.cjs')], {env, encoding:'utf8'})
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /outside CI/)
+  }
+})
+
+test('collect checks the entire admin download against the updater limit', t => {
+  const {dir} = fixture(t)
+  const file = join(dir, admin)
+  for (const size of [33_600_000, 64 * 1024 ** 2]) {
+    truncateSync(file, size)
+    const assets = collect(dir, false)
+    assert.equal(assets.get(admin).length, size)
+    const hash = createHash('sha256').update(assets.get(admin)).digest('hex')
+    assert.ok(assets.get(sums).toString().includes(hash + '  ' + admin + '\n'))
+  }
+  truncateSync(file, 64 * 1024 ** 2 + 1)
+  assert.throws(() => collect(dir, false), /Admin archive too large/)
+})
 
 test('desktop builds target NSIS alone', () => {
   const config = JSON.parse(readFileSync(join(__dirname, '../desktop/src-tauri/tauri.conf.json'), 'utf8'))
@@ -89,7 +112,7 @@ test('the single Windows release reports the verified installer version', async 
   const state = fixture(t)
   writeFileSync(join(state.dir, 'ThinkBeyond.exe'), 'fixture')
   state.files = collect(state.dir, true)
-  for (const version of [undefined, '0.3', '0.3.0', '0.3.1-preview']) {
+  for (const version of [undefined, null, '', '  ', '0.3', '0.3.0', '0.3.1-preview', '0.3.11', ['0.3.12']]) {
     state.installerVersion = version
     await assert.rejects(state.run(), /Invalid installer version/)
   }
@@ -97,6 +120,7 @@ test('the single Windows release reports the verified installer version', async 
   state.installerVersion = '0.3.12'
   await state.run()
   assert.match(state.release.body, /Windows 版 0\.3\.12/)
+  assert.doesNotMatch(state.release.body, /actions\/runs/)
   assert.doesNotMatch(state.release.body, /\.apk|MSI/i)
 })
 

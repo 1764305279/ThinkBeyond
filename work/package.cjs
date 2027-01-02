@@ -1,4 +1,5 @@
 'use strict'
+require('./local-only.cjs')(process.env)
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
@@ -56,7 +57,7 @@ async function buildArchive() {
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
-    'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/native-art.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
+    'work/local-only.cjs', 'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/native-art.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/studio-perf.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/effects.test.cjs', 'work/mcp.test.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
@@ -80,7 +81,7 @@ async function buildArchive() {
   // Reuse the admin release manifest for the PHP runtime and the admin UI.
   for (const file of serviceSources) if (file.startsWith('server/')) add(file)
   for (const file of ['README.md','library.cjs','agent-catalog.cjs','editor.css','editor.js']) add('server/' + file)
-  for (const file of ['README.md','bootstrap.php','init.php','start.php','build.cjs','package.cjs','lab.cjs',
+  for (const file of ['README.md','bootstrap.php','init.php','start.php','build.cjs','package.cjs','package-limits.cjs','lab.cjs',
     'fixtures/legacy-v9.sql','fixtures/mock-provider.php','community-cases.cjs','work-cases.cjs',
     'agents.test.cjs','asset-browser.test.cjs','asset-cases.cjs','assets.test.cjs','browser.test.cjs','budget.test.cjs','community.test.cjs','compute.test.cjs',
     'compute-browser.test.cjs','compute-editor.test.cjs','downloads.test.cjs','install.test.cjs',
@@ -190,7 +191,9 @@ async function verify(data) {
       {cwd: temp, stdio: 'pipe', env: {...process.env,
         PNPM_CONFIG_STORE_DIR: storeDir, npm_config_store_dir: storeDir}})
     phase = 'rebuild HTML'
-    execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'ignore'})
+    execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {
+      cwd: temp, stdio: 'ignore', env: {...process.env, CARGO_NET_OFFLINE: 'true'}
+    })
     // Validate the PHP site's build inputs without starting a server or requiring a local database.
     phase = 'build PHP service and check admin inputs'
     execFileSync(process.execPath, ['server/php/build.cjs'], {cwd: temp, stdio: 'ignore'})

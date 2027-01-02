@@ -5,6 +5,39 @@ const {join} = require('node:path')
 const Zip = require('jszip')
 const {lab,unpack} = require('./lab.cjs')
 const {bundle,sources} = require('./package.cjs')
+const {execFileSync} = require('node:child_process')
+
+// Exercise the PHP updater's actual limits, including both large HTML pages.
+function checkUpdateSizes(download, entries) {
+  execFileSync('php', ['-r', String.raw`
+    namespace ThinkBeyond;
+    require 'updates.php';
+    [$download, $entries] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+    if (!validUpdateAssetSize(ADMIN_ASSET, $download)) exit(1);
+    $total = 0;
+    foreach ($entries as [$name, $size]) {
+        $total += $size;
+        if (!validUpdateEntrySize($name, $size, $total)) exit(2);
+    }
+  `], {cwd:__dirname, input:JSON.stringify([download,entries]), stdio:'pipe'})
+}
+
+test('updater accepts full pages and rejects excess download, entry and total sizes',()=>{
+  const mib=1024**2
+  const pages=['outputs/ThinkBeyond.html','outputs/ThinkBeyond-Service.html']
+  const full=pages.map(name=>[name,64*mib])
+  const rules=['target/release/thinkbeyond-rules','target/release/thinkbeyond-rules.exe']
+  const maximum=[...full,...rules.map(name=>[name,16*mib])]
+  checkUpdateSizes(33_600_000,pages.map(name=>[name,46_900_000]))
+  checkUpdateSizes(64*mib,maximum)
+  for (const size of [0,64*mib+1]) {
+    assert.throws(()=>checkUpdateSizes(size,[]),{status:1})
+  }
+  for (const entries of [[[pages[0],64*mib+1]], [['server/php/core.php',16*mib+1]],
+    [[pages[1],0]], [...maximum,['server/php/core.php',1]]]) {
+    assert.throws(()=>checkUpdateSizes(1,entries),{status:2})
+  }
+})
 
 test('PHP publishing preserves every built-in Web game snapshot and remix permission',()=>{
   const {readFileSync}=require('node:fs')
@@ -25,6 +58,12 @@ test('install a self-contained admin archive with no local data',async t=>{
   const zip=await Zip.loadAsync(bytes,{checkCRC32:true})
   const manifest=JSON.parse(await zip.file('app/manifest.json').async('string'))
   assert.equal(manifest.revision,10)
+  const entries=[]
+  for (const name of Object.keys(manifest.files)) {
+    const data=await zip.file('app/'+name).async('nodebuffer')
+    entries.push([name,data.length])
+  }
+  checkUpdateSizes(bytes.length,entries)
   const expected=['README.md','bootstrap.php','install.php','update.php','public/index.php','app/manifest.json',
     'app/target/release/thinkbeyond-rules'+(process.platform==='win32'?'.exe':''),...sources.map(f=>'app/'+f)]
   assert.deepEqual(Object.keys(zip.files).sort(),expected.sort())

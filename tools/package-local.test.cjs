@@ -47,6 +47,16 @@ test('CI is blocked before input checks, disabled CI reaches the local preflight
     }
   })
 
+test('source and admin packagers reject direct CI invocation before collecting files', () => {
+  for (const file of ['work/package.cjs', 'server/php/package.cjs']) {
+    const result = spawnSync(process.execPath, [join(__dirname, '..', file)], {
+      cwd: __dirname, env: {CI:'true'}, encoding:'utf8'
+    })
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /outside CI/)
+  }
+})
+
 test('Windows requires a readable file version matching the installer', () => {
   const name = 'ThinkBeyond_0.4.678_x64-setup.exe'
   const bytes = Buffer.from('installer fixture')
@@ -95,6 +105,7 @@ function sourceFixture(store) {
   const source = readFileSync(join(__dirname,'../work/package.cjs'), 'utf8')
   const events = [], errors = []
   const deps = {
+    './local-only.cjs':require('../work/local-only.cjs'),
     'node:path':require('node:path').win32,
     'node:os':{tmpdir:()=> 'C:\\temp'},
     'node:fs':{
