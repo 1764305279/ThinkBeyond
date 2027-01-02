@@ -72,7 +72,7 @@ impl Status {
     fn available(&self, tag: &str) -> Result<Release, &'static str> {
         self.release
             .as_ref()
-            .filter(|r| self.phase == Phase::Available && r.tag == tag)
+            .filter(|r| self.phase == Phase::Available && r.tag == tag && self.newer(r))
             .cloned()
             .ok_or("平台版本已变化或尚未确认，请重新检查更新。")
     }
@@ -313,7 +313,7 @@ pub async fn download_installer(
         .map_err(|_| "平台安装包暂不可用，请检查网络并重新检查更新。")?;
     let dir = install::stage(cache.to_owned(), release.files.exe.clone(), data).await?;
     // The user may have continued editing or closed the panel during the GET.
-    if rfd::AsyncMessageDialog::new()
+    let confirmation = rfd::AsyncMessageDialog::new()
         .set_parent(&window)
         .set_title("安装更新并重启思无界")
         .set_description(format!(
@@ -322,19 +322,30 @@ pub async fn download_installer(
         ))
         .set_buttons(rfd::MessageButtons::OkCancel)
         .show()
-        .await
-        != rfd::MessageDialogResult::Ok
-    {
+        .await;
+    let accepted = finish_install(&updates, &release, dir, confirmation).await?;
+    if accepted {
+        window.app_handle().exit(0);
+    }
+    Ok(accepted)
+}
+
+async fn finish_install(
+    updates: &Updates,
+    release: &Release,
+    dir: tempfile::TempDir,
+    confirmation: rfd::MessageDialogResult,
+) -> Result<bool, &'static str> {
+    if confirmation != rfd::MessageDialogResult::Ok {
         return Ok(false);
     }
     // Recheck after both the transfer and the confirmation, before committing to exit.
     let fresh = latest()
         .await
         .map_err(|_| "无法再次确认平台版本，请检查网络后重试。")?;
-    install::ensure_current(&updates.status.lock().unwrap(), &release, &fresh)?;
-    install::handoff(dir, &release).await?;
+    install::ensure_current(&updates.status.lock().unwrap(), release, &fresh)?;
+    install::handoff(dir, release).await?;
     updates.status.lock().unwrap().phase = Phase::Installing;
-    window.app_handle().exit(0);
     Ok(true)
 }
 
@@ -443,6 +454,9 @@ mod tests {
             ("/tag", json!("main-01234567890z")),
             ("/version", json!("0.3.0")),
             ("/version", json!("0.3.1.4")),
+            ("/version", json!("00.5.11")),
+            ("/version", json!("0.05.11")),
+            ("/version", json!("0.5.011")),
             ("/version", json!("0.3.02")),
             ("/version", json!("0.3.-1")),
             ("/files/ThinkBeyond.exe", json!(null)),
@@ -538,6 +552,50 @@ mod tests {
         assert_eq!(status.phase, Phase::Unreachable);
         assert_eq!(json!(status)["latest"], NAME);
         assert!(status.available(NAME).is_err());
+    }
+
+    #[test]
+    fn download_requires_a_strictly_newer_release_even_with_a_stale_available_flag() {
+        let mut status = Status {
+            phase: Phase::Available,
+            version: "0.5.9".into(),
+            current: Some("main-000000000000".into()),
+            release: Some(sample("0.5.11")),
+        };
+        assert!(status.available(NAME).is_ok());
+        for current in ["0.5.11", "0.5.12", "0.6.1", "0.05.9", "0.5.0"] {
+            status.version = current.into();
+            assert!(status.available(NAME).is_err(), "{current}");
+        }
+        status.version = "0.5.9".into();
+        status.current = Some(NAME.into());
+        assert!(status.available(NAME).is_err());
+        status.current = None;
+        assert!(status.available(NAME).is_err());
+    }
+
+    #[test]
+    fn outages_disable_downloads_until_a_successful_retry() {
+        let mut status = Status {
+            phase: Phase::Checking,
+            current: Some("main-000000000000".into()),
+            version: "0.5.9".into(),
+            release: None,
+        };
+        status.finish(Ok(sample("0.5.11")));
+        for (body, phase) in [
+            ("", Phase::Unreachable),
+            ("503", Phase::Unreachable),
+            ("404", Phase::Pending),
+        ] {
+            let failure = response(body.as_bytes().to_vec(), false, 16).unwrap_err();
+            status.finish(Err(failure));
+            assert_eq!(status.phase, phase);
+            assert_eq!(json!(status)["latest_version"], "0.5.11");
+            assert!(status.available(NAME).is_err());
+            status.finish(Ok(sample("0.5.11")));
+            assert!(status.available(NAME).is_ok());
+        }
     }
 
     #[test]

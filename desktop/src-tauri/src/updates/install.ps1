@@ -20,10 +20,14 @@ try {
         [Console]::Write('B')
         exit 1
     }
-    $previous = [version]'0.0.0'
-    if ([IO.File]::Exists($receipt) -and [version]::TryParse([IO.File]::ReadAllText($receipt).Trim(), [ref]$previous) -and $previous -ge $target) {
-        [Console]::Write('B')
-        exit 1
+    # Match Rust's three canonical decimal fields before comparing numerically.
+    # System.Version alone also accepts leading zeroes and extra fields.
+    if ([IO.File]::Exists($receipt)) {
+        $previous = [IO.File]::ReadAllText($receipt).Trim()
+        if ($previous -cmatch '\A(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}\z' -and [version]$previous -ge $target) {
+            [Console]::Write('B')
+            exit 1
+        }
     }
     # Keep the EXE read-only from verification through installer completion.
     $stream = [IO.File]::Open($setup, 'Open', 'Read', 'Read')
