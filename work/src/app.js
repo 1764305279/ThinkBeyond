@@ -621,6 +621,7 @@ function render(top=true){
   else{
    mountGame(r.cfg,r.title,r.ui,()=>rememberPlay(r),null,null,r.effects)
    game.enter()
+   if(projectFiles.nativeButton)$('#board .gameControls')?.insertAdjacentHTML('afterbegin',projectFiles.nativeButton(r.cfg))
   }
  }
  updateStorage()

@@ -3304,6 +3304,7 @@ dependencies = [
  "weft-rules",
  "weft-spec",
  "weft-wasm",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

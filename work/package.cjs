@@ -38,10 +38,11 @@ async function buildArchive() {
     'docs/STUDIO-UI-PLAN.md','docs/studio/forest.svg','docs/studio/scene.svg',
     'Cargo.toml', 'Cargo.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
     'desktop/README.md', 'desktop/MCP.md', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/build.rs',
+    'desktop/src-tauri/src/player.rs', 'desktop/src-tauri/src/window.rs',
     'desktop/src-tauri/src/updates.rs', 'desktop/src-tauri/src/main.rs', 'desktop/src-tauri/src/project.rs', 'desktop/src-tauri/src/publication.rs',
     'desktop/src-tauri/tauri.conf.json',
     'desktop/src-tauri/capabilities/default.json',
-    'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
+    'work/version.cjs', 'work/team.test.cjs', 'work/desktop.cjs', 'work/native-art.cjs', 'work/desktop.test.cjs', 'work/README.md', 'work/build.cjs', 'work/browser.cjs', 'work/board.cjs',
     'work/book.cjs', 'work/studio-perf.cjs', 'work/check.cjs', 'work/edge.cjs', 'work/layout.cjs',
     'work/effects.test.cjs', 'work/mcp.test.cjs',
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'

@@ -574,3 +574,49 @@ test('PC workspaces separate the prompt from games and keep unfinished input', a
     await page.close()
   }
 })
+
+test('native play opens the selected desktop revision and retains the embedded fallback',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true})
+  page.setDefaultTimeout(8000)
+  await page.addInitScript(()=>{
+    window.launched=[]
+    window.__TAURI__={core:{async invoke(command,args){
+      if(command==='play_game'){
+        window.stateOnLaunch=document.querySelector('#board').dataset.state
+        window.launched.push(args)
+        return true
+      }
+      throw new Error('unexpected operation')
+    }}}
+  })
+  await openEditor(page)
+  await page.click(pick('catalog'),{timeout:15000})
+  await page.click('[data-a=play][data-id=wood]')
+  const start=page.locator(pick('nativePlay'))
+  assert.equal(await start.count(),1)
+  await page.click('#playWindow [data-a=run]')
+  await page.waitForSelector('#board[data-state=run]')
+  for(const width of [1024,800,640,512,481,480,360,320]){
+    await page.setViewportSize({width,height:720})
+    const controls=await page.locator('#board .gameControls').boundingBox()
+    const hud=await page.locator('#board .hud').boundingBox()
+    const remix=await page.locator('#board .remixEntry').boundingBox()
+    assert.ok(controls.x>=0&&controls.x+controls.width<=remix.x,'controls fit at '+width)
+    assert.ok(controls.x>=hud.x+hud.width||controls.y+controls.height<=hud.y,'HUD visible at '+width)
+  }
+  assert.equal(await page.getAttribute('#board','data-state'),'run')
+  await start.click()
+  await page.waitForFunction(()=>window.launched.length===1)
+  assert.equal(await page.evaluate(()=>window.stateOnLaunch),'pause')
+  assert.deepEqual(await page.evaluate(()=>window.launched[0]),
+    await page.evaluate(()=>{const {cfg,title}=lookup(chosen);return {cfg,title}}))
+  assert.ok(await page.locator(pick('pause')).count())
+  await page.setViewportSize({width:1280,height:720})
+  await openEditor(page)
+  await page.click(pick('catalog'),{timeout:15000})
+  await page.click('[data-a=play][data-id=duo]')
+  assert.equal(await start.count(),0)
+  assert.ok(await page.locator(pick('pause')).count())
+})

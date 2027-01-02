@@ -21,6 +21,20 @@ const projectFiles=(()=>{
  function published({id,v,title,intro,author,allow,line,cfg,ui,effects}){
   return {id,v,title,intro,author,allow,line:line.map(({id,title,author,v})=>({id,title,author,v})),cfg,ui:gameDesign(ui),effects}
  }
+ function nativeButton(c){
+  if(!['tap','collect','avoid','scene','scene3d'].includes(c.mode)||c.item==='bullseye')return ''
+  return btn('nativePlay',icon('game',18)+'<span>独立窗口游玩</span>','iconBtn','','独立窗口游玩')
+ }
+ function nativePlay(){
+  if(screen!=='player'||($('dialog[open]')&&!$('#playWindow')?.open))return
+  const r=lookup(chosen)
+  if(!r||!nativeButton(r.cfg))return
+  return choose(async()=>{
+   try{
+    if(await native.invoke('play_game',{cfg:r.cfg,title:r.title}))rememberPlay(r)
+   }catch{toast('独立窗口无法打开，请在当前页面开始游戏。')}
+  },true)
+ }
  function share(r){
   return choose(async()=>{
    const data=JSON.stringify({format:'ThinkBeyond.Game',version:1,release:published(r)})
@@ -101,5 +115,5 @@ const projectFiles=(()=>{
   event.stopPropagation()
   if(!event.repeat)(key==='o'?openProject:saveProject)()
  },true)
- return {tools,share,actions:{openGame,openProject,saveProject},enabled:true}
+ return {tools,share,nativeButton,actions:{nativePlay,openGame,openProject,saveProject},enabled:true}
 })()

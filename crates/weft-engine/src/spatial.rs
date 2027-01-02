@@ -149,7 +149,10 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
         cfg.behaviors.as_ref(),
     )?;
     for (i, e) in world.iter().enumerate() {
-        if !matches!(e.model.id.as_str(), "door" | "boat" | "key" | "beacon") {
+        if !matches!(
+            e.model.id.as_str(),
+            "door" | "boat" | "key" | "beacon" | "starlight"
+        ) {
             return Err(format!("资源 {} 不能用于互动对象。", e.model.id));
         }
         let p = point(e);
@@ -483,7 +486,7 @@ impl SpatialGame {
                 continue;
             }
             let [x, z] = point(e);
-            let floating = e.model.id == "key";
+            let floating = matches!(e.model.id.as_str(), "key" | "starlight");
             let y = if floating {
                 0.76 + 0.07 * (time * 3.).sin()
             } else {
