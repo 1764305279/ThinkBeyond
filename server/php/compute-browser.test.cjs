@@ -12,7 +12,7 @@ const save = async p => {
   await p.locator('main[aria-busy]').waitFor({state:'hidden'})
 }
 async function setup(t) {
-  const {php,serve}=await lab(t)
+  const {php,serve,query}=await lab(t)
   const demo={TB_DEMO:'1',TB_DB_NAME:'tb_demo_test'}
   php(['server/php/install.php'],demo)
   const {origin:url,api}=await serve(demo)
@@ -20,7 +20,7 @@ async function setup(t) {
   const browser=await launch()
   t.after(()=>browser.close())
   const ctx=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:960}})
-  return {ctx,url,api}
+  return {ctx,url,api,query:sql=>query(sql,demo)}
 }
 async function layout(p,route,width) {
   await p.setViewportSize({width,height:width>800 ? 960:820})
@@ -29,7 +29,7 @@ async function layout(p,route,width) {
 }
 
 test('compute admin edits accounts, prices and per-role groups without silently switching the team model',async t=>{
-  const {ctx,url,api}=await setup(t)
+  const {ctx,url,api,query}=await setup(t)
   const p=await ctx.newPage()
   p.setDefaultTimeout(10000)
   const set=(name,value)=>field(p,name).fill(value)
@@ -39,11 +39,14 @@ test('compute admin edits accounts, prices and per-role groups without silently 
   await p.goto(url+'/admin')
   await p.click('#access button')
   await p.click('nav a[href="#compute"]')
-  await add('account')
-  await set('name','模拟算力')
-  await set('url','https://mock.invalid/v1/chat/completions')
-  await set('apiKey',require('node:crypto').randomUUID())
-  await save(p)
+  const addAccount=async name=>{
+    await add('account')
+    await set('name',name)
+    await set('url','https://mock.invalid/v1/chat/completions')
+    await set('apiKey',require('node:crypto').randomUUID())
+    await save(p)
+  }
+  await addAccount('模拟算力')
   await edit('account',1)
   assert.equal(await field(p,'apiKey').inputValue(),'')
   await set('name','模拟账号')
@@ -55,6 +58,7 @@ test('compute admin edits accounts, prices and per-role groups without silently 
   for (const url of ['https://changed.invalid/chat','http://mock.invalid/chat','https://mock.invalid/']) {
     await api('admin/compute/account',{...accounts[0],url},400)
   }
+  await addAccount('备用算力')
   for(const [unit,price] of [['call','7'],['token','13']]){
     await add('pricing')
     await set('name',unit)
@@ -69,13 +73,29 @@ test('compute admin edits accounts, prices and per-role groups without silently 
     await set('name','模拟分组'+id)
     await set('upstream','model-'+id)
     await choose('pricingId',id)
-    await p.locator('#groupMembers select').first().selectOption(id,{timeout:2000}).catch(async()=>{
-      // Only one account exists in this flow; the member select defaults to it, mirroring the old single-account picker.
-    })
+    await p.locator('#groupMembers select').selectOption(id)
     await save(p)
   }
   const cfg=await api('admin/compute')
   for(const g of cfg.groups) assert.deepEqual(g.members.map(m=>m.accountId),[g.account_id])
+  // A legacy group can have an account_id but no member rows. Never silently select account 1.
+  query('DELETE FROM compute_group_members WHERE group_id=2')
+  await p.reload()
+  await edit('group',2)
+  const selections=()=>p.locator('#groupMembers select').evaluateAll(nodes=>nodes.map(n=>n.value))
+  assert.deepEqual(await selections(),['2'])
+  assert.equal(await field(p,'pricingId').inputValue(),'2')
+  await p.click('#memberAdd')
+  await p.locator('#groupMembers select').last().selectOption('1')
+  await save(p)
+  await p.reload()
+  await edit('group',2)
+  assert.deepEqual(await selections(),['2','1'])
+  assert.equal(await field(p,'pricingId').inputValue(),'2')
+  await save(p)
+  const reopened=(await api('admin/compute')).groups.find(g=>g.id===2)
+  assert.deepEqual([reopened.account_id,reopened.pricing_id,reopened.price],[2,2,13])
+  assert.deepEqual(reopened.members.map(m=>[m.accountId,m.priority]),[[2,0],[1,1]])
   await layout(p,'compute',1440)
   await layout(p,'compute',320)
   await p.goto(url+'/admin#agents')

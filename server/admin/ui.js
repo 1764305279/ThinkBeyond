@@ -1401,7 +1401,7 @@ const commands = {
     const row=data.groups.find(g=>g.id===id) || {enabled:true,members:[]}
     const accounts=Object.fromEntries(data.accounts.map(a=>[a.id,a.name+(a.enabled&&a.configured?'':'（未就绪）')]))
     const pricing=Object.fromEntries(data.pricing.map(p=>[p.id,p.name+' · '+pointPrice(p.price,p.unit==='token')+(p.enabled?'':'（停用）')]))
-    const chosen=(row.members||[]).map(m=>m.accountId)
+    const chosen=row.members?.length ? row.members.map(m=>m.accountId) : [row.account_id ?? null]
     modal(id?'编辑算力分组':'新增算力分组',
       input('name','分组名称',row.name,'required maxlength="48"')+
       input('description','分组说明',row.description,'maxlength="160"')+
@@ -1423,7 +1423,7 @@ const commands = {
       box.append(line)
       line.querySelector('[data-member-remove]').onclick=()=>line.remove()
     }
-    ;(chosen.length?chosen:[null]).forEach(addRow)
+    chosen.forEach(addRow)
     dialog.querySelector('#memberAdd').onclick=()=>addRow(null)
   },
   checkUpdate(){return requestUpdate()},
