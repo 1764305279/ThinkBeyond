@@ -5,7 +5,8 @@ const {readFileSync,writeFileSync,existsSync} = require('node:fs')
 const {resolve} = require('node:path')
 if (require.main===module) require('../../work/local-only.cjs')(process.env)
 const {checkDownload,checkEntry} = require('./package-limits.cjs')
-const Zip = require('jszip')
+const {ZipFile} = require('yazl')
+const {buffer} = require('node:stream/consumers')
 const root = resolve(__dirname,'../..')
 const file = name => readFileSync(resolve(root,name))
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -63,13 +64,23 @@ function windowsX64(bytes) {
   }
   return executable
 }
+const rulesName = platform => 'thinkbeyond-rules'+(platform==='win32'?'.exe':'')
+function universalRequested(args,exists=existsSync) {
+  const other = process.platform==='win32'?'linux':'win32'
+  return args.includes('--universal') || (args.includes('--universal-if-available') &&
+    exists(resolve(root,'outputs/native',rulesName(other))))
+}
 async function bundle({sha,revision}, universal=false, read=file) {
   if (!/^[a-f0-9]{40}$/.test(sha) || !Number.isSafeInteger(revision) || revision<1) throw Error('无效的版本信息')
   if (!['linux','win32'].includes(process.platform) || process.arch!=='x64') throw Error('需要 Linux 或 Windows x64')
-  const zip = new Zip()
+  const zip = new ZipFile()
+  zip.on('error',error=>zip.outputStream.destroy(error))
   function add(name,content,mode=0o644) {
     if (!content.length) throw Error('空文件 '+name)
-    zip.file(name,content,{createFolders:false,unixPermissions:mode})
+    // Use native DEFLATE to keep this build within older updaters' 64 MiB limit.
+    zip.addBuffer(Buffer.isBuffer(content)?content:Buffer.from(content),name,{
+      mode:0o100000|mode,compressionLevel:9
+    })
   }
   add('README.md',read('server/php/README.md'))
   add('bootstrap.php',read('server/php/bootstrap.php'))
@@ -88,7 +99,7 @@ async function bundle({sha,revision}, universal=false, read=file) {
     addApp(name,read(name))
   }
   for (const platform of universal ? ['linux','win32'] : [process.platform]) {
-    const name = 'thinkbeyond-rules'+(platform==='win32'?'.exe':'')
+    const name = rulesName(platform)
     const content = read((platform===process.platform?'target/release/':'outputs/native/')+name)
     if (universal && !(platform==='win32' ? windowsX64(content) : linuxX64(content))) {
       throw Error('规则程序不是有效的 x64 可执行文件：'+name)
@@ -99,12 +110,13 @@ async function bundle({sha,revision}, universal=false, read=file) {
     addApp('target/release/'+name,content,0o755)
   }
   add('app/manifest.json',JSON.stringify({format:1,sha,revision,files}))
-  const bytes = await zip.generateAsync({type:'nodebuffer',platform:'UNIX',compression:'DEFLATE'})
+  zip.end()
+  const bytes = await buffer(zip.outputStream)
   checkDownload(bytes.length)
   return bytes
 }
-if (require.main===module) bundle(version(),process.argv.includes('--universal')).then(bytes=>{
+if (require.main===module) bundle(version(),universalRequested(process.argv.slice(2))).then(bytes=>{
   writeFileSync(resolve(root,'outputs/ThinkBeyond-Admin.zip'),bytes)
   console.log('ThinkBeyond-Admin.zip',bytes.length,hash(bytes))
 })
-module.exports = {bundle,sources,version}
+module.exports = {bundle,sources,version,universalRequested}

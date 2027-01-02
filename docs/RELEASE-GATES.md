@@ -14,6 +14,8 @@ node --test tools/local-policy.test.cjs tools/release.test.cjs tools/release-gat
 
 源码包失败时按 `Packaging failed` 后的阶段和错误类别定位。依赖仓定位失败时检查原工作区的 pnpm 仓路径。离线安装失败时核对锁文件和已有依赖。跨盘重建沿用工作区依赖仓，不联网重试。子进程原始输出不会写入失败摘要。重建及页面比对均通过后才写源码包。
 
+后台 ZIP 按压缩后的完整文件检查，打包、发布收集和 PHP 更新器的上限均为 96 MiB。校验清单仍限 16 KiB。解压时，`outputs/ThinkBeyond.html` 和 `outputs/ThinkBeyond-Service.html` 各限 64 MiB，其他应用文件各限 16 MiB，清单所列文件合计限 160 MiB。旧更新器最多下载 64 MiB，向旧站点提供自动升级前须另核对通用包实际大小。
+
 ## 两端检查的文件
 
 打包和上传共用发布器的 `collect`，根据当前源码确定所需文件。固定文件均须存在且非空。

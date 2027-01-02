@@ -38,7 +38,7 @@
     "test:mobile": "node work/build.cjs && node --test --test-concurrency=1 work/mobile.test.cjs work/mobile-versions.test.cjs",
     "test:desktop": "pnpm run desktop:prepare && cargo test --locked -p thinkbeyond-desktop && node --test work/desktop.test.cjs",
     "package": "node work/build.cjs && node work/package.cjs",
-    "package:admin": "pnpm run build:service && node server/php/package.cjs",
+    "package:admin": "pnpm run build:service && node server/php/package.cjs --universal-if-available",
     "desktop:prepare": "node work/desktop.cjs",
     "desktop:dev": "pnpm run desktop:prepare && pnpm exec tauri dev --config desktop/src-tauri/tauri.conf.json",
     "desktop:build": "pnpm run desktop:prepare && pnpm exec tauri build --config desktop/src-tauri/tauri.conf.json"
@@ -49,6 +49,7 @@
     "jszip": "3.10.1",
     "playwright": "1.62.1",
     "sharp": "0.35.6",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "yazl": "3.3.1"
   }
 }

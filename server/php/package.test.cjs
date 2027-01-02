@@ -5,21 +5,23 @@ const {join} = require('node:path')
 const Zip = require('jszip')
 const {lab,unpack} = require('./lab.cjs')
 const {bundle,sources} = require('./package.cjs')
+const {checkDownload,checkEntry} = require('./package-limits.cjs')
 const {execFileSync} = require('node:child_process')
 
 // Exercise the PHP updater's actual limits, including both large HTML pages.
-function checkUpdateSizes(download, entries) {
+function checkUpdateSizes(download, entries, checksums=16384) {
   execFileSync('php', ['-r', String.raw`
     namespace ThinkBeyond;
     require 'updates.php';
-    [$download, $entries] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+    [$download, $entries, $checksums] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
     if (!validUpdateAssetSize(ADMIN_ASSET, $download)) exit(1);
+    if (!validUpdateAssetSize(CHECKSUMS, $checksums)) exit(3);
     $total = 0;
     foreach ($entries as [$name, $size]) {
         $total += $size;
         if (!validUpdateEntrySize($name, $size, $total)) exit(2);
     }
-  `], {cwd:__dirname, input:JSON.stringify([download,entries]), stdio:'pipe'})
+  `], {cwd:__dirname, input:JSON.stringify([download,entries,checksums]), stdio:'pipe'})
 }
 
 test('updater accepts full pages and rejects excess download, entry and total sizes',()=>{
@@ -28,14 +30,24 @@ test('updater accepts full pages and rejects excess download, entry and total si
   const full=pages.map(name=>[name,64*mib])
   const rules=['target/release/thinkbeyond-rules','target/release/thinkbeyond-rules.exe']
   const maximum=[...full,...rules.map(name=>[name,16*mib])]
-  checkUpdateSizes(33_600_000,pages.map(name=>[name,46_900_000]))
-  checkUpdateSizes(64*mib,maximum)
-  for (const size of [0,64*mib+1]) {
-    assert.throws(()=>checkUpdateSizes(size,[]),{status:1})
+  for (const size of [1,64*mib+1,67_272_056,96*mib]) {
+    checkUpdateSizes(size,maximum)
+    checkDownload(size)
   }
-  for (const entries of [[[pages[0],64*mib+1]], [['server/php/core.php',16*mib+1]],
+  let total=0
+  for (const [name,size] of maximum) checkEntry(name,size,total+=size)
+  for (const size of [0,96*mib+1]) {
+    assert.throws(()=>checkUpdateSizes(size,[]),{status:1})
+    assert.throws(()=>checkDownload(size),/Admin archive/)
+  }
+  for (const size of [0,16385]) {
+    assert.throws(()=>checkUpdateSizes(1,[],size),{status:3})
+  }
+  for (const entries of [ ...pages.map(name=>[[name,64*mib+1]]), [['server/php/core.php',16*mib+1]],
     [[pages[1],0]], [...maximum,['server/php/core.php',1]]]) {
     assert.throws(()=>checkUpdateSizes(1,entries),{status:2})
+    const [name,size]=entries.at(-1)
+    assert.throws(()=>checkEntry(name,size,entries.reduce((sum,entry)=>sum+entry[1],0)),/Admin content/)
   }
 })
 

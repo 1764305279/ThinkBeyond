@@ -158,7 +158,11 @@ function verifiedRelease(array $policy, callable $send): array
 
 function validUpdateAssetSize(string $name, int $size): bool
 {
-    return $size > 0 && $size <= ($name === CHECKSUMS ? 16384 : 64 * 1024 * 1024);
+    return $size > 0 && $size <= match ($name) {
+        ADMIN_ASSET => 96 * 1024 * 1024,
+        CHECKSUMS => 16384,
+        default => 0,
+    };
 }
 
 function latestRelease(array $current, array $policy, callable $send): array

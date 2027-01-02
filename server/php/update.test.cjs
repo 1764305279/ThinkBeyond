@@ -306,6 +306,8 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     if(mode==='no-sums') assets.shift()
     if(mode==='duplicate') assets.push(assets[1])
     if(mode==='bad-digest') assets[1].digest=null
+    if(mode==='oversized-admin') assets[1].size=96*1024**2+1
+    if(mode==='oversized-sums') assets[0].size=16385
     if(['ok','broken-apk'].includes(mode))packages.forEach((name,i)=>assets.push(asset(name,3+i,samples[i])))
     if(mode==='broken-apk')samples[1][0]^=1
     if(req.url.startsWith('/releases/assets/')) downloads++
@@ -415,6 +417,11 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   await checkUnavailable('install')
   assert.equal(existsSync(join(cwd,'current')),false)
   assert.equal(downloads,0)
+  for (mode of ['oversized-admin','oversized-sums']) {
+    await run('install','error-502')
+    assert.equal(downloads,0)
+    assert.equal(existsSync(join(cwd,'current')),false)
+  }
   for (const [scenario,code] of Object.entries({unauthorized:'github_auth',denied:'github_access',unreachable:'github_http'})) {
     mode=scenario
     assert.equal((await run('check','error-502')).code,code)

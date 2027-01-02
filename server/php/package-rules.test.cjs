@@ -2,7 +2,17 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const Zip = require('jszip')
-const {bundle} = require('./package.cjs')
+const {bundle,universalRequested} = require('./package.cjs')
+const {basename} = require('node:path')
+
+test('package:admin includes a staged second platform and explicit universal builds require both',()=>{
+  const args=require('../../package.json').scripts['package:admin'].split(' ')
+  const other=process.platform==='win32'?'thinkbeyond-rules':'thinkbeyond-rules.exe'
+  assert.equal(universalRequested(args,path=>basename(path)===other),true)
+  assert.equal(universalRequested(args,()=>false),false)
+  assert.equal(universalRequested(['--universal'],()=>false),true)
+  assert.equal(universalRequested([],()=>true),false)
+})
 
 function elf(type=3) {
   const image = Buffer.alloc(128)
@@ -50,6 +60,12 @@ test('universal package includes x64 ELF (executable or PIE) and PE32+ unchanged
   for (const linux of [elf(2),elf(3)]) {
     const windows = pe()
     const zip = await Zip.loadAsync(await pack(linux,windows))
+    for (const name of ['thinkbeyond-rules','thinkbeyond-rules.exe']) {
+      assert.equal(zip.file('app/target/release/'+name).unixPermissions & 0o777,0o755)
+    }
+    for (const name of ['ThinkBeyond.html','ThinkBeyond-Service.html']) {
+      assert.equal(await zip.file('app/outputs/'+name).async('string'),'fixture')
+    }
     assert.deepEqual(await zip.file('app/target/release/thinkbeyond-rules').async('nodebuffer'),linux)
     assert.deepEqual(await zip.file('app/target/release/thinkbeyond-rules.exe').async('nodebuffer'),windows)
   }

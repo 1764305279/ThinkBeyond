@@ -74,14 +74,14 @@ test('the release CLI rejects CI before reading any local release inputs', () =>
 test('collect checks the entire admin download against the updater limit', t => {
   const {dir} = fixture(t)
   const file = join(dir, admin)
-  for (const size of [33_600_000, 64 * 1024 ** 2]) {
+  for (const size of [33_600_000, 64 * 1024 ** 2 + 1, 96 * 1024 ** 2]) {
     truncateSync(file, size)
     const assets = collect(dir, false)
     assert.equal(assets.get(admin).length, size)
     const hash = createHash('sha256').update(assets.get(admin)).digest('hex')
     assert.ok(assets.get(sums).toString().includes(hash + '  ' + admin + '\n'))
   }
-  truncateSync(file, 64 * 1024 ** 2 + 1)
+  truncateSync(file, 96 * 1024 ** 2 + 1)
   assert.throws(() => collect(dir, false), /Admin archive too large/)
 })
 
