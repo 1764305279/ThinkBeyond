@@ -46,6 +46,19 @@ function build(wasm, solo = '', modelWasm) {
       .replace('/*__STYLE__*/', () => read(solo + '.css'))
       .replace('/*__SOURCE__*/', () => source)
   }
+  let startup = read('startup.html')
+    .replace('__STARTUP_ERROR__', JSON.stringify('引擎启动失败。请重新加载，或检查当前环境是否支持 WebAssembly。'))
+  let startupScript = ''
+  // The preview builder supplies only the frozen game engine. Its CSP permits
+  // one editor script, so include the failure handler in that same script.
+  if (modelWasm == null) {
+    modelWasm = fs.readFileSync(path.join(root, 'target', 'wasm32-unknown-unknown', 'release', 'weft_model.wasm'))
+    startup = startup.replace(/<script type="text\/javascript">([\s\S]*?)<\/script>/, (_, code) => {
+      startupScript = code + ';\n'
+      return ''
+    })
+    if (!startupScript) throw new Error('Missing editor startup handler')
+  }
   const art = {}
   for (const k of require('./art.cjs')) {
     art[k] = webp('art/' + k + '.webp')
@@ -59,11 +72,10 @@ function build(wasm, solo = '', modelWasm) {
   const models = Object.fromEntries(catalog.map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
   const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duo.js', 'duo-art.js', 'duo-controls.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'game.js', 'detail.js', 'detail-media.js', 'community.js', 'live-preview.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'motif-library.js', 'effects.js', 'effect-library.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'pc-home.js', 'actions.js'].map(read)].join('\n')
-  const editor = src + require('./physics/build.cjs').launcher()
+  const editor = startupScript + src + require('./physics/build.cjs').launcher()
   new Function('art', editor) // Check all inlined scripts before replacing an existing release.
   return read('index.html')
-    .replace('__STARTUP__', () => read('startup.html')
-      .replace('__STARTUP_ERROR__', JSON.stringify('引擎启动失败。请重新加载，或检查当前环境是否支持 WebAssembly。')))
+    .replace('__STARTUP__', () => startup)
     .replaceAll('__LOGO__', fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
     .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('live-preview.css') + read('effects.css') + read('motif-library.css') + read('effect-library.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('duo.css') + read('spatial.css') + read('workshop.css') + read('creation.css') + read('detail.css') + read('pc-home.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(offlineGames))
@@ -80,13 +92,19 @@ function build(wasm, solo = '', modelWasm) {
     .replace('/*__SOURCE__*/', () => editor)
 }
 
-if (require.main === module) {
+function ensureModels() {
   const catalog = require('./models/catalog.json')
   const available = catalog.every(({file,sha256}) => {
     const model = path.join(__dirname,'models/generated',file)
     return fs.existsSync(model) && require('node:crypto').createHash('sha256').update(fs.readFileSync(model)).digest('hex')===sha256
   })
   if (!available) execFileSync(process.execPath, [path.join(__dirname, 'models/build.mjs')], {cwd:root, stdio:'inherit'})
+}
+
+module.exports = { build, ensureModels }
+
+if (require.main === module) {
+  ensureModels()
   const standard = path.join(root, 'outputs', 'ThinkBeyond.html')
   const out = process.argv[2] || standard
   const {wasm, modelWasm} = compile()

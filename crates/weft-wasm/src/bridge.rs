@@ -1,3 +1,6 @@
+mod abi;
+pub use abi::{ABI_VERSION, MAX_REQUEST, MAX_RESPONSE, SessionBridge};
+
 use crate::assistant::{Assistant, Context, Draft};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

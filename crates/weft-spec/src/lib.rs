@@ -8,6 +8,8 @@ pub use terrain::TerrainSpec;
 mod behavior;
 pub use behavior::*;
 pub mod input;
+pub mod package;
+
 use serde::{Deserialize, Serialize};
 
 pub mod assets;

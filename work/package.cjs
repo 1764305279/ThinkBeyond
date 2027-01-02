@@ -48,6 +48,19 @@ async function buildArchive() {
     'work/offline-games.test.cjs', 'work/wasm.test.cjs', 'work/platform.test.cjs', 'work/fish.test.cjs', 'work/bubble.test.cjs', 'work/arcade.test.cjs', 'work/covers.cjs', 'work/package.cjs', 'work/normalize.py', 'work/proof.py'
   ]
   for (const file of files) add(file)
+  // Only versioned preview inputs belong here. The local store and dist are private.
+  for (const file of [
+    'docs/CLOUD-PLATFORM-DESIGN.md', 'content/a03-wood-lights/manifest.json',
+    'content/a03-wood-lights/assets/cover.webp', 'crates/weft-spec/README.md',
+    'crates/weft-spec/tests/fixtures/a03/manifest.json', 'crates/weft-wasm/README.md',
+    'crates/weft-wasm/build.rs', 'crates/weft-wasm/tests/abi.mjs',
+    'work/src/cloud-protocol.mjs', 'work/src/cloud-route.mjs'
+  ]) add(file)
+  for (const file of [
+    'README.md', 'build.mjs', 'certificate.ps1', 'export.mjs', 'export.test.mjs',
+    'fixture.mjs', 'main.mjs', 'pack.mjs', 'pack.test.mjs', 'preview.test.mjs',
+    'publish.mjs', 'recovery.test.mjs', 'store.mjs', 'store.test.mjs'
+  ]) add('preview-server/' + file)
   addFiles('desktop/src-tauri/src/mcp', /^[\w-]+\.rs$/)
   addFiles('work/clients', /^[\w-]+\.(js|css|html)$/)
   // Reuse the admin release manifest for the PHP runtime and the admin UI.
@@ -67,7 +80,7 @@ async function buildArchive() {
     addFiles(dir + '/src', /^[\w-]+\.(rs|glsl|vert|frag)$/)
     if (fs.existsSync(path.join(root, dir, 'tests'))) addFiles(dir + '/tests', /^[\w-]+\.rs$/)
   }
-  for (const dir of ['weft-engine/src/physics', 'weft-engine/src/run', 'weft-engine/src/scene', 'weft-wasm/src/bin', 'weft-wasm/src/bridge', 'weft-model/examples']) {
+  for (const dir of ['weft-spec/src/bin', 'weft-spec/src/package', 'weft-engine/src/physics', 'weft-engine/src/run', 'weft-engine/src/scene', 'weft-wasm/src/bin', 'weft-wasm/src/bridge', 'weft-model/examples']) {
     addFiles('crates/' + dir, /^[\w-]+\.rs$/)
   }
   addFiles('crates/weft-camera/src', /^[\w-]+\.(glsl|frag|vert)$/)

@@ -53,6 +53,11 @@ function loadDrafts(){
 }
 loadDrafts()
 let screen=gift===undefined?'unavailable':gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
+if(gift===null && document.documentElement.dataset.service!=='yes'){
+ const game=new URLSearchParams(location.search).get('game')
+ const preset=game&&seeds.find(r=>r.id===game||r.cfg?.mode===game)
+ if(preset){screen='player';chosen=preset.id}
+}
 // A second player may have incremented counters without editing any work.
 function mergedStats(raw,stats){
  if(raw===null)return null

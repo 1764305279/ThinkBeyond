@@ -6,6 +6,9 @@ mod assistant;
 pub mod bridge;
 
 #[cfg(target_arch = "wasm32")]
+mod abi_exports;
+
+#[cfg(target_arch = "wasm32")]
 mod wasm {
     use crate::bridge::{Bridge, MAX_INPUT};
     use std::cell::RefCell;
