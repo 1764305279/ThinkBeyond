@@ -1,7 +1,7 @@
 //! The event list is ordered by emission and then by the author's layer order.
-use super::{EPS, Hit, Point, Random};
+use super::{EPS, Hit, Point, Random, motifs::Mark};
 use serde::Serialize;
-use weft_spec::effects::{Effects, Event, Layer, MAX_PARTICLES, Shape};
+use weft_spec::effects::{Effects, Event, Layer, MAX_PARTICLES, Shape, Style};
 
 const STILL: Point = Point { x: 0., y: 0. };
 const SCREEN: Point = Point { x: 480., y: 270. };
@@ -66,6 +66,33 @@ pub struct Light {
     intensity: f64,
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Illustration {
+    pub center: Point,
+    pub radius: u16,
+    pub color: String,
+    pub accent: String,
+    pub alpha: f64,
+    pub marks: Vec<Mark>,
+    #[serde(skip)]
+    style: Style,
+    #[serde(skip)]
+    clock: Clock,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Sprite {
+    pub center: Point,
+    pub radius: u16,
+    pub asset: String,
+    pub frame: u16,
+    pub alpha: f64,
+    #[serde(skip)]
+    frames: u16,
+    #[serde(skip)]
+    clock: Clock,
+}
+
 // Draw particles and lights in one pass without duplicating the v1 particle payload.
 // Each Burst consumes the next cloud in feedback.bursts, including delayed clouds.
 #[derive(Debug, PartialEq, Serialize)]
@@ -74,6 +101,8 @@ pub enum Draw {
     Burst,
     Ring(Light),
     Glow(Light),
+    Motif(Illustration),
+    Sprite(Sprite),
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -190,6 +219,47 @@ impl EffectPlayer {
                 clock: Clock::new(delay, duration),
             };
             let cloud = match layer {
+                Layer::Sprite {
+                    delay_ms, params, ..
+                } => {
+                    if !reduced {
+                        frame.layers.push(Draw::Sprite(Sprite {
+                            center: point,
+                            radius: params.radius_px,
+                            asset: params.asset.clone(),
+                            frame: 0,
+                            frames: params.frames,
+                            alpha: 0.,
+                            clock: Clock::new(*delay_ms, params.duration_ms),
+                        }));
+                        continue;
+                    }
+                    if frame.space(1, hit) == 0 {
+                        continue;
+                    }
+                    marker("#fff6a6", *delay_ms, params.duration_ms)
+                }
+                Layer::Motif {
+                    delay_ms, params, ..
+                } => {
+                    if !reduced {
+                        frame.layers.push(Draw::Motif(Illustration {
+                            center: point,
+                            radius: params.radius_px,
+                            color: params.color.clone(),
+                            accent: params.accent.clone(),
+                            alpha: 0.,
+                            marks: vec![],
+                            style: params.style,
+                            clock: Clock::new(*delay_ms, params.duration_ms),
+                        }));
+                        continue;
+                    }
+                    if frame.space(1, hit) == 0 {
+                        continue;
+                    }
+                    marker(&params.color, *delay_ms, params.duration_ms)
+                }
                 Layer::Shake {
                     delay_ms, params, ..
                 } => {
@@ -322,6 +392,25 @@ impl EffectPlayer {
         let mut clouds = self.frame.bursts.iter_mut();
         self.frame.layers.retain_mut(|draw| {
             match draw {
+                Draw::Sprite(layer) => {
+                    if !layer.clock.tick(dt) {
+                        return false;
+                    }
+                    if let Some(t) = layer.clock.progress() {
+                        layer.frame =
+                            (((t + EPS) * f64::from(layer.frames)) as u16).min(layer.frames - 1);
+                        layer.alpha = ((1. - t) * 5.).min(1.);
+                    }
+                }
+                Draw::Motif(layer) => {
+                    if !layer.clock.tick(dt) {
+                        return false;
+                    }
+                    if let Some(t) = layer.clock.progress() {
+                        layer.alpha = (t * 12.).min(1.) * ((1. - t) * 2.2).min(1.);
+                        super::motifs::draw(&mut layer.marks, layer.style, t);
+                    }
+                }
                 Draw::Burst => {
                     let b = clouds.next().expect("one cloud per particle command");
                     if !b.clock.tick(dt) {

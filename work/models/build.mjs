@@ -37,6 +37,30 @@ const box = (c,x,y,z,w,h,d,r=0) => add(c, new T.BoxGeometry(w,h,d), x,y,z,r)
 const ring = (c,x,y,z,r,t) => add(c,new T.TorusGeometry(r,t,8,32),x,y,z)
 const disc = (c,x,y,z,r,d,n=16) => add(c,new T.CylinderGeometry(r,r,d,n),x,y,z,0,Math.PI/2)
 
+// A second key silhouette for the creator's asset picker. The two keys share
+// a gameplay role, but keep separate immutable mesh IDs.
+function starlight() {
+  const star = new T.Shape()
+  for (let i=0;i<10;i++) {
+    const a=Math.PI/2+i*Math.PI/5
+    const r=i%2?.14:.265
+    star[i?'lineTo':'moveTo'](r*Math.cos(a),r*Math.sin(a))
+  }
+  star.closePath()
+  add('gold',new T.ExtrudeGeometry(star,{
+    depth:.065,bevelThickness:.012,bevelSize:.014,bevelSegments:2
+  }),0,.22,-.0325)
+  for (const sign of [-1,1]) {
+    disc('ink',0,.22,sign*.048,.112,.015,10)
+    add('jade',new T.OctahedronGeometry(.097),0,.22,sign*.056)
+  }
+  add('teal',new T.CylinderGeometry(.042,.056,.57,8),0,-.192,0)
+  for (const y of [-.04,-.313,-.46])
+    add('gold',new T.CylinderGeometry(.068,.068,.032,10),0,y,0)
+  for (const y of [-.24,-.395])
+    box('gold',.116,y,0,.186,.065,.08)
+}
+
 function key() {
   // Sun bow with an open centre, twin teeth, a fluted shaft and an asymmetric maker's mark.
   ring('amber',0,.26,0,.177,.047)
@@ -224,7 +248,7 @@ await mkdir(generated, {recursive:true})
 const staging = await mkdtemp(new URL('bake-',generated))
 try {
   const assets = []
-  for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat,floor,wall})) {
+  for (const [id,make] of Object.entries({key,stage,actor,marker,door,beacon,boat,floor,wall,starlight})) {
     assets.push(await exportVerified(id,make))
   }
   assets.push(await exportVerified('floor',()=>floor(true),glaze()))

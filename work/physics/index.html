@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101921">
+<title>思无界 · 投篮与台球</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i aria-hidden="true"></i>思无界 <small>ThinkBeyond</small></div>
+  <button id="exit" hidden>返回首页</button>
+</header>
+<main>
+  <section class="arena">
+    <div class="heading">
+      <div><div class="eyebrow" id="sport"></div><h1 id="title">投篮与台球</h1></div>
+      <div class="time"><small>剩余时间</small><strong id="time">—</strong></div>
+    </div>
+    <div class="field">
+      <canvas width="1600" height="900" id="court" aria-label="拖动瞄准，松开出手"></canvas>
+      <div id="finish" hidden>
+        <strong id="outcome"></strong><span id="result"></span>
+        <button id="again" class="accent">再来一局</button>
+      </div>
+    </div>
+    <div class="hud">
+      <div><small id="scoreLabel">进球</small><strong id="score"></strong></div>
+      <div><small id="shotLabel">出手</small><strong id="shots"></strong></div>
+      <button id="restart">重开</button>
+      <button id="run" class="accent">开始试玩</button>
+    </div>
+    <p id="hint" role="status"></p>
+    <p id="rules"></p>
+    <p id="credit"></p>
+    <button id="remix" hidden class="accent">从这版二创</button>
+  </section>
+  <aside>
+    <div class="heading"><h2>一句话创作</h2><button id="new">新建</button></div>
+    <form id="create">
+      <label id="label" for="request">想玩什么？</label>
+      <textarea id="request" rows="3" maxlength="240" required placeholder="例：打篮球，30 秒投进 8 球"></textarea>
+      <div class="examples">
+        <button type="button" id="basketball">投篮</button>
+        <button type="button" id="billiards">台球</button>
+      </div>
+      <button class="accent wide" id="generate">生成试玩</button>
+    </form>
+    <div id="proposal" hidden>
+      <p id="changes"></p>
+      <div class="row"><button id="cancel">取消</button><button class="accent" id="save">保存草稿</button></div>
+    </div>
+    <p id="note" role="alert"></p>
+    <div id="library">
+      <label for="saved">本机作品</label>
+      <select id="saved"><option value="">打开草稿或已发布版本</option></select>
+    </div>
+    <div id="publishBox" hidden>
+      <label for="author">公开署名</label>
+      <input id="author" maxlength="32" placeholder="填写创作者名称">
+      <label class="check"><input type="checkbox" id="allow" checked>允许从这个版本二创</label>
+      <button id="publish" class="wide">发布本机版本</button>
+    </div>
+    <button id="download" class="wide accent" hidden>导出单文件 HTML</button>
+  </aside>
+</main>
+<script type="application/json" id="publicVersion">null</script>
+<script>
+'use strict'
+/*ENGINE*/
+/*STUDIO*/
+</script>
+</body></html>

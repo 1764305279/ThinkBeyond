@@ -82,6 +82,7 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
     await p.tap('[data-a=exitGame]')
   }
   async function publish(p,name,allow){
+    const publicEffects=await p.evaluate(()=>weft.normalizeEffects(project().versions[0].effects??{schemaVersion:1},true))
     await p.tap('[data-a=publish]')
     if(allow){
       await p.fill('#publishForm [name=intro]',originalIntro)
@@ -98,6 +99,7 @@ for(const guided of [false,true])test((guided?'guided':'direct')+' offline phone
     assert.ok(!html.includes(privateMarker),'a private conversation marker leaked into an export')
     const snapshot=JSON.parse(html.match(/<script type="application\/json" id="gift">([^<]+)<\/script>/)[1])
     assert.deepEqual(Object.keys(snapshot).sort(),['allow','author','avatar','cfg','effects','forks','id','intro','line','pid','plays','rev','title','ui','v'])
+    assert.deepEqual(snapshot.effects,publicEffects)
     assert.deepEqual(snapshot.effects,await p.evaluate(()=>weft.normalizeEffects({schemaVersion:1},true)))
     assert.deepEqual(Object.keys(snapshot.cfg).sort(),['item','lives','mode','speed','target','theme','time'])
     assert.equal(html.includes(originalIntro),name==='original','only the selected release includes its introduction')

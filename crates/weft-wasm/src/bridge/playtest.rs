@@ -1,11 +1,12 @@
 //! Studio-only lifecycle. The normal player still uses the original requests.
 //! Re-enter the very same dispatcher with the replay handle substituted.
-use super::{Bridge, GAME_MISSING, INVALID_INPUT, Reply, Request};
+use super::{Bridge, GAME_MISSING, INVALID_INPUT, Reply, Request, Session, encode};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use weft_engine::Outcome;
 use weft_engine::playtest::{Playback, Recording, STEP};
-use weft_engine::run::Action;
+use weft_engine::run::{Action, Run, World};
 
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
@@ -19,6 +20,7 @@ pub(super) struct Playtests {
     live: BTreeMap<u32, (Value, Option<Recording>)>,
     saved: BTreeMap<u32, (Value, Rc<Recording>)>,
     playing: BTreeMap<u32, Playback>,
+    settling: BTreeMap<u32, Box<Run>>,
 }
 
 impl Playtests {
@@ -26,6 +28,7 @@ impl Playtests {
         self.live.remove(&id);
         self.saved.remove(&id);
         self.playing.remove(&id);
+        self.settling.remove(&id);
     }
 }
 
@@ -110,6 +113,35 @@ impl Bridge {
             *log = None;
         }
         Ok(reply)
+    }
+
+    // Transfer the final frame before seal frees the live game. The new ID can
+    // only settle or be freed, even if the input log ran out of space.
+    pub(super) fn take_feedback(&mut self, id: u32) -> Reply {
+        if !self.playtests.live.contains_key(&id) {
+            return Err(GAME_MISSING.into());
+        }
+        let World::Classic(game) = self.game(id)?.play()?.world() else {
+            return Err(INVALID_INPUT.into());
+        };
+        if game.snapshot().outcome == Outcome::Running || !game.feedback().active() {
+            return Err(INVALID_INPUT.into());
+        }
+        let next = self.serial.checked_add(1).ok_or(GAME_MISSING)?;
+        let Some(Session::Play(run)) = self.games.remove(&id) else {
+            return Err(GAME_MISSING.into());
+        };
+        self.serial = next;
+        self.playtests.settling.insert(next, run);
+        encode(json!({"id":next}))
+    }
+
+    pub(super) fn settle(&mut self, id: u32, dt: f64) -> Reply {
+        let run = match self.playtests.settling.get_mut(&id) {
+            Some(run) => run.as_mut(),
+            None => self.game(id)?.play()?,
+        };
+        encode(run.settle(dt)?)
     }
 
     pub(super) fn seal(&mut self, id: u32) -> Reply {
@@ -202,6 +234,38 @@ mod tests {
         assert_eq!(run(b, json!({"op":"replayStep","id":copy}))["state"], cast);
         run(b, json!({"op":"free","id":copy}));
         run(b, json!({"op":"free","id":id}));
+    }
+
+    #[test]
+    fn finished_feedback_survives_an_overflowed_recording_but_rejects_inputs() {
+        let b = &mut Bridge::default();
+        let mut cfg = run(b, json!({"op":"defaults"}));
+        cfg["mode"] = json!("tap");
+        cfg["lives"] = json!(1);
+        let start = json!({"op":"newGame","cfg":cfg,"seed":42});
+        let id = run(b, json!({"op":"playtest","start":start}))["id"]
+            .as_u64()
+            .unwrap() as u32;
+        b.playtests.live.get_mut(&id).unwrap().1 = None;
+        let hit = run(b, json!({"op":"tap","id":id,"x":456,"y":368}));
+        assert_eq!(hit["outcome"], "lost");
+        let tail = run(b, json!({"op":"takeFeedback","id":id}))["id"].clone();
+        assert!(tail.is_number());
+        assert!(run(b, json!({"op":"seal","id":id})).is_null());
+        assert!(b.games.is_empty());
+        for req in [
+            json!({"op":"tap","id":tail,"x":290,"y":280}),
+            json!({"op":"snapshot","id":tail}),
+            json!({"op":"replay","id":tail}),
+            json!({"op":"takeFeedback","id":tail}),
+        ] {
+            assert!(run(b, req)["error"].is_string());
+        }
+        let frame = json!({"op":"settle","id":tail,"dt":0.05});
+        assert!(run(b, frame.clone())["layers"].is_array());
+        run(b, json!({"op":"free","id":tail}));
+        assert!(run(b, frame)["error"].is_string());
+        assert!(b.playtests.settling.is_empty());
     }
 
     #[test]

@@ -1,0 +1,2594 @@
+[
+  {
+    "id": "act-square-hero-idle-right",
+    "name": "方块勇者·向右踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-down",
+    "name": "方块勇者·向下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-up",
+    "name": "方块勇者·向上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-down-right",
+    "name": "方块勇者·右下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-up-right",
+    "name": "方块勇者·右上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-left",
+    "name": "方块勇者·向左踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-down-left",
+    "name": "方块勇者·左下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-idle-up-left",
+    "name": "方块勇者·左上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-hero-jump-right",
+    "name": "方块勇者·向右跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-down",
+    "name": "方块勇者·向下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-up",
+    "name": "方块勇者·向上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-down-right",
+    "name": "方块勇者·右下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-up-right",
+    "name": "方块勇者·右上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-left",
+    "name": "方块勇者·向左跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-down-left",
+    "name": "方块勇者·左下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-hero-jump-up-left",
+    "name": "方块勇者·左上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-idle-right",
+    "name": "骷髅兵·向右踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-down",
+    "name": "骷髅兵·向下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-up",
+    "name": "骷髅兵·向上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-down-right",
+    "name": "骷髅兵·右下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-up-right",
+    "name": "骷髅兵·右上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-left",
+    "name": "骷髅兵·向左踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-down-left",
+    "name": "骷髅兵·左下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-idle-up-left",
+    "name": "骷髅兵·左上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-skeleton-jump-right",
+    "name": "骷髅兵·向右跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-down",
+    "name": "骷髅兵·向下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-up",
+    "name": "骷髅兵·向上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-down-right",
+    "name": "骷髅兵·右下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-up-right",
+    "name": "骷髅兵·右上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-left",
+    "name": "骷髅兵·向左跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-down-left",
+    "name": "骷髅兵·左下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-skeleton-jump-up-left",
+    "name": "骷髅兵·左上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-idle-right",
+    "name": "小怪兽·向右踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-down",
+    "name": "小怪兽·向下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-up",
+    "name": "小怪兽·向上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-down-right",
+    "name": "小怪兽·右下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-up-right",
+    "name": "小怪兽·右上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-left",
+    "name": "小怪兽·向左踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-down-left",
+    "name": "小怪兽·左下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-idle-up-left",
+    "name": "小怪兽·左上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-monster-jump-right",
+    "name": "小怪兽·向右跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-down",
+    "name": "小怪兽·向下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-up",
+    "name": "小怪兽·向上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-down-right",
+    "name": "小怪兽·右下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-up-right",
+    "name": "小怪兽·右上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-left",
+    "name": "小怪兽·向左跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-down-left",
+    "name": "小怪兽·左下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-monster-jump-up-left",
+    "name": "小怪兽·左上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-idle-right",
+    "name": "方块人·向右或向上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-idle-down",
+    "name": "方块人·向下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-idle-down-right",
+    "name": "方块人·右下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-idle-up-right",
+    "name": "方块人·右上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-idle-left",
+    "name": "方块人·向左踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-idle-down-left",
+    "name": "方块人·左下踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-idle-up-left",
+    "name": "方块人·左上踏步",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 待机 行走",
+    "frames": 4,
+    "cols": 4,
+    "fps": 7
+  },
+  {
+    "id": "act-square-base-jump-right",
+    "name": "方块人·向右或向上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-jump-down",
+    "name": "方块人·向下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-jump-down-right",
+    "name": "方块人·右下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-jump-up-right",
+    "name": "方块人·右上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-jump-left",
+    "name": "方块人·向左跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-jump-down-left",
+    "name": "方块人·左下跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-square-base-jump-up-left",
+    "name": "方块人·左上跳跃",
+    "pack": "Square Characters",
+    "tags": "手绘 俯视 八方向 起跳 腾空",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-queen-walk",
+    "name": "拳击手·前进",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-combo",
+    "name": "拳击手·三连拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 combo",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-jump",
+    "name": "拳击手·腾空出拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-fall",
+    "name": "拳击手·倒地",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 fall",
+    "frames": 6,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed",
+    "name": "拳击手·拳套前进",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 armed",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-power",
+    "name": "拳击手·蓄力重拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 power",
+    "frames": 7,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-uppercut",
+    "name": "拳击手·拳套连击",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 uppercut",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-air",
+    "name": "拳击手·拳套空袭",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 air",
+    "frames": 6,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-win",
+    "name": "拳击手·欢呼",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 win",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-throw",
+    "name": "拳击手·投掷",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 throw",
+    "frames": 6,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-hit",
+    "name": "拳击手·受击",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 hit",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-hit",
+    "name": "拳击手·拳套受击",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 armed-hit",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-jab",
+    "name": "拳击手·刺拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jab Jab",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-hook",
+    "name": "拳击手·摆拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Hook Hook",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-rising-punch",
+    "name": "拳击手·上勾拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Uppercut Uppercut",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-leap",
+    "name": "拳击手·起跳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jump Jump",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-jab",
+    "name": "拳击手·拳套刺拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jab+Knuckles Jab Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-hook",
+    "name": "拳击手·拳套摆拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Hook+Knuckles Hook Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-rising-punch",
+    "name": "拳击手·拳套上勾拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Uppercut+Knuckles Uppercut Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-armed-leap",
+    "name": "拳击手·拳套起跳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Jump+Knuckles Jump Knuckles",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-charge",
+    "name": "拳击手·拳套蓄力",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 KnuckleBuster_Charge KnuckleBuster Charge",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-smash",
+    "name": "拳击手·拳套重击",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 KnuckleBuster_Punch KnuckleBuster Punch",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-victory",
+    "name": "拳击手·胜利挥手",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Win Win",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-queen-victory-jump",
+    "name": "拳击手·胜利跳跃",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 Win_Jump Win Jump",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-fistbot-walk",
+    "name": "铁拳机器人·巡逻",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-fistbot-punch",
+    "name": "铁拳机器人·直拳",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-fistbot-hit",
+    "name": "铁拳机器人·受击",
+    "pack": "Beat em Up",
+    "tags": "像素 格斗 横版 hit",
+    "frames": 4,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-3-walk",
+    "name": "青绿衫·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-3-guard",
+    "name": "青绿衫·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-3-punch",
+    "name": "青绿衫·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-3-jump",
+    "name": "青绿衫·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-3-hammer",
+    "name": "青绿衫·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-6-walk",
+    "name": "白帽客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-6-guard",
+    "name": "白帽客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-6-punch",
+    "name": "白帽客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-6-jump",
+    "name": "白帽客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-6-hammer",
+    "name": "白帽客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-7-walk",
+    "name": "紫衣客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-7-guard",
+    "name": "紫衣客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-7-punch",
+    "name": "紫衣客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-7-jump",
+    "name": "紫衣客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-7-hammer",
+    "name": "紫衣客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-8-walk",
+    "name": "黄衫客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-8-guard",
+    "name": "黄衫客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-8-punch",
+    "name": "黄衫客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-8-jump",
+    "name": "黄衫客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-8-hammer",
+    "name": "黄衫客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-10-walk",
+    "name": "卡其衫·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-10-guard",
+    "name": "卡其衫·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-10-punch",
+    "name": "卡其衫·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-10-jump",
+    "name": "卡其衫·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-10-hammer",
+    "name": "卡其衫·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-12-walk",
+    "name": "白领客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-12-guard",
+    "name": "白领客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-12-punch",
+    "name": "白领客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-12-jump",
+    "name": "白领客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-12-hammer",
+    "name": "白领客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-13-walk",
+    "name": "粉衫客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-13-guard",
+    "name": "粉衫客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-13-punch",
+    "name": "粉衫客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-13-jump",
+    "name": "粉衫客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-13-hammer",
+    "name": "粉衫客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-15-walk",
+    "name": "赤衣客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-15-guard",
+    "name": "赤衣客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-15-punch",
+    "name": "赤衣客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-15-jump",
+    "name": "赤衣客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-15-hammer",
+    "name": "赤衣客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-19-walk",
+    "name": "绿发客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-19-guard",
+    "name": "绿发客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-19-punch",
+    "name": "绿发客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-19-jump",
+    "name": "绿发客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-19-hammer",
+    "name": "绿发客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-20-walk",
+    "name": "红发客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-20-guard",
+    "name": "红发客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-20-punch",
+    "name": "红发客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-20-jump",
+    "name": "红发客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-20-hammer",
+    "name": "红发客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-21-walk",
+    "name": "粉衣客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-21-guard",
+    "name": "粉衣客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-21-punch",
+    "name": "粉衣客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-21-jump",
+    "name": "粉衣客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-21-hammer",
+    "name": "粉衣客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-22-walk",
+    "name": "银发客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-22-guard",
+    "name": "银发客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-22-punch",
+    "name": "银发客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-22-jump",
+    "name": "银发客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-22-hammer",
+    "name": "银发客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-23-walk",
+    "name": "条纹衫·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-23-guard",
+    "name": "条纹衫·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-23-punch",
+    "name": "条纹衫·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-23-jump",
+    "name": "条纹衫·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-23-hammer",
+    "name": "条纹衫·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-24-walk",
+    "name": "薄荷衫·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-24-guard",
+    "name": "薄荷衫·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-24-punch",
+    "name": "薄荷衫·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-24-jump",
+    "name": "薄荷衫·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-24-hammer",
+    "name": "薄荷衫·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-25-walk",
+    "name": "红外套·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-25-guard",
+    "name": "红外套·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-25-punch",
+    "name": "红外套·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-25-jump",
+    "name": "红外套·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-25-hammer",
+    "name": "红外套·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-28-walk",
+    "name": "蓝衫客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-28-guard",
+    "name": "蓝衫客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-28-punch",
+    "name": "蓝衫客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-28-jump",
+    "name": "蓝衫客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-28-hammer",
+    "name": "蓝衫客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-5-walk",
+    "name": "灰紫夹克·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-5-guard",
+    "name": "灰紫夹克·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-5-punch",
+    "name": "灰紫夹克·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-5-jump",
+    "name": "灰紫夹克·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-5-hammer",
+    "name": "灰紫夹克·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-9-walk",
+    "name": "红棕衫·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-9-guard",
+    "name": "红棕衫·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-9-punch",
+    "name": "红棕衫·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-9-jump",
+    "name": "红棕衫·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-9-hammer",
+    "name": "红棕衫·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-11-walk",
+    "name": "粉领结·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-11-guard",
+    "name": "粉领结·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-11-punch",
+    "name": "粉领结·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-11-jump",
+    "name": "粉领结·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-11-hammer",
+    "name": "粉领结·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-14-walk",
+    "name": "紫围巾·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-14-guard",
+    "name": "紫围巾·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-14-punch",
+    "name": "紫围巾·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-14-jump",
+    "name": "紫围巾·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-14-hammer",
+    "name": "紫围巾·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-16-walk",
+    "name": "绿夹克·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-16-guard",
+    "name": "绿夹克·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-16-punch",
+    "name": "绿夹克·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-16-jump",
+    "name": "绿夹克·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-16-hammer",
+    "name": "绿夹克·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-17-walk",
+    "name": "黑衣客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-17-guard",
+    "name": "黑衣客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-17-punch",
+    "name": "黑衣客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-17-jump",
+    "name": "黑衣客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-17-hammer",
+    "name": "黑衣客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-18-walk",
+    "name": "金发客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-18-guard",
+    "name": "金发客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-18-punch",
+    "name": "金发客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-18-jump",
+    "name": "金发客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-18-hammer",
+    "name": "金发客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-26-walk",
+    "name": "红帽客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-26-guard",
+    "name": "红帽客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-26-punch",
+    "name": "红帽客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-26-jump",
+    "name": "红帽客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-26-hammer",
+    "name": "红帽客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-27-walk",
+    "name": "绿衣客·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-27-guard",
+    "name": "绿衣客·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-27-punch",
+    "name": "绿衣客·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-27-jump",
+    "name": "绿衣客·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-27-hammer",
+    "name": "绿衣客·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-29-walk",
+    "name": "浅蓝衫·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-29-guard",
+    "name": "浅蓝衫·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-29-punch",
+    "name": "浅蓝衫·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-29-jump",
+    "name": "浅蓝衫·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-29-hammer",
+    "name": "浅蓝衫·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-urban-30-walk",
+    "name": "宽檐帽·行走",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 walk",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-30-guard",
+    "name": "宽檐帽·格斗步",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 guard",
+    "frames": 4,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-30-punch",
+    "name": "宽檐帽·出拳",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 punch",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-30-jump",
+    "name": "宽檐帽·跳跃",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 jump",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-urban-30-hammer",
+    "name": "宽檐帽·挥锤",
+    "pack": "Urban Character Pack",
+    "tags": "街头 像素 横版 持物 攻击 举锤 hold hammer swing",
+    "frames": 8,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-hero-1-walk",
+    "name": "小勇士一·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-idle",
+    "name": "小勇士一·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-hero-1-roll",
+    "name": "小勇士一·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-1-jump",
+    "name": "小勇士一·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-jump-start",
+    "name": "小勇士一·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-fall",
+    "name": "小勇士一·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-jump-end",
+    "name": "小勇士一·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-1-hit",
+    "name": "小勇士一·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-hero-1-death",
+    "name": "小勇士一·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-2-walk",
+    "name": "小勇士二·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-idle",
+    "name": "小勇士二·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-hero-2-roll",
+    "name": "小勇士二·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-2-jump",
+    "name": "小勇士二·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-jump-start",
+    "name": "小勇士二·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-fall",
+    "name": "小勇士二·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-jump-end",
+    "name": "小勇士二·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-2-hit",
+    "name": "小勇士二·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-hero-2-death",
+    "name": "小勇士二·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-3-walk",
+    "name": "小勇士三·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-idle",
+    "name": "小勇士三·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-hero-3-roll",
+    "name": "小勇士三·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-3-jump",
+    "name": "小勇士三·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-jump-start",
+    "name": "小勇士三·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-fall",
+    "name": "小勇士三·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-jump-end",
+    "name": "小勇士三·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-3-hit",
+    "name": "小勇士三·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-hero-3-death",
+    "name": "小勇士三·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-4-walk",
+    "name": "小勇士四·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-idle",
+    "name": "小勇士四·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-hero-4-roll",
+    "name": "小勇士四·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-hero-4-jump",
+    "name": "小勇士四·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-jump-start",
+    "name": "小勇士四·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-fall",
+    "name": "小勇士四·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-jump-end",
+    "name": "小勇士四·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-hero-4-hit",
+    "name": "小勇士四·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-hero-4-death",
+    "name": "小勇士四·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-enemy-1-walk",
+    "name": "小魔物一·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-idle",
+    "name": "小魔物一·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-enemy-1-roll",
+    "name": "小魔物一·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-enemy-1-jump",
+    "name": "小魔物一·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-jump-start",
+    "name": "小魔物一·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-fall",
+    "name": "小魔物一·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-jump-end",
+    "name": "小魔物一·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-1-hit",
+    "name": "小魔物一·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-enemy-1-death",
+    "name": "小魔物一·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-enemy-2-walk",
+    "name": "小魔物二·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-idle",
+    "name": "小魔物二·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-enemy-2-roll",
+    "name": "小魔物二·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-enemy-2-jump",
+    "name": "小魔物二·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-jump-start",
+    "name": "小魔物二·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-fall",
+    "name": "小魔物二·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-jump-end",
+    "name": "小魔物二·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-2-hit",
+    "name": "小魔物二·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-enemy-2-death",
+    "name": "小魔物二·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-enemy-3-fly",
+    "name": "小魔物三·飞行",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fly",
+    "frames": 6,
+    "cols": 4,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-enemy-4-walk",
+    "name": "小魔物四·行走",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 walk",
+    "frames": 8,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-idle",
+    "name": "小魔物四·待机",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 idle",
+    "frames": 6,
+    "cols": 4,
+    "fps": 8
+  },
+  {
+    "id": "act-vector-enemy-4-roll",
+    "name": "小魔物四·翻滚",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 roll",
+    "frames": 5,
+    "cols": 4,
+    "fps": 11
+  },
+  {
+    "id": "act-vector-enemy-4-jump",
+    "name": "小魔物四·跳跃",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jump",
+    "frames": 10,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-jump-start",
+    "name": "小魔物四·起跳",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpStart",
+    "frames": 2,
+    "cols": 2,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-fall",
+    "name": "小魔物四·下落",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 fall",
+    "frames": 5,
+    "cols": 4,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-jump-end",
+    "name": "小魔物四·落地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 jumpEnd",
+    "frames": 3,
+    "cols": 3,
+    "fps": 12
+  },
+  {
+    "id": "act-vector-enemy-4-hit",
+    "name": "小魔物四·受击",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 hit",
+    "frames": 3,
+    "cols": 3,
+    "fps": 10
+  },
+  {
+    "id": "act-vector-enemy-4-death",
+    "name": "小魔物四·倒地",
+    "pack": "Modular Characters",
+    "tags": "卡通 矢量 冒险 death",
+    "frames": 10,
+    "cols": 4,
+    "fps": 11
+  }
+]

@@ -23,6 +23,8 @@ async function setup(t){
   const p=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,reducedMotion:'reduce',
    viewport:touch?{width:360,height:740}:{width:1366,height:900}})
   p.setDefaultTimeout(6500)
+  // Allow cold file navigation the browser default without slowing UI checks.
+  p.setDefaultNavigationTimeout(30000)
   p.on('pageerror',e=>failures.push(e.message))
   return p
  }

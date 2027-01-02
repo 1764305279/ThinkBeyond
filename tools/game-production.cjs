@@ -6,7 +6,7 @@ const {createHash} = require('node:crypto')
 
 const stages = ['G0', 'G1', 'G2', 'G3', 'G4', 'G5']
 const formats = ['template', 'scene2d', 'scene3d']
-const options = ['story', 'service', 'touch', 'phone', 'windows']
+const options = ['story', 'service', 'touch', 'phone', 'windows', 'character']
 
 function requireFields(value, keys, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -27,6 +27,9 @@ function scopeOf(input) {
   const f = input.features
   if (!Array.isArray(f) || f.some(x => !options.includes(x)) || new Set(f).size !== f.length) {
     throw new Error('features 应为不重复的选项，支持 ' + options.join(', '))
+  }
+  if (f.includes('character') && input.format !== 'scene3d') {
+    throw new Error('三维角色检查 character 仅适用于 scene3d')
   }
   return Object.fromEntries(keys.map(k => [k, k === 'features' ? [...f].sort() : input[k]]))
 }
@@ -50,11 +53,13 @@ function plan(input) {
     add('G2', 'engine', 'interaction', '按稳定实例 ID 去重，提前触发无效，达到门槛与最终交互分开验证')
   }
   if (scope.format === 'scene3d') {
+    if (has('character')) add('G2', 'character', 'characterShape', '角色参考来源与推定项、参数表、固定机位正侧背轮廓对照及修正记录')
     add('G2', 'models', 'models', 'Three.js 源码重建、GLB 回读、Rust 实载与损坏资源回退')
     add('G2', 'level', 'spatial', '隔墙、超距不可拾取，绕行、检查点和终局均可复现')
   }
   if (has('service')) add('G2', 'generation', 'service', '模拟任务失败不扣点，重试不重复扣点，旧响应不覆盖新稿')
   add('G3', 'art', 'readability', '首屏和密集帧目标、危险可辨认，轮廓与命中一致')
+  if (has('character')) add('G3', 'character', 'characterViews', '同版本角色在实际镜头下的转面、眼睛、发衣穿插与脚底接触复验，注明动画实测或静态范围')
   add('G3', 'audio', 'feedback', '命中与受伤反馈准确，静音仍能理解和完成游戏')
   add('G3', 'ux', 'controls', '实际完成开局、操作、失焦恢复、调整和重试')
   if (has('touch') || has('phone')) add('G3', 'ux', 'touch', '窄屏触控、旋转、松指和控件遮挡已核对')

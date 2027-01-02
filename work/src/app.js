@@ -53,6 +53,11 @@ function loadDrafts(){
 }
 loadDrafts()
 let screen=gift===undefined?'unavailable':gift?'player':'home',chosen=gift?.id,pid='',tab='chat',filter='all',library='all',search='',dice=0,noteTimer,err='',lastInput='',historyStack=[]
+if(gift===null && document.documentElement.dataset.service!=='yes'){
+ const game=new URLSearchParams(location.search).get('game')
+ const preset=game&&seeds.find(r=>r.id===game||r.cfg?.mode===game)
+ if(preset){screen='player';chosen=preset.id}
+}
 // A second player may have incremented counters without editing any work.
 function mergedStats(raw,stats){
  if(raw===null)return null
@@ -157,8 +162,8 @@ function studioPlaytest(revision){
   live=weft.playtest(cfg,seed,assets,options)
   return live
  }
- function finish(extra={}){
-  if(live&&started){
+ function finish(extra={},discard=false){
+  if(live&&started&&!discard){
    const record=live.seal()
    discardPlaytest()
    if(record)lastPlaytest={revision,record,...extra}
@@ -237,7 +242,7 @@ function studioPlaytest(revision){
   for(const field of editor.querySelectorAll('input,textarea,select'))field.inert=false
   heading.innerHTML=badge
  }
- const api={open,begin,finish,locked,stop,replay,pause,toggle,step,destroy}
+ const api={open,begin,finish,abort:()=>finish({},true),locked,stop,replay,pause,toggle,step,destroy}
  update()
  return api
 }
@@ -364,27 +369,29 @@ function ideaBox(pc=false){
  return `<div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="想做什么游戏？说一句就行，比如「我想做一个森林游戏」"></textarea>
  <div class="composeTools">
  ${cloud&&serviceActions.chooseModel&&!teamMode()?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
- ${pc?creationTools():modelBar('home')}
+ ${pc?creationTools()+btn('physics','投篮与台球','chip'):modelBar('home')}
  ${btn('create','开始创作'+icon(pc?'up':'arrow',18),'btn primary')}</div>
  <span class="generationState" role="status"></span>${pc&&firstCreation()?guideEntry():''}${pc?'<div class="error" id="err" role="alert"></div>':''}</div>`
 }
 function ideaSamples(){
- return `${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('duoHint','双人协作','chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}`
+ return `${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('physics','投篮与台球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('duoHint','双人协作','chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}`
 }
 function classicShelf(){
  return `<section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>`
 }
 function home(){
- if(pcHome())return creationHome()
+ if(pcHome())return creationHome()+fxShelf()
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
  ${btn('aiCreate',icon('star',19)+'AI 创作<span>选择分类和风格</span>'+icon('right',15),'kicker creationEntry','','AI 创作')}
  <h1>思无界，造万物</h1>
  ${ideaBox()}
  ${guideEntry()}
+ ${btn('fxBrowse',icon('star',18)+'特效预设库'+icon('right',15),'guideStart motifEntry')}
  <div class="samples">${ideaSamples()}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
  ${starterShelf()}
+ ${fxShelf()}
  ${cloud?platformShelf(true):''}
  ${arcadeShelf()}
     ${offlineShelf()}
@@ -553,7 +560,7 @@ function guidePanel(view,base,canBack){
 function chat(p){
  const msgs=p.versions.slice().reverse().map((s,i)=>`<div class="ask">${esc(s.q)}</div><div class="reply"><div class="speaker">${mark}ThinkBeyond 助手 <small>v${i+1}</small></div><p>${esc(s.note)}</p>${s.receipt?`<small class="receipt">${esc(s.receipt)}</small>`:''}${i===p.versions.length-1?`<div class="applied">${icon('check',16)}已应用到预览</div>`:''}</div>`).join('')
  const c=newest(p)
- const arr=isForestDuo(c)?duoEdits(c).slice(0,2):isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits.slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
+ const arr=isForestDuo(c)?duoEdits(c).slice(0,2):isWater(c)?waterEdits.slice(0,2):isBadminton(c)?badmintonEdits(c):isDuel(c)?duelEdits.slice(0,2):c.mode==='bubble'?bubbleEdits.slice(0,2):c.mode==='chop'?fishEdits.slice(0,2):isScene(c)?sceneEdits(c).slice(0,2):isPlatform(c.mode)?[c.target===1?'改成三关，限时 60 秒':'只玩一关','多给两条命']:arcadeInfo[c.mode]?.hints.slice(0,2)||examples.filter(t=>!t.includes(themeName(c))).slice(0,2)
  const undo=p.versions[0].assistant&&p.versions.length>1?btn('undoAssistant',icon('undo',15)+'撤销这次修改','assistantUndo',String(p.versions.length)):''
  return `<div class="chatlog">${msgs}${undo}</div>
  <div class="chatBox"><p id="chatDiff" class="changePreview" role="status" hidden></p><div class="suggest">${guidedModes.includes(c.mode)?btn('adjust',icon('sliders',14)+'改一项再玩','chip adjustGuide'):''}${supportsEffects(c)?btn('effectPresets',icon('idea',14)+'预设特效','chip'):''}${chips(arr,'suggest')}</div>
@@ -571,7 +578,7 @@ function studio(){
  ${btn('rename',`<strong>${esc(p.title)}</strong>${icon('pen',15)}`,'projectName')}<span class="saved">${savedLabel()}</span>
  <div class="push"></div>${desktopUpdates.button()}${projectFiles.tools(true)}${btn('history',icon('history')+'<span>版本记录</span>','history','','版本记录')}${btn('publish',icon('publish',17)+'发布游戏','btn primary')}</div></header>
  ${storageWarning()}<div class="workbench"><aside id="editorTools" class="assistant" aria-label="创作工具">
- <div class="tabs">${btn('chat',icon('star',16)+'用中文改',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'规则',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面',tab==='design'?'sel':'')}${supportsEffects(c)?btn('effects',icon('idea',16)+'特效'):''}</div>
+ <div class="tabs">${btn('chat',icon('star',16)+'用中文改',tab==='chat'?'sel':'')}${isScene(c)?btn('sceneEdit',icon('sliders',16)+'编辑场景','sceneEdit'):btn('params',icon('sliders',16)+'规则',tab==='params'?'sel':'')}${fixedDesign?'':btn('design',icon('palette',16)+'界面',tab==='design'?'sel':'')}${supportsEffects(c)?btn('effects',icon('idea',16)+'特效'):''}${supportsSpatialFx(c)?btn('spatialEffects',icon('idea',16)+'3D 特效'):''}</div>
  ${p.line.length?btn('source',icon('branch',15)+`源自 ${esc(p.line.at(-1).title)} · v${p.line.at(-1).v}`+icon('right',14),'source'):''}
  <div id="chatPanel">${chat(p)}</div>${isScene(c)?'':params(c)}${designForm(p.versions[0].ui)}</aside>
  <main class="preview">${studioBar(p)}
@@ -607,6 +614,7 @@ function render(top=true){
  if(screen==='modeling')openModeler()
  if(screen==='home')restoreIdea()
  if(screen==='creation')setupCreation()
+ if(screen==='home')fxThumbnails($('.motifShelf'))
  if(volatile&&['mine','home','catalog'].includes(screen))($('.pcCreate .composer')||$('#app')).insertAdjacentHTML('afterbegin',storageWarning())
  if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='home')
  if(screen==='studio'){
@@ -618,6 +626,7 @@ function render(top=true){
   else{
    mountGame(r.cfg,r.title,r.ui,()=>rememberPlay(r),null,null,r.effects)
    game.enter()
+   if(projectFiles.nativeButton)$('#board .gameControls')?.insertAdjacentHTML('afterbegin',projectFiles.nativeButton(r.cfg))
   }
  }
  updateStorage()

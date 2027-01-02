@@ -262,10 +262,20 @@ main:has(>#updates)>.title{grid-column:1/-1}
 .update-progress:not([hidden]){display:flex;align-items:center;gap:10px;margin:0 0 16px;color:var(--brand);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .update-progress progress{display:block;flex:1;min-width:0;height:12px;accent-color:var(--brand)}
 .update-progress span:empty{display:none}
+.release-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--section-gap)}
 .cli-help{border-top:1px solid var(--rule);margin-top:18px;padding-top:14px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
-.cli-help summary{color:var(--brand);font-weight:600;cursor:pointer}
-.cli-help p{margin:10px 0 0}
-.cli-help>code{display:block;margin-top:8px;padding:8px 10px;background:var(--tint);border-radius:6px;user-select:all}
+.cli-help summary{color:var(--brand);font-weight:600;cursor:pointer;padding-block:4px}
+.cli-help ol{margin:12px 0 0;padding-left:1.6em}
+.cli-help li+li{margin-top:10px}
+.cli-help li::marker{color:var(--brand);font-weight:600}
+.cli-example{display:block;margin-top:6px;padding:8px 10px;background:var(--tint);border-radius:6px;user-select:all}
+.download-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.download-heading h2{margin:0;padding:0;border:0}
+.download-card p{font-size:13px;line-height:1.7;margin-top:14px;color:var(--sub)}
+.download-version code{color:var(--ink);font-weight:600}
+.download-card .download-notice{margin-top:8px}
+.download-card .btn{margin-top:16px}
+@media(max-width:600px){.download-card .btn{width:100%}}
 .settings label{min-width:0;overflow-wrap:anywhere}
 .settings .check{align-items:flex-start;line-height:22px}
 .settings .check input{flex:none;margin-top:2px}

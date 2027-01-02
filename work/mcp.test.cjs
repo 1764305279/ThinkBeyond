@@ -80,6 +80,12 @@ test('PC MCP stdio handshake, play, project, isolation and shutdown', {
   assert.equal((await call('validate', {cfg})).valid, true)
   const {presets}=await call('effect_catalog',{cfg})
   assert.ok(presets.some(p=>p.recommended&&p.id==='firefly'&&p.anchor==='hitPoint'))
+  const graphic=presets.find(p=>p.name==='羽化飞升')
+  assert.equal(graphic.group,'飞行修仙')
+  const applied=await call('effects',{cfg,revision:1,request:{schemaVersion:1,baseRevision:1,
+    operations:[{op:'usePreset',event:'win',id:graphic.id,version:graphic.version}]}})
+  assert.deepEqual(applied.effects.win,graphic.layers)
+  assert.deepEqual(applied.changed,['win'])
   const request={schemaVersion:1,baseRevision:1,operations:[{op:'complete'}]}
   const {effects,changed}=await call('effects',{cfg,revision:1,request})
   assert.deepEqual(changed,['pickup','damage','win','loss'])

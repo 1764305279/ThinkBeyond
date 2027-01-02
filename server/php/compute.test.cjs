@@ -14,8 +14,37 @@ async function computeLab(t,seed='seed') {
   const order = {owner:1,team:quote.id,revision:quote.revision,request:randomUUID(),kind:'edit',
     prompt:'目标改成 8 个，帮新手平衡难度',
     base:{theme:'sky',mode:'collect',item:'star',time:45,target:10,speed:2,lives:3}}
-  return {serve,query,invoke,quote,order}
+  return {serve,query,invoke,quote,order,upgrade:()=>php(['server/php/install.php','--upgrade'])}
 }
+
+test('v7 groups upgrade once without reassigning historical calls or changing prices',async t=>{
+  const {query,invoke,quote,order,upgrade,serve} = await computeLab(t)
+  const paid = invoke(order)
+  assert.equal(paid.price,14)
+  query('DROP TABLE compute_group_members')
+  query('ALTER TABLE calls DROP COLUMN compute_account')
+  query('UPDATE service_meta SET schema_version=7')
+  upgrade()
+  assert.equal(query('SELECT schema_version FROM service_meta'),'[[8]]')
+  assert.equal(query('SELECT group_id,account_id,priority FROM compute_group_members ORDER BY group_id'),'[[1,1,0],[2,2,0]]')
+  assert.equal(query('SELECT compute_account,compute_points FROM calls ORDER BY attempt'),'[[null,2],[null,12]]')
+  assert.deepEqual(Object.keys(invoke('stats').usage),[])
+  const {api} = await serve()
+  assert.deepEqual((await api('catalog')).teams,[quote])
+  assert.deepEqual(invoke(order),paid)
+  const group = {id:1,revision:1,name:'算力1',pricingId:1,upstream:'model-1',enabled:true}
+  assert.equal(invoke({group:{...group,members:[{accountId:2},{accountId:1}]}}).ok,true)
+  upgrade()
+  assert.equal(query('SELECT account_id,priority FROM compute_group_members WHERE group_id=1 ORDER BY priority'),'[[2,0],[1,1]]')
+  const [updated] = (await api('catalog')).teams
+  assert.equal(updated.price,quote.price)
+  assert.notEqual(updated.revision,quote.revision)
+  const {routes,result} = invoke({run:{...order,revision:updated.revision,request:randomUUID()}},'switch')
+  assert.deepEqual(routes,[2,2])
+  assert.deepEqual([result.price,result.user.balance,result.user.held],[14,92,0])
+  assert.equal(query("SELECT delta FROM ledger WHERE kind='generate' ORDER BY id"),'[[-14],[-14]]')
+  assert.equal(invoke('stats').usage[2].requests,1)
+})
 
 test('PHP routes both stages, holds a maximum and posts one settled debit', async t => {
   const {serve,query,invoke,quote,order} = await computeLab(t)

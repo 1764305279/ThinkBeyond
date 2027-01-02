@@ -9,7 +9,7 @@ foreach (['core','accounts','mail','models','reports','jobs','reviews','communit
     require dirname(__DIR__)."/$module.php";
 }
 
-function serveAsset(string $path): never
+function serveAsset(string $path, bool $head=false): never
 {
     $files = [
         '/' => ['text/html','outputs/ThinkBeyond-Service.html'],
@@ -48,6 +48,9 @@ function serveAsset(string $path): never
     header("Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
         ."form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'$script");
     header("Content-Type: $type; charset=utf-8");
+    if ($file === 'server/php/download.php') {
+        sendDownloadText($content,$head);
+    }
     echo $content;
     exit;
 }
@@ -178,8 +181,13 @@ function dispatch(): array
     } else {
         check(!$installer && $path !== '/install', '安装入口已关闭', 409);
     }
-    if (($get || $_SERVER['REQUEST_METHOD'] === 'HEAD') && str_starts_with($path,'/download/') && $path !== '/download/') {
-        serveDownload(substr($path,10),!$get);
+    if ($get || $_SERVER['REQUEST_METHOD'] === 'HEAD') {
+        if ($path === '/download' || $path === '/download/') {
+            serveAsset($path,!$get);
+        }
+        if (str_starts_with($path,'/download/')) {
+            serveDownload(substr($path,10),!$get);
+        }
     }
     if ($get && !str_starts_with($path, '/api/')) {
         serveAsset($path);

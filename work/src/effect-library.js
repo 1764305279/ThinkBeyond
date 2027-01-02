@@ -18,7 +18,8 @@ function openEffectLibrary(prompt=''){
   original=weft.normalizeEffects(source)
  }catch(problem){return error(problem.message)}
  const labels={pickup:cfg.mode==='tap'?'点中目标':'拾取',damage:'受伤',win:'胜利',loss:'失败'}
- const events=[...new Set(entries.map(e=>e.event))]
+ const recipes=entries.filter(p=>!p.group)
+ const events=[...new Set(recipes.map(e=>e.event))]
  let event=events[0],candidate=original,changes=[]
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  modal('预设特效',`<div id="presetStudio">
@@ -34,7 +35,10 @@ function openEffectLibrary(prompt=''){
      <div><input id="presetIdea" maxlength="240" autocomplete="off" placeholder="例如，星星减半，光圈保留"><button class="btn" type="submit">预演</button></div>
     </form>
    </section>
-   <div class="presetList" role="group" aria-label="选择特效组合"></div>
+   <section class="presetChoices" aria-label="选择特效">
+    <button type="button" data-preset-browse>${icon('star',16)}特效预设库 · ${fxCatalog.length} 款${icon('right',16)}</button>
+    <div class="presetList" role="group" aria-label="选择特效组合"></div>
+   </section>
   </div>
   <div class="presetMessage" role="status" aria-live="polite"></div>
   <div class="error" role="alert"></div>
@@ -46,7 +50,7 @@ function openEffectLibrary(prompt=''){
  const frames=[...root.querySelectorAll('canvas')]
  let stop=()=>{}
  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
- const entryFor=(obj,e)=>entries.find(p=>p.event===e&&equal(p.layers,obj[e]))
+ const entryFor=(obj,e)=>entries.find(p=>(p.group||p.event===e)&&equal(p.layers,obj[e]))
  const name=(obj,e)=>entryFor(obj,e)?.name??(obj[e]===undefined?'默认':obj[e].length?'自定义':'已关闭')
  const summary=()=>changes.map(e=>labels[e]+' · '+name(candidate,e)).join('，')
  function play(){
@@ -103,7 +107,8 @@ function openEffectLibrary(prompt=''){
   changes=events.filter(e=>!equal(candidate[e],original[e]))
   const current=entryFor(candidate,event)
   find('.presetEvents').innerHTML=events.map(e=>`<button type="button" data-preset-event="${e}" aria-pressed="${event===e}"><b>${labels[e]}</b><span>${name(candidate,e)}</span></button>`).join('')
-  find('.presetList').innerHTML=entries.filter(p=>p.event===event).map(p=>{
+  find('[data-preset-browse]').setAttribute('aria-pressed',String(!!current?.group))
+  find('.presetList').innerHTML=recipes.filter(p=>p.event===event).map(p=>{
    const colors=p.layers.flatMap(l=>l.params.colors||l.params.color||[])
    return `<button type="button" data-preset-id="${p.id}" aria-pressed="${current===p}">
     <span class="presetSwatch" aria-hidden="true">${colors.slice(0,3).map(color=>`<i style="background:${color}"></i>`).join('')}</span>
@@ -132,6 +137,16 @@ function openEffectLibrary(prompt=''){
   event=b.dataset.presetEvent
   renderLibrary()
   find('[data-preset-event="'+event+'"]').focus({preventScroll:true})
+ }
+ find('[data-preset-browse]').onclick=()=>{
+  const params=candidate[event]?.[0]?.params
+  browseEffects(params?.asset||params?.style,item=>{
+   if(item.media){
+    const {anchor}=recipes.find(p=>p.event===event)
+    return propose({op:'setBinding',event,anchor,layers:[item.layer]})
+   }
+   return propose({op:'usePreset',event,id:item.id,version:item.version})
+  },'vector',null,labels[event])
  }
  find('.presetList').onclick=e=>{
   const b=e.target.closest('[data-preset-id]')

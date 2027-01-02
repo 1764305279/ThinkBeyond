@@ -8,19 +8,25 @@ use Pdo\Sqlite;
 require_once __DIR__.'/agents.php';
 require_once __DIR__.'/assets.php';
 
-// Fresh installs, old MySQL databases and SQLite imports share the same defaults.
-// All seeding and the version change commit together, after the additive DDL.
-function seedAgentCatalog(): void
+function seedAgentRoles(array $roles): void
 {
-    $catalog = agentDefaults();
     $stamp = now();
-    foreach ($catalog['roles'] as $role) {
+    foreach ($roles as $role) {
         if (!one('SELECT id FROM agent_roles WHERE id=?',[$role['id']])) {
             sql('INSERT INTO agent_roles(id,name,kind,description,soul,default_prompt,`system`,created,updated)
                 VALUES(?,?,?,?,?,?,?,?,?)', [$role['id'],$role['name'],$role['kind'],$role['description'],
                 $role['soul'],$role['prompt'],$role['system'],$stamp,$stamp]);
         }
     }
+}
+
+// Fresh installs, old MySQL databases and SQLite imports share the same defaults.
+// All seeding and the version change commit together, after the additive DDL.
+function seedAgentCatalog(): void
+{
+    $catalog = agentDefaults();
+    $stamp = now();
+    seedAgentRoles($catalog['roles']);
     $s = $catalog['settings'];
     if (!one('SELECT id FROM agent_settings WHERE id=1')) {
         sql('INSERT INTO agent_settings(id,main_role,soul,default_prompt,question_policy,max_parallel,max_attempts,revision,updated)
@@ -468,6 +474,11 @@ function initializeSchema(array $connection, array $profile, ?string $legacy, bo
             sql('UPDATE service_meta SET schema_version=2 WHERE id=1');
         });
         $version = 2;
+    }
+    if ($version >= 3) {
+        // Catalog additions also ship without schema changes. Respect edited
+        // and disabled roles, and never replace a missing system account.
+        transaction(fn()=>seedAgentRoles(array_filter(agentDefaults()['roles'], fn($role)=>!$role['system'])));
     }
     if ($version === 2) {
         foreach (explode(';', $ddl) as $statement) {

@@ -2,12 +2,16 @@
 
 #[cfg(any(windows, test))]
 mod mcp;
+#[cfg(windows)]
+mod player;
 #[cfg(any(windows, test))]
 mod project;
 #[cfg(any(windows, test))]
 mod publication;
 #[cfg(windows)]
 mod updates;
+#[cfg(windows)]
+mod window;
 
 #[cfg(windows)]
 mod files {
@@ -55,7 +59,7 @@ mod files {
 
     // Only the native picker supplies a path. The editor receives validated data.
     #[tauri::command]
-    pub async fn open_project(window: WebviewWindow) -> Result<Option<Project>, &'static str> {
+    pub async fn open_project(window: WebviewWindow) -> Result<Option<Project>, String> {
         let Some(file) = dialog(&window)
             .set_title("打开工程为独立草稿")
             .pick_file()
@@ -67,7 +71,7 @@ mod files {
     }
 
     #[tauri::command]
-    pub async fn save_project(window: WebviewWindow, data: String) -> Result<bool, &'static str> {
+    pub async fn save_project(window: WebviewWindow, data: String) -> Result<bool, String> {
         let project = Project::decode(data.as_bytes())?;
         let Some(file) = dialog(&window)
             .set_title("保存 ThinkBeyond 工程")
@@ -80,6 +84,17 @@ mod files {
         project.write(file.path())?;
         Ok(true)
     }
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn play_game(cfg: project::Revision, title: String) -> Result<bool, String> {
+    if !project::label(&title, 24) {
+        return Err("请检查游戏名称。".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || window::play(cfg, &title))
+        .await
+        .map_err(|_| "游戏窗口已意外关闭。".to_string())?
 }
 
 fn main() {
@@ -103,6 +118,7 @@ fn main() {
             updates::update_status,
             updates::download_installer,
             updates::open_release_page,
+            play_game,
             files::open_game,
             files::save_game,
             files::open_project,

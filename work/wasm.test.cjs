@@ -76,6 +76,34 @@ test('studio replay owns its seed and config, preserves same-tick taps and stops
   replay.free();log.free()
 })
 
+test('the last hit and win settle independently of the sealed studio recording',()=>{
+  const cfg={...weft.defaults(),mode:'tap',target:1}
+  const layer=style=>({id:style,version:1,preset:'motif',delayMs:0,
+    params:{style,color:'#123456',accent:'#fedcba',radiusPx:126,durationMs:500}})
+  const effects={schemaVersion:1,pickup:[layer('critical')],win:[layer('complete')]}
+  const live=weft.playtest(cfg,17,null,{effects})
+  let tail,log,viewer
+  try{
+    assert.throws(()=>live.takeFeedback())
+    const hit=live.tap(290,280)
+    assert.equal(hit.outcome,'won')
+    tail=live.takeFeedback()
+    assert.throws(()=>live.takeFeedback())
+    log=live.seal()
+    assert.throws(()=>live.snapshot())
+    viewer=log.play()
+    log.free()
+    const frame=tail.settle(.05)
+    assert.deepEqual(frame.layers.map(l=>l.center),[{x:290,y:280},{x:480,y:270}])
+    assert.ok(frame.layers.every(l=>l.alpha>0&&l.marks.length))
+    assert.deepEqual(viewer.next(),{tick:0,state:hit,done:true})
+    for(let i=0;i<10;i++)tail.settle(.05)
+    assert.equal(tail.settle(.05),null)
+    tail.free()
+    assert.throws(()=>tail.settle(.05))
+  }finally{tail?.free();viewer?.free();log?.free();live.free()}
+})
+
 test('studio records drag and held keys separately from unrelated player sessions',()=>{
   const cfg={...weft.defaults(),time:30,target:3}
   const live=weft.playtest(cfg,19),other=weft.newGame(cfg,6)
@@ -164,6 +192,86 @@ test('textured floors change only pixels and survive resize, replay and failed r
     }
   }
 })
+
+test('3D previews and studio replay keep the selected atlas and motion preference outside gameplay inputs',()=>{
+  const {cfg}=weft.decode3d('3D 密室')
+  const {asset}=cfg.fx3d.interact
+  const assets=sceneAssets(),live=weft.playtest(cfg,0,assets)
+  const sheet=new Uint8ClampedArray(288*48*4).fill(255)
+  const preview=(t=.4,reduced=false)=>Buffer.from(live.previewEffect('interact',t,reduced,480,270))
+  let log,viewer
+  try{
+    const start=live.snapshot(),fallback=preview()
+    assert.throws(()=>live.installEffect(asset,288,new Uint8Array(5*1024*1024+1)))
+    assert.throws(()=>live.installEffect('missing',288,sheet))
+    live.installEffect(asset,288,sheet)
+    const full=preview()
+    assert.equal(full.length,480*270*4)
+    assert.ok(!full.equals(fallback))
+    assert.throws(()=>live.installEffect(asset,288,sheet.subarray(4)))
+    assert.throws(()=>live.previewEffect('bogus',.5,false,480,270))
+    assert.throws(()=>preview(1.1))
+    assert.ok(full.equals(preview()))
+    assert.ok(preview(.1,true).equals(preview(.8,true)))
+    assert.deepEqual(live.snapshot(),start)
+    live.input({ms:0,seq:1,player:1,device:{kind:'key',code:'KeyW',down:true}})
+    for(let ms=100;ms<=1400;ms+=100){
+      if(ms===1100)live.input({ms:1095,seq:2,player:1,device:{kind:'key',code:'KeyE',down:true}})
+      live.frame(ms)
+    }
+    const end=live.snapshot(),animated=Buffer.from(live.pixels(480,270))
+    assert.equal(end.count,1)
+    live.setReducedMotion(true)
+    const still=Buffer.from(live.pixels(480,270))
+    assert.ok(!animated.equals(still))
+    assert.equal(live.verifyReplay(),null)
+    log=live.seal()
+    assert.equal(log.inputs,2)
+    sheet.fill(0)
+    assert.throws(()=>preview(),/结束/)
+    viewer=log.play()
+    log.free()
+    let frame
+    do{frame=viewer.next()}while(!frame.done)
+    assert.deepEqual(frame.state,end)
+    assert.ok(still.equals(Buffer.from(viewer.pixels(480,270))))
+  }finally{viewer?.free();log?.free();live.free()}
+})
+
+test('orbit keeps the interaction atlas aligned with the pickable key without changing play',()=>{
+  const {cfg}=weft.decode3d('3D 密室')
+  const game=weft.spatial(cfg,sceneAssets())
+  try{
+    const start=game.snapshot(),w=480,h=270
+    game.installEffect(cfg.fx3d.interact.asset,288,new Uint8ClampedArray(288*48*4).fill(255))
+    function checkProjection(){
+      const view=game.editorView(w,h)
+      const key=view.slots.indexOf(1)
+      assert.ok(key>=0)
+      assert.equal(view.pick(key%w,Math.floor(key/w)),cfg.entities[0].id)
+      // At the end of the cue the key is still absent, so only the effect differs.
+      const after=Buffer.from(game.previewEffect('interact',1,false,w,h))
+      const active=Buffer.from(game.previewEffect('interact',.4,false,w,h))
+      let keyX=0,keyPixels=0,fxX=0,fxPixels=0
+      for(let i=0;i<w*h;i++){
+        if(view.slots[i]===1){keyX+=i%w;keyPixels++}
+        const offset=i*4
+        if(after.readUInt32LE(offset)!==active.readUInt32LE(offset)){fxX+=i%w;fxPixels++}
+      }
+      assert.ok(fxPixels>0)
+      assert.ok(Math.abs(keyX/keyPixels-fxX/fxPixels)<12)
+      return active
+    }
+    const home=checkProjection()
+    game.camera('right')
+    game.camera('right')
+    assert.ok(!checkProjection().equals(home))
+    game.camera('reset')
+    assert.ok(checkProjection().equals(home))
+    assert.deepEqual(game.snapshot(),start)
+  }finally{game.free()}
+})
+
 test('spatial assets transfer once per instance group, Rust draws both presets and rejects stale handles',()=>{
   const assets=Object.fromEntries(require('./models/catalog.json').map(({file,id,version})=>
     [id+'-v'+version,readFileSync(join(__dirname,'models/generated',file),'base64')]))
@@ -205,7 +313,7 @@ test('spatial assets transfer once per instance group, Rust draws both presets a
   }
 })
 const client = ['scenes.js','game.js'].map(file=>readFileSync(join(__dirname,'src',file),'utf8')).join('\n')
-const {parseScene} = new Function('weft','copy',client+'\nreturn {parseScene}')(weft,structuredClone)
+const {parseScene,sceneEdits} = new Function('weft','copy',client+'\nreturn {parseScene,sceneEdits}')(weft,structuredClone)
 
 test('new backgrounds and aiming targets work with both embedded scene and legacy protocols',()=>{
   const base=weft.defaults()
@@ -791,6 +899,22 @@ test('UTF-8 edits honor existing versions, explicit modes and error recovery', (
     assert.throws(() => weft.newGame(invalid, 0))
   }
   assert.equal(weft.validate(base), '')
+})
+
+test('offline creation and edits apply adjacent minutes and seconds as one duration', () => {
+  const created = weft.analyzeCreation('森林点亮12只萤火虫，限时1分钟30秒')
+  assert.equal(created.error, '')
+  assert.equal(created.sources.time, 'explicit')
+  assert.equal(created.cfg.time, 90)
+  assert.equal(created.cfg.target, 12)
+
+  const saved = {...created.cfg}
+  const shorter = weft.decode('缩短一 分钟 十 秒', created.cfg)
+  assert.equal(shorter.error, '')
+  assert.deepEqual(shorter.cfg, {...saved, time: 20})
+  assert.deepEqual(weft.decode('延长１分钟１０秒', shorter.cfg).cfg, saved)
+  assert.match(weft.decode('目标改为8只，限时2分钟30秒', created.cfg).error, /10 到 120 秒/)
+  assert.deepEqual(created.cfg, saved)
 })
 
 test('guided creation preserves explicit choices even when they equal the recommendations', () => {
@@ -1407,6 +1531,10 @@ test('effect catalog and agent proposals are bounded, atomic and replayable in t
   assert.ok(weft.effectCatalog(avoid).every(p=>p.event!=='pickup'))
   assert.throws(()=>weft.planEffects(avoid,old,7,request([use])))
   for(const p of weft.effectCatalog(cfg)){
+    if(p.group){
+      assert.equal(p.id,'fx-'+p.layers[0].params.style)
+      assert.equal(p.layers[0].preset,'motif')
+    }
     const effects=plan({...use,id:p.id,event:p.event}).effects
     const preview=weft.previewEffects(effects,p.event)
     try {
@@ -1947,5 +2075,27 @@ test('movement-only routes around wall, lock, beacons and rescue',()=>{
     walk(0,-1,90)
     assert.equal(use(coast?2:3),'won')
     g.free()
+  }
+})
+
+test('3D suggestions always yield a different valid revision and invalid compound edits yield none',()=>{
+  for(const name of ['3D 密室','3D 灯塔救援']){
+    const original=weft.decode3d(name).cfg
+    for (const time of [30,45,60,120]){
+      const base=weft.decode3d(`限时${time}秒，目标改为1个`,original).cfg
+      const hints=sceneEdits(base)
+      assert.ok(hints.some(h=>h.includes(name==='3D 密室'?'2 把钥匙':'2 座灯塔')))
+      for (const hint of hints){
+        const {cfg,error}=weft.decode3d(hint,base)
+        assert.equal(error,'',hint)
+        assert.notDeepEqual(cfg,base)
+        assert.deepEqual(cfg.entities,base.entities)
+      }
+    }
+    for (const text of ['目标改为1个，限时九秒','限时一百二十一秒，目标改为1个','限时45秒，目标改为0个','限时45秒，目标改为4个']){
+      const result=weft.decode3d(text,original)
+      assert.ok(result.error,text)
+      assert.equal(result.cfg,undefined)
+    }
   }
 })

@@ -1,5 +1,6 @@
 // Keep a pristine scaffold so only a single published snapshot travels in a shared file.
 const shell=document.documentElement.cloneNode(true)
+shell.querySelector('#mediaLibrary').textContent='[]'
 shell.removeAttribute('data-service')
 shell.querySelector('#buildInfo')?.remove()
 shell.querySelector('#offlineGames')?.remove()
@@ -40,7 +41,7 @@ function error(msg){
  if(b){b.textContent=msg;b.scrollIntoView({block:'nearest'})}else toast(msg)
 }
 
-function makeProject(q,c,r=null,receipt='',report='',preview=null){
+function makeProject(q,c,r=null,receipt='',report='',preview=null,initialEffects){
  const problem=verifySpatial(c)
  if(problem)return error(problem)
  const line=r?[...copy(r.line),{id:r.id,title:r.title,v:r.v,author:r.author}]:[]
@@ -49,6 +50,12 @@ function makeProject(q,c,r=null,receipt='',report='',preview=null){
  p.versions[0].ui=gameDesign(r?.ui??(!isForestDuo(c)&&isPlatform(c.mode)?platformDesign:undefined))
  if(receipt)p.versions[0].receipt=receipt
  if(report)p.versions[0].note+=' '+report
+ if(initialEffects){
+  p.versions[0].effects=initialEffects
+  if(!save({...db,projects:[p,...db.projects]}))return false
+  go('studio',p.id)
+  return true
+ }
  if(preview){
   if(!savePreview(preview,{...db,projects:[p,...db.projects]}))return
   return go('studio',p.id)
@@ -423,7 +430,7 @@ function applyPrompt(create){
 function remix(r){
  if(!r?.allow)return toast('此作品仅开放游玩。')
  const platform=isPlatform(r.cfg.mode)
- const edits=isForestDuo(r.cfg)?duoEdits(r.cfg):isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits:platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
+ const edits=isForestDuo(r.cfg)?duoEdits(r.cfg):isWater(r.cfg)?waterEdits:isBadminton(r.cfg)?badmintonEdits(r.cfg):isDuel(r.cfg)?duelEdits:r.cfg.mode==='bubble'?bubbleEdits:r.cfg.mode==='chop'?fishEdits:isScene(r.cfg)?sceneEdits(r.cfg):platform?['只玩一关','换成霓虹城市','速度慢一点']:arcadeInfo[r.cfg.mode]?.hints||['深海收集 8 颗宝石','改成 30 秒躲避挑战','森林里点击 12 只萤火虫']
  modal('二创这个版本',`<form id="fork" data-id="${esc(r.id)}"><div class="sourceCard"><div class="mini" style="background-image:url(${posterFor(r.cfg)})">${badgeArt(r.cfg)}</div><div><b>${esc(r.title)} · v${r.v}</b><p>${esc(r.author)} · ${modeName(r.cfg)}</p></div></div>
  <label>你想怎么改？<textarea id="forkidea" maxlength="240" rows="3" placeholder="比如，${isForestDuo(r.cfg)?edits.slice(0,2).join('，'):isWater(r.cfg)?waterEdits[0]:isBadminton(r.cfg)?edits.join("，"):isScene(r.cfg)?'限时 60 秒，目标改为 1 个':platform?'只玩一关，给我 5 条命':arcadeInfo[r.cfg.mode]?.hints[0]||'换成森林，点击 12 只萤火虫'}。留空可直接复制。"></textarea></label>
  <p id="forkDiff" class="changePreview" role="status" hidden></p>
@@ -465,6 +472,7 @@ function submitRelease(f,exportOnly=false){
  if(supportsEffects(cfg))try{
   const {effects:bindings={schemaVersion:1}}=p.versions[0]
   effects=weft.normalizeEffects(bindings,true)
+  mediaSelection(effects)
  }catch(err){return error('特效无法发布，请检查特效设置。'+err.message)}
  const r={id:uid(),pid:p.id,v,rev:p.versions.length,author:me,avatar:0,title,intro,cfg:copy(cfg),...(effects===undefined?{}:{effects}),allow:o.has('allow'),line:copy(p.line),plays:0,forks:0}
  r.ui=gameDesign(p.versions[0].ui)
@@ -496,11 +504,16 @@ function publicRelease({id,pid,v,rev,author,avatar,title,intro,cfg,ui,effects,al
 }
 function exportGame(source){
  let r
- try{r=publicRelease(source)}catch(err){return toast(err.message)}
+ let selected
+ try{
+  r=publicRelease(source)
+  selected=isSpatial(r.cfg)?spatialMedia(r.cfg):mediaSelection(r.effects)
+ }catch(err){return toast(err.message)}
  const problem=validate(r.cfg)||verifySpatial(r.cfg)
  if(problem)return toast(problem)
  if(projectFiles.enabled)return projectFiles.share(r)
  const documentCopy=shell.cloneNode(true)
+ documentCopy.querySelector('#mediaLibrary').textContent=JSON.stringify(selected).replace(/</g,'\\u003c')
  documentCopy.querySelector('#kitData')?.remove()
  const assets=isSpatial(r.cfg)?spatialAssets():{}
  documentCopy.querySelector('#models').textContent=JSON.stringify(Object.fromEntries(
@@ -595,6 +608,9 @@ const actions={
  },
  suggest(id,b){$('#say').value=b.innerText;$('#say').focus();$('#err').textContent='';rememberInputs()},
  effects:editEffects,
+ spatialEffects(){if(canChange('effects'))browseEffects('',null,'spatial',project())},
+ fxBrowse(id){browseEffects(id)},
+ mediaBrowse(id){browseEffects('',null,id)},
  history:versions,restore(i){const p=project(),v=p.versions[i];$('#dialog').close();showPanel('chat');change('恢复到草稿 v'+(p.versions.length-i),v.cfg,'已恢复规则与界面。'+explain(v.cfg),'',gameDesign(v.ui),'restore',false,v)},
  publish,export(id){exportGame(lookup(id))},
  rename(){modal('重命名草稿',`<form id="rename"><label>游戏名称<input name="title" value="${esc(project().title)}" maxlength="24" required></label><div id="err" class="error"></div><button class="btn primary wide">保存名称</button></form>`)},

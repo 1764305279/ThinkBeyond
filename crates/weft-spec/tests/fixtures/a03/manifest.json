@@ -1,0 +1,71 @@
+{
+  "format": "ThinkBeyond.Package",
+  "formatVersion": 1,
+  "gameId": "g_wood_lights",
+  "packageVersion": "1.0.0",
+  "requires": {
+    "api": ">=1.0.0 <2.0.0",
+    "abi": 1,
+    "engine": ">=1.0.0 <2.0.0",
+    "simulation": "fixed60.v1",
+    "features": ["rules.v1", "field2d.v1", "draw2d.v1", "input.pointer.v1"],
+    "optional": ["audio.cue.v1"]
+  },
+  "meta": {
+    "locale": "zh-CN",
+    "title": "林间微光",
+    "author": {"id": "a_demo", "name": "示例作者甲"},
+    "intro": "点亮萤火虫，避开危险物。",
+    "cover": "cover",
+    "tags": ["寻宝", "单人"],
+    "aliases": ["林间微光", "森林寻宝"],
+    "examples": ["限时 30 秒，点亮 12 只萤火虫", "目标改为 8 只"],
+    "guide": "点按亮点，避开红色目标。"
+  },
+  "params": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["theme", "mode", "time", "target", "lives", "speed", "item"],
+      "properties": {
+        "theme": {"type": "string", "enum": ["wood", "sky", "sea", "neon"]},
+        "mode": {"type": "string", "const": "tap"},
+        "time": {"type": "integer", "minimum": 10, "maximum": 120},
+        "target": {"type": "integer", "minimum": 1, "maximum": 50},
+        "lives": {"type": "integer", "minimum": 1, "maximum": 9},
+        "speed": {"type": "integer", "minimum": 1, "maximum": 3},
+        "item": {"type": "string", "enum": ["light", "gem", "star", "mail"]}
+      }
+    },
+    "values": {"theme": "wood", "mode": "tap", "time": 30, "target": 12, "lives": 3, "speed": 2, "item": "light"},
+    "constraints": [
+      ["le", "$target", ["divFloor", ["mul", ["sub", "$time", 3], 13], 10]]
+    ],
+    "editor": {
+      "time": {"label": "时限", "unit": "秒", "step": 1},
+      "target": {"label": "目标", "unit": "只", "step": 1}
+    }
+  },
+  "logic": {
+    "kind": "rules.v1",
+    "input": ["pointer.down"],
+    "scene": {"space": [960, 540], "field": "field2d.v1", "theme": "$theme", "sprite": "$item", "speed": "$speed"},
+    "initial": {"score": 0, "hp": "$lives", "deadlineSeconds": "$time"},
+    "rules": [
+      {"on": "hit.good", "do": [["add", "score", 1], ["cue", "pickup"]]},
+      {"on": "hit.bad", "do": [["add", "hp", -1]]},
+      {"on": "afterHit", "if": ["le", "@hp", 0], "do": [["end", "lost"]]},
+      {"on": "afterHit", "if": ["ge", "@score", "$target"], "do": [["end", "won"]]},
+      {"on": "timeout", "do": [["end", "lost"]]}
+    ]
+  },
+  "files": [
+    {"id": "cover", "path": "assets/cover.webp", "mime": "image/webp", "bytes": 527360,
+     "sha256": "010b81fcb392e3417627cb57436580a749c566edf88575c09be102c4be9006d3",
+     "purpose": "cover", "rights": "platform-demo-v1"}
+  ],
+  "policy": {"play": "public", "remix": "params", "editable": ["time", "target"], "export": "offline"},
+  "origin": null,
+  "saveVersion": 1
+}
