@@ -8,7 +8,7 @@
 
 **[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。新版只提供 EXE。旧客户端若未提示升级，请从下载页手动下载一次。升级前请保存工程并退出思无界。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
 
-仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
+仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线本机发布)。
 
 团队直接使用同一份主线发布包。网页版点首页顶部的版本按钮，桌面版点「检查更新」，核对 `main`、r 编号和提交号。构建期间或构建失败时，下载页仍提供上一次成功发布的版本。曾使用独立测试安装包的用户请先保存工程，再用上面的安装包安装并打开工程。
 
@@ -82,7 +82,7 @@
 
 ### 独立离线游戏《夜幕台球》
 
-运行 `node work/billiards/build.cjs` 后，用新版 Edge 或 Chrome 打开 [夜幕台球](outputs/ThinkBeyond-Billiards.html)。支持第一人称与俯视瞄准、击打点和力度调整、人机对战及本机双人轮流击球。详见[玩法、模型和重建说明](work/billiards/README.md)。
+运行 `node work/billiards/build.cjs` 后，用新版 Edge 或 Chrome 打开 《夜幕台球》的本机文件 `outputs/ThinkBeyond-Billiards.html`。支持第一人称与俯视瞄准、击打点和力度调整、人机对战及本机双人轮流击球。详见[玩法、模型和重建说明](work/billiards/README.md)。
 
 ### 拾灯谷
 
@@ -93,6 +93,8 @@
 在首页的「独立游戏」选《兔子快跑！》，或单独打开 `outputs/ThinkBeyond-Rabbit.html`。左右换道，上跳下滑，踩绿垫越过高墙。手机可滑动或点按钮。详见[玩法、离线分享与模型重建](work/rabbit/README.md)。
 
 ## 项目进度
+
+查看[项目需求总清单](docs/REQUIREMENTS.md)，按七个领域查找 R01–R32 的主线进度、整合范围、待验收项和后续规划。研发分工与验收步骤见[项目管理流程](docs/PROJECT-MANAGEMENT.md)。
 
 网页和 Windows 编辑器共用离线页面。可以从中文描述开始，也可以先试玩横版闯关、经典街机或剁鱼挑战，再从喜欢的版本创作。
 
@@ -196,7 +198,7 @@ const elevation = map.heights[10 * map.width + 20] // 从左上角起，第 20 �
 
 ### 3D 赛车《逐风环线》
 
-双击打开[《逐风环线》离线游玩页](outputs/racing/ThinkBeyond-Racing.html)，选择赛车与赛道，点「开始比赛」。分享时只需这个 HTML 文件。请使用支持 WebGL 2 的浏览器并开启图形加速。
+运行 `pnpm run build:racing` 后，双击 `outputs/racing/ThinkBeyond-Racing.html` 打开《逐风环线》，选择赛车与赛道，点「开始比赛」。分享时只需这个 HTML 文件。请使用支持 WebGL 2 的浏览器并开启图形加速。
 
 单人闯关时与三辆电脑车比赛。在晴湾海岸跑一圈进入前三，解锁落日峡谷。在峡谷跑一圈进入前二，解锁霓虹之城。最后跑两圈夺冠即可通关。进度尽量保存在当前浏览器中，移动文件或清理浏览器数据可能影响读取。双人对战开放全部赛道，先后点 1P、2P 独立选车，一圈定胜负。
 
@@ -415,6 +417,8 @@ pnpm run package
 
 ## 协作与范围
 
-参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持飞行收集、极限躲避和点选寻宝，其他玩法请选本地规则。审核流程见[服务说明](server/README.md)。
+参与开发时，先看 [OpenCode 统筹与 Codex CLI 专职执行流程](docs/PROJECT-MANAGEMENT.md)，再按[协作约定](CONTRIBUTING.md)核对分支、运行测试和交付改动。
 
-源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。
+体验与设计参见[设计稿说明](work/README.md)。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持飞行收集、极限躲避和点选寻宝，其他玩法请选本地规则。审核流程见[服务说明](server/README.md)。
+
+源码包包含[引擎评估与复验方法](docs/archive/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。
