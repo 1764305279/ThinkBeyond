@@ -296,7 +296,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     requests++
     if(req.headers['proxy-authorization']) leaks++
     const tag='main-'+sha.slice(0,12)
-    const packages=['ThinkBeyond.exe','ThinkBeyond.msi','ThinkBeyond-Player-debug.apk']
+    const packages=['ThinkBeyond.exe','ThinkBeyond-Player-debug.apk']
     const samples=packages.map(name=>Buffer.from('fixture-'+name+'-'+tag))
     const sums=Buffer.from((mode==='checksum'?'0'.repeat(64):hash(bytes))+'  ThinkBeyond-Admin.zip\n'+
       packages.map((name,i)=>hash(samples[i])+'  '+name+'\n').join(''))
@@ -307,7 +307,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     if(mode==='duplicate') assets.push(assets[1])
     if(mode==='bad-digest') assets[1].digest=null
     if(['ok','broken-apk'].includes(mode))packages.forEach((name,i)=>assets.push(asset(name,3+i,samples[i])))
-    if(mode==='broken-apk')samples[2][0]^=1
+    if(mode==='broken-apk')samples[1][0]^=1
     if(req.url.startsWith('/releases/assets/')) downloads++
     if(mode==='unauthorized'||mode==='unreachable') {
       res.writeHead(mode==='unauthorized'?401:503); res.end(); return
@@ -323,7 +323,7 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
     }
     authorized++
     if(req.url==='/releases/latest') res.end(JSON.stringify({target_commitish:sha,tag_name:tag,
-      body:'Windows 版 0.3.42 可任选 EXE 或 MSI 安装包。',draft:false,prerelease:false,assets:mode==='empty'?[]:assets}))
+      body:'Windows 版 0.3.'+(sha.startsWith('b')?42:43)+' 请下载 ThinkBeyond.exe 安装。',draft:false,prerelease:false,assets:mode==='empty'?[]:assets}))
     else if(req.url==='/git/ref/tags/'+tag) res.end(JSON.stringify({object:{sha:mode==='tag'?initial:sha}}))
     else if(req.url.startsWith('/compare/')) {
       comparisons++
@@ -508,13 +508,15 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.equal(downloads,failed)
   assert.equal((await run('scheduled','current')).downloadsSynced,false)
   assert.deepEqual(await downloadsIndex(),previous)
+  assert.equal(previous.version,'0.3.42')
   mode='ok'
   const beforeRetry=downloads
   assert.equal((await run('scheduled','current')).downloadsSynced,true)
-  assert.equal(downloads-beforeRetry,4,'repair only the checksums and three installers')
+  assert.equal(downloads-beforeRetry,3,'repair only the checksums, EXE and APK')
   assert.equal(readFileSync(join(cwd,'current'),'utf8'),active)
   assert.equal((await api('admin/updates')).downloadsPending,false)
   assert.equal((await downloadsIndex()).tag,'main-'+sha.slice(0,12))
+  assert.equal((await downloadsIndex()).version,'0.3.43')
   const afterRepair=downloads
   assert.equal((await run('scheduled','current')).downloadsSynced,true)
   assert.equal(downloads,afterRepair)

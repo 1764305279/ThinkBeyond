@@ -119,7 +119,7 @@ code{display:block;overflow-wrap:anywhere;color:#d5daf3;margin:4px 0 14px}
 <div class="body">
 <h2>Android 安卓版 <span class="badge">测试版</span></h2>
 <div class="meta">Android 8.0 及以上<span id="apk"></span></div>
-<p>在手机上打开作品，随时试玩。测试版使用调试签名，换版前请先备份本机作品，再卸载旧版。</p>
+<p>在手机上打开作品，随时试玩。测试版使用调试签名，安装前请先备份本机作品。</p>
 <div class="actions"><a aria-disabled="true" download="ThinkBeyond-Player-debug.apk"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#arrow"/></svg>下载 APK</a></div>
 </div>
 </article>
@@ -169,13 +169,13 @@ async function load(){
    retry.hidden=false
    return
   }
-  if(!/^main-[a-f0-9]{12}$/.test(tag)||!/^\d{1,5}\.\d{1,5}\.[1-9]\d{0,4}$/.test(version))throw Error()
+  if(typeof tag!=='string'||typeof version!=='string'||!/^main-[a-f0-9]{12}$/.test(tag)||!/^\d{1,5}\.\d{1,5}\.[1-9]\d{0,4}$/.test(version))throw Error()
   const links=[...document.querySelectorAll('a[download]')]
   const url=link=>'/download/'+tag+'/'+link.download
   const hashes=document.createDocumentFragment()
   for(const link of document.querySelectorAll('.actions a')){
    const {size,sha256}=files[link.download]
-   if(!/^[a-f0-9]{64}$/.test(sha256)||!Number.isSafeInteger(size)||size<1)throw Error()
+   if(typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256)||!Number.isSafeInteger(size)||size<1)throw Error()
    const hash=document.createElement('code')
    hash.textContent=sha256
    hashes.append(link.download+' · '+sizeLabel(size),hash)
@@ -184,6 +184,7 @@ async function load(){
   await Promise.all(links.map(async link=>{
    const result=await fetch(url(link),{...request,method:'HEAD'})
    const expected=link.download==='SHA256SUMS.txt'?'text/plain':'application/octet-stream'
+   if(link.download!=='SHA256SUMS.txt'&&Number(result.headers.get('content-length'))!==files[link.download].size)throw Error()
    if(result.status!==200||result.headers.get('content-type')?.split(';')[0]!==expected)throw Error()
   }))
   for(const link of links){
