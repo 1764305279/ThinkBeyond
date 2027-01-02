@@ -27,24 +27,26 @@ function computeConfig(bool $usage = false): array
         $price = $rules[$group['pricing_id']];
         $group['enabled'] = (bool)$group['enabled'];
         $group['members'] = $members[$group['id']] ?? [];
+        $candidates = $group['members'] ? array_column($group['members'],'accountId') : [$group['account_id']];
+        $available = array_filter($candidates,fn($id)=>$byId[$id]['enabled'] && $byId[$id]['configured']);
         $group += ['account'=>$account['name'],'accountRevision'=>$account['revision'],'pricing'=>$price,
-            'price'=>$price['price'],'ready'=>$group['enabled'] && $account['enabled'] && $account['configured'] && $price['enabled']];
+            'price'=>$price['price'],'ready'=>$group['enabled'] && $available && $price['enabled']];
     }
     unset($group);
     $out = compact('accounts','pricing','groups');
     if ($usage) {
-        // Per-account metering for the last 30 days. Failed calls still count attempts but never points.
+        // A request can try several members or use the same member in several stages.
         $start = today() - 29*86400000;
-        $stats = sql('SELECT c.compute_account account,COUNT(*) calls,
+        $stats = sql('SELECT c.compute_account account,COUNT(*) calls,COUNT(DISTINCT c.job) requests,
             COUNT(IF(c.status=\'success\',1,NULL)) success,COUNT(IF(c.status=\'failed\',1,NULL)) failed,
             CAST(COALESCE(SUM(c.compute_points),0) AS SIGNED) points,
-            CAST(COALESCE(SUM(IF(c.id IS NULL,j.input,c.input)),0) AS SIGNED) input,
-            CAST(COALESCE(SUM(IF(c.id IS NULL,j.output,c.output)),0) AS SIGNED) output,
+            CAST(COALESCE(SUM(c.input),0) AS SIGNED) input,
+            CAST(COALESCE(SUM(c.output),0) AS SIGNED) output,
             MAX(c.started) lastUsed
-            FROM calls c JOIN jobs j ON j.id=c.job WHERE c.started>=? GROUP BY c.compute_account', [$start])->fetchAll();
+            FROM calls c WHERE c.started>=? AND c.compute_account IS NOT NULL GROUP BY c.compute_account', [$start])->fetchAll();
         $usage = [];
         foreach ($stats as $row) {
-            $usage[(int)$row['account']] = ['calls'=>(int)$row['calls'],'success'=>(int)$row['success'],
+            $usage[(int)$row['account']] = ['calls'=>(int)$row['calls'],'requests'=>(int)$row['requests'],'success'=>(int)$row['success'],
                 'failed'=>(int)$row['failed'],'points'=>(int)$row['points'],'input'=>(int)$row['input'],
                 'output'=>(int)$row['output'],'lastUsed'=>(int)$row['lastUsed']];
         }
@@ -92,6 +94,12 @@ function computePricingFields(array $body): array
 function computeMembers(array $body, int $enabled): array
 {
     $items = $body['members'] ?? null;
+    if (!array_key_exists('members',$body) && isset($body['accountId'])) {
+        // A legacy client must not silently drop the other members of a newer group.
+        check(!isset($body['id']) || scalar('SELECT COUNT(*) FROM compute_group_members WHERE group_id=?',[$body['id']]) <= 1,
+            '请刷新后编辑多成员分组',409);
+        $items = [['accountId'=>$body['accountId']]];
+    }
     check(is_array($items) && array_is_list($items) && count($items) >= 1 && count($items) <= 8, '请添加一至八个算力账号');
     $ids = [];
     foreach ($items as $item) {

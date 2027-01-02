@@ -36,31 +36,35 @@ function validateGame(mixed $cfg, bool $published = false): void
     rules(compact('op','cfg'));
 }
 
-function provider(string $channel, ?array $payload, array &$usage, ?array $group = null): array
+function provider(string $channel, ?array $payload, array &$usage, ?array $group = null, ?callable $retry = null): array
 {
     if ($group) {
         // Ordered members drive dispatch and failover. Fetch the exact approved revisions only at
         // dispatch time. Never put them into the prompt. Drifted or failing members fall through.
         $members = $group['members'] ?: [['accountId'=>$group['account_id'],'accountRevision'=>$group['accountRevision']]];
-        $first = null;
+        $failure = null;
         foreach ($members as $member) {
             $route = one('SELECT protocol,url,api_key FROM compute_accounts WHERE id=? AND revision=? AND enabled=1',
                 [$member['accountId'],$member['accountRevision']]);
             if (!$route) {
-                $first ??= ['算力账号已变更',409,'stale'];
                 continue;
             }
+            if ($failure) {
+                if ($retry) {
+                    $retry($usage,$failure->tag);
+                }
+                $usage = ['input'=>null,'output'=>null];
+            }
+            $usage['compute_account'] = (int)$member['accountId'];
             try {
                 $result = computeRequest([null,$route['protocol'],computeEndpoint($route['url']),$route['api_key'],null],$payload,$usage);
             } catch (Problem $e) {
-                $first ??= [$e->getMessage(),$e->status,$e->tag];
+                $failure = $e;
                 continue;
             }
-            $usage['compute_account'] = (int)$member['accountId'];
             return $result;
         }
-        [$message,$status,$tag] = $first;
-        throw new Problem($status,$message,$tag);
+        throw $failure ?? new Problem(409,'算力账号已变更','stale');
     }
     return computeRequest(channelOptions()[$channel] ?? null,$payload,$usage);
 }
@@ -148,7 +152,7 @@ function readUsage(mixed $meter, array &$usage): void
     $usage['invalid'] = $bad || $input === null || $output === null;
 }
 
-function generate(array $model, array $input, array &$usage): array
+function generate(array $model, array $input, array &$usage, ?callable $retry = null): array
 {
     if (demo()) {
         $result = rules(['op'=>'decode','text'=>$input['prompt'],'old'=>$input['base'],'forced'=>!empty($input['guided']) ? null : ($input['forced'] ?: null)]);
@@ -161,7 +165,7 @@ function generate(array $model, array $input, array &$usage): array
         }
         return $result['cfg'] ?? $result;
     }
-    $result = provider($model['channel'],generationPayload($model,$input),$usage,$model['group'] ?? null);
+    $result = provider($model['channel'],generationPayload($model,$input),$usage,$model['group'] ?? null,$retry);
     readUsage($result['usage'] ?? null,$usage);
     foreach (['id','model'] as $field) {
         $v = $result[$field] ?? '';
@@ -446,13 +450,21 @@ function executeJob(int $owner, array $body, bool $probe = false): array
                 $stage['fields'] = $job['decision']['fields'];
                 if ($index > 0) {
                     $stage['proposal'] = $cfg;
-                    $call = transaction(function () use ($owner,$job,$index,$stage) {
+                    $call = transaction(function () use ($owner,$job,$index,$stage,$nextAttempt) {
                         checkActiveTeam($owner,$job);
-                        return startCall($job['id'],$index+1,$owner,$job['row'],$stage,$job['groups'][$index] ?? null);
+                        return startCall($job['id'],$nextAttempt,$owner,$job['row'],$stage,$job['groups'][$index] ?? null);
                     });
                 }
             }
-            $cfg = generate($call['row'],$stage,$usage);
+            // Close one actual dispatch and open its replacement together, under the same job hold.
+            $retry = function (array $failed, string $reason) use (&$call,$owner,$job,$stage) {
+                $call = transaction(function () use ($call,$failed,$reason,$owner,$job,$stage) {
+                    checkActiveTeam($owner,$job);
+                    finishCall($call,$failed,$reason);
+                    return startCall($job['id'],$call['attempt']+1,$owner,$job['row'],$stage,$call['row']['group']);
+                });
+            };
+            $cfg = generate($call['row'],$stage,$usage,$retry);
             $usage['validated'] = 0;
             validateProposal($cfg,$input,$job['decision']);
             $usage['validated'] = 1;
@@ -463,6 +475,7 @@ function executeJob(int $owner, array $body, bool $probe = false): array
             }
             if ($index+1 < count($job['stages'])) {
                 transaction(fn()=>finishCall($call,$usage,null));
+                $nextAttempt = $call['attempt']+1;
                 $call = null;
             }
         }
