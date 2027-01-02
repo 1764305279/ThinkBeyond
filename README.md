@@ -8,7 +8,7 @@
 
 **[从思无界平台下载 Windows 版](https://tb.jihutuku.cn/download)**　无需登录。新版只提供 EXE。旧客户端若未提示升级，请从下载页手动下载一次。升级前请保存工程并退出思无界。桌面版启动时和运行期间每 10 分钟读取[平台更新清单](https://tb.jihutuku.cn/download/index.json)。也可以点「检查更新」查看版本，有新版时直接下载安装包，详见[检查更新](desktop/README.md#检查更新)。
 
-仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线自动发布)。
+仍会打开 GitHub 的旧版，请先保存工程、退出应用，从平台手动安装新版一次。开发者获取离线网页版 `ThinkBeyond.html` 和源码包 `ThinkBeyond-Source.zip` 的方式见[发布与校验说明](CONTRIBUTING.md#主线本机发布)。
 
 团队直接使用同一份主线发布包。网页版点首页顶部的版本按钮，桌面版点「检查更新」，核对 `main`、r 编号和提交号。构建期间或构建失败时，下载页仍提供上一次成功发布的版本。曾使用独立测试安装包的用户请先保存工程，再用上面的安装包安装并打开工程。
 
@@ -366,6 +366,8 @@ pnpm run package
 
 ## 协作与范围
 
-参见 [分支和交接流程](CONTRIBUTING.md) 与 [体验及设计稿说明](work/README.md)。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持飞行收集、极限躲避和点选寻宝，其他玩法请选本地规则。审核流程见[服务说明](server/README.md)。
+参与开发时，先看 [OpenCode 统筹与 Codex CLI 专职执行流程](docs/PROJECT-MANAGEMENT.md)，再按[协作约定](CONTRIBUTING.md)核对分支、运行测试和交付改动。
 
-源码包包含[引擎评估与复验方法](docs/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。
+体验与设计参见[设计稿说明](work/README.md)。中文模板会拦截已知的混合要求，仍可能遗漏未识别的表述，请以预览和试玩为准。服务版模型仅支持飞行收集、极限躲避和点选寻宝，其他玩法请选本地规则。审核流程见[服务说明](server/README.md)。
+
+源码包包含[引擎评估与复验方法](docs/archive/ENGINE-BASELINE.md)、[演进路线图](docs/AI-ENGINE-PLAN.md)和 [3D 实施计划](docs/3D-ENGINE-PLAN.md)。评估记录对应文中注明的历史版本。

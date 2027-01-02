@@ -1,10 +1,10 @@
 # 思无界并行开发约定
 
-主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 负责首轮集成。
+主线 `main` 保存通过集成验收的版本。`baseline/js-prototype` 指向最初的 JavaScript 原型。`refactor/wasm` 用于首轮集成。当前分工见[项目管理流程](docs/PROJECT-MANAGEMENT.md)，由 OpenCode 统筹，Codex CLI 专职会话在独立工作树执行和复核。
 
 ## GitHub 同步
 
-按本分支的 [Codex 协作规则](AGENTS.md)，Codex 在每个独立步骤验证通过后，只提交该步骤的改动。手动编辑文件时，保存不会触发提交。启用同步后，Git 在提交或合并完成后推送当前分支到 [ThinkBeyond](https://github.com/1764305279/ThinkBeyond) 的同名分支，核对远端提交号，并为没有上游的分支设置跟踪关系。
+按本分支的[项目协作规则](AGENTS.md)，Codex CLI 专职会话在每个独立步骤验证通过后，只提交该步骤的改动。手动编辑文件时，保存不会触发提交。启用同步后，Git 在提交或合并完成后推送当前分支到 [ThinkBeyond](https://github.com/1764305279/ThinkBeyond) 的同名分支，核对远端提交号，并为没有上游的分支设置跟踪关系。
 
 未提交的内容留在原工作树。同步不会自动拉取、合入主线、强推或发布标签。其他电脑需要自行获取更新。脚本会检查待推送历史中的文件名和常见凭据格式，提交前仍须核对差异。
 
@@ -39,7 +39,7 @@ git config --bool --get thinkbeyond.autoPush
 
 ## 分支预检与整合
 
-每批由一名集成负责人维护一个队列。开工时在任务中记录负责人、分支、基线完整哈希、可写路径、依赖、测试和状态。默认最多同时进行三个独立功能。公共入口、协议、锁文件、构建脚本及同一份说明文档由一人串行改动。功能完成及时验收、进入队列。尽量把新功能和测试放在独立文件中。
+OpenCode 按[任务单](docs/PROJECT-MANAGEMENT.md#盘点和派工)盘点已有工作并安排负责人，每批由一名集成负责人维护一个队列。最多并行 3 个 Codex CLI 专职会话。公共入口、协议、锁文件、构建脚本及同一份说明文档由一人串行改动。OpenCode [复核原会话的交付](docs/PROJECT-MANAGEMENT.md#执行与复核)，验收通过后按依赖入队。尽量把新功能和测试放在独立文件中。
 
 请在完整的 Git 工作树里运行分支预检。发布的源码包不含 Git 历史和分支管理工具。使用 Node.js 24 和支持 `git merge-tree --write-tree --stdin` 的 Git（本机验证为 2.56）。核对 origin 的唯一收发地址及访问权限后更新引用。检查器只读取本地快照，不联网、不改变引用、索引或工作文件。
 
