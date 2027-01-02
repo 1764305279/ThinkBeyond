@@ -33,3 +33,39 @@ test('local packaging rejects a hosted run before touching any artifacts', {skip
   assert.equal(result.status, 1)
   assert.match(result.stderr, /Build locally on Windows x64/)
 })
+
+test('CI is blocked before input checks, disabled CI reaches the local preflight',
+  {skip:process.platform !== 'win32'}, () => {
+    for (const ci of ['true', '1', 'yes', 'false', '0', 'off', '']) {
+      // An incomplete pair always stops this probe before Git and any build.
+      const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', script, '-LinuxRules', 'fixture'], {
+        env:{...process.env, GITHUB_ACTIONS:'', CI:ci}, encoding:'utf8', timeout:15000
+      })
+      assert.equal(result.status, 1, ci)
+      assert.match(result.stderr, ['true','1','yes'].includes(ci)
+        ? /Build locally on Windows x64/ : /Supply the tested Linux binary/, ci)
+    }
+  })
+
+test('Windows requires a readable file version matching the installer', () => {
+  const name = 'ThinkBeyond_0.4.678_x64-setup.exe'
+  const bytes = Buffer.from('installer fixture')
+  const assets = new Map([['ThinkBeyond.exe', bytes]])
+  // Load the reader with an in-memory pair, without running an installer.
+  const reader = readFileSync(join(__dirname,'release-gates-windows.cjs'),'utf8')
+  const mod = {exports:{}}
+  const files = {
+    lstatSync: () => ({isDirectory:()=>true, isFile:()=>true}),
+    readdirSync: () => [name], readFileSync: () => bytes
+  }
+  require('node:vm').runInNewContext(reader, {
+    module:mod, require:id => id === 'node:fs' ? files : require(id)
+  })
+  const check = file => mod.exports.checkInstallers('fixture', assets, '0.4.678',
+    () => ({product:'ThinkBeyond', exe:'0.4.678', file}))
+  for (const file of [undefined, null, '', '   ', '0.4.677', '0.4.678.1']) {
+    assert.throws(() => check(file), /version resource mismatch/)
+  }
+  check('0.4.678')
+  check('0.4.678.0')
+})

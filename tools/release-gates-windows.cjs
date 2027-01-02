@@ -42,7 +42,7 @@ function checkInstallers(root, assets, version, readVersions = readWindowsVersio
   const evidence = readVersions(exe)
   // Windows sometimes exposes the zero fourth component of the NSIS version.
   const matches = value => value === version || value === version + '.0'
-  if (!matches(evidence?.exe) || (evidence.file && !matches(evidence.file))) {
+  if (!matches(evidence?.exe) || !matches(evidence?.file)) {
     throw Error('EXE version resource mismatch')
   }
   if (evidence.product !== 'ThinkBeyond') throw Error('EXE product mismatch')
