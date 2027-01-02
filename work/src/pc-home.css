@@ -28,6 +28,74 @@
 .pcCreate .composeTools{display:flex;align-items:center;gap:8px}
 .pcCreate .composer .primary{margin-left:auto;min-height:39px;padding:0 14px;gap:8px;font-size:14px;border-radius:11px}
 .pcCreate .error:empty,.pcCreate .generationState:empty{display:none}
+
+/* Only the packaged editor mounts the caption. Browser pages keep their own layout. */
+body:has(#pcTitlebar){--caption:44px;--rail:clamp(224px,21vw,292px);padding-top:var(--caption)}
+#pcTitlebar{
+ position:fixed;inset:0 0 auto;z-index:100;height:var(--caption);display:flex;align-items:stretch;
+ background:#10131c;border-bottom:1px solid #ffffff14;user-select:none;color:#abb3c7
+}
+#pcTitlebar [role=group]{display:flex;gap:3px;padding:6px 8px}
+#pcTitlebar [aria-pressed]{min-width:82px;border-radius:8px;font-size:14px;font-weight:550}
+#pcTitlebar button:hover{background:#ffffff0d}
+#pcTitlebar [aria-pressed=true]{color:#f1f3ff;background:#303751}
+#pcTitlebar [aria-pressed=true] .ico{color:#bdc9ff}
+#pcTitlebar>button{width:46px;font:16px "Segoe UI Symbol",sans-serif}
+#pcTitlebar>button:last-child:hover{background:#c42b1c;color:white}
+body:not(.pcWindow) #pcTitlebar>button{display:none}
+.pcCaption{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding-right:44px;font-size:13px}
+.pcCaption .mark{width:19px;height:19px;pointer-events:none}
+#pcTitlebar~#app .catalogHeader{top:var(--caption);padding-block:10px}
+#pcTitlebar :focus-visible,.pcLibrary :focus-visible{outline:2px solid #b7c6ff;outline-offset:-2px}
+.studio.pcEditor{height:calc(var(--room,100dvh) - var(--caption))}
+.pcEditor:not(.pcAI) .pcLibrary{position:absolute;left:10px;top:0;height:56px;display:flex;align-items:center;z-index:5}
+.pcEditor:not(.pcAI) .pcLibrary>:not(select),.pcEditor .homeMark,.pcEditor header .line{display:none}
+.pcEditor header .bar{padding-left:146px}
+.pcMode{
+ color:#f1f3ff;border-radius:9px;background:#202535;border:1px solid #ffffff20;
+ font-size:15px;font-weight:600;padding:6px 12px;height:36px;width:124px
+}
+.pcConversation,.studio.pcAI{
+ display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ height:calc(100dvh - var(--caption));background:#0e1017;padding:0
+}
+:is(.pcConversation,.pcAI) .pcLibrary{
+ display:flex;flex-direction:column;min-width:0;padding:18px 14px;gap:5px;
+ background:#141823;border-right:1px solid #ffffff10;overflow:auto
+}
+.pcLibrary h2{font-weight:500;font-size:13px;color:#9fa9c1;margin:22px 10px 5px}
+.pcLibrary p{font-size:13px;color:#929cb4;padding:6px 10px}
+.pcLibrary button{justify-content:start;width:100%;border-radius:9px;color:#c9d0e2;min-height:38px;padding:6px 10px;font-size:14px}
+.pcLibrary button span{overflow:hidden;text-overflow:ellipsis}
+.pcLibrary small,.pcLibrary svg{flex:none;color:#a2b0ce}
+.pcLibrary button:hover{background:#ffffff0a}
+.pcLibrary button[aria-current=true]{background:#29324a;color:#eff2ff}
+.pcLibrary .pcNew{margin-top:12px;border:1px solid #ffffff16}
+.pcProjects,.pcSessions{overflow:auto;min-height:42px;scrollbar-width:thin}
+.pcProjects{max-height:43%}
+.pcConversation .pcCreate{min-height:0;align-items:end;padding:24px 5% 32px;overflow:auto}
+.pcConversation .composer .primary{width:38px;padding:0}
+.studio.pcAI>.storageWarning{position:absolute;top:8px;left:calc(var(--rail) + 12px);right:12px;z-index:2}
+.studio.pcAI>header,.studio.pcAI .preview,.studio.pcAI .assistant>:not(#chatPanel),
+.studio.pcAI .suggest,.studio.pcAI .applied,.studio.pcAI .chatBox .row>:not([data-a=send]){display:none}
+.studio.pcAI .workbench{display:block;min-height:0;min-width:0}
+.studio.pcAI .assistant{
+ position:static;display:flex;background:transparent;width:min(94%,800px);height:100%;margin:auto;
+ border:0;box-shadow:none;max-height:none;overflow:hidden
+}
+.studio.pcAI #chatPanel{display:flex!important;flex-direction:column;min-height:0}
+.studio.pcAI .chatlog{padding:32px 20px 14px;overflow-wrap:anywhere}
+.studio.pcAI .chatBox{padding:12px 20px 28px}
+.studio.pcAI .say{padding:14px 16px;border-radius:17px}
+.studio.pcAI .say textarea{min-height:56px;font-size:15px}
+.studio.pcAI .say .row{justify-content:flex-end}
+.studio.pcAI .say:focus-within{border-color:#8c9de4}
+@media(max-width:1100px){
+ .pcEditor:not(.pcAI) .pcLibrary{height:50px}
+ .pcEditor header .saved{display:none}
+ .pcEditor header .bar{gap:6px}
+ .studio.pcAI .chatBox{display:block}
+}
 .creationTools{position:relative}
 .creationTools summary,.chooseStyle{
  border:1px solid #ffffff1c;border-radius:10px;min-height:36px;

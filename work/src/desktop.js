@@ -123,3 +123,174 @@ const projectFiles=(()=>{
  },true)
  return {tools,share,nativeButton,actions:{nativePlay,openGame,openProject,saveProject},enabled:true}
 })()
+
+function mountDesktopBar(frame,navigate){
+ const bar=$('#desktopBar').content.firstElementChild.cloneNode(true)
+ $('#app').before(bar)
+ const [games,create,minimize,maximize,close]=bar.querySelectorAll('button')
+ games.insertAdjacentHTML('afterbegin',icon('game'))
+ create.insertAdjacentHTML('afterbegin',icon('pen',16))
+ bar.querySelector('.pcCaption').insertAdjacentHTML('afterbegin',mark)
+ games.onclick=()=>navigate(false)
+ create.onclick=()=>navigate(true)
+ bar.querySelector('[role=group]').onkeydown=event=>{
+  const target=event.key==='ArrowLeft'?games:event.key==='ArrowRight'?create:null
+  if(!target||event.isComposing)return
+  event.preventDefault()
+  event.stopPropagation()
+  target.click()
+  target.focus()
+ }
+ const fail=()=>toast('窗口操作失败，请使用系统窗口菜单。')
+ const control=action=>async()=>{try{await action()}catch{fail()}}
+ minimize.onclick=control(()=>frame.minimize())
+ maximize.onclick=control(()=>frame.toggleMaximize())
+ close.onclick=control(()=>frame.close())
+ async function syncSize(){
+  const full=await frame.isMaximized()
+  maximize.title=full?'还原':'最大化'
+  maximize.setAttribute('aria-label',maximize.title)
+  maximize.textContent=full?'❐':'□'
+ }
+ // Tauri handles dragging and double clicks on the caption. Navigation to
+ // another local page must leave that page with working system controls.
+ const activate=control(async()=>{
+  await frame.setDecorations(false)
+  document.body.classList.add('pcWindow')
+  await syncSize()
+ })
+ window.addEventListener('resize',control(syncSize))
+ window.addEventListener('pagehide',()=>frame.setDecorations(true))
+ window.addEventListener('pageshow',event=>{if(event.persisted)activate()})
+ activate()
+ return editing=>{
+  games.setAttribute('aria-pressed',String(!editing))
+  create.setAttribute('aria-pressed',String(editing))
+ }
+}
+
+const pcFrame=(()=>{
+ if(!projectFiles.enabled||!window.__TAURI__.window?.getCurrentWindow)return
+ if(screen==='home')screen='catalog'
+ const markSpace=mountDesktopBar(window.__TAURI__.window.getCurrentWindow(),navigate)
+ // Keep the reading position while switching views. A new revision opens at its latest reply.
+ const panels=new Map(),turns=new WeakMap()
+ const activeTurn=p=>turns.get(p.versions[0])||p.versions.length
+ let mode='ai',selected='',returnToIdea=null
+ function canLeave(){
+  if(generating||live){
+   toast('请先完成或取消当前生成和预览。')
+   return false
+  }
+  return !$('dialog[open]')
+ }
+ function navigate(editing){
+  if(!canLeave())return
+  if(!editing&&screen!=='catalog')go('catalog')
+  if(editing&&screen!=='studio'&&screen!=='home'){
+   if(selected&&db.projects.some(p=>p.id===selected))go('studio',selected)
+   else go('home')
+  }
+ }
+ function sidebar(p){
+  const projects=db.projects.map(item=>`<button type="button" data-project="${esc(item.id)}"
+   aria-current="${item===p}">${icon('folder',16)}<span>${esc(item.title)}</span></button>`).join('')
+  // Navigate the actual conversation by version number, without applying a revision.
+  const active=p&&activeTurn(p)
+  const sessions=p?.versions.map((item,i)=>{
+   const n=p.versions.length-i
+   return `<button type="button" data-turn="${n}" aria-current="${n===active}">
+    <small>v${n}</small><span>${esc(item.q||'草稿记录')}</span></button>`
+  }).join('')
+  return `<aside class="pcLibrary" aria-label="创作记录">
+    <select class="pcMode" aria-label="创作模式">${opt('ai','AI创作',mode)}${opt('studio','工作台',mode)}</select>
+    <button type="button" class="pcNew" data-project="">${icon('plus',16)}新建项目</button>
+    <h2>项目</h2><div class="pcProjects">${projects||'<p>还没有项目</p>'}</div>
+    <h2>会话记录</h2><div class="pcSessions">${sessions||'<p>暂无会话</p>'}</div></aside>`
+ }
+ function composer(){
+  return `<div class="pcConversation">${sidebar()}
+   <main class="pcCreate"><div class="composeArea">
+    <div class="composer">
+     <textarea rows="3" maxlength="240" id="idea" aria-label="描述你的游戏"
+      placeholder="描述你想做的游戏…"></textarea>
+     <div class="composeTools"><span class="generationState" role="status"></span>
+      ${btn('create',icon('up',19),'btn primary','','发送想法')}</div>
+     <div class="error" id="err" role="alert"></div>
+    </div></div></main></div>`
+ }
+ function showTurn(n){
+  const message=$$('.chatlog .ask')[n-1]
+  if(!message)return
+  const log=$('.chatlog')
+  log.scrollTop+=message.getBoundingClientRect().top-log.getBoundingClientRect().top-16
+  for(const b of $$('.pcSessions button'))b.setAttribute('aria-current',String(+b.dataset.turn===n))
+  turns.set(project().versions[0],n)
+ }
+ function setMode(next){
+  if(next===mode)return
+  if(screen==='home'){
+   if(!canLeave()){$('.pcMode').value=mode;return}
+   mode='studio'
+   const idea=$('#idea')
+   returnToIdea={text:idea.value,start:idea.selectionStart,end:idea.selectionEnd}
+   if(db.projects.length)go('studio',db.projects[0].id)
+   else actions.template('jump')
+   return
+  }
+  if(next==='ai'&&returnToIdea&&!live&&!generating){
+   const {text,start,end}=returnToIdea
+   go('home')
+   const idea=$('#idea')
+   idea.value=text
+   idea.setSelectionRange(start,end)
+   idea.focus({preventScroll:true})
+   return
+  }
+  if(next==='ai'){
+   panels.set(pid,tab)
+   game.blur()
+   openTools('chat')
+  }else if(!live)openTools(panels.get(pid)||'chat')
+  mode=next
+  $('.studio').classList.toggle('pcAI',mode==='ai')
+  $('.pcMode').focus({preventScroll:true})
+  if(mode==='ai')showTurn(activeTurn(project()))
+ }
+ function mount(){
+  for(const old of $$('#app .workspaceSwitch'))old.remove()
+  markSpace(['studio','home','creation','modeling'].includes(screen))
+  if(screen==='home'){
+   selected=''
+   returnToIdea=null
+   mode='ai'
+   $('.pcMode').value=mode
+  }else if(screen==='studio'){
+   selected=pid
+   const studio=$('.studio')
+   studio.classList.add('pcEditor')
+   studio.classList.toggle('pcAI',mode==='ai')
+   studio.insertAdjacentHTML('afterbegin',sidebar(project()))
+   if(mode==='ai')tab='chat'
+   else if(panels.has(pid))tab=panels.get(pid)
+   if(mode==='ai'&&turns.has(project().versions[0]))requestAnimationFrame(()=>{
+    if(studio.isConnected)showTurn(activeTurn(project()))
+   })
+  }
+ }
+ $('#app').addEventListener('change',e=>{
+  if(e.target.matches('.pcMode'))setMode(e.target.value)
+ })
+ $('#app').addEventListener('click',e=>{
+  const button=e.target.closest('.pcLibrary button')
+  if(!button)return
+  if(button.dataset.turn)return showTurn(+button.dataset.turn)
+  if(!canLeave())return
+  returnToIdea=null
+  const id=button.dataset.project
+  if(id&&id!==selected)go('studio',id)
+  else if(!id&&screen!=='home')go('home')
+  $('#idea, #say')?.focus()
+ })
+ return {composer,mount}
+})()

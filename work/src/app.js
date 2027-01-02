@@ -380,6 +380,7 @@ function classicShelf(){
  return `<section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>`
 }
 function home(){
+ if(pcFrame)return pcFrame.composer()
  if(pcHome())return creationHome()+fxShelf()
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
@@ -611,10 +612,11 @@ function render(top=true){
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=({home,catalog,creation,discover,mine,player,studio,unavailable,modeling})[screen]()
+ pcFrame?.mount()
  if(screen==='modeling')openModeler()
  if(screen==='home')restoreIdea()
  if(screen==='creation')setupCreation()
- if(screen==='home')fxThumbnails($('.motifShelf'))
+ if(screen==='home'&&!pcFrame)fxThumbnails($('.motifShelf'))
  if(volatile&&['mine','home','catalog'].includes(screen))($('.pcCreate .composer')||$('#app')).insertAdjacentHTML('afterbegin',storageWarning())
  if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='home')
  if(screen==='studio'){
