@@ -4,6 +4,7 @@ namespace ThinkBeyond;
 
 const GITHUB_API = 'https://api.github.com/repos/1764305279/ThinkBeyond';
 const ADMIN_ASSET = 'ThinkBeyond-Admin.zip';
+const MAX_ADMIN_ARCHIVE_BYTES = 96 * 1024 * 1024;
 const CHECKSUMS = 'SHA256SUMS.txt';
 const GITHUB_TOKEN_FILE = 'github-token';
 const UPDATE_PROXY_FILE = 'update-proxy.json';
@@ -187,7 +188,7 @@ function latestRelease(array $current, array $policy, callable $send): array
     foreach ($assets as $name=>$asset) {
         check(($asset['state'] ?? '') === 'uploaded'
             && is_int($asset['id'] ?? null) && $asset['id']>0 && is_int($asset['size'] ?? null)
-            && $asset['size']>0 && $asset['size']<=($name===CHECKSUMS ? 16384 : 33554432)
+            && $asset['size']>0 && $asset['size']<=($name===CHECKSUMS ? 16384 : MAX_ADMIN_ARCHIVE_BYTES)
             && is_string($asset['digest'] ?? null) && preg_match('/^sha256:[0-9a-f]{64}$/D',$asset['digest']),
             '发布文件信息无效',502);
     }

@@ -18,7 +18,7 @@ const pageFor=async(browser,mobile=false,file=release)=>{
   p.setDefaultTimeout(15000)
   p.on('pageerror',err=>errors.push(err.message.slice(0,80)))
   await launch.gotoOffline(p,file)
-  const landing=mobile?'.cards':'.pcCreate #idea'
+  const landing='.rankLead'
   await p.waitForSelector(file===release?landing:'.board')
   return p
 }
@@ -151,7 +151,6 @@ async function createClassic(p){
 async function desktopGames(browser){
   const p=await pageFor(browser)
   await observe(p)
-  await button(p,'catalog').click()
   await p.locator('.classics').screenshot({path:shot('gallery')})
   for(const mode of modes){
     await button(p,'play','classic-'+mode).click()
@@ -197,7 +196,7 @@ async function desktopGames(browser){
       assert.ok((await board(p)).paddle>265)
     }
     await exitGame(p)
-    await button(p,'catalog').click()
+    await button(p,'rank').click()
   }
   await button(p,'home').click()
   for(const [i,mode] of modes.entries()){
@@ -299,7 +298,6 @@ async function tryRevision(p,mode){
 async function sharing(browser,mode,unit,source){
   const p=await pageFor(browser)
   await observe(p)
-  await button(p,'catalog').click()
   await button(p,'play','classic-'+mode).click()
   await p.click('[data-a=previewFull]')
   await fork(p,4,unit)
@@ -568,7 +566,6 @@ async function exportRevision(p,cfg,play,allow){
 }
 async function independentReleases(browser,{title,prompt,cfg,edit,patch,play,seed}){
   const author=await pageFor(browser)
-  await author.click('.creationTools summary')
   await button(author,'ideas').click()
   await author.locator('.samples').getByRole('button',{name:title,exact:true}).click()
   assert.equal(await author.inputValue('#idea'),prompt)

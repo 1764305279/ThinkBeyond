@@ -24,6 +24,7 @@ async function workshop(t,width=1280){
 
 test('workshop keeps unsaved spatial edits and selection, and refuses an invalid handover',async t=>{
  const {p,action,field,draft}=await workshop(t)
+ await p.click('[data-a=home]')
  await p.fill('#idea','做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去')
  await action('create')
  const before=await draft()
@@ -46,6 +47,7 @@ test('workshop keeps unsaved spatial edits and selection, and refuses an invalid
 
 test('workshop rejects damaged prefabs atomically and can place two independent copies',async t=>{
  const {p,field,step,action,draft}=await workshop(t)
+ await action('ideas')
  await action('kitStart')
  const before=await draft()
  await p.evaluate(()=>localStorage.setItem('thinkbeyond.prefabs.v1',JSON.stringify([
@@ -81,6 +83,7 @@ test('workshop rejects damaged prefabs atomically and can place two independent 
 
 test('workshop refreshes a stale prefab list before placing or removing a copy',async t=>{
  const {p,step,action}=await workshop(t)
+ await action('ideas')
  await action('kitStart')
  await action('sceneEdit')
  await step('预制件')
@@ -108,6 +111,7 @@ test('workshop refreshes a stale prefab list before placing or removing a copy',
 
 test('workshop creates from Chinese, edits events and keeps independent conditions on target change',async t=>{
  const {p,field,step,action,set,draft}=await workshop(t)
+ await p.click('[data-a=home]')
  await p.fill('#idea','海岛逃生')
  await action('create')
  assert.equal(await p.locator('[data-a=sceneEdit]').count(),1)

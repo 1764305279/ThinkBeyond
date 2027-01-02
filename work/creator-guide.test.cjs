@@ -19,7 +19,8 @@ async function openCreator(t, mobile = false) {
   // Keep the target in its initial location while the novice reads the instructions.
   await page.clock.install({time: new Date(0)})
   await page.clock.pauseAt(new Date(60000))
-  await page.goto(pathToFileURL(resolve(__dirname, '../outputs/ThinkBeyond.html')).href, {timeout: 30000})
+  await page.goto(pathToFileURL(resolve('desktop/src-tauri/dist/index.html')).href, {timeout: 30000})
+  if(!mobile)await page.click('.workspaceSwitch [data-a=home]')
   await page.clock.runFor(16)
   assert.equal(await page.locator('[data-a=guided]').count(), 1)
   assert.ok(await page.locator('.firstGuide [data-a=guided]').isVisible())

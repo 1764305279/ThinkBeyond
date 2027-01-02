@@ -1,7 +1,7 @@
 // The native window remains a PC workspace even with Windows display scaling.
 // Mobile, hosted clients and shared games keep their own landing pages.
 const wideHome=matchMedia('(min-width: 960px)')
-const pcHome=()=>projectFiles.enabled||(!gift&&!cloud&&wideHome.matches)
+const pcHome=()=>!!desktopCreation&&(projectFiles.enabled||wideHome.matches)
 let pendingIdea=null
 function rememberIdea(){
  const input=$('#app .composer #idea')
@@ -15,10 +15,10 @@ function restoreIdea(){
 }
 function workspaceSwitch(){
  const item=(page,symbol,label)=>`<button type="button" data-a="${page}" aria-pressed="${screen===page}">${icon(symbol,17)}${label}</button>`
- return `<div class="workspaceSwitch" role="group" aria-label="切换工作区">${item('home','pen','创作')}${item('catalog','game','游戏目录')}</div>`
+ return `<div class="workspaceSwitch" role="group" aria-label="切换工作区">${item('catalog','game','游戏')}${item('home','pen','创作')}</div>`
 }
 function pcModelingLink(){
- return !gift&&$('#modelScript')?btn('modeling','3D 建模','pcModeling','','3D 建模'):''
+ return desktopCreation&&$('#modelScript')?btn('modeling','3D 建模','pcModeling','','3D 建模'):''
 }
 function catalogHeader(){
  return `<header class="catalogHeader">${workspaceSwitch()}
@@ -26,19 +26,19 @@ function catalogHeader(){
  <div class="tools">${desktopUpdates.button()}${projectFiles.tools()}${accountTools()}</div></header>`
 }
 function creationHome(){
- return `<div class="pcCreate">${workspaceSwitch()}${pcModelingLink()}
- <main aria-label="创作" class="composeArea">${ideaBox(true)}</main></div>`
+ return `<div class="pcCreate" style="background-image:linear-gradient(#080e2080,#090b19cc),url(${art.hero})">${workspaceSwitch()}${pcModelingLink()}
+ <main aria-label="创作" class="composeArea"><h1>思无界，造万物</h1>${ideaBox(true)}</main></div>`
 }
 function creationTools(){
  return `<details class="creationTools">
  <summary title="更多创作工具" aria-label="更多创作工具">${icon('plus',20)}</summary>
  <div class="creationMenu">
- ${firstCreation()?'':btn('guided',icon('idea',16)+'带我做一局')}
+ ${desktopCreation?.menuGuide()||''}
  ${btn('ideas',icon('dice',16)+'模板和灵感')}
  ${btn('mine',icon('folder',16)+'我的作品')}
- ${projectFiles.tools()}${desktopUpdates.button()}${btn('help',icon('help',16)+'使用说明')}
+ ${projectFiles.tools()}${desktopUpdates.button()}${desktopCreation?.helpButton()||''}
  </div></details>
- ${btn('aiCreate',icon('star',16)+'AI 创作','chooseStyle','','AI 创作')}`
+ ${desktopCreation?.entry(true)||''}`
 }
 
 function showIdeas(){
@@ -59,7 +59,7 @@ document.addEventListener('keydown',event=>{
  const group=event.target.closest('.workspaceSwitch')
  if(!group||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
  event.preventDefault()
- const action=event.key==='Home'||event.key==='ArrowLeft'?'home':'catalog'
+ const action=event.key==='Home'||event.key==='ArrowLeft'?'catalog':'home'
  group.querySelector('[data-a="'+action+'"]').click()
 })
 function switchWorkspace(page){
@@ -99,13 +99,13 @@ function friendShelf(){
 }
 function catalog(){
  if(!pcHome())return home()
- return `${catalogHeader()}<main class="gameCatalog" aria-label="游戏目录">
+ return `${catalogHeader()}<main class="gameCatalog" aria-label="游戏">
  ${friendShelf()}${offlineShelf()}${continueShelf()}
  <section class="wrap featured"><div class="sectionHead"><h2>推荐游戏</h2>${btn('discover','全部游戏'+icon('right',17),'more')}</div>${cards([bubbleEdition,fishEdition,duelSeed,spring,badmintonSeed,...featuredSeeds,duoRelease])}</section>
  ${arcadeShelf()}${classicShelf()}</main>${minor()}`
 }
 wideHome.addEventListener('change',()=>{
- if(projectFiles.enabled||gift||cloud||generating||live||$('dialog[open]'))return
+ if(!desktopCreation||projectFiles.enabled||generating||live||$('dialog[open]'))return
  if(screen==='catalog'&&!pcHome())go('home')
  else if(screen==='home')render(false)
 })

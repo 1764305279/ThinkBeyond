@@ -42,7 +42,8 @@ test('PHP admin saves budgets and risk settings and enables a team for the edito
   p.on('request', req => {
     if (req.url() === origin+'/api/generate') requests.push(req.postDataJSON())
   })
-  await p.goto(origin)
+  await p.goto(origin+'/#create')
+  await p.waitForSelector('.accountBtn span')
   await p.click('.modelTrigger')
   assert.equal(await p.locator('#homeTeams [data-team]').count(), 1)
   assert.doesNotMatch(await p.innerText('.composer'), /本地规则|自动玩法|轻量版|进阶版/)

@@ -30,7 +30,7 @@ test('creator keeps the team quote distinct from the same model ID through login
     delete catalog.classifyLocally
     await route.fulfill({response,json:catalog})
   })
-  await page.goto(origin)
+  await page.goto(origin+'/#create')
   await page.click('.modelTrigger')
   assert.ok(await page.isVisible('#homeModels [data-model="1"]'))
   const option=page.locator('#homeModels [data-model="team:1"]')
@@ -38,7 +38,7 @@ test('creator keeps the team quote distinct from the same model ID through login
   await option.click()
   await page.fill('#idea','森林寻宝，点击 12 只萤火虫，帮新手平衡难度')
   const create=()=>page.click('[data-a="create"]')
-  await create()
+  await page.click('[data-a="account"]')
   await page.click('#accountForm button[type=submit]')
   await page.waitForSelector('.accountBtn span')
   assert.ok((await page.innerText('.modelTrigger')).includes(team.name))

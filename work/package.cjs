@@ -66,7 +66,7 @@ async function buildArchive() {
   // Reuse the admin release manifest for the PHP runtime and the admin UI.
   for (const file of serviceSources) if (file.startsWith('server/')) add(file)
   for (const file of ['README.md','library.cjs','agent-catalog.cjs','editor.css','editor.js']) add('server/' + file)
-  for (const file of ['README.md','bootstrap.php','init.php','start.php','build.cjs','package.cjs','lab.cjs',
+  for (const file of ['README.md','bootstrap.php','init.php','start.php','build.cjs','editor-page.cjs','package.cjs','lab.cjs',
     'fixtures/legacy-v9.sql','fixtures/mock-provider.php','community-cases.cjs','work-cases.cjs',
     'agents.test.cjs','asset-browser.test.cjs','asset-cases.cjs','assets.test.cjs','browser.test.cjs','budget.test.cjs','community.test.cjs','compute.test.cjs',
     'compute-browser.test.cjs','compute-editor.test.cjs','downloads.test.cjs','install.test.cjs',

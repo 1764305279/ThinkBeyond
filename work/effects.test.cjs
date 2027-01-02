@@ -29,6 +29,7 @@ async function open(t,options={},url=editor) {
     await input.press('Tab')
   }
   const create=async()=>{
+    await page.click('[data-a=home]')
     await page.fill('#idea','做一个森林寻宝游戏，30 秒内点击 12 只萤火虫。')
     await press('create')
   }
@@ -346,6 +347,7 @@ test('saving an effect combination protects newer work in a second window',async
 
 test('home catalog renders every Rust motif, filters by genre and creates an editable revision',async t=>{
   const {page,press,click,history}=await open(t)
+  await press('home')
   await page.fill('#idea','保留首页输入')
   assert.equal(await page.locator('.motifShelf [data-motif]').count(),6)
   await press('fxBrowse')
@@ -503,6 +505,7 @@ test('final hit and victory animate in the studio, release gallery, player and o
     await verify('surface')
     assert.equal(await page.innerText('#score'),'1 / 1')
   }
+  await press('home')
   await page.fill('#idea','森林里，30 秒内点击 1 只萤火虫。')
   await press('create')
   await press('effects')

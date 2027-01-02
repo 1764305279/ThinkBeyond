@@ -41,6 +41,21 @@ test('PHP-FPM needs an explicit CLI and reports configuration failures before st
   assert.equal(probe('valid'),'ready')
 })
 
+test('upgrade entries enforce positive sizes and inclusive file and total limits',()=>{
+  const source=String.raw`
+    namespace ThinkBeyond;
+    require 'server/php/core.php';
+    require 'server/php/updates.php';
+    $mib=1024*1024;
+    foreach ([[64*$mib,128*$mib],[64*$mib+1,0],[1,192*$mib],[0,0]] as [$size,$total]) {
+        try { echo updateEntryTotal($size,$total)."\n"; }
+        catch (Problem $error) { echo $error->status."\n"; }
+    }`
+  const result=spawnSync('php',['-r',source],{windowsHide:true,encoding:'utf8',timeout:10000})
+  assert.equal(result.status,0)
+  assert.deepEqual(result.stdout.trim().split(/\s+/).map(Number),[192*1024*1024,502,502,502])
+})
+
 // The injected transport exists only in this test process. Production URLs are fixed.
 const exercise = String.raw`
 namespace ThinkBeyond;
@@ -302,6 +317,9 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
       packages.map((name,i)=>hash(samples[i])+'  '+name+'\n').join(''))
     const asset=(name,id,data)=>({name,id,size:data.length,state:'uploaded',digest:'sha256:'+hash(data)})
     const assets=[asset('SHA256SUMS.txt',1,sums),asset('ThinkBeyond-Admin.zip',2,bytes)]
+    if(mode==='max-archive') assets[1].size=96*1024*1024
+    if(mode==='oversize-archive') assets[1].size=96*1024*1024+1
+    if(mode==='oversize-sums') assets[0].size=16385
     if(mode==='missing') assets.pop()
     if(mode==='no-sums') assets.shift()
     if(mode==='duplicate') assets.push(assets[1])
@@ -411,6 +429,9 @@ test('private releases, proxy, lock, validation, scheduled and manual upgrades p
   assert.equal(requests,0)
   await run('check','available',null)
   assert.equal(tunnels,0)
+  mode='max-archive'
+  await run('check','available',null)
+  for(mode of ['oversize-archive','oversize-sums']) await run('check','error-502',null)
   await checkUnavailable('check')
   await checkUnavailable('install')
   assert.equal(existsSync(join(cwd,'current')),false)

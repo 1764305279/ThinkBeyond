@@ -41,13 +41,14 @@ test('local cooperation prompts create the original game and invalid edits prese
   t.after(() => browser.close())
   const p = await offline(t, browser)
   for (const prompt of ['开发一个类似于森林冰火人的游戏', '做一个双人合作的游戏']) {
+    if(await p.locator('.rankPage').count())await p.click('[data-a=home]')
     await p.fill('#idea', prompt)
     await p.click('[data-a=create]')
     assert.equal(await p.innerText('.projectName strong'), '森光双旅')
     assert.equal(await p.evaluate(() => newest(project()).mode), 'duo')
     await p.click('[data-a=home]')
   }
-  await p.click('.creationTools summary')
+  await p.click('[data-a=rank]')
   await p.click('[data-a=ideas]')
   await p.click('[data-a=duoHint]')
   await p.click('[data-a=create]')
@@ -68,7 +69,6 @@ test('both keyboard players can restart, pause and finish the featured forest co
   const browser = await launchBrowser()
   t.after(() => browser.close())
   const p = await offline(t, browser)
-  await p.click('[data-a=catalog]')
   await p.click('[data-a=play][data-id=forest-duo]')
   await p.click('[data-a=previewFull]')
   await startTimed(p)
@@ -129,6 +129,7 @@ test('offline exports support two simultaneous touches and independent remixed l
   t.after(() => browser.close())
   const p = await offline(t, browser)
   const prompt = '森光双旅，第 2 关，限时 93 秒'
+  await p.click('[data-a=home]')
   await p.fill('#idea',prompt)
   await p.click('[data-a=create]')
   assert.equal(await p.evaluate(() => newest(project()).level), 2)

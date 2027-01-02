@@ -34,16 +34,15 @@ function useAccount(next) {
 async function startEditor() {
  if(document.documentElement.dataset.service==='yes'){
   try{useAccount(await service('catalog'))}
-  catch{toast('暂时无法连接，仍可使用本地规则。')}
+  catch{toast('暂时无法连接，登录创作请稍后重新加载。')}
  }
  render()
 }
 function accountTools() {
- const download=!gift&&document.documentElement.dataset.service==='yes'?'<a class="downloadLink" href="/download" target="_blank" rel="noopener" aria-label="下载客户端"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>下载</span></a>':''
- if(!cloud)return download+btn('help','<i></i>本机离线','demo')+ib('help','help','创作说明')+btn('mine',avatar(),'user','','查看我的作品')
+ if(!cloud)return btn('mine',avatar(),'user','','查看我的作品')
  const admin=cloud.user?.role==='admin'?'<a class="adminLink" href="/admin">管理后台</a>':''
  const account=cloud.user ? `${avatar()}<span>${available()} 积分</span>` : cloud.demo?'登录体验':'登录'
- return download+admin+ib('help','help','创作说明')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
+ return admin+btn('mine',icon('folder',18),'iconBtn','','我的作品')+btn('account',account,'accountBtn','',cloud.user?'账号与积分':'登录账号')
 }
 function modelBar(place) {
  const m=activeModel()
@@ -134,6 +133,16 @@ async function sendCode(_,button) {
   updateCodeButton()
  }
 }
+// Only an explicit submit can schedule a creation after sign-in.
+function beginCreation(prompt) {
+ if(document.documentElement.dataset.service!=='yes'||cloud?.user||!prompt)return false
+ if(!cloud)error('暂时无法连接登录服务，请稍后重新加载。')
+ else{
+  loginContext={...captureContext(),create:true}
+  login()
+ }
+ return true
+}
 function login(register=false) {
  const {setup,emailRegistration,mailReady}=cloud
  const signup=cloud.registration&&!cloud.demo&&!setup&&(!emailRegistration||mailReady)
@@ -181,14 +190,17 @@ async function authenticate(f) {
  f.inert=true
  try{
   const next=await service(f.dataset.action,body)
+  if(!f.isConnected||!$('#dialog').open)return
   const ctx=loginContext
   loginContext=null
   useAccount(next)
-  if(screen==='creation'){
-   // Keep both radio groups and the creator's text in place for price confirmation.
-   $('#dialog').close()
-   refreshBars()
-  }else if(ctx?.draft){
+  if(ctx?.create){
+   if(!cloud.user)return error('请先登录账号，再开始创作。')
+   go('home')
+   $('#idea').value=ctx.idea
+   return applyPrompt(true)
+  }
+  if(ctx?.draft){
    const p=copy(ctx.draft)
    p.id=uid()
    db.projects.unshift(p)
@@ -207,7 +219,6 @@ async function authenticate(f) {
   }else{
    go('home')
    $('#idea').value=ctx?.idea||''
-   if($('#mode'))$('#mode').value=ctx?.mode||''
    if(ctx?.fork && lookup(ctx.fork.id)?.allow){
     remix(lookup(ctx.fork.id))
     $('#forkidea').value=ctx.text
@@ -423,6 +434,7 @@ function loadPlatformShelf(root,homePage){
  refresh()
 }
 const serviceActions={
+ beginCreation,
  chooseTeam(id){
   if(!cloud?.online||!cloud.teams?.some(t=>String(t.id)===id))return
   selectedModel='team:'+id
@@ -518,6 +530,7 @@ function pending(value) {
  for(const state of $$('.generationState'))state.textContent=value?'正在生成并检查规则…':''
 }
 $('#dialog').addEventListener('close',()=>{
+ if(!$('#dialog').open)loginContext=null
  if(live?.kind==='remix'&&!$('#dialog').open)clearPreview()
 })
 $('#dialog').addEventListener('cancel',e=>{if(generating)e.preventDefault()})
@@ -535,7 +548,7 @@ function usageFeedback(decision,base,apply) {
   button.addEventListener('click',action)
   box.append(' ',button)
  }
- if(reason==='choose_mode'&&$('#mode')){
+ if(reason==='choose_mode'&&$('#idea')){
   for(const [value,label] of Object.entries(modes)){
    choice(value,label,()=>{
     const idea=$('#idea'),text=idea.value.trimEnd()+'，'+label
@@ -555,8 +568,8 @@ function usageFeedback(decision,base,apply) {
 }
 async function requestGame(input,apply) {
  if(generating||live?.remote&&live.busy)return
- if(input.kind==='create'&&!input.guided&&$('#mode')?.value)input={...input,forced:$('#mode').value}
  const {kind,prompt,base,forced,guided}=input
+ if(kind==='create'&&beginCreation(prompt))return
  // Even a free edit can replace a stopped sample or discard a paid receipt.
  if(kind==='edit'&&live?.remote)return error('请先应用或放弃这轮预览。')
  if(kind==='edit'&&!selectedModel&&canPreview(base)&&(live?.kind==='edit'||previewPlan(prompt,base).tone))

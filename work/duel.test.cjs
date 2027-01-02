@@ -84,6 +84,7 @@ test('a duel can be edited, playtested, shared for offline multi-touch and remix
   t.after(()=>browser.close())
   const author = await open(t,browser)
   const idea = '做一个双人对战游戏，限时 37 秒，每人 80 点生命值'
+  await author.click('[data-a=home]')
   await author.fill('#idea',idea)
   await click(author,'create')
   await click(author,'params')

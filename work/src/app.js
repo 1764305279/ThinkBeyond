@@ -320,9 +320,10 @@ const ib=(a,i,title)=>btn(a,icon(i),'iconBtn','',title)
 const tag=(s,i)=>`<span class="tag">${i?icon(i,14):''}${s}</span>`
 const brand=()=>btn('home',`${mark}<span>ThinkBeyond</span>`,'brand','','思无界 ThinkBeyond 首页')
 function nav(){
+ if(webUI)return webUI.nav()
  if(pcHome()&&screen!=='modeling')return catalogHeader()
  const pages=[['home','创作首页']]
- if(!gift&&$('#modelScript'))pages.push(['modeling','3D 建模'])
+ if(desktopCreation&&$('#modelScript'))pages.push(['modeling','3D 建模'])
  pages.push(['discover','发现游戏'],['mine','我的作品'])
  const links=pages.map(([a,t])=>{
   const label=a==='modeling'?'<span>3D&nbsp;</span>建模':t.slice(0,2)+'<span>'+t.slice(2)+'</span>'
@@ -368,10 +369,10 @@ function arcadeShelf(){
 function ideaBox(pc=false){
  return `<div class="composer"><textarea rows="3" spellcheck="false" maxlength="240" id="idea" aria-label="描述你的游戏" placeholder="想做什么游戏？说一句就行，比如「我想做一个森林游戏」"></textarea>
  <div class="composeTools">
- ${cloud&&serviceActions.chooseModel&&!teamMode()?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
+ ${!webUI&&cloud&&serviceActions.chooseModel&&!teamMode()?`<select id="mode" aria-label="选择玩法">${opt('','自动玩法','')}${options(modes)}</select>`:''}
  ${pc?creationTools()+btn('physics','投篮与台球','chip'):modelBar('home')}
  ${btn('create','开始创作'+icon(pc?'up':'arrow',18),'btn primary')}</div>
- <span class="generationState" role="status"></span>${pc&&firstCreation()?guideEntry():''}${pc?'<div class="error" id="err" role="alert"></div>':''}</div>`
+ <span class="generationState" role="status"></span>${pc&&desktopCreation?.firstCreation()?desktopCreation.guideEntry():''}${pc?'<div class="error" id="err" role="alert"></div>':''}</div>`
 }
 function ideaSamples(){
  return `${btn('waterHint','挖土引水','chip')}${btn('badmintonHint','羽毛球','chip')}${btn('physics','投篮与台球','chip')}${btn('duelHint',modes.duel,'chip')}${btn('duoHint','双人协作','chip')}${btn('play',icon('play',13)+bubbleTitle,'chip bubbleDemo','bubble','玩泡泡岛大作战')}${btn('play',icon('play',13)+fishTitle,'chip fishDemo','chop','玩这鱼会躲！剁鱼挑战')}${chips(inspirations.map(example=>example.title||example.label),'inspire')}${chips(['钥匙密室','灯塔救援','3D 密室','3D 灯塔救援'],'sceneHint')}${$('#kitData')?btn('kitStart','海岛逃生','chip'):''}${btn('random',icon('dice',17)+'<span>随机灵感</span>','random','','随机灵感')}`
@@ -380,13 +381,14 @@ function classicShelf(){
  return `<section class="wrap featured classics"><div class="sectionHead"><h2>经典街机</h2>${btn('classics','查看经典玩法'+icon('right',17),'more')}</div>${cards(arcadeSeeds)}</section>`
 }
 function home(){
+ if(webUI)return webUI.home()
  if(pcHome())return creationHome()+fxShelf()
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
- ${btn('aiCreate',icon('star',19)+'AI 创作<span>选择分类和风格</span>'+icon('right',15),'kicker creationEntry','','AI 创作')}
+ ${desktopCreation?.entry(false)||''}
  <h1>思无界，造万物</h1>
  ${ideaBox()}
- ${guideEntry()}
+ ${desktopCreation?.guideEntry()||''}
  ${btn('fxBrowse',icon('star',18)+'特效预设库'+icon('right',15),'guideStart motifEntry')}
  <div class="samples">${ideaSamples()}</div><div class="error" id="err" role="alert"></div></div>
  </main></section>
@@ -585,38 +587,24 @@ function studio(){
  <div class="stage"><div class="stageIn">${board(c,true)}</div></div>
  ${studioStatus(c)}</main></div></div>`
 }
-let closeModeler
-function modeling(){return nav()+'<main id="modeling" class="wrap" aria-label="3D 建模"></main>'}
-function openModeler(){
- const root=$('#modeling')
- try{
-  if(!window.ThinkBeyondModeler){
-   const script=document.createElement('script')
-   script.textContent=$('#modelScript').textContent
-   document.head.append(script)
-   script.remove()
-  }
-  const key='ThinkBeyond.model.v1'+dbkey.slice(guestKey.length)
-  closeModeler=window.ThinkBeyondModeler.mount(root,$('#modelWasm').textContent,toast,icon,key)
- }catch{
-  root.textContent='建模工具加载失败。请使用完整的思无界创作台重新打开。'
- }
-}
 function render(top=true){
- closeModeler?.();closeModeler=null
+ const selection=desktopCreation?.signingInSelection()
+ if(selection)screen='creation'
+ desktopCreation?.closeModeler()
  rememberIdea()
  closeDetail?.()
  clearPreview()
  game?.destroy();game=null
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
- $('#app').innerHTML=({home,catalog,creation,discover,mine,player,studio,unavailable,modeling})[screen]()
- if(screen==='modeling')openModeler()
+ $('#app').innerHTML=editorPages[screen]()
+ if(screen==='modeling')desktopCreation.openModeler()
  if(screen==='home')restoreIdea()
- if(screen==='creation')setupCreation()
- if(screen==='home')fxThumbnails($('.motifShelf'))
+ if(screen==='creation')desktopCreation.setupCreation(selection)
+ const shelf=$('.motifShelf')
+ if(shelf)fxThumbnails(shelf)
  if(volatile&&['mine','home','catalog'].includes(screen))($('.pcCreate .composer')||$('#app')).insertAdjacentHTML('afterbegin',storageWarning())
- if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='home')
+ if(cloud&&$('.platformShelf'))loadPlatformShelf($('.platformShelf'),screen==='rank')
  if(screen==='studio'){
   mountPlaytest(project())
   mountStudio(project().versions[0])

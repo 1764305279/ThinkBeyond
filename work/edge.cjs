@@ -110,7 +110,7 @@ let b
  const p=await b.newPage({locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  await p.context().setOffline(true)
  const faults=[];p.on('pageerror',e=>faults.push(e.message))
- await p.goto(pathToFileURL(path.resolve('outputs/ThinkBeyond.html')).href)
+ await p.goto(pathToFileURL(path.resolve('desktop/src-tauri/dist/index.html')).href)
  await p.clock.install({time:new Date('2026-01-01T10:00:00Z')})
  await p.clock.pauseAt(new Date('2026-01-01T10:00:03Z'))
  const a=(k,s='')=>p.locator(`[data-a="${k}"]${s}`).first(),doit=(k,s)=>a(k,s).tap()

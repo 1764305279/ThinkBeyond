@@ -62,13 +62,13 @@ function build(wasm, solo = '', modelWasm) {
       .replace('/*__STYLE__*/', () => read(solo + '.css'))
       .replace('/*__SOURCE__*/', () => source)
   }
+  const desktop = !!modelWasm
   let startup = read('startup.html')
     .replace('__STARTUP_ERROR__', JSON.stringify('引擎启动失败。请重新加载，或检查当前环境是否支持 WebAssembly。'))
   let startupScript = ''
   // The preview builder supplies only the frozen game engine. Its CSP permits
   // one editor script, so include the failure handler in that same script.
   if (modelWasm == null) {
-    modelWasm = fs.readFileSync(path.join(root, 'target', 'wasm32-unknown-unknown', 'release', 'weft_model.wasm'))
     startup = startup.replace(/<script type="text\/javascript">([\s\S]*?)<\/script>/, (_, code) => {
       startupScript = code + ';\n'
       return ''
@@ -87,13 +87,17 @@ function build(wasm, solo = '', modelWasm) {
   const catalog = require('./models/catalog.cjs')()
   const models = Object.fromEntries(catalog.map(({file,id,version})=>
     [id+'-v'+version,fs.readFileSync(path.join(__dirname,'models/generated',file),'base64')]))
-  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duo.js', 'duo-art.js', 'duo-controls.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'media.js', 'game.js', 'detail.js', 'detail-media.js', 'community.js', 'live-preview.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'motif-library.js', 'effects.js', 'effect-library.js', 'creation.js', 'assistant.js', 'service.js', 'desktop.js', 'team.js', 'updates.js', 'pc-home.js', 'actions.js'].map(read)].join('\n')
+  const platform = desktop
+    ? [read('creation.js'), read('team.js'), read('updates.js'), 'const webUI=null']
+    : [read('web.js'), 'const desktopCreation=null, desktopUpdates={button:()=>\'\',actions:{}}']
+  const src = [bridge, ...['catalog.js', 'arcade.js', ...fishScripts, ...bubbleScripts, 'scenes.js', 'core.js', 'arcade-art.js', 'reef-art.js', 'spatial.js', 'workshop.js', 'scene-editor.js', 'experience.js', 'platform-art.js', 'platform-ui.js', 'duo.js', 'duo-art.js', 'duo-controls.js', 'duel-art.js', 'duel.js', 'badminton-art.js', 'badminton.js', 'water-art.js', 'media.js', 'game.js', 'detail.js', 'detail-media.js', 'community.js', 'live-preview.js', 'offline-games.js', 'studio.js', 'library.js', 'app.js', 'motif-library.js', 'effects.js', 'effect-library.js', 'guide.js', 'assistant.js', 'service.js', 'desktop.js'].map(read), ...platform, read('pc-home.js'), read('actions.js')].join('\n')
   const editor = startupScript + src + require('./physics/build.cjs').launcher()
   new Function('art', editor) // Check all inlined scripts before replacing an existing release.
-  return read('index.html')
+  const template = read('index.html')
+  return (desktop ? template : template.replace(/^.* data-modeling>.*\n/gm, ''))
     .replace('__STARTUP__', () => startup)
     .replaceAll('__LOGO__', fs.readFileSync(path.join(__dirname, 'art', 'ThinkBeyond.svg')).toString('base64'))
-    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('live-preview.css') + read('effects.css') + read('motif-library.css') + read('effect-library.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('duo.css') + read('spatial.css') + read('workshop.css') + read('creation.css') + read('detail.css') + read('pc-home.css'))
+    .replace('/*__STYLE__*/', () => read('style.css') + read('studio.css') + read('live-preview.css') + read('effects.css') + read('motif-library.css') + read('effect-library.css') + read('play.css') + read('service.css') + read('scene-editor.css') + read('fish.css') + read('bubble.css') + read('duel.css') + read('platform.css') + read('duo.css') + read('spatial.css') + read('workshop.css') + (desktop ? read('creation.css') : read('web.css')) + read('detail.css') + read('pc-home.css'))
     .replace('__OFFLINE_GAMES__', () => JSON.stringify(offlineGames))
     .replace('__BUILD_INFO__', () => JSON.stringify(require('./version.cjs').describe()).replace(/</g,'\\u003c'))
     .replace('__KIT_DATA__', () => JSON.stringify({
@@ -125,7 +129,7 @@ if (require.main === module) {
   const standard = path.join(root, 'outputs', 'ThinkBeyond.html')
   const out = process.argv[2] || standard
   const {wasm, modelWasm} = compile()
-  const html = build(wasm, '', modelWasm)
+  const html = build(wasm)
   const solo = path.relative(standard, path.resolve(out)) === '' && build(wasm, 'fish')
   fs.mkdirSync(path.dirname(out), {recursive: true})
   fs.writeFileSync(out, html)
@@ -136,6 +140,7 @@ if (require.main === module) {
   if (solo) {
     require('./build-clients.cjs')(wasm)
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Physics.html'), require('./physics/build.cjs')(wasm))
+    fs.writeFileSync(path.join(root, 'desktop/src-tauri/dist/index.html'), build(wasm, '', modelWasm))
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Fish.html'), solo)
     fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Bubble.html'), build(wasm, 'bubble'))
     for (const game of require('./standalone.cjs')) {

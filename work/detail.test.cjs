@@ -14,7 +14,6 @@ test('game details, gallery, real WASM clips, launch/exit and offline discussion
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto(file)
- await p.click('[data-a=catalog]')
  await p.waitForSelector('.featured')
  await p.tap('[data-a=play][data-id=wood]')
  assert.equal(await p.locator('.gameDetail .meta [data-a=remix],#board').count(),0)

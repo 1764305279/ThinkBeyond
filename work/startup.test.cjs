@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {createServer} = require('node:http')
 const {resolve} = require('node:path')
+const {pathToFileURL} = require('node:url')
 const launch = require('./browser.cjs')
 
 test('Web and PC startup paints before the payload, respects reduced motion and clears on render', async t => {
@@ -12,7 +13,10 @@ test('Web and PC startup paints before the payload, respects reduced motion and 
   const editor = readFileSync(resolve('outputs/ThinkBeyond.html'), 'utf8')
   const gallery = readFileSync(resolve('outputs/ThinkBeyond-Gallery.html'), 'utf8')
   const desktop = readFileSync(resolve('desktop/src-tauri/dist/index.html'), 'utf8')
-  assert.ok(desktop === editor, 'PC must embed the current Web editor')
+  assert.ok(!editor.includes('id="modelWasm"') && desktop.includes('id="modelWasm"'))
+  for (const text of ['原型体验指南','版本与开发进度','带我做一局','选择分类和风格']) {
+    assert.ok(!editor.includes(text) && desktop.includes(text), text)
+  }
   const pages = {editor, desktop, gallery}
   let finish
   const server = createServer((req, res) => {
@@ -47,8 +51,9 @@ test('Web and PC startup paints before the payload, respects reduced motion and 
     await p.waitForLoadState('load')
     assert.deepEqual(errors, [])
     assert.equal(await p.locator('#startup').count(), 0)
-    assert.ok(await p.locator(name === 'gallery' ? '#app h1' : '#idea').isVisible())
+    assert.ok(await p.locator(name === 'gallery' ? '#app h1' : pc ? '.gameCatalog' : '.rankLead').isVisible())
     if (pc) {
+      await p.click('.workspaceSwitch [data-a=home]')
       await p.click('.creationTools summary')
       assert.ok(await p.locator('[data-a=openProject]').first().isVisible())
     }
@@ -68,6 +73,106 @@ test('Web and PC startup paints before the payload, respects reduced motion and 
   await broken.goto(require('node:url').pathToFileURL(resolve('outputs/ThinkBeyond.html')).href)
   assert.match(await broken.innerText('#startup[role=alert]', {timeout:3000}), /WebAssembly/)
   await broken.getByRole('button',{name:'重新加载'}).click({timeout:3000})
-  await broken.locator('#idea').waitFor({timeout:10000})
+  await broken.locator('.rankLead').waitFor({timeout:10000})
   assert.equal(await broken.locator('#startup').count(), 0)
+})
+
+test('offline rankings use local plays, excluding previews and built-in counts',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const p=await browser.newPage({offline:true,reducedMotion:'reduce'})
+  const file=pathToFileURL(resolve('outputs/ThinkBeyond.html')).href
+  await p.goto(file+'#create')
+  await p.waitForSelector('#idea')
+  assert.equal(await p.getByRole('link',{name:'下载'}).getAttribute('href'),'https://tb.jihutuku.cn/download')
+  await p.getByRole('link',{name:'排行榜'}).click()
+  assert.equal(p.url(),file)
+  const list=p.locator('.rankGrid button')
+  const ids=()=>list.evaluateAll(buttons=>buttons.map(b=>b.dataset.id))
+  const samples=await ids()
+  assert.equal(samples.length,5)
+  await list.nth(1).click()
+  await p.click('[data-a=back]')
+  assert.match(await p.innerText('.rankHeading'),/示例榜单/)
+  await p.click('[data-a=play][data-id=wood]')
+  await p.click('.playNow')
+  await p.waitForSelector('#board[data-state=run]')
+  await p.click('[data-a=exitGame]')
+  await p.click('[data-a=back]')
+  assert.deepEqual(await ids(),['wood'])
+  assert.match(await list.first().innerText(),/1 次游玩/)
+  await p.evaluate(id=>{
+    const other=lookup(id)
+    countUp(other,'plays')
+    countUp(other,'plays')
+  },samples[0])
+  await p.reload()
+  assert.deepEqual(await ids(),[samples[0],'wood'])
+  assert.match(await list.first().innerText(),/2 次游玩/)
+})
+
+test('Web rankings, creation routes and a single post-login submission at both viewport sizes',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const read=file=>readFileSync(resolve(file),'utf8')
+  const html=read('outputs/ThinkBeyond.html')
+  assert.doesNotMatch(html,/downloadLink/)
+  const online=require('../server/php/editor-page.cjs')(html,read)
+  const idea='森林里点击 12 只萤火虫，限时 30 秒'
+  for(const width of [1440,320]){
+    const p=await browser.newPage({viewport:{width,height:800},hasTouch:width===320,reducedMotion:'reduce'})
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.name))
+    p.setDefaultTimeout(10000)
+    let signIns=0
+    const catalog={online:true,demo:true,models:[],teams:[],user:null}
+    await p.route('**/*',route=>{
+      const path=new URL(route.request().url()).pathname
+      if(path==='/')return route.fulfill({contentType:'text/html',body:online})
+      if(path==='/api/catalog')return route.fulfill({json:catalog})
+      if(path==='/api/demo'){
+        signIns++
+        return route.fulfill({json:{...catalog,user:{id:8,balance:0,held:0}}})
+      }
+      return route.fulfill({json:{rows:[],total:0}})
+    })
+    await p.goto('http://127.0.0.1/')
+    await p.waitForSelector('.rankLead')
+    assert.deepEqual(await p.locator('nav a').allTextContents(),['排行榜','创作','下载'])
+    assert.deepEqual(await p.locator('nav a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['/','/#create','/download'])
+    assert.equal(await p.getByRole('link',{name:'下载客户端',exact:true}).getAttribute('href'),'/download')
+    assert.equal(await p.locator('.downloadLink').getAttribute('href'),'/download')
+    assert.match(await p.innerText('.rankHeading'),/示例榜单/)
+    const fits=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    await fits()
+    await p.click('.rankLead')
+    await p.waitForSelector('.gameDetail')
+    await p.click('[data-a=back]')
+    await p.click('nav [data-a=home]')
+    assert.equal(new URL(p.url()).hash,'#create')
+    assert.equal(await p.innerText('.webCreate h1'),'思无界，造万物')
+    assert.equal(await p.locator('#mode,.featured,.samples,.firstGuide,[data-modeling]').count(),0)
+    assert.equal(await p.evaluate(()=>{
+      for(const dest of ['creation','modeling'])go(dest)
+      return screen==='home'&&!['teamVersion','help','aiCreate','modeling','guided'].some(k=>Object.hasOwn(actions,k))
+    }),true)
+    await fits()
+    await p.fill('#idea',idea)
+    await p.click('[data-a=create]')
+    await p.waitForSelector('#accountForm')
+    await p.keyboard.press('Escape')
+    assert.equal(await p.inputValue('#idea'),idea)
+    assert.equal(await p.evaluate(()=>db.projects.length),0)
+    await p.goBack()
+    await p.waitForSelector('.rankLead')
+    await p.goForward()
+    assert.equal(await p.inputValue('#idea'),idea)
+    await p.press('#idea','Enter')
+    await p.click('#accountForm button[type=submit]')
+    await p.waitForSelector('.studio')
+    assert.equal(signIns,1)
+    assert.deepEqual(await p.evaluate(()=>db.projects.map(d=>newest(d).target)),[12])
+    assert.deepEqual(errors,[])
+    await p.close()
+  }
 })

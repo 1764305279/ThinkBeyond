@@ -78,12 +78,10 @@ let b
       if(!rect||!rect.width||Math.abs(rect.left+rect.width/2-center)>1)findings.push(['off center',selector])
     }
     checkCenter('.composer')
-    if($('.pcCreate')){go('catalog');check('catalog');go('home')}
-    else checkCenter('.hero h1')
+    checkCenter('.webCreate h1')
+    go('rank');check('ranking');go('home')
     if($('#mode,.modelTrigger,[data-model]'))findings.push(['unexpected offline picker'])
-    actions.aiCreate();check('AI creation')
-    $('#creation input[value=adventure]').click();check('AI scene preview')
-    actions.home()
+    if(['aiCreate','help','modeling','guided','teamVersion'].some(key=>key in actions))findings.push(['obsolete Web action'])
     const checkGuide=where=>{
       check(where)
       const d=$('#dialog'),rect=d.getBoundingClientRect()
@@ -92,16 +90,9 @@ let b
         if(button.getBoundingClientRect().height<43)findings.push([where,'small target',button.dataset.a])
       }
     }
-    // Returning home restores the previous viewport's repair prompt.
     $('#idea').value=''
-    actions.guided();checkGuide('choose action')
-    $('#guided [data-id=tap]').click();checkGuide('choose count')
-    $('#guided [data-id="12"]').click();checkGuide('review')
-    $('#guided [data-id=time]').click();checkGuide('edit timer')
-    actions.cancel()
-    $('#idea').value='森林里 10 秒点击 12 只萤火虫'
-    actions.create();checkGuide('repair')
-    actions.cancel()
+    actions.create();check('empty creation')
+    if(!$('#err').textContent||$('#dialog').open)findings.push(['empty idea did not stay on creation page'])
     go('discover');check('discover')
     go('player','sky');check('play')
     remix(lookup('sky'));check('fork')
