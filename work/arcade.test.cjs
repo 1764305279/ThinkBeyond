@@ -143,6 +143,11 @@ async function saveClassic(p,browser,mode){
   await guest.context().close()
 }
 
+async function createClassic(p){
+  await button(p,'create').click()
+  const accept=p.getByRole('button',{name:'仅用已覆盖部分创建',exact:true})
+  if(await accept.isVisible())await accept.click()
+}
 async function desktopGames(browser){
   const p=await pageFor(browser)
   await observe(p)
@@ -197,7 +202,7 @@ async function desktopGames(browser){
   await button(p,'home').click()
   for(const [i,mode] of modes.entries()){
     await p.locator('#idea').fill('做一个'+names[i]+'，目标改为1')
-    await button(p,'create').click()
+    await createClassic(p)
     await button(p,'params').click()
     assert.equal(await p.locator('[name="mode"]').inputValue(),mode)
     assert.equal(await p.locator('[name="item"]').isDisabled(),mode!=='snake')
@@ -570,7 +575,7 @@ async function independentReleases(browser,{title,prompt,cfg,edit,patch,play,see
   assert.equal(await author.locator('#mode').count(),0)
   assert.ok(await author.locator('#idea').evaluate(el=>!el.readOnly&&document.activeElement===el))
   assert.equal(await author.evaluate(()=>db.projects.length),0)
-  await button(author,'create').click()
+  await createClassic(author)
   await author.fill('#say','目标改为 0，限时 10 秒')
   await button(author,'send').click()
   assert.ok(await author.innerText('#err'))

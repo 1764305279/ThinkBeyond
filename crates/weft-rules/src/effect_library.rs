@@ -12,7 +12,7 @@ pub enum Anchor {
     Screen,
 }
 
-fn anchor(event: Event) -> Anchor {
+pub(crate) fn anchor(event: Event) -> Anchor {
     match event {
         Event::Pickup | Event::Damage => Anchor::HitPoint,
         Event::Win | Event::Loss => Anchor::Screen,
@@ -25,6 +25,10 @@ pub struct Preset {
     pub version: u8,
     pub name: &'static str,
     pub description: &'static str,
+    /// Gallery graphics are reusable across all events supported by the mode.
+    /// Other recipes remain tied to the single event and anchor they declare.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<&'static str>,
     pub event: Event,
     pub anchor: Anchor,
     pub recommended: bool,
@@ -116,6 +120,7 @@ pub fn catalog(cfg: &GameSpec) -> Result<Vec<Preset>, String> {
             version: 1,
             name,
             description,
+            group: None,
             event,
             anchor: anchor(event),
             recommended: [pickup, damage, win, loss].contains(&id),
@@ -255,6 +260,14 @@ pub fn catalog(cfg: &GameSpec) -> Result<Vec<Preset>, String> {
         "紫色光圈逐层淡出",
         vec![ring("#a492e3", 125, 0, 560), ring("#8574ae", 105, 150, 525)],
     );
+    // Keep one id per graphic. The default event applies to a name without
+    // an explicit trigger, e.g. "御剑飞行" in the studio chat.
+    let default_event = if cfg.mode == Mode::Avoid {
+        Damage
+    } else {
+        Pickup
+    };
+    entries.extend(crate::motif_catalog::motifs(default_event));
     Ok(entries)
 }
 
@@ -380,10 +393,16 @@ fn describe(
         ],
     );
     if let Some(p) = entries.iter().find(|p| p.name == q) {
-        if explicit.is_some_and(|e| e != p.event) {
+        let event = if p.group.is_some() {
+            let target = explicit.or(selected).unwrap_or(p.event);
+            ensure_event(entries, target)?;
+            target
+        } else if explicit.is_some_and(|e| e != p.event) {
             return Err(UNKNOWN.into());
-        }
-        *binding(next, p.event) = Some(p.layers.clone());
+        } else {
+            p.event
+        };
+        *binding(next, event) = Some(p.layers.clone());
         return Ok(());
     }
     let event = explicit.or(selected).unwrap_or(Event::Pickup);
@@ -499,7 +518,11 @@ pub fn plan(
                 ensure_event(&entries, event)?;
                 let p = entries
                     .iter()
-                    .find(|e| e.event == event && e.id == id && e.version == version)
+                    .find(|e| {
+                        (e.event == event || e.group.is_some())
+                            && e.id == id
+                            && e.version == version
+                    })
                     .ok_or("请使用当前事件目录中的组合 ID 和版本。")?;
                 *binding(&mut next, event) = Some(p.layers.clone());
             }

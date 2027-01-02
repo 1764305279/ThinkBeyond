@@ -1,5 +1,5 @@
 // These are data presets. The runtime executes tap and count rules independently of artwork.
-const sceneNames={key:'钥匙',door:'大门',beacon:'灯塔',boat:'救援船',star:'星星',gem:'宝石'}
+const sceneNames={key:'钥匙',starlight:'星芒钥匙',door:'大门',beacon:'灯塔',boat:'救援船',star:'星星',gem:'宝石'}
 const sceneUnits={key:'把',door:'扇',beacon:'座',boat:'艘',star:'颗',gem:'颗'}
 const sceneExamples=['集齐三把钥匙开门，限时 45 秒','点亮两座灯塔后出现救援船，限时 30 秒','做一个 3D 密室，30 秒内找齐三把钥匙，开门逃出去','3D 灯塔救援，限时 30 秒']
 function sceneEdits(c){

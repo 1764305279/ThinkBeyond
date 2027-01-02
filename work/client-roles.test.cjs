@@ -23,6 +23,8 @@ async function setup(t){
   const p=await browser.newPage({offline:true,hasTouch:touch,isMobile:touch,reducedMotion:'reduce',
    viewport:touch?{width:360,height:740}:{width:1366,height:900}})
   p.setDefaultTimeout(6500)
+  // Allow cold file navigation the browser default without slowing UI checks.
+  p.setDefaultNavigationTimeout(30000)
   p.on('pageerror',e=>failures.push(e.message))
   return p
  }
@@ -161,4 +163,61 @@ test('Android offers verified newer APKs only, with a data warning before user n
  assert.deepEqual(await p.evaluate(()=>window.calls),['check','check'])
  await download.click()
  assert.deepEqual(await p.evaluate(()=>window.calls),['check','check','open'])
+})
+
+test('Android compares numeric version segments and drops stale offers during a refresh',async t=>{
+ const {page}=await setup(t),p=await page(true)
+ await p.addInitScript(()=>{
+  window.ThinkBeyondPlayer={setImmersive(){},checkUpdate(){},openDownloads(){throw Error('unexpected download')}}
+ })
+ await openAndroid(p)
+ const row=p.locator('#playerUpdate'),download=row.locator('[data-a=downloadUpdate]')
+ const report=(current,version)=>p.evaluate(([current,version])=>window.playerUpdate(current,JSON.stringify({
+  tag:'main-012345abcdef',version,files:{'ThinkBeyond-Player-debug.apk':{size:3,sha256:'a'.repeat(64)}}
+ })),[current,version])
+ for(const [current,version] of [['0.5.9','0.5.11'],['0.9.9','0.10.11'],['9.9.9','10.0.11']]){
+  await report(current,version)
+  assert.ok(await download.isVisible(),version)
+ }
+ for(const version of ['0.5.9','0.5.8','0.4.11','00.5.11','0.05.11','0.5.011','0.6.9']){
+  await report('0.5.9',version)
+  assert.ok(await download.isHidden(),version)
+ }
+ await report('1.0.9','0.10.11')
+ assert.ok(await download.isHidden())
+ await report('0.5.9','0.5.11')
+ await row.locator('[data-a=checkUpdate]').click()
+ assert.ok(await download.isHidden())
+ await p.evaluate(()=>window.playerUpdate(null,null))
+ assert.ok(await download.isHidden())
+ assert.ok(await row.locator('[data-a=checkUpdate]').isEnabled())
+})
+
+test('failed Android checks leave built-in and imported games playable offline',async t=>{
+ const {page}=await setup(t),p=await page(true)
+ await p.addInitScript(()=>{
+  window.ThinkBeyondPlayer={setImmersive(){},checkUpdate(){},openDownloads(){throw Error('unexpected download')}}
+ })
+ await openAndroid(p)
+ const extra=await p.evaluate(()=>({...seeds[2],id:'offline-extra',title:'离线作品'}))
+ for(const external of [false,true]){
+  if(external){
+   await p.tap('[data-a=checkUpdate]')
+   await importRelease(p,{name:'extra.tbgame',mimeType:'application/octet-stream',
+    buffer:Buffer.from(JSON.stringify({format:'ThinkBeyondRelease',version:1,release:extra}))})
+   assert.equal(await p.innerText('h1'),extra.title)
+  }else{
+   await p.evaluate(()=>window.playerUpdate(null,null))
+   await p.locator('.pocketGames [data-a=play]').first().tap()
+  }
+  await p.tap('[data-a=run]')
+  if(external)await p.evaluate(()=>window.playerUpdate(null,null))
+  await p.waitForSelector('#board[data-state=run]')
+  await p.tap('[data-a=exitGame]')
+  await p.tap('[data-a=lobby]')
+  assert.match(await p.innerText('#playerUpdate'),/网络不可用/)
+  assert.ok(await p.locator('[data-a=downloadUpdate]').isHidden())
+ }
+ await p.tap('[data-a=library][data-id=recent]')
+ assert.equal(await p.locator('.pocketGames [data-a=play]').count(),2)
 })

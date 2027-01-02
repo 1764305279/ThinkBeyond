@@ -1,0 +1,127 @@
+/* The catalog uses the same dark surface and periwinkle controls as the studio. */
+.motifEntry{margin-left:10px;background:#252349eb;border-color:#bcadffa8;color:#e6e1ff}
+.motifEntry:hover{background:#3b3667}
+.motifShelf{padding:8px 0 28px}
+.motifShelf h2{font-size:20px}
+.motifPicks,.motifGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.motifCard{display:block;border:1px solid #303951;background:#131825;overflow:hidden;text-align:left;border-radius:14px;min-width:0}
+.motifCard canvas,.motifStage canvas{display:block;width:100%;height:auto;background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 73%),radial-gradient(#a2b5ec1c .8px,transparent 1px) center/18px 18px,#090e1b}
+.motifCard span{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;gap:5px}
+.motifCard b{font-size:14px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.motifCard small{font-size:11px;color:#afbad2}
+.motifCard:hover,.motifCard[aria-pressed=true]{border-color:var(--accent);background:#232c48}
+.motifCard[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent)}
+dialog.motifBrowser{width:min(1120px,96vw);max-height:94dvh;padding:22px;overscroll-behavior:contain;background:#101522}
+.motifTop,.motifFilters,.motifInfo,.motifView label{display:flex;align-items:center;gap:10px}
+.motifTop h2{font-size:21px;margin:0 auto 0 0}
+.motifTop input{width:min(41%,308px);font-size:14px;height:40px}
+.motifTop button{width:36px;height:38px;color:#bdcae8}
+.motifFilters{flex-wrap:wrap;gap:6px;margin:16px 0}
+.motifFilters button,.motifEmpty button{padding:8px 13px;color:#c2cbe2;border-radius:20px;background:#1d2538;font-size:14px}
+.motifFilters button[aria-pressed=true]{background:#b9c8ff;color:#131b36;font-weight:650}
+.motifBody{display:grid;grid-template-columns:minmax(0,1.51fr) minmax(300px,1fr);gap:20px;border-top:1px solid var(--bd);padding-top:14px}
+.motifList{display:flex;flex-direction:column;gap:8px;min-width:0}
+.motifList [role=status],.motifInfo span,.motifView p,.motifView label{font-size:13px;line-height:1.55;color:#b5c1dc}
+.motifGrid{grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:10px;max-height:clamp(290px,62dvh,590px);overflow:auto;padding:3px 6px 5px 3px;overscroll-behavior:contain;scrollbar-width:thin}
+.motifEmpty{grid-column:1/-1;display:grid;gap:15px;justify-items:center;padding:38px 0;font-size:14px;color:#bbc4d8}
+.motifView{min-width:0;align-self:start;border:1px solid #303a56;border-radius:16px;padding:14px;background:#171e2e}
+.motifStage{position:relative;overflow:hidden;border-radius:10px}
+.motifStage button{position:absolute;bottom:8px;right:8px;background:#151d35db;border:1px solid #ffffff30;border-radius:20px;padding:6px 10px;font-size:12px;gap:4px}
+.motifInfo{justify-content:space-between;margin-top:12px}
+.motifInfo strong{font-size:19px}
+.motifView p{margin:10px 0}
+.motifView [data-tags]{margin:2px 0 12px;color:#91a9ec}
+.motifView label{margin:7px 0}
+.motifView select{flex:1;min-width:0;font-size:14px;padding:6px 9px;height:37px}
+.motifView .btn{width:100%;min-height:42px}
+@media(max-width:1100px){
+ .motifPicks{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .motifGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+ .motifShelf h2{font-size:17px}
+ .motifPicks{gap:8px}
+ .motifPicks small,.motifGrid small{display:none}
+ .motifCard span{padding:6px 4px;justify-content:center}
+ .motifCard b{font-size:13px}
+ .motifEntry,.guideStart:has(+.motifEntry){font-size:13px;gap:4px;padding:0 10px}
+ .motifEntry{margin-left:4px}
+ dialog.motifBrowser{padding:12px;width:min(96vw,510px);border-radius:14px}
+ .motifTop{gap:5px}
+ .motifTop h2{font-size:16px}
+ .motifTop input{width:42%;height:36px;padding:7px;font-size:13px}
+ .motifTop button{width:28px}
+ .motifFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0}
+ .motifFilters button{padding:6px 2px;font-size:12px}
+ .motifBody{display:flex;flex-direction:column;gap:8px;padding-top:7px}
+ .motifGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:clamp(100px,21dvh,200px);gap:5px;overscroll-behavior:auto}
+ .motifList{gap:2px}
+ .motifView{width:100%;padding:9px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .motifView[hidden]{display:none}
+ .motifStage,.motifInfo,.motifView p,.motifView .btn{grid-column:1/-1}
+ .motifStage{background:#090e1b}
+ .motifStage canvas{width:auto;max-width:100%;height:clamp(100px,18dvh,168px);object-fit:contain;margin:auto}
+ .motifView p,.motifInfo,.motifView label{margin:0;font-size:12px;gap:4px}
+ .motifView [data-tags]{display:none}
+ .motifInfo strong{font-size:16px}
+ .motifView label{min-width:0}
+ .motifView select{font-size:12px;padding:3px}
+}
+@media(max-width:370px){
+ .motifEntry .ico:last-child,.guideStart:has(+.motifEntry) .ico:last-child{display:none}
+ .motifEntry,.guideStart:has(+.motifEntry){padding:0 7px}
+ .motifView label{display:block}
+ .motifView select{display:block;width:100%}
+}
+
+.mediaLinks,.mediaNav,.mediaTabs,.mediaNav [data-pages]:not([hidden]){display:flex;align-items:center;gap:8px}
+.mediaLinks .more{margin:0}
+.mediaTabs{margin-top:12px}
+.mediaTabs button,.mediaNav button{background:#222c43;color:#c6d2ee;border-radius:9px;padding:8px 12px;font-size:14px}
+.mediaTabs small{margin-left:7px;opacity:.76}
+.mediaTabs [aria-pressed=true]{background:#bdcbff;color:#121b34}
+.mediaNav{justify-content:space-between;font-size:12px;color:#b5c1dc}
+.mediaNav button{padding:5px 8px;font-size:12px}
+.mediaNav button:disabled{opacity:.4}
+.motifFilters select{font-size:14px;max-width:100%;min-width:0}
+.motifFilters span{font-size:13px;color:#afbddc}
+.motifInfo,.mediaNav,.fxLayerHead,.fxTrack{overflow-wrap:anywhere}
+.motifCard small{flex-shrink:0}
+.motifFilters:has(select){display:flex;flex-wrap:wrap}
+.motifFilters:has(select:nth-of-type(2)) select{width:auto}
+.motifInfo strong,.motifInfo span{min-width:0}
+.spatialStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;grid-column:1/-1}
+.spatialStyles button{background:#222b40;color:#b9caea;border:1px solid #3c4862;border-radius:9px;min-height:38px;font-size:13px}
+.spatialStyles button[aria-pressed=true]{border-color:var(--accent);background:#384771;color:#fff}
+.spatialFx .spatialToggle{grid-column:1/-1;display:flex;min-height:30px;cursor:pointer}
+.spatialToggle input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
+.spatialFx .motifInfo{flex-wrap:wrap;gap:4px 10px}
+.spatialFx .motifInfo span{min-width:0}
+.spatialFx [data-replay]:disabled{display:none}
+.spatialFx [data-use]:disabled{opacity:.65;cursor:wait}
+.studio .tabs:has([data-a=spatialEffects]) button{flex:auto}
+@media(max-width:740px){
+ .motifShelf .sectionHead{flex-wrap:wrap;gap:6px}
+ .mediaLinks,.mediaTabs,.mediaNav{gap:4px;flex-wrap:wrap}
+ .mediaTabs button{font-size:12px;padding:7px 2px;flex:1}
+ .mediaTabs small{display:block;margin:2px 0 0}
+ .mediaLinks .more{font-size:12px}
+ .motifFilters select{height:32px;padding:3px 6px;font-size:12px}
+ .motifFilters:has(select:nth-of-type(2)) select{flex:1 1 0}
+ .motifFilters:has(select:nth-of-type(2)) select:first-child{flex-grow:1.5}
+ .motifFilters:has(select:nth-of-type(2)) span{width:100%}
+ .motifFilters span{font-size:12px}
+ .motifInfo{flex-wrap:wrap}
+ .mediaTabs button{min-width:0}
+ .mediaTabs:has([data-kind=spatial]) small{display:none}
+ .spatialFx .motifGrid{max-height:clamp(100px,18dvh,176px)}
+ .spatialFx .motifView{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spatialFx .motifInfo{gap:1px 8px}
+ .spatialFx .motifInfo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .spatialFx .spatialToggle{margin:0}
+ .spatialStyles button{font-size:12px;min-height:35px}
+}
+@media(max-width:380px){
+ .mediaTabs:has([data-kind=spatial]) button{font-size:11px}
+ .studio .tabs:has([data-a=spatialEffects]) button{font-size:12px;letter-spacing:0;min-width:0}
+}

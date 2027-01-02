@@ -36,6 +36,37 @@ async function prepareIcon() {
   fs.writeFileSync(icon, Buffer.concat([header, ...frames]))
 }
 
+async function prepareNativeAssets() {
+  const dir = path.join(root, 'desktop', 'src-tauri', 'gen', 'native-assets')
+  fs.mkdirSync(dir, {recursive:true})
+  const rust = ['fn asset(id:&str,v:u32)->Option<&\'static [u8]>{match (id,v){']
+  for (const {id,version,file} of require('./models/catalog.cjs')()) {
+    if (!/^[a-z0-9-]+$/.test(id) || file !== id+'-v'+version+'.glb') throw Error('Unexpected model name')
+    rust.push(`("${id}",${version})=>Some(include_bytes!("../../../../work/models/generated/${file}")),`)
+  }
+  rust.push('_=>None}}','fn backdrop(t:weft_spec::Theme)->&\'static [u8]{use weft_spec::Theme::*;match t{')
+  for (const theme of ['Wood','Sea','Sky','Neon','Hellas','Modern','Palace','Ink','Orbit','Egypt','Aurora','Gothic']) {
+    const image = await sharp(path.join(__dirname,'art',theme.toLowerCase()+'.webp'))
+      .resize(960,540).modulate({brightness:0.84}).ensureAlpha().raw().toBuffer()
+    for (let i=0;i<image.length;i+=4) {const r=image[i];image[i]=image[i+2];image[i+2]=r}
+    fs.writeFileSync(path.join(dir,theme+'.bgra'),image)
+    rust.push(`${theme}=>include_bytes!("${theme}.bgra"),`)
+  }
+  rust.push('}}','pub fn sprite(name:&str)->(usize,usize,&\'static [u32]){match name{')
+  const {pixels,palettes}=require('./native-art.cjs')
+  for (const [name,rows] of Object.entries(pixels)) {
+    const w=Math.max(...rows.map(r=>r.length))
+    const colors=rows.flatMap(row=>[...row.padEnd(w,'.')].map(c=>{
+      if(c==='.')return 0
+      const hex=palettes[name][Number(c)-1].slice(1)
+      return parseInt(hex.length===3?[...hex].map(v=>v+v).join(''):hex,16)
+    }))
+    rust.push(`"${name}"=>(${w},${rows.length},&[${colors}]),`)
+  }
+  rust.push('_=>unreachable!()}}')
+  fs.writeFileSync(path.join(dir,'assets.rs'),rust.join('\n'))
+}
+
 async function main() {
   execFileSync(process.platform === 'win32' ? 'node.exe' : 'node', [
     path.join(__dirname, 'build.cjs')
@@ -47,6 +78,7 @@ async function main() {
     fs.copyFileSync(path.join(root, 'outputs', name), path.join(dist, name))
   }
   fs.copyFileSync(path.join(root,'outputs','ThinkBeyond-Key.html'), path.join(dist,'key.html'))
+  await prepareNativeAssets()
   await prepareIcon()
   console.log('Prepared desktop assets', path.relative(root, index))
 }

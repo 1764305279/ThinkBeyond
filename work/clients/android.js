@@ -14,6 +14,7 @@ function paintUpdate(){
 function checkUpdate(){
  if(checking||!updates?.checkUpdate)return
  checking=true
+ canDownload=false
  updateText='正在检查更新…'
  paintUpdate()
  updates.checkUpdate()
@@ -28,12 +29,16 @@ window.playerUpdate=(current,text)=>{
   if(!validVersion(data?.version)||typeof data.tag!=='string'||!/^main-[a-f0-9]{12}$/.test(data.tag)||
      !Number.isInteger(file?.size)||file.size<1||file.size>67108864||
      typeof file.sha256!=='string'||!/^[a-f0-9]{64}$/.test(file.sha256))throw Error()
-  const build=Number(data.version.split('.')[2])
+  const [major,minor,build]=data.version.split('.').map(Number)
   if(!validVersion(current))updateText='本地测试版 · 网站版本 '+data.version
-  else if(build<=Number(current.split('.')[2]))updateText='当前版本 '+current+'，暂无更新'
   else{
-   canDownload=true
-   updateText='有新版本 '+data.version+'。测试签名不同，不能覆盖安装。卸载会清除本机数据，请先在应用外备份作品。'
+   const [oldMajor,oldMinor,oldBuild]=current.split('.').map(Number)
+   if(build<=oldBuild)updateText='当前版本 '+current+'，暂无更新'
+   else if(major<oldMajor||(major===oldMajor&&minor<oldMinor))throw Error()
+   else{
+    canDownload=true
+    updateText='有新版本 '+data.version+'。测试签名不同，不能覆盖安装。卸载会清除本机数据，请先在应用外备份作品。'
+   }
   }
  }catch{updateText=text?'安装包信息尚未就绪':'网络不可用，稍后重试'}
  paintUpdate()

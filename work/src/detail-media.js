@@ -1,6 +1,7 @@
 // A short, silent capture of a disposable Rust session. Playback never advances
 // a player's session, increments play counts, or grants a playtest credit.
-function detailMedia(gallery,c){
+function detailMedia(gallery,c,effects){
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
  const find=s=>gallery.querySelector(s),poster=find('.feature .poster'),canvas=find('canvas')
  const video=find('video'),tools=find('.clipTools'),toggle=tools.querySelector('button')
  const progress=tools.querySelector('progress'),stamp=tools.querySelector('span'),error=find('.mediaError')
@@ -19,13 +20,24 @@ function detailMedia(gallery,c){
  }
  function reset(){
   session?.free()
-  session=spatial?weft.spatial(c,spatialAssets()):weft.newGame(c,703)
+  if(spatial)session=weft.spatial(c,spatialAssets())
+  else if(supportsEffects(c)){
+   try{session=weft.newGame(c,703,{effects,reducedMotion})}
+   catch(err){
+    if(effects===undefined)throw err
+    session=weft.newGame(c,703,{reducedMotion})
+   }
+  }else session=weft.newGame(c,703)
   state=session.snapshot()
   tick=0
  }
  function advance(){
   // Recorded input gestures. All movement, collisions and scoring stay in WASM.
   const n=tick++,dt=1/60
+  if(supportsEffects(c)&&state.outcome!=='running'){
+   if(state.feedback)state.feedback=session.settle(dt)
+   return
+  }
   if(spatial)state=session.advance(dt,{dx:n>150?1:0,dz:n<150?-1:0,interact:n%48===0})
   else if(bubble)state=session.bubbleStep(dt,{dir:[2,3,4,1][Math.floor(n/72)%4],drop:n%96===30})
   else if(isBadminton(c))state=session.badminton([{dx:0,hit:n%24===0,smash:false},{}])
@@ -38,7 +50,8 @@ function detailMedia(gallery,c){
   else{
    if(isWater(c)&&n===48)session.dig({x:250,y:110},{x:365,y:370})
    if(c.mode==='tap'&&n%42===25&&state.objects?.length){
-    const o=state.objects[0];session.tap(o.x,o.y)
+    const o=state.objects[0];state=session.tap(o.x,o.y)
+    if(state.outcome!=='running')return
    }
    state=session.step(dt,0,Math.round(Math.sin(n/36)),null)
   }

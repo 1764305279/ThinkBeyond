@@ -351,15 +351,24 @@ final class Update {
             if ((hash[i] & 255) != Integer.parseInt(sha.substring(2*i, 2*i+2), 16)) throw new IOException();
     }
 
+    void recheck(File apk) throws IOException {
+        try (InputStream in = new FileInputStream(apk)) {
+            verify(in, null);
+        } catch (IOException invalid) {
+            apk.delete();
+            throw invalid;
+        }
+    }
+
     File obtain(File directory) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException();
         File apk = new File(directory, sha + ".apk");
         if (apk.isFile()) {
-            try (InputStream in = new FileInputStream(apk)) {
-                verify(in, null);
+            try {
+                recheck(apk);
                 return apk;
             } catch (IOException invalid) {
-                if (!apk.delete()) throw invalid;
+                if (apk.exists()) throw invalid;
             }
         }
         File partial = new File(directory, "download.part");
@@ -380,6 +389,19 @@ final class Update {
             partial.delete();
             connection.disconnect();
         }
+    }
+}
+
+/** A prompt can authorize its own action only once. Dismissal consumes it too. */
+final class Consent {
+    private Runnable action;
+
+    Consent(Runnable action) { this.action = action; }
+
+    void answer(boolean accepted) {
+        Runnable pending = action;
+        action = null;
+        if (accepted && pending != null) pending.run();
     }
 }
 
@@ -429,7 +451,7 @@ final class PlayerUpdater {
     }
 
     private boolean busy() {
-        return working || external != 0 || (dialog != null && dialog.isShowing());
+        return working || external != 0 || returnedFromSettings || (dialog != null && dialog.isShowing());
     }
 
     private static long code(PackageInfo info) {
@@ -495,11 +517,14 @@ final class PlayerUpdater {
 
     private void ask(String title, String description, String action, Runnable next) {
         if (closed || !foreground || activity.isFinishing() || busy()) return;
+        Consent consent = new Consent(next);
         dialog = new AlertDialog.Builder(activity).setTitle(title).setMessage(description)
-            .setNegativeButton("取消", null)
+            .setNegativeButton("取消", (d, which) -> consent.answer(false))
+            .setOnDismissListener(d -> consent.answer(false))
             .setPositiveButton(action, (d, which) -> {
+                boolean accepted = d == dialog && dialog.isShowing() && !closed && foreground && !activity.isFinishing();
                 d.dismiss();
-                if (!closed && foreground) next.run();
+                consent.answer(accepted);
             }).show();
     }
 
@@ -562,13 +587,33 @@ final class PlayerUpdater {
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())), ALLOW));
             return;
         }
-        ask("安装思无界玩家 " + candidate.version + "？",
+        Update release = candidate;
+        File apk = verified;
+        ask("安装思无界玩家 " + release.version + "？",
             "大小、SHA-256、包名、版本和签名已通过校验。请先保存游戏进度，再在系统界面确认安装。",
-            "继续安装", () -> {
-                Uri uri = Uri.parse(MainActivity.UpdateProvider.BASE + verified.getName());
+            "继续安装", () -> install(release, apk));
+    }
+
+    private void install(Update release, File apk) {
+        working = true;
+        IO.execute(() -> {
+            try {
+                release.recheck(apk);
+            } catch (IOException | RuntimeException invalid) {
+                activity.runOnUiThread(() -> {
+                    working = false;
+                    message("安装包已丢失或损坏，未安装。请重新下载。");
+                });
+                return;
+            }
+            activity.runOnUiThread(() -> {
+                working = false;
+                if (closed || !foreground || activity.isFinishing() || candidate != release || !canInstall()) return;
+                Uri uri = Uri.parse(MainActivity.UpdateProvider.BASE + apk.getName());
                 launch(new Intent(Intent.ACTION_INSTALL_PACKAGE, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT, true), INSTALL);
             });
+        });
     }
 
     private void launch(Intent intent, int request) {

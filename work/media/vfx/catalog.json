@@ -1,0 +1,7508 @@
+[
+  {
+    "id": "fx-ps-coin-pickup-glint",
+    "name": "拾取金币",
+    "tags": "像素 增益 角色 coin pickup glint",
+    "frames": 6,
+    "cols": 6,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-heal-plus-sparkles",
+    "name": "治愈星光",
+    "tags": "像素 增益 角色 heal plus sparkles",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-level-up-pillar",
+    "name": "升级光柱",
+    "tags": "像素 增益 角色 level up pillar",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-shield-dome-pulse",
+    "name": "护盾脉冲",
+    "tags": "像素 增益 角色 shield dome pulse",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-stun-stars-loop",
+    "name": "眩晕星星",
+    "tags": "像素 增益 角色 stun stars loop",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-teleport-warp",
+    "name": "瞬移传送",
+    "tags": "像素 增益 角色 teleport warp",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-block-parry-ring",
+    "name": "格挡光环",
+    "tags": "像素 战斗 武器 刀剑 block parry ring",
+    "frames": 7,
+    "cols": 7,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-critical-cross-slash",
+    "name": "暴击十字斩",
+    "tags": "像素 战斗 武器 刀剑 critical cross slash",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-dash-afterimage-gust",
+    "name": "冲刺残影",
+    "tags": "像素 战斗 武器 刀剑 dash afterimage gust",
+    "frames": 7,
+    "cols": 7,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-heavy-cleave-fire",
+    "name": "烈焰重斩",
+    "tags": "像素 战斗 武器 刀剑 heavy cleave fire",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-hit-spark-burst",
+    "name": "命中火花",
+    "tags": "像素 战斗 武器 刀剑 hit spark burst",
+    "frames": 7,
+    "cols": 7,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-sword-slash-arc",
+    "name": "弧光剑斩",
+    "tags": "像素 战斗 武器 刀剑 sword slash arc",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-footstep-dust-puff",
+    "name": "脚步微尘",
+    "tags": "像素 场景 环境 footstep dust puff",
+    "frames": 6,
+    "cols": 6,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-landing-dust-split",
+    "name": "落地扬尘",
+    "tags": "像素 场景 环境 landing dust split",
+    "frames": 7,
+    "cols": 7,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-leaf-wind-swirl",
+    "name": "风卷落叶",
+    "tags": "像素 场景 环境 leaf wind swirl",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-smoke-poof",
+    "name": "烟雾升腾",
+    "tags": "像素 场景 环境 smoke poof",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-torch-flame-loop",
+    "name": "火把燃烧",
+    "tags": "像素 场景 环境 torch flame loop",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-water-splash",
+    "name": "水花飞溅",
+    "tags": "像素 场景 环境 water splash",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-arcane-magic-ring",
+    "name": "奥术法阵",
+    "tags": "像素 魔法 技能 arcane magic ring",
+    "frames": 10,
+    "cols": 10,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-explosion-classic",
+    "name": "爆炸冲击",
+    "tags": "像素 魔法 技能 explosion classic",
+    "frames": 10,
+    "cols": 10,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-fireball-burst",
+    "name": "火球迸发",
+    "tags": "像素 魔法 技能 fireball burst",
+    "frames": 9,
+    "cols": 9,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-ice-shatter",
+    "name": "寒冰碎裂",
+    "tags": "像素 魔法 技能 ice shatter",
+    "frames": 9,
+    "cols": 9,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-lightning-zap",
+    "name": "雷霆闪电",
+    "tags": "像素 魔法 技能 lightning zap",
+    "frames": 8,
+    "cols": 8,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-ps-poison-cloud",
+    "name": "毒气云",
+    "tags": "像素 魔法 技能 poison cloud",
+    "frames": 10,
+    "cols": 10,
+    "fps": 10,
+    "pack": "PixelSpark VFX"
+  },
+  {
+    "id": "fx-pv-ambient-aurora-shimmer",
+    "name": "极光微颤",
+    "tags": "像素 场景 天气 ambient aurora sky boreal magic loop tile ambient aurora shimmer",
+    "frames": 32,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-broken-wire-sparks",
+    "name": "断线电火花",
+    "tags": "像素 场景 天气 ambient electric sparks hazard loop ambient broken wire sparks",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-candle-flame",
+    "name": "烛火",
+    "tags": "像素 场景 天气 ambient loop fire candle light-source ambient candle flame",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-cherry-petals",
+    "name": "落樱",
+    "tags": "像素 场景 天气 ambient nature sakura petals spring loop tile ambient cherry petals",
+    "frames": 32,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-cloud-drift",
+    "name": "云层飘移",
+    "tags": "像素 场景 天气 ambient weather cloud fog loop tile ambient cloud drift",
+    "frames": 96,
+    "cols": 10,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-crystal-glow",
+    "name": "水晶辉光",
+    "tags": "像素 场景 天气 ambient loop crystal magic glow ambient crystal glow",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-cyber-rain",
+    "name": "霓虹雨",
+    "tags": "像素 场景 天气 ambient scifi cyberpunk rain neon loop tile ambient cyber rain",
+    "frames": 32,
+    "cols": 6,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-dust-motes",
+    "name": "浮尘",
+    "tags": "像素 场景 天气 ambient dust light motes loop ambient dust motes",
+    "frames": 32,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-falling-leaves",
+    "name": "落叶",
+    "tags": "像素 场景 天气 ambient weather leaves autumn loop tile ambient falling leaves",
+    "frames": 96,
+    "cols": 10,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-fireflies",
+    "name": "萤火虫",
+    "tags": "像素 场景 天气 ambient loop nature fireflies night particles ambient fireflies",
+    "frames": 40,
+    "cols": 7,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-fog-bank",
+    "name": "雾带",
+    "tags": "像素 场景 天气 ambient weather fog mist loop tile ambient fog bank",
+    "frames": 120,
+    "cols": 11,
+    "fps": 10,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-heat-haze",
+    "name": "热浪",
+    "tags": "像素 场景 天气 ambient fire heat mirage desert loop tile ambient heat haze",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-lantern-glow",
+    "name": "提灯微光",
+    "tags": "像素 场景 天气 ambient light lantern fire loop ambient lantern glow",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-lava-bubbles",
+    "name": "熔岩气泡",
+    "tags": "像素 场景 天气 ambient loop fire lava pool bubbles ambient lava bubbles",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-magic-motes",
+    "name": "魔力微尘",
+    "tags": "像素 场景 天气 ambient loop arcane magic sparkle motes ambient magic motes",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-portal-idle",
+    "name": "传送门",
+    "tags": "像素 场景 天气 ambient loop arcane portal magic ambient portal idle",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-rain",
+    "name": "雨幕",
+    "tags": "像素 场景 天气 ambient weather rain loop tile ambient rain",
+    "frames": 24,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-rising-embers",
+    "name": "余烬上升",
+    "tags": "像素 场景 天气 ambient loop fire embers particles ambient rising embers",
+    "frames": 30,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-sandstorm",
+    "name": "沙尘暴",
+    "tags": "像素 场景 天气 ambient weather sand wind loop tile ambient sandstorm",
+    "frames": 24,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-snowfall",
+    "name": "飘雪",
+    "tags": "像素 场景 天气 ambient weather snow loop tile ambient snowfall",
+    "frames": 96,
+    "cols": 10,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-spores-drift",
+    "name": "孢子飘散",
+    "tags": "像素 场景 天气 ambient nature spores cavern bioluminescent loop tile ambient spores drift",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-starfield-twinkle",
+    "name": "星光闪烁",
+    "tags": "像素 场景 天气 ambient space night stars starfield loop tile ambient starfield twinkle",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-sunbeams",
+    "name": "阳光",
+    "tags": "像素 场景 天气 ambient light sunbeams forest cathedral loop tile ambient sunbeams",
+    "frames": 30,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-underwater-caustics",
+    "name": "水下光斑",
+    "tags": "像素 场景 天气 ambient water underwater caustics loop tile ambient underwater caustics",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-wall-torch",
+    "name": "墙上火炬",
+    "tags": "像素 场景 天气 ambient loop fire torch light-source ambient wall torch",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-water-sparkle",
+    "name": "水面波光",
+    "tags": "像素 场景 天气 ambient water sparkle glint loop ambient water sparkle",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ambient-waterfall",
+    "name": "瀑布",
+    "tags": "像素 场景 天气 ambient loop water waterfall environment ambient waterfall",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-arcane-beam",
+    "name": "奥术光束",
+    "tags": "像素 奥术 法术 修仙 beam arcane loop flagship arcane arcane beam",
+    "frames": 8,
+    "cols": 3,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-arcane-cast",
+    "name": "奥术吟唱",
+    "tags": "像素 奥术 法术 修仙 cast charge arcane magic one-shot arcane arcane cast",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-arcane-orb-projectile",
+    "name": "奥术法球",
+    "tags": "像素 奥术 法术 修仙 arcane projectile impact one-shot arcane arcane orb projectile",
+    "frames": 27,
+    "cols": 6,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-arcane-rain",
+    "name": "奥术飞雨",
+    "tags": "像素 奥术 法术 修仙 arcane spell area one-shot arcane arcane rain",
+    "frames": 24,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-blink-dash",
+    "name": "闪烁冲刺",
+    "tags": "像素 奥术 法术 修仙 dash blink teleport one-shot flagship arcane blink dash",
+    "frames": 22,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-blink-out",
+    "name": "闪现消失",
+    "tags": "像素 奥术 法术 修仙 arcane blink teleport vanish one-shot arcane blink out",
+    "frames": 19,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-dispel",
+    "name": "驱散",
+    "tags": "像素 奥术 法术 修仙 arcane spell dispel cleanse one-shot arcane dispel",
+    "frames": 17,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-gravity-well",
+    "name": "引力井",
+    "tags": "像素 奥术 法术 修仙 arcane void gravity vortex loop arcane gravity well",
+    "frames": 24,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-magic-circle",
+    "name": "魔法阵",
+    "tags": "像素 奥术 法术 修仙 cast arcane summon one-shot flagship arcane magic circle",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-mana-shield",
+    "name": "法力护盾",
+    "tags": "像素 奥术 法术 修仙 arcane shield barrier buff loop arcane mana shield",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-polymorph-poof",
+    "name": "变形烟雾",
+    "tags": "像素 奥术 法术 修仙 arcane polymorph smoke poof one-shot arcane polymorph poof",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-portal-summon",
+    "name": "召唤传送门",
+    "tags": "像素 奥术 法术 修仙 cast arcane summon portal ground one-shot arcane portal summon",
+    "frames": 22,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-rune-trap",
+    "name": "符文陷阱",
+    "tags": "像素 奥术 法术 修仙 arcane impact hit trap ground one-shot arcane rune trap",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-shield-shatter",
+    "name": "护盾破碎",
+    "tags": "像素 奥术 法术 修仙 impact hit arcane shield one-shot arcane shield shatter",
+    "frames": 17,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-teleport-in",
+    "name": "瞬移降临",
+    "tags": "像素 奥术 法术 修仙 arcane buff arcane teleport in",
+    "frames": 19,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-arcane-time-stop",
+    "name": "时间停止",
+    "tags": "像素 奥术 法术 修仙 arcane spell time one-shot arcane time stop",
+    "frames": 28,
+    "cols": 6,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-boss-phase-burst",
+    "name": "首领转阶段",
+    "tags": "像素 射击 弹幕 枪炮 bullets boss phase shockwave burst impact one-shot bullets boss phase burst",
+    "frames": 14,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-bullet-cancel-pop",
+    "name": "消弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku cancel score gem pop impact one-shot bullets bullet cancel pop",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-crescent-wave",
+    "name": "月牙波",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku crescent wave slash projectile loop bullets crescent wave",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-diamond-shot",
+    "name": "菱形弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku diamond crystal projectile loop bullets diamond shot",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-emitter-ring",
+    "name": "发射光环",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku boss emitter telegraph ring one-shot bullets emitter ring",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-energy-orb",
+    "name": "能量弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku orb projectile loop bullets energy orb",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-graze-sparks",
+    "name": "擦弹火花",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku graze sparks shield impact one-shot bullets graze sparks",
+    "frames": 10,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-homing-missile-trail",
+    "name": "追踪导弹尾迹",
+    "tags": "像素 射击 弹幕 枪炮 bullets missile rocket trail smoke thruster loop bullets homing missile trail",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-hyper-beam-sweep",
+    "name": "强光束扫射",
+    "tags": "像素 射击 弹幕 枪炮 bullets laser beam hyper shmup plasma loop bullets hyper beam sweep",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-kunai-bolt",
+    "name": "苦无",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku kunai blade projectile loop bullets kunai bolt",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-laser-charge-core",
+    "name": "镭射蓄能",
+    "tags": "像素 射击 弹幕 枪炮 bullets laser charge core beam energy loop bullets laser charge core",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-magnet-pull-wave",
+    "name": "磁力牵引",
+    "tags": "像素 射击 弹幕 枪炮 bullets magnet pickup suction survivors aura loop bullets magnet pull wave",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-needle-dart",
+    "name": "针刺弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku needle dart projectile loop bullets needle dart",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-orbital-blade-ring",
+    "name": "环绕飞刃",
+    "tags": "像素 射击 弹幕 枪炮 bullets orbital blades survivors ring slash loop bullets orbital blade ring",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-overdrive-aura",
+    "name": "超载光环",
+    "tags": "像素 射击 弹幕 枪炮 bullets overdrive fever aura neon powerup loop bullets overdrive aura",
+    "frames": 10,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-pickup-magnet-burst",
+    "name": "磁吸拾取",
+    "tags": "像素 射击 弹幕 枪炮 bullets pickup magnet xp chime burst one-shot bullets pickup magnet burst",
+    "frames": 12,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-plasma-pellet",
+    "name": "等离子弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku plasma electric projectile loop bullets plasma pellet",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-rapid-tracer-stream",
+    "name": "连发曳光弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets tracer rapid gun shmup stream loop bullets rapid tracer stream",
+    "frames": 12,
+    "cols": 4,
+    "fps": 20,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-ricochet-spark",
+    "name": "跳弹火花",
+    "tags": "像素 射击 弹幕 枪炮 bullets ricochet spark deflect metal hit impact one-shot bullets ricochet spark",
+    "frames": 9,
+    "cols": 3,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-ring-pellet",
+    "name": "圆环弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku ring donut projectile loop bullets ring pellet",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-shield-graze-ripple",
+    "name": "护盾擦弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets shield graze hex ripple deflect hit one-shot bullets shield graze ripple",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-smart-bomb-wave",
+    "name": "清屏冲击",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku bomb shockwave explosion impact one-shot bullets smart bomb wave",
+    "frames": 14,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-spiral-star",
+    "name": "螺旋星弹",
+    "tags": "像素 射击 弹幕 枪炮 bullets danmaku star spin projectile loop bullets spiral star",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-bullets-spread-muzzle-fan",
+    "name": "扇形散射",
+    "tags": "像素 射击 弹幕 枪炮 bullets muzzle shotgun spread flash hit one-shot bullets spread muzzle fan",
+    "frames": 9,
+    "cols": 3,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-burn-exhaust",
+    "name": "卡牌燃尽",
+    "tags": "像素 卡牌 桌游 cards ui fire burn exhaust one-shot cards card burn exhaust",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-curse-pulse",
+    "name": "卡牌诅咒",
+    "tags": "像素 卡牌 桌游 cards ui curse hex dark loop cards card curse pulse",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-dissolve-banish",
+    "name": "卡牌放逐",
+    "tags": "像素 卡牌 桌游 cards ui arcane banish dissolve one-shot cards card dissolve banish",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-draw-whoosh",
+    "name": "抽卡",
+    "tags": "像素 卡牌 桌游 cards ui draw whoosh motion one-shot cards card draw whoosh",
+    "frames": 12,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-foil-sheen",
+    "name": "闪卡流光",
+    "tags": "像素 卡牌 桌游 cards ui foil holographic sheen loop cards card foil sheen",
+    "frames": 20,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-hover-glow",
+    "name": "卡牌悬浮",
+    "tags": "像素 卡牌 桌游 cards ui hover selection aura loop cards card hover glow",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-lock-chains",
+    "name": "锁链封牌",
+    "tags": "像素 卡牌 桌游 cards ui lock chains metal one-shot cards card lock chains",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-pack-tear",
+    "name": "撕开卡包",
+    "tags": "像素 卡牌 桌游 cards ui booster pack tear rainbow one-shot cards card pack tear",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-play-slam",
+    "name": "出牌重击",
+    "tags": "像素 卡牌 桌游 cards ui slam impact hit one-shot cards card play slam",
+    "frames": 12,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-card-upgrade-forge",
+    "name": "卡牌锻造",
+    "tags": "像素 卡牌 桌游 cards ui upgrade forge gold one-shot cards card upgrade forge",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-coin-fountain",
+    "name": "金币喷泉",
+    "tags": "像素 卡牌 桌游 cards ui coin gold fountain reward one-shot cards coin fountain",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-dice-roll-sparkle",
+    "name": "骰子闪光",
+    "tags": "像素 卡牌 桌游 cards ui dice roll sparkle confetti one-shot cards dice roll sparkle",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-energy-orb-refill",
+    "name": "能量补充",
+    "tags": "像素 卡牌 桌游 cards ui energy mana orb refill one-shot cards energy orb refill",
+    "frames": 13,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-jackpot-burst",
+    "name": "大奖爆发",
+    "tags": "像素 卡牌 桌游 cards ui jackpot win starburst celebration one-shot cards jackpot burst",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-multiplier-pop",
+    "name": "倍率奖励",
+    "tags": "像素 卡牌 桌游 cards ui multiplier score impact hit one-shot cards multiplier pop",
+    "frames": 12,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-relic-trigger-ping",
+    "name": "遗物触发",
+    "tags": "像素 卡牌 桌游 cards ui relic ping flash one-shot cards relic trigger ping",
+    "frames": 10,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-shield-block-pop",
+    "name": "盾牌格挡",
+    "tags": "像素 卡牌 桌游 cards ui shield block defense pop one-shot cards shield block pop",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-shuffle-swirl",
+    "name": "洗牌旋涡",
+    "tags": "像素 卡牌 桌游 cards shuffle deck swirl vortex one-shot cards shuffle swirl",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-synergy-link-arc",
+    "name": "羁绊连线",
+    "tags": "像素 卡牌 桌游 cards ui synergy link tether loop cards synergy link arc",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-cards-turn-start-sweep",
+    "name": "回合开始",
+    "tags": "像素 卡牌 桌游 cards ui turn banner sweep glint one-shot cards turn start sweep",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-alchemy-bubbles",
+    "name": "炼金气泡",
+    "tags": "像素 制作 采集 模拟经营 crafting alchemy potion bubbles magic loop crafting alchemy bubbles",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-campfire-sparks",
+    "name": "营火飞星",
+    "tags": "像素 制作 采集 模拟经营 crafting fire embers campfire hearth forge loop crafting campfire sparks",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-cooking-simmer",
+    "name": "砂锅慢炖",
+    "tags": "像素 制作 采集 模拟经营 crafting cooking steam cozy loop crafting cooking simmer",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-craft-complete",
+    "name": "制作完成",
+    "tags": "像素 制作 采集 模拟经营 crafting celebration sparkle ui one-shot crafting craft complete",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-craft-fail-puff",
+    "name": "制作失败",
+    "tags": "像素 制作 采集 模拟经营 crafting fail smoke soot cozy one-shot crafting craft fail puff",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-crop-harvest-pop",
+    "name": "收割庄稼",
+    "tags": "像素 制作 采集 模拟经营 crafting farming harvest nature cozy one-shot crafting crop harvest pop",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-dig-dirt-clods",
+    "name": "挖掘泥土",
+    "tags": "像素 制作 采集 模拟经营 crafting digging dirt soil earth cozy one-shot crafting dig dirt clods",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-fishing-bobber-splash",
+    "name": "浮标入水",
+    "tags": "像素 制作 采集 模拟经营 crafting fishing water splash ground one-shot crafting fishing bobber splash",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-forge-sparks",
+    "name": "锻造火花",
+    "tags": "像素 制作 采集 模拟经营 crafting forge sparks metal impact one-shot crafting forge sparks",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-mining-chip",
+    "name": "采矿碎片",
+    "tags": "像素 制作 采集 模拟经营 crafting mining stone ore impact hit one-shot crafting mining chip",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-quench-steam",
+    "name": "淬火蒸汽",
+    "tags": "像素 制作 采集 模拟经营 crafting forge steam water smoke one-shot crafting quench steam",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-sickle-grass-cut",
+    "name": "镰刀割草",
+    "tags": "像素 制作 采集 模拟经营 crafting harvest sickle grass slash cozy one-shot crafting sickle grass cut",
+    "frames": 15,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-tree-chop-chips",
+    "name": "伐木碎屑",
+    "tags": "像素 制作 采集 模拟经营 crafting wood gathering nature impact one-shot crafting tree chop chips",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-crafting-watering-splash",
+    "name": "浇水",
+    "tags": "像素 制作 采集 模拟经营 crafting farming water gardening loop ground crafting watering splash",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-alert-exclaim",
+    "name": "警觉叹号",
+    "tags": "像素 表情 角色 emotes ui rpg alert exclamation one-shot emotes alert exclaim",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-anger-vein",
+    "name": "青筋暴起",
+    "tags": "像素 表情 角色 emotes ui rpg anger vein loop emotes anger vein",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-confetti-pop",
+    "name": "洒彩纸",
+    "tags": "像素 表情 角色 emotes one-shot ui party confetti celebration emotes confetti pop",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-dizzy-spiral",
+    "name": "晕眩旋涡",
+    "tags": "像素 表情 角色 emotes loop ui dizzy stun status emotes dizzy spiral",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-dread-skull",
+    "name": "恐惧骷髅",
+    "tags": "像素 表情 角色 emotes one-shot ui dread skull curse shadow emotes dread skull",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-gloom-cloud",
+    "name": "愁云",
+    "tags": "像素 表情 角色 emotes loop ui gloom cloud rain emotes gloom cloud",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-happy-sparkles",
+    "name": "开心闪光",
+    "tags": "像素 表情 角色 emotes loop ui happy sparkles emotes happy sparkles",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-heart-break",
+    "name": "心碎",
+    "tags": "像素 表情 角色 emotes one-shot ui heart heartbreak emotes heart break",
+    "frames": 10,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-heart-pop",
+    "name": "爱心",
+    "tags": "像素 表情 角色 emotes one-shot ui heart affection emotes heart pop",
+    "frames": 10,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-lightbulb-idea",
+    "name": "灵感灯泡",
+    "tags": "像素 表情 角色 emotes ui rpg idea lightbulb one-shot emotes lightbulb idea",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-music-notes",
+    "name": "音符",
+    "tags": "像素 表情 角色 emotes loop ui music notes emotes music notes",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-question-mark",
+    "name": "疑问",
+    "tags": "像素 表情 角色 emotes ui rpg question curious one-shot emotes question mark",
+    "frames": 13,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-shock-lines",
+    "name": "震惊",
+    "tags": "像素 表情 角色 emotes one-shot ui shock surprise emotes shock lines",
+    "frames": 9,
+    "cols": 3,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-sleep-zzz",
+    "name": "睡眠符号",
+    "tags": "像素 表情 角色 emotes loop ui sleep zzz status emotes sleep zzz",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-sweat-drop",
+    "name": "汗滴",
+    "tags": "像素 表情 角色 emotes ui rpg sweat drop water one-shot emotes sweat drop",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-emotes-thinking-dots",
+    "name": "思考",
+    "tags": "像素 表情 角色 emotes ui rpg thinking dots loop emotes thinking dots",
+    "frames": 18,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-arcane-burst",
+    "name": "奥术爆破",
+    "tags": "像素 爆炸 枪炮 arcane impact hit explosion magic one-shot explosions arcane burst",
+    "frames": 20,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-barrel-explosion",
+    "name": "油桶爆炸",
+    "tags": "像素 爆炸 枪炮 explosion fire smoke debris one-shot explosions barrel explosion",
+    "frames": 23,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-big-explosion",
+    "name": "巨型爆炸",
+    "tags": "像素 爆炸 枪炮 explosion fire smoke one-shot flagship explosions big explosion",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-cluster-bomb",
+    "name": "集束炸弹",
+    "tags": "像素 爆炸 枪炮 explosion fire smoke cluster one-shot explosions cluster bomb",
+    "frames": 31,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-fire-nova",
+    "name": "烈焰新星",
+    "tags": "像素 爆炸 枪炮 impact fire explosion explosions fire nova",
+    "frames": 19,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-firework-burst",
+    "name": "烟花",
+    "tags": "像素 爆炸 枪炮 explosions firework celebration impact one-shot explosions firework burst",
+    "frames": 23,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-frost-explosion",
+    "name": "冰霜爆破",
+    "tags": "像素 爆炸 枪炮 explosion ice frost fog shards one-shot explosions frost explosion",
+    "frames": 25,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-holy-explosion",
+    "name": "圣光爆破",
+    "tags": "像素 爆炸 枪炮 explosion holy light radiant gold one-shot explosions holy explosion",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-implosion",
+    "name": "内爆",
+    "tags": "像素 爆炸 枪炮 impact explosion implosion one-shot flagship explosions implosion",
+    "frames": 28,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-lightning-explosion",
+    "name": "雷电爆破",
+    "tags": "像素 爆炸 枪炮 explosion lightning electric thunder one-shot explosions lightning explosion",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-shadow-explosion",
+    "name": "暗影爆破",
+    "tags": "像素 爆炸 枪炮 explosion shadow void dark ink one-shot explosions shadow explosion",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-shrapnel-blast",
+    "name": "破片爆炸",
+    "tags": "像素 爆炸 枪炮 explosion shrapnel grenade military smoke one-shot explosions shrapnel blast",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-small-explosion",
+    "name": "小型爆炸",
+    "tags": "像素 爆炸 枪炮 explosion fire smoke impact one-shot explosions small explosion",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-explosions-toxic-explosion",
+    "name": "毒气爆破",
+    "tags": "像素 爆炸 枪炮 explosion poison acid toxic gas one-shot explosions toxic explosion",
+    "frames": 27,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-campfire",
+    "name": "篝火",
+    "tags": "像素 火焰 魔法 技能 fire loop ambient fire campfire",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fire-breath",
+    "name": "火焰吐息",
+    "tags": "像素 火焰 魔法 技能 fire breath cone jet one-shot fire fire breath",
+    "frames": 24,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fire-cast",
+    "name": "烈焰施法",
+    "tags": "像素 火焰 魔法 技能 fire cast charge one-shot fire fire cast",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fire-dash",
+    "name": "火焰冲刺",
+    "tags": "像素 火焰 魔法 技能 fire one-shot dash trail ground fire fire dash",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fire-pillar",
+    "name": "火柱",
+    "tags": "像素 火焰 魔法 技能 fire impact ground pillar one-shot fire fire pillar",
+    "frames": 24,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fire-tornado",
+    "name": "火龙卷",
+    "tags": "像素 火焰 魔法 技能 fire loop tornado hazard fire fire tornado",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fire-wall",
+    "name": "火墙",
+    "tags": "像素 火焰 魔法 技能 fire loop barrier wall tile fire fire wall",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-fireball-impact",
+    "name": "火球撞击",
+    "tags": "像素 火焰 魔法 技能 fire projectile impact one-shot flagship fire fireball impact",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-flame-ring",
+    "name": "火环",
+    "tags": "像素 火焰 魔法 技能 fire one-shot ring nova ground fire flame ring",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-flamethrower",
+    "name": "喷火器",
+    "tags": "像素 火焰 魔法 技能 fire flamethrower beam loop flagship fire flamethrower",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-ground-flames",
+    "name": "地火",
+    "tags": "像素 火焰 魔法 技能 fire loop hazard ground fire ground flames",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-incinerate",
+    "name": "焚烧",
+    "tags": "像素 火焰 魔法 技能 fire one-shot death burn ash fire incinerate",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-lava-burst",
+    "name": "熔岩喷发",
+    "tags": "像素 火焰 魔法 技能 fire impact hit fire lava burst",
+    "frames": 23,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-meteor-strike",
+    "name": "陨石坠落",
+    "tags": "像素 火焰 魔法 技能 fire impact hit fire meteor strike",
+    "frames": 26,
+    "cols": 6,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-phoenix-burst",
+    "name": "凤凰爆发",
+    "tags": "像素 火焰 魔法 技能 fire one-shot phoenix burst buff fire phoenix burst",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-fire-weapon-imbue-fire",
+    "name": "火焰附魔",
+    "tags": "像素 火焰 魔法 技能 fire weapon imbue enchant blade flame loop fire weapon imbue fire",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-acid-pool-bubble",
+    "name": "酸池气泡",
+    "tags": "像素 陷阱 机关 hazards trap acid poison pool ground loop hazards acid pool bubble",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-alarm-beacon",
+    "name": "警报灯",
+    "tags": "像素 陷阱 机关 hazard trap alarm beacon strobe security loop hazards alarm beacon",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-arrow-slit-fire",
+    "name": "箭孔发射",
+    "tags": "像素 陷阱 机关 hazard trap arrow launch dust one-shot hazards arrow slit fire",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-bear-trap-snap",
+    "name": "捕兽夹",
+    "tags": "像素 陷阱 机关 hazards trap bear-trap metal ground impact one-shot hazards bear trap snap",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-boulder-roll-dust",
+    "name": "巨石滚尘",
+    "tags": "像素 陷阱 机关 hazard trap boulder dust earth debris loop hazards boulder roll dust",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-crumbling-tile-dust",
+    "name": "地砖坍塌",
+    "tags": "像素 陷阱 机关 hazard trap crumble stone dust floor one-shot hazards crumbling tile dust",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-cursed-floor-rune",
+    "name": "诅咒地板",
+    "tags": "像素 陷阱 机关 hazards trap curse rune shadow ground loop hazards cursed floor rune",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-electric-floor-pad",
+    "name": "带电地板",
+    "tags": "像素 陷阱 机关 hazard trap electric floor shock loop hazards electric floor pad",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-explosive-fuse",
+    "name": "爆炸引线",
+    "tags": "像素 陷阱 机关 hazards trap fuse bomb sparks fire loop hazards explosive fuse",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-falling-stalactite-dust",
+    "name": "钟乳石坠落",
+    "tags": "像素 陷阱 机关 hazards trap rockfall cave dust warning loop hazards falling stalactite dust",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-flame-jet-vent",
+    "name": "喷火口",
+    "tags": "像素 陷阱 机关 hazards trap fire flame vent ground loop hazards flame jet vent",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-frost-jet-vent",
+    "name": "寒气喷口",
+    "tags": "像素 陷阱 机关 hazards trap frost ice vent ground loop hazards frost jet vent",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-ice-slick-shimmer",
+    "name": "冰面反光",
+    "tags": "像素 陷阱 机关 hazard trap ice floor shimmer loop hazards ice slick shimmer",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-laser-tripwire",
+    "name": "激光绊线",
+    "tags": "像素 陷阱 机关 hazards trap laser beam scifi loop hazards laser tripwire",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-lava-geyser",
+    "name": "熔岩喷泉",
+    "tags": "像素 陷阱 机关 hazards trap lava fire geyser ground impact one-shot hazards lava geyser",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-pendulum-whoosh",
+    "name": "摆锤",
+    "tags": "像素 陷阱 机关 hazard trap pendulum blade whoosh swing one-shot hazards pendulum whoosh",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-poison-dart-puff",
+    "name": "毒镖",
+    "tags": "像素 陷阱 机关 hazard trap poison dart puff launch one-shot hazards poison dart puff",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-poison-gas-vent",
+    "name": "毒气喷口",
+    "tags": "像素 陷阱 机关 hazards trap poison gas vent ground loop hazards poison gas vent",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-pressure-plate-click",
+    "name": "压力踏板",
+    "tags": "像素 陷阱 机关 hazard trap mechanical dust trigger one-shot hazards pressure plate click",
+    "frames": 11,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-sawblade-sparks",
+    "name": "锯刃火花",
+    "tags": "像素 陷阱 机关 hazards trap sawblade sparks metal ground loop hazards sawblade sparks",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-spike-trap-pop",
+    "name": "地刺",
+    "tags": "像素 陷阱 机关 hazards trap spike metal ground impact one-shot hazards spike trap pop",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-steam-pipe-leak",
+    "name": "蒸汽泄漏",
+    "tags": "像素 陷阱 机关 hazard trap steam pipe jet loop hazards steam pipe leak",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-tar-pit-bubble",
+    "name": "沥青气泡",
+    "tags": "像素 陷阱 机关 hazard trap tar oil bubble floor loop hazards tar pit bubble",
+    "frames": 14,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-hazards-thorny-briar-snap",
+    "name": "荆棘夹击",
+    "tags": "像素 陷阱 机关 hazard trap briar thorn vine nature one-shot hazards thorny briar snap",
+    "frames": 13,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-aegis-ward",
+    "name": "圣盾结界",
+    "tags": "像素 神圣 治疗 法术 holy shield ward barrier buff loop holy aegis ward",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-angel-feathers",
+    "name": "天使羽毛",
+    "tags": "像素 神圣 治疗 法术 holy buff holy angel feathers",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-angelic-wings",
+    "name": "天使之翼",
+    "tags": "像素 神圣 治疗 法术 holy buff wings one-shot holy angelic wings",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-barrier-block",
+    "name": "光壁格挡",
+    "tags": "像素 神圣 治疗 法术 holy impact hit holy barrier block",
+    "frames": 16,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-blessing-beam",
+    "name": "祝福光柱",
+    "tags": "像素 神圣 治疗 法术 holy heal beam buff one-shot holy blessing beam",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-cleanse-wave",
+    "name": "净化波",
+    "tags": "像素 神圣 治疗 法术 holy cleanse purify ground one-shot holy cleanse wave",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-consecrated-ground",
+    "name": "圣地",
+    "tags": "像素 神圣 治疗 法术 holy ground sigil aura loop holy consecrated ground",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-divine-beam",
+    "name": "神圣光束",
+    "tags": "像素 神圣 治疗 法术 holy impact beam one-shot holy divine beam",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-divine-shield-break",
+    "name": "圣盾破裂",
+    "tags": "像素 神圣 治疗 法术 holy shield break shatter impact one-shot holy divine shield break",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-halo-crown",
+    "name": "光环冠冕",
+    "tags": "像素 神圣 治疗 法术 holy status halo buff loop holy halo crown",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-healing-circle",
+    "name": "治愈法阵",
+    "tags": "像素 神圣 治疗 法术 holy heal circle ground aura loop holy healing circle",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-healing-rain",
+    "name": "治愈之雨",
+    "tags": "像素 神圣 治疗 法术 holy heal rain ground loop holy healing rain",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-holy-cast",
+    "name": "圣光施法",
+    "tags": "像素 神圣 治疗 法术 holy light cast charge one-shot holy holy cast",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-holy-heal",
+    "name": "圣光治疗",
+    "tags": "像素 神圣 治疗 法术 holy heal buff one-shot flagship holy holy heal",
+    "frames": 21,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-holy-nova",
+    "name": "神圣新星",
+    "tags": "像素 神圣 治疗 法术 holy explosion light feathers one-shot holy holy nova",
+    "frames": 25,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-holy-smite",
+    "name": "神罚",
+    "tags": "像素 神圣 治疗 法术 holy smite impact strike one-shot flagship holy holy smite",
+    "frames": 14,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-holy-sword-fall",
+    "name": "圣剑天降",
+    "tags": "像素 神圣 治疗 法术 holy light sword impact hit ground one-shot holy holy sword fall",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-light-orb-heal",
+    "name": "治愈光球",
+    "tags": "像素 神圣 治疗 法术 holy heal orb buff one-shot holy light orb heal",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-paladin-aura",
+    "name": "圣骑光环",
+    "tags": "像素 神圣 治疗 法术 holy aura buff ground paladin loop holy paladin aura",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-prayer-motes",
+    "name": "祈祷微光",
+    "tags": "像素 神圣 治疗 法术 holy motes ambient heal loop holy prayer motes",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-purify",
+    "name": "净化",
+    "tags": "像素 神圣 治疗 法术 holy light cleanse buff one-shot holy purify",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-radiant-burst",
+    "name": "辉光迸发",
+    "tags": "像素 神圣 治疗 法术 holy burst star impact one-shot holy radiant burst",
+    "frames": 14,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-regen-aura",
+    "name": "恢复光环",
+    "tags": "像素 神圣 治疗 法术 holy status loop heal buff holy regen aura",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-resurrect",
+    "name": "死而复生",
+    "tags": "像素 神圣 治疗 法术 holy buff revive one-shot holy resurrect",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-revive-pillar",
+    "name": "复苏光柱",
+    "tags": "像素 神圣 治疗 法术 holy revive heal pillar one-shot holy revive pillar",
+    "frames": 22,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-sacred-bell-ring",
+    "name": "圣钟",
+    "tags": "像素 神圣 治疗 法术 holy chime ring buff one-shot holy sacred bell ring",
+    "frames": 16,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-sanctuary",
+    "name": "圣域",
+    "tags": "像素 神圣 治疗 法术 holy light circle aura ground loop holy sanctuary",
+    "frames": 40,
+    "cols": 7,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-shield-bubble",
+    "name": "泡泡盾",
+    "tags": "像素 神圣 治疗 法术 holy shield buff status loop holy shield bubble",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-smite-chain",
+    "name": "连锁神罚",
+    "tags": "像素 神圣 治疗 法术 holy smite chain arc attack one-shot holy smite chain",
+    "frames": 15,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-spirit-mend",
+    "name": "灵魂修复",
+    "tags": "像素 神圣 治疗 法术 holy heal ribbon buff one-shot holy spirit mend",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-holy-weapon-imbue-radiant",
+    "name": "圣光附魔",
+    "tags": "像素 神圣 治疗 法术 holy radiant sun weapon imbue enchant blade loop holy weapon imbue radiant",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-blizzard",
+    "name": "暴风雪",
+    "tags": "像素 冰霜 技能 ice status loop ice blizzard",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-cryo-crystal-ring",
+    "name": "冰晶环",
+    "tags": "像素 冰霜 技能 ice frost crystal ring ground impact one-shot ice cryo crystal ring",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-freeze-encase",
+    "name": "冰封",
+    "tags": "像素 冰霜 技能 ice status ice freeze encase",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-frost-armor",
+    "name": "寒霜铠甲",
+    "tags": "像素 冰霜 技能 ice loop status buff shield ice frost armor",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-frost-breath",
+    "name": "冰霜吐息",
+    "tags": "像素 冰霜 技能 ice loop beam ice frost breath",
+    "frames": 14,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-frost-nova",
+    "name": "寒霜新星",
+    "tags": "像素 冰霜 技能 ice frost nova ground one-shot flagship ice frost nova",
+    "frames": 18,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-frozen-ground",
+    "name": "冻土",
+    "tags": "像素 冰霜 技能 ice loop ground floor hazard ice frozen ground",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-glacial-lance-burst",
+    "name": "冰枪爆裂",
+    "tags": "像素 冰霜 技能 ice frost lance pierce impact one-shot ice glacial lance burst",
+    "frames": 16,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-ice-cast",
+    "name": "冰系施法",
+    "tags": "像素 冰霜 技能 ice frost cast charge one-shot ice ice cast",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-ice-shatter",
+    "name": "冰晶破碎",
+    "tags": "像素 冰霜 技能 ice one-shot shatter break ground ice ice shatter",
+    "frames": 23,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-ice-spike",
+    "name": "冰刺",
+    "tags": "像素 冰霜 技能 impact ice frost ground one-shot ice ice spike",
+    "frames": 26,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-ice-wall",
+    "name": "冰墙",
+    "tags": "像素 冰霜 技能 ice impact ground defense one-shot ice ice wall",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-icicle-rain",
+    "name": "冰锥雨",
+    "tags": "像素 冰霜 技能 ice one-shot rain area ground ice icicle rain",
+    "frames": 25,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-snowball-impact",
+    "name": "雪球命中",
+    "tags": "像素 冰霜 技能 ice snow projectile impact one-shot ice snowball impact",
+    "frames": 20,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ice-weapon-imbue-frost",
+    "name": "冰霜附魔",
+    "tags": "像素 冰霜 技能 ice frost weapon imbue enchant blade loop ice weapon imbue frost",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-armor-break-shards",
+    "name": "破甲碎片",
+    "tags": "像素 命中 战斗 格斗 impact hit armor break metal one-shot impacts armor break shards",
+    "frames": 11,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-block-guard",
+    "name": "格挡",
+    "tags": "像素 命中 战斗 格斗 impact hit block guard one-shot impacts block guard",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-blood-splat",
+    "name": "鲜血飞溅",
+    "tags": "像素 命中 战斗 格斗 impact hit liquid blood one-shot impacts blood splat",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-clash-sparks",
+    "name": "兵刃相击",
+    "tags": "像素 命中 战斗 格斗 impact clash spark metal loop impacts clash sparks",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-counter-hit-burst",
+    "name": "反击",
+    "tags": "像素 命中 战斗 格斗 impact hit counter fighting one-shot impacts counter hit burst",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-crater-impact",
+    "name": "砸地陨坑",
+    "tags": "像素 命中 战斗 格斗 impact hit earth ground one-shot impacts crater impact",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-crit-hit",
+    "name": "暴击",
+    "tags": "像素 命中 战斗 格斗 impact hit crit one-shot impacts crit hit",
+    "frames": 11,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-death-poof",
+    "name": "消亡烟雾",
+    "tags": "像素 命中 战斗 格斗 impact hit death despawn poof smoke one-shot impacts death poof",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-elemental-resist-plink",
+    "name": "元素抵抗",
+    "tags": "像素 命中 战斗 格斗 impact hit resist deflect ricochet one-shot impacts elemental resist plink",
+    "frames": 9,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-floor-bounce-shock",
+    "name": "触地反弹",
+    "tags": "像素 命中 战斗 格斗 impact hit floor slam bounce one-shot impacts floor bounce shock",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-ground-slam",
+    "name": "地面重击",
+    "tags": "像素 命中 战斗 格斗 impact hit ground earth one-shot flagship impacts ground slam",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-guard-crush-shatter",
+    "name": "破防碎裂",
+    "tags": "像素 命中 战斗 格斗 impact hit guard shatter shield one-shot impacts guard crush shatter",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-heavy-punch-ring",
+    "name": "重拳冲击",
+    "tags": "像素 命中 战斗 格斗 impact hit punch shockwave fighting one-shot impacts heavy punch ring",
+    "frames": 9,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-hit-spark",
+    "name": "命中闪光",
+    "tags": "像素 命中 战斗 格斗 impact hit spark one-shot flagship impacts hit spark",
+    "frames": 8,
+    "cols": 3,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-knockout-blast",
+    "name": "击倒",
+    "tags": "像素 命中 战斗 格斗 impact hit knockout ko explosion fighting one-shot impacts knockout blast",
+    "frames": 11,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-launcher-burst",
+    "name": "击飞",
+    "tags": "像素 命中 战斗 格斗 impact hit launcher air one-shot impacts launcher burst",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-magic-hit",
+    "name": "魔法打击",
+    "tags": "像素 命中 战斗 格斗 impact hit magic arcane one-shot impacts magic hit",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-metal-clang",
+    "name": "金属碰撞",
+    "tags": "像素 命中 战斗 格斗 impact hit spark metal one-shot impacts metal clang",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-parry",
+    "name": "招架",
+    "tags": "像素 命中 战斗 格斗 impact parry spark metal one-shot impacts parry",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-perfect-parry-flash",
+    "name": "完美招架",
+    "tags": "像素 命中 战斗 格斗 impact hit parry fighting one-shot impacts perfect parry flash",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-punch-hit",
+    "name": "拳击",
+    "tags": "像素 命中 战斗 格斗 impact hit melee blunt one-shot impacts punch hit",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-rock-shatter",
+    "name": "碎石",
+    "tags": "像素 命中 战斗 格斗 impact hit earth rock one-shot impacts rock shatter",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-shockwave-ring",
+    "name": "环形冲击",
+    "tags": "像素 命中 战斗 格斗 impact shockwave ground ring landing one-shot impacts shockwave ring",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-slime-splat",
+    "name": "黏液飞溅",
+    "tags": "像素 命中 战斗 格斗 impact hit slime goo one-shot impacts slime splat",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-stagger-flash",
+    "name": "硬直闪光",
+    "tags": "像素 命中 战斗 格斗 impact hit stagger stun daze one-shot impacts stagger flash",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-wall-bounce-slam",
+    "name": "撞墙反弹",
+    "tags": "像素 命中 战斗 格斗 impact hit wall slam bounce one-shot impacts wall bounce slam",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-impacts-wood-splinter",
+    "name": "木屑纷飞",
+    "tags": "像素 命中 战斗 格斗 impact hit wood debris one-shot impacts wood splinter",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-arc-discharge",
+    "name": "电弧放电",
+    "tags": "像素 雷电 法术 修仙 lightning electric arc one-shot lightning arc discharge",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-ball-lightning",
+    "name": "球状雷电",
+    "tags": "像素 雷电 法术 修仙 lightning projectile impact hit lightning ball lightning",
+    "frames": 20,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-chain-lightning",
+    "name": "连锁闪电",
+    "tags": "像素 雷电 法术 修仙 lightning electric chain impact one-shot lightning chain lightning",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-emp-shock-ring",
+    "name": "电磁冲击",
+    "tags": "像素 雷电 法术 修仙 lightning electric emp shockwave ground impact one-shot lightning emp shock ring",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-lightning-cast",
+    "name": "雷电施法",
+    "tags": "像素 雷电 法术 修仙 lightning electric cast charge one-shot lightning lightning cast",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-lightning-dash",
+    "name": "闪电冲刺",
+    "tags": "像素 雷电 法术 修仙 lightning electric dash teleport movement one-shot lightning lightning dash",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-lightning-strike",
+    "name": "落雷",
+    "tags": "像素 雷电 法术 修仙 lightning electric strike chain one-shot flagship lightning lightning strike",
+    "frames": 18,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-lightning-whip",
+    "name": "雷鞭",
+    "tags": "像素 雷电 法术 修仙 lightning electric whip melee one-shot lightning lightning whip",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-overcharge-aura",
+    "name": "充能光环",
+    "tags": "像素 雷电 法术 修仙 lightning electric aura buff status loop lightning overcharge aura",
+    "frames": 16,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-static-burst",
+    "name": "静电爆发",
+    "tags": "像素 雷电 法术 修仙 lightning electric impact hit one-shot lightning static burst",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-storm-field",
+    "name": "风暴领域",
+    "tags": "像素 雷电 法术 修仙 lightning electric field aura ground loop lightning storm field",
+    "frames": 24,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-thunder-cloud",
+    "name": "雷云",
+    "tags": "像素 雷电 法术 修仙 lightning loop hazard lightning thunder cloud",
+    "frames": 24,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-thunderclap",
+    "name": "霹雳",
+    "tags": "像素 雷电 法术 修仙 lightning electric shockwave ring one-shot lightning thunderclap",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-volt-step-trail",
+    "name": "雷步拖尾",
+    "tags": "像素 雷电 法术 修仙 lightning electric dash trail blink one-shot lightning volt step trail",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-lightning-weapon-imbue-volt",
+    "name": "雷电附魔",
+    "tags": "像素 雷电 法术 修仙 lightning volt electric weapon imbue enchant blade loop lightning weapon imbue volt",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-axe-smear",
+    "name": "巨斧挥砍",
+    "tags": "像素 近战 武器 刀剑 melee slash axe smear hit one-shot melee axe smear",
+    "frames": 9,
+    "cols": 3,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-backstab-flash",
+    "name": "背刺闪光",
+    "tags": "像素 近战 武器 刀剑 melee pierce backstab critical hit impact one-shot melee backstab flash",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-blade-beam-slash",
+    "name": "剑气斩",
+    "tags": "像素 近战 武器 刀剑 melee slash sword projectile wave one-shot melee blade beam slash",
+    "frames": 11,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-dagger-slash",
+    "name": "匕首斩",
+    "tags": "像素 近战 武器 刀剑 melee slash dagger smear hit impact one-shot melee dagger slash",
+    "frames": 7,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-dual-claw-rend",
+    "name": "双爪撕裂",
+    "tags": "像素 近战 武器 刀剑 melee claw slash rend hit impact one-shot melee dual claw rend",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-flurry-strikes",
+    "name": "疾风连击",
+    "tags": "像素 近战 武器 刀剑 melee punch flurry combo hit impact one-shot melee flurry strikes",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-greatsword-sweep",
+    "name": "巨剑横扫",
+    "tags": "像素 近战 武器 刀剑 melee slash sword smear one-shot melee greatsword sweep",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-ground-uppercut-wave",
+    "name": "升龙冲击波",
+    "tags": "像素 近战 武器 刀剑 melee uppercut fire launcher slash one-shot melee ground uppercut wave",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-hammer-smash",
+    "name": "重锤砸击",
+    "tags": "像素 近战 武器 刀剑 impact hit melee blunt ground one-shot melee hammer smash",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-heavy-cleave",
+    "name": "重劈",
+    "tags": "像素 近战 武器 刀剑 melee slash heavy cleave hit impact one-shot melee heavy cleave",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-iaijutsu-sheathe-flash",
+    "name": "居合收刀弧光",
+    "tags": "像素 近战 武器 刀剑 melee slash sword iaido katana flash one-shot melee iaijutsu sheathe flash",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-kick-arc",
+    "name": "回旋踢",
+    "tags": "像素 近战 武器 刀剑 melee kick martial wind smear one-shot melee kick arc",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-lance-charge-cone",
+    "name": "骑枪冲锋",
+    "tags": "像素 近战 武器 刀剑 melee lance spear charge wind loop melee lance charge cone",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-palm-strike-burst",
+    "name": "掌击",
+    "tags": "像素 近战 武器 刀剑 melee palm martial ki shockwave hit impact one-shot melee palm strike burst",
+    "frames": 10,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-pommel-stun",
+    "name": "剑柄击晕",
+    "tags": "像素 近战 武器 刀剑 melee blunt stun bash hit impact one-shot melee pommel stun",
+    "frames": 11,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-quickdraw-slash",
+    "name": "拔刀斩",
+    "tags": "像素 近战 武器 刀剑 melee slash sword iaido one-shot melee quickdraw slash",
+    "frames": 11,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-rapier-flurry",
+    "name": "细剑连刺",
+    "tags": "像素 近战 武器 刀剑 melee thrust rapier flurry one-shot melee rapier flurry",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-scythe-reap",
+    "name": "镰刀收割",
+    "tags": "像素 近战 武器 刀剑 melee slash scythe dark smear one-shot melee scythe reap",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-shadow-claw",
+    "name": "暗影爪击",
+    "tags": "像素 近战 武器 刀剑 melee shadow hit impact claw one-shot melee shadow claw",
+    "frames": 12,
+    "cols": 4,
+    "fps": 20,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-shield-bash",
+    "name": "盾击",
+    "tags": "像素 近战 武器 刀剑 melee bash shield shove dust one-shot melee shield bash",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-spear-thrust",
+    "name": "长枪突刺",
+    "tags": "像素 近战 武器 刀剑 melee thrust spear smear hit impact one-shot melee spear thrust",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-spin-slash",
+    "name": "回旋斩",
+    "tags": "像素 近战 武器 刀剑 melee slash spin smear one-shot melee spin slash",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-sword-combo",
+    "name": "长剑连击",
+    "tags": "像素 近战 武器 刀剑 melee slash sword combo smear one-shot flagship melee sword combo",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-uppercut",
+    "name": "上勾拳",
+    "tags": "像素 近战 武器 刀剑 melee punch uppercut hit one-shot melee uppercut",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-weapon-charge-glint",
+    "name": "武器蓄力",
+    "tags": "像素 近战 武器 刀剑 melee charge glint sparkle telegraph one-shot melee weapon charge glint",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-whip-crack",
+    "name": "长鞭",
+    "tags": "像素 近战 武器 刀剑 melee whip lash crack hit impact one-shot melee whip crack",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-whirlwind-cyclone-slash",
+    "name": "旋风斩",
+    "tags": "像素 近战 武器 刀剑 melee slash spin whirlwind cyclone wind loop melee whirlwind cyclone slash",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-melee-x-slash",
+    "name": "交叉斩",
+    "tags": "像素 近战 武器 刀剑 melee slash sword cross hit impact one-shot melee x slash",
+    "frames": 11,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-air-dash-burst",
+    "name": "空中冲刺",
+    "tags": "像素 移动 跑酷 movement air-dash wind sonic one-shot movement air dash burst",
+    "frames": 9,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-dodge-roll-whoosh",
+    "name": "翻滚闪避",
+    "tags": "像素 移动 跑酷 movement dodge roll wind one-shot movement dodge roll whoosh",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-double-jump-ring",
+    "name": "二段跳",
+    "tags": "像素 移动 跑酷 movement jump air ring one-shot movement double jump ring",
+    "frames": 9,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-footstep-puff",
+    "name": "脚步扬尘",
+    "tags": "像素 移动 跑酷 movement dust footstep ground one-shot movement footstep puff",
+    "frames": 9,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-grapple-snap",
+    "name": "钩索收紧",
+    "tags": "像素 移动 跑酷 movement impact hit spark metal one-shot movement grapple snap",
+    "frames": 10,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-ground-slide-trail",
+    "name": "滑铲尾迹",
+    "tags": "像素 移动 跑酷 movement dust spark ground slide loop movement ground slide trail",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-knockback-trail",
+    "name": "击退拖尾",
+    "tags": "像素 移动 跑酷 movement smoke air trail loop movement knockback trail",
+    "frames": 16,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-ledge-grab-puff",
+    "name": "攀边扬尘",
+    "tags": "像素 移动 跑酷 movement dust ledge impact one-shot movement ledge grab puff",
+    "frames": 9,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-skid-dust",
+    "name": "急刹扬尘",
+    "tags": "像素 移动 跑酷 movement skid dust ground loop movement skid dust",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-speed-lines",
+    "name": "速度线",
+    "tags": "像素 移动 跑酷 movement speed wind action loop movement speed lines",
+    "frames": 12,
+    "cols": 4,
+    "fps": 20,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-super-jump-launch",
+    "name": "超级跳",
+    "tags": "像素 移动 跑酷 movement super-jump launch wind ground one-shot movement super jump launch",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-swim-kick-bubbles",
+    "name": "游泳水泡",
+    "tags": "像素 移动 跑酷 movement water bubbles swim one-shot movement swim kick bubbles",
+    "frames": 15,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-wall-jump-kick",
+    "name": "蹬墙跳",
+    "tags": "像素 移动 跑酷 movement wall-jump dust impact one-shot movement wall jump kick",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-wall-slide-sparks",
+    "name": "滑墙火花",
+    "tags": "像素 移动 跑酷 movement wall-slide dust sparks loop movement wall slide sparks",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-water-dive-splash",
+    "name": "跳水",
+    "tags": "像素 移动 跑酷 movement impact water liquid ground one-shot movement water dive splash",
+    "frames": 16,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-movement-water-surface-ripples",
+    "name": "入水波纹",
+    "tags": "像素 移动 跑酷 movement water ripple swim loop movement water surface ripples",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-acid-spit",
+    "name": "喷吐酸液",
+    "tags": "像素 自然 法术 nature projectile impact hit acid poison liquid one-shot nature acid spit",
+    "frames": 20,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-acid-splash",
+    "name": "酸液飞溅",
+    "tags": "像素 自然 法术 impact poison acid liquid one-shot flagship nature acid splash",
+    "frames": 27,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-barkskin-ward",
+    "name": "树皮护盾",
+    "tags": "像素 自然 法术 nature buff shield ward loop nature barkskin ward",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-bloom-heal",
+    "name": "花开治愈",
+    "tags": "像素 自然 法术 heal nature buff ground one-shot nature bloom heal",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-boulder-toss",
+    "name": "抛石",
+    "tags": "像素 自然 法术 nature projectile impact hit earth one-shot nature boulder toss",
+    "frames": 22,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-earth-spike",
+    "name": "地刺突起",
+    "tags": "像素 自然 法术 impact ground earth nature one-shot nature earth spike",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-fairy-motes",
+    "name": "精灵微光",
+    "tags": "像素 自然 法术 nature fairy motes magic loop nature fairy motes",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-fissure",
+    "name": "地裂",
+    "tags": "像素 自然 法术 nature impact hit earth ground one-shot nature fissure",
+    "frames": 21,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-healing-spring",
+    "name": "治愈之泉",
+    "tags": "像素 自然 法术 nature water heal ground loop nature healing spring",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-herbal-poultice",
+    "name": "草药敷治",
+    "tags": "像素 自然 法术 nature heal herb leaves one-shot nature herbal poultice",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-leaf-storm",
+    "name": "飞叶风暴",
+    "tags": "像素 自然 法术 nature impact nature leaf storm",
+    "frames": 18,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-lotus-bloom",
+    "name": "莲花绽放",
+    "tags": "像素 自然 法术 nature heal lotus ground one-shot nature lotus bloom",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-mud-splash",
+    "name": "泥浆飞溅",
+    "tags": "像素 自然 法术 nature mud splash earth one-shot nature mud splash",
+    "frames": 26,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-nature-cast",
+    "name": "自然施法",
+    "tags": "像素 自然 法术 cast charge nature heal one-shot nature nature cast",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-poison-cloud",
+    "name": "毒雾",
+    "tags": "像素 自然 法术 nature poison gas cloud loop status nature poison cloud",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-pollen-drift",
+    "name": "花粉飘散",
+    "tags": "像素 自然 法术 nature ambient pollen motes loop nature pollen drift",
+    "frames": 32,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-quicksand",
+    "name": "流沙",
+    "tags": "像素 自然 法术 nature earth sand trap hazard loop nature quicksand",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-rejuvenation-vines",
+    "name": "复苏藤蔓",
+    "tags": "像素 自然 法术 nature heal vines ground loop nature rejuvenation vines",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-rockfall",
+    "name": "落石",
+    "tags": "像素 自然 法术 nature earth rock falling one-shot nature rockfall",
+    "frames": 31,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-spore-burst",
+    "name": "孢子爆发",
+    "tags": "像素 自然 法术 nature poison spore gas impact one-shot nature spore burst",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-sprout-burst",
+    "name": "萌芽",
+    "tags": "像素 自然 法术 nature growth plant heal one-shot nature sprout burst",
+    "frames": 30,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-thorn-wall",
+    "name": "荆棘墙",
+    "tags": "像素 自然 法术 nature barrier wall thorns one-shot nature thorn wall",
+    "frames": 27,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-vine-snare",
+    "name": "藤蔓缠绕",
+    "tags": "像素 自然 法术 nature status ground one-shot nature vine snare",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-nature-weapon-imbue-venom",
+    "name": "剧毒附魔",
+    "tags": "像素 自然 法术 nature venom poison acid weapon imbue blade loop nature weapon imbue venom",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-acid-glob-flight",
+    "name": "酸球飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop acid poison nature flight projectiles acid glob flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-acid-glob-impact",
+    "name": "酸球命中",
+    "tags": "像素 弹道 飞行 远程 impact hit projectile acid poison nature splash one-shot projectiles acid glob impact",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-arcane-bolt-flight",
+    "name": "奥术弹飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop arcane magic flight projectiles arcane bolt flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-arcane-bolt-impact",
+    "name": "奥术弹命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact arcane magic one-shot projectiles arcane bolt impact",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-arrow-flight",
+    "name": "飞箭",
+    "tags": "像素 弹道 飞行 远程 projectile loop arrow physical flight projectiles arrow flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-arrow-impact",
+    "name": "箭矢命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact hit physical one-shot projectiles arrow impact",
+    "frames": 17,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-bone-spear-flight",
+    "name": "骨矛飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop shadow bone necromancy flight projectiles bone spear flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-bone-spear-impact",
+    "name": "骨矛命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact shadow bone necromancy one-shot projectiles bone spear impact",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-fireball-flight",
+    "name": "飞行火球",
+    "tags": "像素 弹道 飞行 远程 projectile loop fire fireball flight projectiles fireball flight",
+    "frames": 6,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-fireball-impact",
+    "name": "火球命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact fire fireball one-shot projectiles fireball impact",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-holy-lance-flight",
+    "name": "圣枪飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop holy light flight projectiles holy lance flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-holy-lance-impact",
+    "name": "圣枪命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact holy light one-shot projectiles holy lance impact",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-ice-shard",
+    "name": "冰晶碎片",
+    "tags": "像素 弹道 飞行 远程 ice frost projectile impact one-shot projectiles ice shard",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-ice-shard-flight",
+    "name": "冰片飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop ice frost flight projectiles ice shard flight",
+    "frames": 6,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-ice-shard-impact",
+    "name": "冰片命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact ice frost one-shot projectiles ice shard impact",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-lightning-bolt-flight",
+    "name": "闪电弹飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop lightning electric flight projectiles lightning bolt flight",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-lightning-bolt-impact",
+    "name": "闪电弹命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact lightning electric one-shot projectiles lightning bolt impact",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-magic-missile",
+    "name": "魔法飞弹",
+    "tags": "像素 弹道 飞行 远程 arcane projectile impact one-shot projectiles magic missile",
+    "frames": 28,
+    "cols": 6,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-poison-dart",
+    "name": "淬毒飞镖",
+    "tags": "像素 弹道 飞行 远程 projectile impact nature poison one-shot projectiles poison dart",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-shadow-bolt-flight",
+    "name": "暗影弹飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop shadow dark flight projectiles shadow bolt flight",
+    "frames": 6,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-shadow-bolt-impact",
+    "name": "暗影弹命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact shadow dark one-shot projectiles shadow bolt impact",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-shuriken-flight",
+    "name": "手里剑飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop shuriken physical flight projectiles shuriken flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-shuriken-impact",
+    "name": "手里剑命中",
+    "tags": "像素 弹道 飞行 远程 impact hit projectile shuriken physical one-shot projectiles shuriken impact",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-thorn-shot-flight",
+    "name": "尖刺弹飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop nature thorn flight projectiles thorn shot flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-thorn-shot-impact",
+    "name": "尖刺弹命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact nature thorn one-shot projectiles thorn shot impact",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-water-bolt-flight",
+    "name": "水弹飞行",
+    "tags": "像素 弹道 飞行 远程 projectile loop water liquid flight projectiles water bolt flight",
+    "frames": 6,
+    "cols": 3,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-projectiles-water-bolt-impact",
+    "name": "水弹命中",
+    "tags": "像素 弹道 飞行 远程 projectile impact water liquid one-shot projectiles water bolt impact",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-afterburner-flame",
+    "name": "加力尾焰",
+    "tags": "像素 科幻 激光 枪炮 scifi thruster afterburner flame jet loop scifi afterburner flame",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-bullet-impact",
+    "name": "子弹击中",
+    "tags": "像素 科幻 激光 枪炮 scifi ballistics impact hit bullet one-shot scifi bullet impact",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-bullet-tracer",
+    "name": "曳光弹",
+    "tags": "像素 科幻 激光 枪炮 projectile loop scifi ballistics tracer bullet flight scifi bullet tracer",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-cloak-shimmer",
+    "name": "隐身微光",
+    "tags": "像素 科幻 激光 枪炮 scifi cloak stealth status loop scifi cloak shimmer",
+    "frames": 24,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-cryo-stasis-field",
+    "name": "冷冻力场",
+    "tags": "像素 科幻 激光 枪炮 scifi cryo stasis shield ice cage loop scifi cryo stasis field",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-cyber-hack-ring",
+    "name": "入侵光环",
+    "tags": "像素 科幻 激光 枪炮 scifi cyber hack ring ui hologram one-shot scifi cyber hack ring",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-data-upload-stream",
+    "name": "数据上传",
+    "tags": "像素 科幻 激光 枪炮 scifi data upload hologram cyber ui loop scifi data upload stream",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-drone-thruster",
+    "name": "无人机推进器",
+    "tags": "像素 科幻 激光 枪炮 scifi thruster jet engine loop scifi drone thruster",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-emp-pulse",
+    "name": "电磁脉冲",
+    "tags": "像素 科幻 激光 枪炮 scifi emp electric shockwave burst one-shot scifi emp pulse",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-energy-shield",
+    "name": "能量护盾",
+    "tags": "像素 科幻 激光 枪炮 scifi shield buff status loop scifi energy shield",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-gravity-pulse",
+    "name": "引力脉冲",
+    "tags": "像素 科幻 激光 枪炮 scifi gravity singularity implosion pulse impact one-shot scifi gravity pulse",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-hologram-glitch",
+    "name": "全息干扰",
+    "tags": "像素 科幻 激光 枪炮 scifi hologram ambient loop scifi hologram glitch",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-ion-cannon-blast",
+    "name": "离子炮",
+    "tags": "像素 科幻 激光 枪炮 scifi ion cannon beam explosion impact one-shot scifi ion cannon blast",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-laser-beam",
+    "name": "激光束",
+    "tags": "像素 科幻 激光 枪炮 scifi beam laser energy loop scifi laser beam",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-laser-impact",
+    "name": "激光命中",
+    "tags": "像素 科幻 激光 枪炮 impact scifi laser energy burn one-shot scifi laser impact",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-laser-sword-slash",
+    "name": "光剑斩",
+    "tags": "像素 科幻 激光 枪炮 scifi melee slash laser one-shot scifi laser sword slash",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-mech-explosion",
+    "name": "机甲爆炸",
+    "tags": "像素 科幻 激光 枪炮 scifi ballistics explosion mech smoke one-shot scifi mech explosion",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-missile-lock-ping",
+    "name": "导弹锁定",
+    "tags": "像素 科幻 激光 枪炮 scifi missile target lock ui hud one-shot scifi missile lock ping",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-muzzle-flash",
+    "name": "枪口火焰",
+    "tags": "像素 科幻 激光 枪炮 scifi ballistics muzzle-flash gun one-shot scifi muzzle flash",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-nanobot-swarm",
+    "name": "纳米蜂群",
+    "tags": "像素 科幻 激光 枪炮 scifi nanobot swarm drone hex loop scifi nanobot swarm",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-orbital-strike-beam",
+    "name": "轨道打击",
+    "tags": "像素 科幻 激光 枪炮 scifi orbital laser beam strike impact one-shot scifi orbital strike beam",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-plasma-bolt-flight",
+    "name": "等离子飞弹",
+    "tags": "像素 科幻 激光 枪炮 projectile loop scifi plasma energy scifi plasma bolt flight",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-plasma-impact",
+    "name": "等离子命中",
+    "tags": "像素 科幻 激光 枪炮 impact projectile scifi plasma energy one-shot scifi plasma impact",
+    "frames": 18,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-railgun-shot",
+    "name": "轨道炮",
+    "tags": "像素 科幻 激光 枪炮 scifi beam projectile railgun one-shot scifi railgun shot",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-reactor-meltdown",
+    "name": "反应堆熔毁",
+    "tags": "像素 科幻 激光 枪炮 scifi reactor meltdown radiation explosion impact one-shot scifi reactor meltdown",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-rocket-exhaust",
+    "name": "火箭尾焰",
+    "tags": "像素 科幻 激光 枪炮 scifi ballistics rocket thruster exhaust fire smoke loop scifi rocket exhaust",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-scanner-sweep",
+    "name": "扫描光波",
+    "tags": "像素 科幻 激光 枪炮 scifi scanner grid ui loop scifi scanner sweep",
+    "frames": 24,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-shield-hit",
+    "name": "护盾受击",
+    "tags": "像素 科幻 激光 枪炮 scifi shield impact hit block scifi shield hit",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-shotgun-blast",
+    "name": "霰弹枪开火",
+    "tags": "像素 科幻 激光 枪炮 scifi ballistics muzzle-flash shotgun gun one-shot scifi shotgun blast",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-teleport-beam",
+    "name": "传送光束",
+    "tags": "像素 科幻 激光 枪炮 scifi teleport buff spawn scifi teleport beam",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-tractor-beam",
+    "name": "牵引光束",
+    "tags": "像素 科幻 激光 枪炮 scifi tractor beam hologram levitation loop scifi tractor beam",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-turret-muzzle-dual",
+    "name": "双管炮塔",
+    "tags": "像素 科幻 激光 枪炮 scifi turret muzzle-flash plasma cannon one-shot scifi turret muzzle dual",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-scifi-warp-jump",
+    "name": "跃迁",
+    "tags": "像素 科幻 激光 枪炮 scifi teleport warp one-shot scifi warp jump",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-blood-nova",
+    "name": "血色新星",
+    "tags": "像素 暗影 法术 shadow blood nova burst impact one-shot shadow blood nova",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-blood-slash",
+    "name": "血刃斩",
+    "tags": "像素 暗影 法术 shadow blood slash vampire smear one-shot shadow blood slash",
+    "frames": 15,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-bone-shatter",
+    "name": "碎骨",
+    "tags": "像素 暗影 法术 shadow bone necromancy shatter impact one-shot shadow bone shatter",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-bone-spike-erupt",
+    "name": "骨刺爆发",
+    "tags": "像素 暗影 法术 shadow bone necromancy ground impact one-shot shadow bone spike erupt",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-crimson-mist",
+    "name": "绯红雾",
+    "tags": "像素 暗影 法术 shadow blood crimson fog mist miasma ambient loop tile shadow crimson mist",
+    "frames": 36,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-curse",
+    "name": "诅咒",
+    "tags": "像素 暗影 法术 spell dark curse one-shot flagship shadow curse",
+    "frames": 28,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-dark-mist",
+    "name": "暗雾",
+    "tags": "像素 暗影 法术 shadow dark fog mist ambient loop tile shadow dark mist",
+    "frames": 36,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-doom-mark",
+    "name": "末日印记",
+    "tags": "像素 暗影 法术 shadow status debuff curse skull loop shadow doom mark",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-ghost-wisp",
+    "name": "幽魂",
+    "tags": "像素 暗影 法术 shadow ghost spirit wisp flame ambient loop shadow ghost wisp",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-grave-rise",
+    "name": "鬼手破土",
+    "tags": "像素 暗影 法术 shadow necromancy undead ground impact one-shot shadow grave rise",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-hex-sigil",
+    "name": "咒印",
+    "tags": "像素 暗影 法术 shadow dark curse sigil debuff one-shot shadow hex sigil",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-necro-summon-circle",
+    "name": "亡灵召唤阵",
+    "tags": "像素 暗影 法术 shadow necromancy summon ritual ground one-shot shadow necro summon circle",
+    "frames": 19,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-shadow-bolt",
+    "name": "暗影箭",
+    "tags": "像素 暗影 法术 shadow dark projectile impact one-shot shadow shadow bolt",
+    "frames": 19,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-shadow-burst",
+    "name": "暗影爆发",
+    "tags": "像素 暗影 法术 shadow dark explosion burst one-shot shadow shadow burst",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-shadow-cast",
+    "name": "暗影施法",
+    "tags": "像素 暗影 法术 cast charge dark shadow one-shot shadow shadow cast",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-shadow-spikes",
+    "name": "暗影尖刺",
+    "tags": "像素 暗影 法术 shadow dark spikes ground one-shot shadow shadow spikes",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-shadow-step",
+    "name": "暗影步",
+    "tags": "像素 暗影 法术 shadow dark teleport blink one-shot shadow shadow step",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-shadow-tendrils",
+    "name": "暗影触须",
+    "tags": "像素 暗影 法术 shadow impact hit ground one-shot shadow shadow tendrils",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-soul-drain",
+    "name": "灵魂吸取",
+    "tags": "像素 暗影 法术 shadow beam dark channel one-shot shadow soul drain",
+    "frames": 23,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-soul-harvest",
+    "name": "灵魂收割",
+    "tags": "像素 暗影 法术 shadow soul siphon necromancy impact one-shot shadow soul harvest",
+    "frames": 17,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-spectral-chains",
+    "name": "幽灵锁链",
+    "tags": "像素 暗影 法术 shadow spectral chains bind impact one-shot shadow spectral chains",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-void-implosion",
+    "name": "虚空内爆",
+    "tags": "像素 暗影 法术 impact dark one-shot flagship shadow void implosion",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-void-rift",
+    "name": "虚空裂隙",
+    "tags": "像素 暗影 法术 shadow dark void rift loop shadow void rift",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-shadow-weapon-imbue-void",
+    "name": "虚空附魔",
+    "tags": "像素 暗影 法术 shadow void dark weapon imbue enchant blade loop shadow weapon imbue void",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-ash-drift",
+    "name": "飘灰",
+    "tags": "像素 烟尘 场景 smoke ash cinders ambient loop tile smoke ash drift",
+    "frames": 64,
+    "cols": 8,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-campfire-plume",
+    "name": "篝火烟柱",
+    "tags": "像素 烟尘 场景 smoke loop campfire cozy environment smoke campfire plume",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-chimney-smoke",
+    "name": "烟囱冒烟",
+    "tags": "像素 烟尘 场景 smoke loop environment smoke chimney smoke",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-dash-dust",
+    "name": "冲刺扬尘",
+    "tags": "像素 烟尘 场景 smoke movement dust ground one-shot smoke dash dust",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-dust-puff",
+    "name": "灰尘团",
+    "tags": "像素 烟尘 场景 smoke dust ground landing one-shot smoke dust puff",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-exhaust-chug",
+    "name": "排气尾烟",
+    "tags": "像素 烟尘 场景 smoke loop exhaust steampunk vehicle soot smoke exhaust chug",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-gunpowder-smoke",
+    "name": "火药烟雾",
+    "tags": "像素 烟尘 场景 smoke gunpowder muzzle one-shot smoke gunpowder smoke",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-landing-dust",
+    "name": "着陆扬尘",
+    "tags": "像素 烟尘 场景 smoke dust ground landing one-shot smoke landing dust",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-oil-smoke",
+    "name": "油烟",
+    "tags": "像素 烟尘 场景 smoke oil soot industrial loop environment smoke oil smoke",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-smoke-bomb",
+    "name": "烟雾弹",
+    "tags": "像素 烟尘 场景 smoke impact hit smoke smoke bomb",
+    "frames": 21,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-smoke-screen",
+    "name": "烟幕",
+    "tags": "像素 烟尘 场景 smoke grenade cloud one-shot smoke smoke screen",
+    "frames": 22,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-soot-burst",
+    "name": "烟灰迸发",
+    "tags": "像素 烟尘 场景 smoke soot fire cartoon one-shot smoke soot burst",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-steam-burst",
+    "name": "蒸汽爆发",
+    "tags": "像素 烟尘 场景 smoke steam jet industrial one-shot smoke steam burst",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-smoke-steam-vent",
+    "name": "蒸汽喷口",
+    "tags": "像素 烟尘 场景 smoke loop environment smoke steam vent",
+    "frames": 30,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-berserk",
+    "name": "狂暴",
+    "tags": "像素 状态 增益 减益 status buff berserk rage loop status berserk",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-bleeding",
+    "name": "流血",
+    "tags": "像素 状态 增益 减益 status bleed blood liquid loop status bleeding",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-blessed",
+    "name": "祝福",
+    "tags": "像素 状态 增益 减益 status holy buff loop halo status blessed",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-burning-aura",
+    "name": "燃烧光环",
+    "tags": "像素 状态 增益 减益 status fire burning loop flagship status burning aura",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-charm-hearts",
+    "name": "魅惑之心",
+    "tags": "像素 状态 增益 减益 status loop ui charm hearts status charm hearts",
+    "frames": 20,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-confused",
+    "name": "混乱",
+    "tags": "像素 状态 增益 减益 status debuff confused loop status confused",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-electrified",
+    "name": "带电",
+    "tags": "像素 状态 增益 减益 lightning status loop status electrified",
+    "frames": 14,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-fortify-armor",
+    "name": "强化护甲",
+    "tags": "像素 状态 增益 减益 status armor defense buff loop status fortify armor",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-frozen-chill",
+    "name": "寒冷",
+    "tags": "像素 状态 增益 减益 ice status loop status frozen chill",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-haste",
+    "name": "加速",
+    "tags": "像素 状态 增益 减益 status buff haste speed wind loop status haste",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-invincible-shimmer",
+    "name": "无敌闪光",
+    "tags": "像素 状态 增益 减益 status invincible buff shimmer loop status invincible shimmer",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-lifesteal-orb",
+    "name": "吸血球",
+    "tags": "像素 状态 增益 减益 status lifesteal heal siphon one-shot status lifesteal orb",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-mana-regen",
+    "name": "法力恢复",
+    "tags": "像素 状态 增益 减益 status mana regen buff loop status mana regen",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-petrified",
+    "name": "石化",
+    "tags": "像素 状态 增益 减益 status stone petrify debuff one-shot status petrified",
+    "frames": 17,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-poisoned",
+    "name": "中毒",
+    "tags": "像素 状态 增益 减益 status poison toxic aura loop flagship status poisoned",
+    "frames": 18,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-power-up-aura",
+    "name": "强化光环",
+    "tags": "像素 状态 增益 减益 status buff loop status power up aura",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-reflect-barrier",
+    "name": "反射屏障",
+    "tags": "像素 状态 增益 减益 status reflect barrier shield loop status reflect barrier",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-shielded-orbit",
+    "name": "环绕护盾",
+    "tags": "像素 状态 增益 减益 status shield ward orbit loop status shielded orbit",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-silenced",
+    "name": "沉默",
+    "tags": "像素 状态 增益 减益 status silence debuff ui loop status silenced",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-sleep",
+    "name": "沉睡",
+    "tags": "像素 状态 增益 减益 status loop ui sleep zzz status sleep",
+    "frames": 30,
+    "cols": 6,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-slowed",
+    "name": "减速",
+    "tags": "像素 状态 增益 减益 status slow time loop debuff status slowed",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-soaked",
+    "name": "浸湿",
+    "tags": "像素 状态 增益 减益 status water wet loop debuff status soaked",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-stealth-cloak",
+    "name": "隐身斗篷",
+    "tags": "像素 状态 增益 减益 status stealth shadow cloak loop status stealth cloak",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-stun-stars",
+    "name": "眩晕星",
+    "tags": "像素 状态 增益 减益 status stun dazed stars loop ui status stun stars",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-target-mark",
+    "name": "目标标记",
+    "tags": "像素 状态 增益 减益 status ui target reticle loop status target mark",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-status-taunt-aura",
+    "name": "嘲讽光环",
+    "tags": "像素 状态 增益 减益 status taunt aggro debuff loop status taunt aura",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-banner-aura-wave",
+    "name": "战旗光环",
+    "tags": "像素 召唤 伙伴 summons banner rally aura ground wave loop summons banner aura wave",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-construct-deploy",
+    "name": "机关部署",
+    "tags": "像素 召唤 伙伴 summon construct mechanical blueprint ground one-shot summons construct deploy",
+    "frames": 15,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-elemental-core-idle",
+    "name": "元素核心",
+    "tags": "像素 召唤 伙伴 summon elemental crystal core idle loop summons elemental core idle",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-fairy-companion-loop",
+    "name": "精灵伙伴",
+    "tags": "像素 召唤 伙伴 summons fairy companion pixie hover loop summons fairy companion loop",
+    "frames": 16,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-familiar-poof",
+    "name": "魔宠现身",
+    "tags": "像素 召唤 伙伴 summon familiar poof smoke magic one-shot summons familiar poof",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-golem-assemble",
+    "name": "石像组装",
+    "tags": "像素 召唤 伙伴 summon golem earth stone ground one-shot summons golem assemble",
+    "frames": 15,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-minion-despawn",
+    "name": "仆从消散",
+    "tags": "像素 召唤 伙伴 summon minion despawn astral dissolve one-shot summons minion despawn",
+    "frames": 13,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-necrotic-rise-burst",
+    "name": "亡灵复苏",
+    "tags": "像素 召唤 伙伴 summons necrotic undead grave ground burst one-shot summons necrotic rise burst",
+    "frames": 12,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-pet-bond-hearts",
+    "name": "宠物爱心",
+    "tags": "像素 召唤 伙伴 summons pet bond hearts cute companion one-shot summons pet bond hearts",
+    "frames": 11,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-rift-spawn-tear",
+    "name": "裂隙召唤",
+    "tags": "像素 召唤 伙伴 summon rift portal tear void one-shot summons rift spawn tear",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-runic-anchor-ring",
+    "name": "符文锚点",
+    "tags": "像素 召唤 伙伴 summons rune circle ground arcane loop summons runic anchor ring",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-sentry-drone-spawn",
+    "name": "哨戒无人机",
+    "tags": "像素 召唤 伙伴 summons drone scifi hologram spawn one-shot summons sentry drone spawn",
+    "frames": 12,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-shadow-clone-poof",
+    "name": "暗影分身",
+    "tags": "像素 召唤 伙伴 summon shadow clone ninja smoke poof one-shot summons shadow clone poof",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-shrine-activate",
+    "name": "神龛激活",
+    "tags": "像素 召唤 伙伴 summon shrine sanctuary holy ground one-shot summons shrine activate",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-soul-tether-beam",
+    "name": "灵魂连接",
+    "tags": "像素 召唤 伙伴 summon soul tether beam spirit loop summons soul tether beam",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-spirit-wisp-orbit",
+    "name": "灵火环绕",
+    "tags": "像素 召唤 伙伴 summon spirit wisp orbit companion loop summons spirit wisp orbit",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-spirit-wolf-dash",
+    "name": "灵狼突袭",
+    "tags": "像素 召唤 伙伴 summons spirit wolf dash lunge spectral one-shot summons spirit wolf dash",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-totem-pulse-fire",
+    "name": "火焰图腾",
+    "tags": "像素 召唤 伙伴 summon totem fire pulse ground loop summons totem pulse fire",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-totem-pulse-healing",
+    "name": "治疗图腾",
+    "tags": "像素 召唤 伙伴 summon totem healing pulse ground loop summons totem pulse healing",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-summons-totem-pulse-storm",
+    "name": "风暴图腾",
+    "tags": "像素 召唤 伙伴 summon totem storm lightning pulse ground loop summons totem pulse storm",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-aoe-circle-loop",
+    "name": "圆形范围",
+    "tags": "像素 预警 战斗 telegraph aoe boss hazard ground loop telegraphs aoe circle loop",
+    "frames": 24,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-aoe-circle-warn",
+    "name": "圆形预警",
+    "tags": "像素 预警 战斗 telegraph aoe boss warning ground one-shot telegraphs aoe circle warn",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-aoe-cone-warn",
+    "name": "扇形预警",
+    "tags": "像素 预警 战斗 telegraph aoe cone boss warning one-shot telegraphs aoe cone warn",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-aoe-cross-warn",
+    "name": "十字预警",
+    "tags": "像素 预警 战斗 telegraph aoe cross boss warning ground one-shot telegraphs aoe cross warn",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-aoe-line-warn",
+    "name": "直线预警",
+    "tags": "像素 预警 战斗 telegraph aoe line beam boss warning one-shot telegraphs aoe line warn",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-aoe-ring-donut",
+    "name": "环形范围",
+    "tags": "像素 预警 战斗 telegraph aoe donut ring boss warning ground one-shot telegraphs aoe ring donut",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-attack-glint",
+    "name": "攻击闪光",
+    "tags": "像素 预警 战斗 telegraph glint parry windup boss one-shot telegraphs attack glint",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-boss-roar-wave",
+    "name": "首领咆哮",
+    "tags": "像素 预警 战斗 telegraph boss roar shockwave scream one-shot telegraphs boss roar wave",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-danger-exclamation",
+    "name": "危险叹号",
+    "tags": "像素 预警 战斗 telegraph danger warning exclamation counter dodge ui one-shot telegraphs danger exclamation",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-enrage-flare",
+    "name": "狂怒爆发",
+    "tags": "像素 预警 战斗 telegraph boss enrage fire aura loop telegraphs enrage flare",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-ground-crack-warn",
+    "name": "地裂预警",
+    "tags": "像素 预警 战斗 telegraph ground crack fissure eruption warning one-shot telegraphs ground crack warn",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-laser-sightline",
+    "name": "激光瞄准",
+    "tags": "像素 预警 战斗 telegraph laser sniper sightline loop telegraphs laser sightline",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-lock-on-reticle",
+    "name": "锁定准星",
+    "tags": "像素 预警 战斗 telegraph lock-on reticle target ui one-shot telegraphs lock on reticle",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-meteor-shadow",
+    "name": "陨石阴影",
+    "tags": "像素 预警 战斗 telegraph meteor shadow reticle boss warning ground one-shot telegraphs meteor shadow",
+    "frames": 19,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-super-flash-ring",
+    "name": "必杀闪环",
+    "tags": "像素 预警 战斗 telegraph super flash startup fighting one-shot telegraphs super flash ring",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-telegraphs-unblockable-flash",
+    "name": "破防预警",
+    "tags": "像素 预警 战斗 telegraph warning unblockable glint boss one-shot telegraphs unblockable flash",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-achievement-flare",
+    "name": "成就闪光",
+    "tags": "像素 界面 任务 奖励 ui achievement trophy badge flare glint one-shot ui achievement flare",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-buff-arrow",
+    "name": "增益箭头",
+    "tags": "像素 界面 任务 奖励 ui buff arrow status one-shot ui buff arrow",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-button-confirm-glint",
+    "name": "确认按钮",
+    "tags": "像素 界面 任务 奖励 ui button confirm click glint sheen one-shot ui button confirm glint",
+    "frames": 10,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-card-reveal-flash",
+    "name": "卡牌揭晓",
+    "tags": "像素 界面 任务 奖励 ui card reveal flash loot one-shot ui card reveal flash",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-checkpoint-lit",
+    "name": "检查点点亮",
+    "tags": "像素 界面 任务 奖励 ui checkpoint bonfire shrine fire one-shot ui checkpoint lit",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-chest-open",
+    "name": "宝箱开启",
+    "tags": "像素 界面 任务 奖励 ui chest loot light one-shot ui chest open",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-click-ripple",
+    "name": "点击波纹",
+    "tags": "像素 界面 任务 奖励 ui click ring one-shot ui click ripple",
+    "frames": 8,
+    "cols": 3,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-coin-pickup",
+    "name": "拾取金币闪光",
+    "tags": "像素 界面 任务 奖励 ui pickup coin sparkle one-shot ui coin pickup",
+    "frames": 10,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-combo-flash",
+    "name": "连击闪光",
+    "tags": "像素 界面 任务 奖励 ui impact combo burst one-shot ui combo flash",
+    "frames": 11,
+    "cols": 4,
+    "fps": 20,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-danger-vignette-pulse",
+    "name": "危险暗角",
+    "tags": "像素 界面 任务 奖励 ui danger vignette low-hp warning heartbeat loop ui danger vignette pulse",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-debuff-arrow",
+    "name": "减益箭头",
+    "tags": "像素 界面 任务 奖励 ui debuff arrow status one-shot ui debuff arrow",
+    "frames": 13,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-debuff-cleanse",
+    "name": "清除减益",
+    "tags": "像素 界面 任务 奖励 ui cleanse purify debuff one-shot ui debuff cleanse",
+    "frames": 14,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-gem-pickup",
+    "name": "拾取宝石",
+    "tags": "像素 界面 任务 奖励 ui pickup gem sparkle one-shot ui gem pickup",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-guard-break",
+    "name": "防御破碎",
+    "tags": "像素 界面 任务 奖励 ui impact guard-break shatter one-shot ui guard break",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-heal-plus",
+    "name": "治疗加号",
+    "tags": "像素 界面 任务 奖励 ui heal plus buff one-shot ui heal plus",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-heart-pickup",
+    "name": "拾取爱心",
+    "tags": "像素 界面 任务 奖励 ui pickup holy heart one-shot ui heart pickup",
+    "frames": 10,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-hp-restore-flash",
+    "name": "生命恢复",
+    "tags": "像素 界面 任务 奖励 ui heal hp flash one-shot ui hp restore flash",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-interact-prompt-pulse",
+    "name": "交互提示",
+    "tags": "像素 界面 任务 奖励 ui loop interact prompt highlight ui interact prompt pulse",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-key-pickup",
+    "name": "拾取钥匙",
+    "tags": "像素 界面 任务 奖励 ui pickup key sparkle one-shot ui key pickup",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-level-up",
+    "name": "等级提升",
+    "tags": "像素 界面 任务 奖励 ui level-up buff celebration one-shot ui level up",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-lock-unlock",
+    "name": "解锁",
+    "tags": "像素 界面 任务 奖励 ui lock unlock chest door one-shot ui lock unlock",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-loot-beam",
+    "name": "战利品光柱",
+    "tags": "像素 界面 任务 奖励 ui loot beam rarity loop ui loot beam",
+    "frames": 12,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-mana-pickup",
+    "name": "拾取法力",
+    "tags": "像素 界面 任务 奖励 ui pickup mana magic one-shot ui mana pickup",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-mp-restore-flash",
+    "name": "法力恢复闪光",
+    "tags": "像素 界面 任务 奖励 ui mana mp flash one-shot ui mp restore flash",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-notification-ping",
+    "name": "通知提示",
+    "tags": "像素 界面 任务 奖励 ui notification ping beacon radar loop ui notification ping",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-potion-drink",
+    "name": "饮用药水",
+    "tags": "像素 界面 任务 奖励 ui potion heal bubbles one-shot ui potion drink",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-quest-complete",
+    "name": "任务完成",
+    "tags": "像素 界面 任务 奖励 ui quest celebration fanfare star one-shot ui quest complete",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-rank-up-crown",
+    "name": "晋级皇冠",
+    "tags": "像素 界面 任务 奖励 ui rank-up crown level-up gold celebration one-shot ui rank up crown",
+    "frames": 15,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-respawn-shimmer",
+    "name": "重生微光",
+    "tags": "像素 界面 任务 奖励 ui respawn materialize spawn one-shot ui respawn shimmer",
+    "frames": 15,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-revive-heart",
+    "name": "复活爱心",
+    "tags": "像素 界面 任务 奖励 ui revive heart heal one-shot ui revive heart",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-shield-gain",
+    "name": "获得护盾",
+    "tags": "像素 界面 任务 奖励 ui shield buff defense one-shot ui shield gain",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-skill-ready-flash",
+    "name": "技能就绪",
+    "tags": "像素 界面 任务 奖励 ui skill hotbar cooldown ready flash one-shot ui skill ready flash",
+    "frames": 12,
+    "cols": 4,
+    "fps": 18,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-slot-equip-snap",
+    "name": "装备入槽",
+    "tags": "像素 界面 任务 奖励 ui inventory slot equip snap bracket one-shot ui slot equip snap",
+    "frames": 11,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-star-burst-pickup",
+    "name": "拾取星星",
+    "tags": "像素 界面 任务 奖励 ui pickup one-shot ui star burst pickup",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-target-lock-bracket",
+    "name": "目标锁定",
+    "tags": "像素 界面 任务 奖励 ui target cursor reticle lock tactics loop ui target lock bracket",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-treasure-glint",
+    "name": "宝藏闪光",
+    "tags": "像素 界面 任务 奖励 ui loop pickup ui treasure glint",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-waypoint-beacon",
+    "name": "路标信标",
+    "tags": "像素 界面 任务 奖励 ui loop waypoint beacon marker ui waypoint beacon",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-ui-xp-orb-absorb",
+    "name": "吸收经验球",
+    "tags": "像素 界面 任务 奖励 ui xp orb absorb pickup one-shot ui xp orb absorb",
+    "frames": 15,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-bubble-burst",
+    "name": "气泡破裂",
+    "tags": "像素 水系 魔法 water impact hit airborne one-shot water bubble burst",
+    "frames": 12,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-bubble-shield",
+    "name": "水泡盾",
+    "tags": "像素 水系 魔法 water loop status shield buff water bubble shield",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-drip-splash",
+    "name": "水滴飞溅",
+    "tags": "像素 水系 魔法 water one-shot drip liquid ground water drip splash",
+    "frames": 20,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-frost-mist-spray",
+    "name": "霜雾喷射",
+    "tags": "像素 水系 魔法 water mist frost spray cone one-shot water frost mist spray",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-healing-wave",
+    "name": "治疗波",
+    "tags": "像素 水系 魔法 water heal wave aqua ground one-shot water healing wave",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-ripple",
+    "name": "涟漪",
+    "tags": "像素 水系 魔法 water loop ambient ripple liquid water ripple",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-tidal-wave",
+    "name": "潮汐浪",
+    "tags": "像素 水系 魔法 impact water liquid ground one-shot water tidal wave",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-water-cast",
+    "name": "水系施法",
+    "tags": "像素 水系 魔法 cast charge water one-shot water water cast",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-water-geyser",
+    "name": "喷泉",
+    "tags": "像素 水系 魔法 water impact liquid ground eruption one-shot water water geyser",
+    "frames": 21,
+    "cols": 5,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-water-jet",
+    "name": "水柱喷射",
+    "tags": "像素 水系 魔法 water jet stream spray one-shot water water jet",
+    "frames": 20,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-water-prison-bubble",
+    "name": "水牢",
+    "tags": "像素 水系 魔法 water bubble prison status loop water water prison bubble",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-water-splash",
+    "name": "水花",
+    "tags": "像素 水系 魔法 impact water liquid ground one-shot water water splash",
+    "frames": 22,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-water-whip",
+    "name": "水鞭",
+    "tags": "像素 水系 魔法 water one-shot attack whip liquid water water whip",
+    "frames": 18,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-water-whirlpool",
+    "name": "漩涡水流",
+    "tags": "像素 水系 魔法 water loop ambient ground water whirlpool",
+    "frames": 20,
+    "cols": 5,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-air-burst",
+    "name": "气流爆发",
+    "tags": "像素 风系 魔法 wind one-shot air push knockback wind air burst",
+    "frames": 17,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-autumn-breeze",
+    "name": "秋风",
+    "tags": "像素 风系 魔法 wind loop nature autumn leaves breeze wind autumn breeze",
+    "frames": 24,
+    "cols": 5,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-cyclone-launch",
+    "name": "旋风升空",
+    "tags": "像素 风系 魔法 wind one-shot launch cyclone tornado updraft wind cyclone launch",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-gale-tunnel",
+    "name": "狂风隧道",
+    "tags": "像素 风系 魔法 wind air tunnel zone loop environment wind gale tunnel",
+    "frames": 24,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-petal-gust",
+    "name": "花瓣阵风",
+    "tags": "像素 风系 魔法 wind petals blossom breeze nature one-shot wind petal gust",
+    "frames": 15,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-shock-cone",
+    "name": "冲击锥",
+    "tags": "像素 风系 魔法 wind shockwave cone pushback one-shot wind shock cone",
+    "frames": 13,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-sonic-boom",
+    "name": "音爆",
+    "tags": "像素 风系 魔法 wind shockwave air one-shot wind sonic boom",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-tornado",
+    "name": "龙卷风",
+    "tags": "像素 风系 魔法 wind loop tornado hazard wind tornado",
+    "frames": 16,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-updraft",
+    "name": "上升气流",
+    "tags": "像素 风系 魔法 wind loop ambient hazard vent wind updraft",
+    "frames": 16,
+    "cols": 4,
+    "fps": 13,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-vacuum-pull",
+    "name": "真空吸引",
+    "tags": "像素 风系 魔法 wind one-shot pull implosion air wind vacuum pull",
+    "frames": 17,
+    "cols": 5,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-whirlwind",
+    "name": "旋风",
+    "tags": "像素 风系 魔法 wind loop ambient wind whirlwind",
+    "frames": 14,
+    "cols": 4,
+    "fps": 15,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-wind-blade",
+    "name": "风刃",
+    "tags": "像素 风系 魔法 wind projectile impact hit wind wind blade",
+    "frames": 16,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-wind-gust",
+    "name": "疾风",
+    "tags": "像素 风系 魔法 wind air gust slash one-shot nature wind wind gust",
+    "frames": 13,
+    "cols": 4,
+    "fps": 14,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-pv-wind-wind-slash-wave",
+    "name": "风斩波",
+    "tags": "像素 风系 魔法 wind slash wave air projectile one-shot wind wind slash wave",
+    "frames": 14,
+    "cols": 4,
+    "fps": 17,
+    "pack": "PVFX Foundry"
+  },
+  {
+    "id": "fx-px-magicspell",
+    "name": "魔法咒印",
+    "tags": "像素 魔法 magicspell",
+    "frames": 75,
+    "cols": 9,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-magic8",
+    "name": "八字魔环",
+    "tags": "像素 魔法 magic8",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-bluefire",
+    "name": "蓝色火焰",
+    "tags": "像素 魔法 bluefire",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-casting",
+    "name": "蓄力施法",
+    "tags": "像素 魔法 casting",
+    "frames": 73,
+    "cols": 9,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-magickahit",
+    "name": "魔法命中",
+    "tags": "像素 魔法 magickahit",
+    "frames": 41,
+    "cols": 7,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-flamelash",
+    "name": "烈焰鞭",
+    "tags": "像素 魔法 flamelash",
+    "frames": 46,
+    "cols": 7,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-firespin",
+    "name": "火旋风",
+    "tags": "像素 魔法 firespin",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-protectioncircle",
+    "name": "守护法阵",
+    "tags": "像素 魔法 protectioncircle",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-brightfire",
+    "name": "亮焰",
+    "tags": "像素 魔法 brightfire",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-weaponhit",
+    "name": "武器打击",
+    "tags": "像素 魔法 weaponhit",
+    "frames": 31,
+    "cols": 6,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-fire",
+    "name": "火焰",
+    "tags": "像素 魔法 fire",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-nebula",
+    "name": "星云",
+    "tags": "像素 魔法 nebula",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-vortex",
+    "name": "漩涡",
+    "tags": "像素 魔法 vortex",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-phantom",
+    "name": "幽影",
+    "tags": "像素 魔法 phantom",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-loading",
+    "name": "加载光圈",
+    "tags": "像素 魔法 loading",
+    "frames": 121,
+    "cols": 11,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-sunburn",
+    "name": "日灼",
+    "tags": "像素 魔法 sunburn",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-felspell",
+    "name": "邪能咒",
+    "tags": "像素 魔法 felspell",
+    "frames": 91,
+    "cols": 10,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-midnight",
+    "name": "夜幕",
+    "tags": "像素 魔法 midnight",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-freezing",
+    "name": "冻结",
+    "tags": "像素 魔法 freezing",
+    "frames": 86,
+    "cols": 10,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-px-magicbubbles",
+    "name": "魔法气泡",
+    "tags": "像素 魔法 magicbubbles",
+    "frames": 61,
+    "cols": 8,
+    "fps": 30,
+    "pack": "Free Pixel Effects"
+  },
+  {
+    "id": "fx-spell-1",
+    "name": "幽蓝光柱",
+    "tags": "奇幻 魔法 技能 fx1_blue_topEffect",
+    "frames": 22,
+    "cols": 5,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-2",
+    "name": "火焰剑气",
+    "tags": "奇幻 魔法 技能 fx2_swordFire",
+    "frames": 35,
+    "cols": 6,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-3",
+    "name": "烈焰法球",
+    "tags": "奇幻 魔法 技能 fx3_fireBall",
+    "frames": 20,
+    "cols": 5,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-4",
+    "name": "火焰印记",
+    "tags": "奇幻 魔法 技能 fx4_sign_of_fire",
+    "frames": 20,
+    "cols": 5,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-5",
+    "name": "双焰交剪",
+    "tags": "奇幻 魔法 技能 fx5_fire_scissors",
+    "frames": 13,
+    "cols": 4,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-6",
+    "name": "烈焰吞噬",
+    "tags": "奇幻 魔法 技能 fx6_eaterFire",
+    "frames": 20,
+    "cols": 5,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-7",
+    "name": "能量球",
+    "tags": "奇幻 魔法 技能 fx7_energyBall",
+    "frames": 32,
+    "cols": 6,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-8",
+    "name": "球状闪电",
+    "tags": "奇幻 魔法 技能 fx8_lighteningBall",
+    "frames": 20,
+    "cols": 5,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-9",
+    "name": "雨落涟漪",
+    "tags": "奇幻 魔法 技能 fx9_rainOnGround",
+    "frames": 30,
+    "cols": 6,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-spell-10",
+    "name": "黑烟爆破",
+    "tags": "奇幻 魔法 技能 fx10_blackExplosion",
+    "frames": 19,
+    "cols": 5,
+    "fps": 24,
+    "pack": "2D Spell Effects"
+  },
+  {
+    "id": "fx-indie-explosion-01",
+    "name": "爆炸 01",
+    "tags": "战斗 枪炮 射击 explosion0 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-02",
+    "name": "爆炸 02",
+    "tags": "战斗 枪炮 射击 explosion0",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-03",
+    "name": "爆炸 03",
+    "tags": "战斗 枪炮 射击 explosion2",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-04",
+    "name": "爆炸 04",
+    "tags": "战斗 枪炮 射击 explosion4 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-05",
+    "name": "爆炸 05",
+    "tags": "战斗 枪炮 射击 explosion4",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-06",
+    "name": "爆炸 06",
+    "tags": "战斗 枪炮 射击 explosion7 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-07",
+    "name": "爆炸 07",
+    "tags": "战斗 枪炮 射击 explosion7 (3)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-08",
+    "name": "爆炸 08",
+    "tags": "战斗 枪炮 射击 explosion7 (4)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-09",
+    "name": "爆炸 09",
+    "tags": "战斗 枪炮 射击 explosion7",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-10",
+    "name": "爆炸 10",
+    "tags": "战斗 枪炮 射击 explosion9 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-11",
+    "name": "爆炸 11",
+    "tags": "战斗 枪炮 射击 explosion9",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-12",
+    "name": "爆炸 12",
+    "tags": "战斗 枪炮 射击 explosion10 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-13",
+    "name": "爆炸 13",
+    "tags": "战斗 枪炮 射击 explosion10 (3)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-14",
+    "name": "爆炸 14",
+    "tags": "战斗 枪炮 射击 explosion10 (4)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-15",
+    "name": "爆炸 15",
+    "tags": "战斗 枪炮 射击 explosion10 (5)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-16",
+    "name": "爆炸 16",
+    "tags": "战斗 枪炮 射击 explosion10",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-17",
+    "name": "爆炸 17",
+    "tags": "战斗 枪炮 射击 explosion13",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-18",
+    "name": "爆炸 18",
+    "tags": "战斗 枪炮 射击 explosion16 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-19",
+    "name": "爆炸 19",
+    "tags": "战斗 枪炮 射击 explosion16 (3)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-20",
+    "name": "爆炸 20",
+    "tags": "战斗 枪炮 射击 explosion16 (4)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-21",
+    "name": "爆炸 21",
+    "tags": "战斗 枪炮 射击 explosion16",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-22",
+    "name": "爆炸 22",
+    "tags": "战斗 枪炮 射击 explosion17",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-23",
+    "name": "爆炸 23",
+    "tags": "战斗 枪炮 射击 explosion19",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-24",
+    "name": "爆炸 24",
+    "tags": "战斗 枪炮 射击 explosion21",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-25",
+    "name": "爆炸 25",
+    "tags": "战斗 枪炮 射击 explosion23",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-26",
+    "name": "爆炸 26",
+    "tags": "战斗 枪炮 射击 explosion25",
+    "frames": 64,
+    "cols": 8,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-27",
+    "name": "爆炸 27",
+    "tags": "战斗 枪炮 射击 explosion28",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-28",
+    "name": "爆炸 28",
+    "tags": "战斗 枪炮 射击 explosion30 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-29",
+    "name": "爆炸 29",
+    "tags": "战斗 枪炮 射击 explosion30",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-30",
+    "name": "爆炸 30",
+    "tags": "战斗 枪炮 射击 explosion31 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-31",
+    "name": "爆炸 31",
+    "tags": "战斗 枪炮 射击 explosion31 (3)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-32",
+    "name": "爆炸 32",
+    "tags": "战斗 枪炮 射击 explosion31",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-33",
+    "name": "爆炸 33",
+    "tags": "战斗 枪炮 射击 explosion32",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-34",
+    "name": "爆炸 34",
+    "tags": "战斗 枪炮 射击 explosion35",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-35",
+    "name": "爆炸 35",
+    "tags": "战斗 枪炮 射击 explosion44",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-36",
+    "name": "爆炸 36",
+    "tags": "战斗 枪炮 射击 explosion48",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-37",
+    "name": "爆炸 37",
+    "tags": "战斗 枪炮 射击 explosion51 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-38",
+    "name": "爆炸 38",
+    "tags": "战斗 枪炮 射击 explosion51",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-39",
+    "name": "爆炸 39",
+    "tags": "战斗 枪炮 射击 explosion53 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-40",
+    "name": "爆炸 40",
+    "tags": "战斗 枪炮 射击 explosion53",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-41",
+    "name": "爆炸 41",
+    "tags": "战斗 枪炮 射击 explosion54",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-42",
+    "name": "爆炸 42",
+    "tags": "战斗 枪炮 射击 explosion55 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-43",
+    "name": "爆炸 43",
+    "tags": "战斗 枪炮 射击 explosion55 (3)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-44",
+    "name": "爆炸 44",
+    "tags": "战斗 枪炮 射击 explosion55",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-45",
+    "name": "爆炸 45",
+    "tags": "战斗 枪炮 射击 explosion57 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-46",
+    "name": "爆炸 46",
+    "tags": "战斗 枪炮 射击 explosion57",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-47",
+    "name": "爆炸 47",
+    "tags": "战斗 枪炮 射击 explosion58",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-48",
+    "name": "爆炸 48",
+    "tags": "战斗 枪炮 射击 explosion61 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-49",
+    "name": "爆炸 49",
+    "tags": "战斗 枪炮 射击 explosion61",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-50",
+    "name": "爆炸 50",
+    "tags": "战斗 枪炮 射击 explosion65",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-51",
+    "name": "爆炸 51",
+    "tags": "战斗 枪炮 射击 explosion70",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-52",
+    "name": "爆炸 52",
+    "tags": "战斗 枪炮 射击 explosion71 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-53",
+    "name": "爆炸 53",
+    "tags": "战斗 枪炮 射击 explosion71",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-54",
+    "name": "爆炸 54",
+    "tags": "战斗 枪炮 射击 explosion77",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-55",
+    "name": "爆炸 55",
+    "tags": "战斗 枪炮 射击 explosion86",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-56",
+    "name": "爆炸 56",
+    "tags": "战斗 枪炮 射击 explosion91 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-57",
+    "name": "爆炸 57",
+    "tags": "战斗 枪炮 射击 explosion91",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-58",
+    "name": "爆炸 58",
+    "tags": "战斗 枪炮 射击 explosion102",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-59",
+    "name": "爆炸 59",
+    "tags": "战斗 枪炮 射击 explosion106",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-60",
+    "name": "爆炸 60",
+    "tags": "战斗 枪炮 射击 explosion115",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-61",
+    "name": "爆炸 61",
+    "tags": "战斗 枪炮 射击 explosion125 (2)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-62",
+    "name": "爆炸 62",
+    "tags": "战斗 枪炮 射击 explosion125 (3)",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-63",
+    "name": "爆炸 63",
+    "tags": "战斗 枪炮 射击 explosion125",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-explosion-64",
+    "name": "爆炸 64",
+    "tags": "战斗 枪炮 射击 explosion129",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-muzzle-flash-01",
+    "name": "枪口闪焰 01",
+    "tags": "战斗 枪炮 射击 muzzle flash",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-projectile-01",
+    "name": "飞弹 01",
+    "tags": "战斗 枪炮 射击 projectile",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-projectile-02",
+    "name": "飞弹 02",
+    "tags": "战斗 枪炮 射击 projectile1",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-projectile-03",
+    "name": "飞弹 03",
+    "tags": "战斗 枪炮 射击 projectile4",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-smoke-01",
+    "name": "烟尘 01",
+    "tags": "战斗 枪炮 射击 smoke",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-indie-smoke-02",
+    "name": "烟尘 02",
+    "tags": "战斗 枪炮 射击 smoke2",
+    "frames": 16,
+    "cols": 4,
+    "fps": 20,
+    "pack": "70 Animated 2D Game Effects"
+  },
+  {
+    "id": "fx-kp-circle-01",
+    "name": "光圈 01",
+    "tags": "粒子 静态 circle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-circle-02",
+    "name": "光圈 02",
+    "tags": "粒子 静态 circle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-circle-03",
+    "name": "光圈 03",
+    "tags": "粒子 静态 circle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-circle-04",
+    "name": "光圈 04",
+    "tags": "粒子 静态 circle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-circle-05",
+    "name": "光圈 05",
+    "tags": "粒子 静态 circle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-dirt-01",
+    "name": "飞尘 01",
+    "tags": "粒子 静态 dirt",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-dirt-02",
+    "name": "飞尘 02",
+    "tags": "粒子 静态 dirt",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-dirt-03",
+    "name": "飞尘 03",
+    "tags": "粒子 静态 dirt",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-fire-01",
+    "name": "火焰 01",
+    "tags": "粒子 静态 fire",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-fire-02",
+    "name": "火焰 02",
+    "tags": "粒子 静态 fire",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flame-01",
+    "name": "火苗 01",
+    "tags": "粒子 静态 flame",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flame-02",
+    "name": "火苗 02",
+    "tags": "粒子 静态 flame",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flame-03",
+    "name": "火苗 03",
+    "tags": "粒子 静态 flame",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flame-04",
+    "name": "火苗 04",
+    "tags": "粒子 静态 flame",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flame-05",
+    "name": "火苗 05",
+    "tags": "粒子 静态 flame",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flame-06",
+    "name": "火苗 06",
+    "tags": "粒子 静态 flame",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-flare-01",
+    "name": "耀斑 01",
+    "tags": "粒子 静态 flare",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-light-01",
+    "name": "光束 01",
+    "tags": "粒子 静态 light",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-light-02",
+    "name": "光束 02",
+    "tags": "粒子 静态 light",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-light-03",
+    "name": "光束 03",
+    "tags": "粒子 静态 light",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-magic-01",
+    "name": "魔法 01",
+    "tags": "粒子 静态 magic",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-magic-02",
+    "name": "魔法 02",
+    "tags": "粒子 静态 magic",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-magic-03",
+    "name": "魔法 03",
+    "tags": "粒子 静态 magic",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-magic-04",
+    "name": "魔法 04",
+    "tags": "粒子 静态 magic",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-magic-05",
+    "name": "魔法 05",
+    "tags": "粒子 静态 magic",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-muzzle-01",
+    "name": "枪口焰 01",
+    "tags": "粒子 静态 muzzle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-muzzle-02",
+    "name": "枪口焰 02",
+    "tags": "粒子 静态 muzzle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-muzzle-03",
+    "name": "枪口焰 03",
+    "tags": "粒子 静态 muzzle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-muzzle-04",
+    "name": "枪口焰 04",
+    "tags": "粒子 静态 muzzle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-muzzle-05",
+    "name": "枪口焰 05",
+    "tags": "粒子 静态 muzzle",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-scorch-01",
+    "name": "焦痕 01",
+    "tags": "粒子 静态 scorch",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-scorch-02",
+    "name": "焦痕 02",
+    "tags": "粒子 静态 scorch",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-scorch-03",
+    "name": "焦痕 03",
+    "tags": "粒子 静态 scorch",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-scratch-01",
+    "name": "抓痕 01",
+    "tags": "粒子 静态 scratch",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-slash-01",
+    "name": "刀光 01",
+    "tags": "粒子 静态 slash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-slash-02",
+    "name": "刀光 02",
+    "tags": "粒子 静态 slash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-slash-03",
+    "name": "刀光 03",
+    "tags": "粒子 静态 slash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-slash-04",
+    "name": "刀光 04",
+    "tags": "粒子 静态 slash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-01",
+    "name": "烟雾 01",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-02",
+    "name": "烟雾 02",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-03",
+    "name": "烟雾 03",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-04",
+    "name": "烟雾 04",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-05",
+    "name": "烟雾 05",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-06",
+    "name": "烟雾 06",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-07",
+    "name": "烟雾 07",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-08",
+    "name": "烟雾 08",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-09",
+    "name": "烟雾 09",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-smoke-10",
+    "name": "烟雾 10",
+    "tags": "粒子 静态 smoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-01",
+    "name": "火星 01",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-02",
+    "name": "火星 02",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-03",
+    "name": "火星 03",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-04",
+    "name": "火星 04",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-05",
+    "name": "火星 05",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-06",
+    "name": "火星 06",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-spark-07",
+    "name": "火星 07",
+    "tags": "粒子 静态 spark",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-01",
+    "name": "星光 01",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-02",
+    "name": "星光 02",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-03",
+    "name": "星光 03",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-04",
+    "name": "星光 04",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-05",
+    "name": "星光 05",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-06",
+    "name": "星光 06",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-07",
+    "name": "星光 07",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-08",
+    "name": "星光 08",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-star-09",
+    "name": "星光 09",
+    "tags": "粒子 静态 star",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-symbol-01",
+    "name": "符文 01",
+    "tags": "粒子 静态 symbol",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-symbol-02",
+    "name": "符文 02",
+    "tags": "粒子 静态 symbol",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-01",
+    "name": "拖尾 01",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-02",
+    "name": "拖尾 02",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-03",
+    "name": "拖尾 03",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-04",
+    "name": "拖尾 04",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-05",
+    "name": "拖尾 05",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-06",
+    "name": "拖尾 06",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-trace-07",
+    "name": "拖尾 07",
+    "tags": "粒子 静态 trace",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-twirl-01",
+    "name": "涡旋 01",
+    "tags": "粒子 静态 twirl",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-twirl-02",
+    "name": "涡旋 02",
+    "tags": "粒子 静态 twirl",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-twirl-03",
+    "name": "涡旋 03",
+    "tags": "粒子 静态 twirl",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-window-01",
+    "name": "窗影 01",
+    "tags": "粒子 静态 window",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-window-02",
+    "name": "窗影 02",
+    "tags": "粒子 静态 window",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-window-03",
+    "name": "窗影 03",
+    "tags": "粒子 静态 window",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-kp-window-04",
+    "name": "窗影 04",
+    "tags": "粒子 静态 window",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Particle Pack"
+  },
+  {
+    "id": "fx-ks-blacksmoke-00",
+    "name": "黑烟 00",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-01",
+    "name": "黑烟 01",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-02",
+    "name": "黑烟 02",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-03",
+    "name": "黑烟 03",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-04",
+    "name": "黑烟 04",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-05",
+    "name": "黑烟 05",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-06",
+    "name": "黑烟 06",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-07",
+    "name": "黑烟 07",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-08",
+    "name": "黑烟 08",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-09",
+    "name": "黑烟 09",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-10",
+    "name": "黑烟 10",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-11",
+    "name": "黑烟 11",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-12",
+    "name": "黑烟 12",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-13",
+    "name": "黑烟 13",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-14",
+    "name": "黑烟 14",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-15",
+    "name": "黑烟 15",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-16",
+    "name": "黑烟 16",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-17",
+    "name": "黑烟 17",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-18",
+    "name": "黑烟 18",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-19",
+    "name": "黑烟 19",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-20",
+    "name": "黑烟 20",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-21",
+    "name": "黑烟 21",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-22",
+    "name": "黑烟 22",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-23",
+    "name": "黑烟 23",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-blacksmoke-24",
+    "name": "黑烟 24",
+    "tags": "粒子 静态 烟尘 blackSmoke",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-00",
+    "name": "爆炸雾 00",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-01",
+    "name": "爆炸雾 01",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-02",
+    "name": "爆炸雾 02",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-03",
+    "name": "爆炸雾 03",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-04",
+    "name": "爆炸雾 04",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-05",
+    "name": "爆炸雾 05",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-06",
+    "name": "爆炸雾 06",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-07",
+    "name": "爆炸雾 07",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-explosion-08",
+    "name": "爆炸雾 08",
+    "tags": "粒子 静态 烟尘 explosion",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-00",
+    "name": "绿烟 00",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-01",
+    "name": "绿烟 01",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-02",
+    "name": "绿烟 02",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-03",
+    "name": "绿烟 03",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-04",
+    "name": "绿烟 04",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-05",
+    "name": "绿烟 05",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-06",
+    "name": "绿烟 06",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-07",
+    "name": "绿烟 07",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-fart-08",
+    "name": "绿烟 08",
+    "tags": "粒子 静态 烟尘 fart",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-00",
+    "name": "闪光 00",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-01",
+    "name": "闪光 01",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-02",
+    "name": "闪光 02",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-03",
+    "name": "闪光 03",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-04",
+    "name": "闪光 04",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-05",
+    "name": "闪光 05",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-06",
+    "name": "闪光 06",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-07",
+    "name": "闪光 07",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-flash-08",
+    "name": "闪光 08",
+    "tags": "粒子 静态 烟尘 flash",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-00",
+    "name": "白烟 00",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-01",
+    "name": "白烟 01",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-02",
+    "name": "白烟 02",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-03",
+    "name": "白烟 03",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-04",
+    "name": "白烟 04",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-05",
+    "name": "白烟 05",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-06",
+    "name": "白烟 06",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-07",
+    "name": "白烟 07",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-08",
+    "name": "白烟 08",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-09",
+    "name": "白烟 09",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-10",
+    "name": "白烟 10",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-11",
+    "name": "白烟 11",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-12",
+    "name": "白烟 12",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-13",
+    "name": "白烟 13",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-14",
+    "name": "白烟 14",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-15",
+    "name": "白烟 15",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-16",
+    "name": "白烟 16",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-17",
+    "name": "白烟 17",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-18",
+    "name": "白烟 18",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-19",
+    "name": "白烟 19",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-20",
+    "name": "白烟 20",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-21",
+    "name": "白烟 21",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-22",
+    "name": "白烟 22",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-23",
+    "name": "白烟 23",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  },
+  {
+    "id": "fx-ks-whitepuff-24",
+    "name": "白烟 24",
+    "tags": "粒子 静态 烟尘 whitePuff",
+    "frames": 1,
+    "cols": 1,
+    "fps": 1,
+    "pack": "Kenney Smoke Particles"
+  }
+]

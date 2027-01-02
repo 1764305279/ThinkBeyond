@@ -21,6 +21,7 @@ public final class UpdateTest {
     private static final byte[] DATA = {'a','b','c'};
     private static int checks, gets, heads, response = 200, length = 3;
     private static byte[] body = DATA;
+    private static boolean checkingIndex;
 
     private static void require(boolean value) {
         if (!value) throw new AssertionError("failed check " + (checks + 1));
@@ -38,8 +39,16 @@ public final class UpdateTest {
         require(NEXT.url().equals("https://tb.jihutuku.cn/download/main-012345abcdef/ThinkBeyond-Player-debug.apk"));
         for (String tag : new String[]{"main-012345ABCDEF", "main-123", TAG + "/../", TAG + "?a"})
             rejects(() -> new Update(tag, "0.4.10", 3, HASH));
-        for (String version : new String[]{"0.4.0", "0.4.010", "0.4.10.1", "0.4.-2", "0.4.100000"})
+        for (String version : new String[]{"0.4.0", "00.5.11", "0.05.11", "0.5.011", "0.4.10.1", "0.4.-2", "0.4.100000"})
             rejects(() -> new Update(TAG, version, 3, HASH));
+        Update v11 = new Update(TAG, "0.5.11", 3, HASH);
+        require(v11.newer("0.5.9", 9));
+        require(!v11.newer("0.5.11", 11));
+        require(!v11.newer("0.5.12", 12));
+        require(!v11.newer("0.5.09", 9));
+        require(new Update(TAG, "0.10.11", 3, HASH).newer("0.9.9", 9));
+        require(new Update(TAG, "10.0.11", 3, HASH).newer("9.9.9", 9));
+        rejects(() -> v11.newer("0.6.9", 9));
         for (Object size : new Object[]{null, "3", 3.5, 0, -1, 67108865, Long.MAX_VALUE})
             rejects(() -> new Update(TAG, "0.4.10", size, HASH));
         rejects(() -> new Update(TAG, "0.4.10", 3, HASH.substring(1)));
@@ -67,10 +76,12 @@ public final class UpdateTest {
     private static class Site extends HttpsURLConnection {
         Site(URL url) { super(url); }
         @Override public int getResponseCode() throws IOException {
-            require(url.toString().equals(NEXT.url()));
+            require(url.toString().equals(checkingIndex
+                ? "https://tb.jihutuku.cn/download/index.json" : NEXT.url()));
             require(!getInstanceFollowRedirects() && !getUseCaches());
             require(getConnectTimeout() > 0 && getReadTimeout() > 0);
-            if ("HEAD".equals(method)) heads++;
+            if (checkingIndex) require("GET".equals(method));
+            else if ("HEAD".equals(method)) heads++;
             else { require("GET".equals(method)); gets++; }
             if (response < 0) throw new IOException();
             return response;
@@ -88,10 +99,20 @@ public final class UpdateTest {
         @Override public Certificate[] getServerCertificates() { return null; }
     }
 
-    private static void transport(File cache) throws IOException {
+    private static void transport(File cache) throws Exception {
         URL.setURLStreamHandlerFactory(protocol -> "https".equals(protocol) ? new URLStreamHandler() {
             @Override protected URLConnection openConnection(URL url) { return new Site(url); }
         } : null);
+        checkingIndex = true;
+        for (int status : new int[]{-1, 404, 503, 302}) {
+            response = status;
+            try {
+                Update.fetch();
+                throw new AssertionError("unexpected index");
+            } catch (IOException unavailable) { checks++; }
+        }
+        checkingIndex = false;
+        response = 200;
         require(NEXT.available());
         response = 404;
         require(!NEXT.available());
@@ -99,12 +120,17 @@ public final class UpdateTest {
         require(!NEXT.available());
         require(gets == 0 && heads == 3);
         rejects(() -> NEXT.obtain(cache));
+        response = 503;
+        require(!NEXT.available());
+        rejects(() -> NEXT.obtain(cache));
+        require(cache.list().length == 0);
         response = -1;
         rejects(NEXT::available);
         response = 200;
         length = 4;
         require(!NEXT.available());
         rejects(() -> NEXT.obtain(cache));
+        require(cache.list().length == 0);
         length = 3;
         for (byte[] bad : new byte[][]{{'a','b'}, {'a','b','c','d'}, {'a','b','d'}}) {
             body = bad;
@@ -121,6 +147,28 @@ public final class UpdateTest {
         ByteArrayOutputStream copy = new ByteArrayOutputStream();
         NEXT.verify(new ByteArrayInputStream(DATA), copy);
         require(Arrays.equals(copy.toByteArray(), DATA));
+
+        int[] installs = {0};
+        Consent declined = new Consent(() -> installs[0]++);
+        declined.answer(false);
+        declined.answer(true);
+        require(installs[0] == 0);
+        Consent accepted = new Consent(() -> installs[0]++);
+        accepted.answer(true);
+        accepted.answer(false);
+        accepted.answer(true);
+        require(installs[0] == 1);
+
+        // The system settings screen or confirmation can remain open for a long time.
+        int downloaded = gets;
+        NEXT.recheck(apk);
+        for (byte[] corrupt : new byte[][]{{'a','b'}, {'x','y','z'}}) {
+            Files.write(apk.toPath(), corrupt);
+            rejects(() -> NEXT.recheck(apk));
+            require(cache.list().length == 0);
+        }
+        rejects(() -> NEXT.recheck(apk));
+        require(gets == downloaded);
     }
 
     public static void main(String[] args) throws Exception {

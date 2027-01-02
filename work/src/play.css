@@ -57,6 +57,11 @@
 .gameControls .iconBtn{width:clamp(32px,5cqw,44px)}
 #playWindow .gameControls button{height:44px}
 #playWindow .gameControls .iconBtn{width:44px}
+#playWindow .gameControls [data-a=nativePlay] span{display:none}
+@container (min-width:900px){
+ #playWindow .gameControls [data-a=nativePlay]{width:auto;padding:0 14px;gap:8px}
+ #playWindow .gameControls [data-a=nativePlay] span{display:inline}
+}
 /* The remix shortcut stays at the top right even when the creator moves the controls. */
 .board:has(>.remixEntry){--entry-width:clamp(78px,11cqw,96px);--entry-gap:clamp(4px,1cqw,10px)}
 .board>.remixEntry{position:absolute;z-index:2;top:max(env(safe-area-inset-top),var(--edge));right:max(env(safe-area-inset-right),var(--edge));height:44px;width:var(--entry-width);padding:0}

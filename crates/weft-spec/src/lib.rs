@@ -1,11 +1,15 @@
 //! Stable wire format shared by the editor, game and published snapshots.
 pub mod effects;
+pub mod physics;
+pub use physics::*;
 mod terrain;
 pub use terrain::TerrainSpec;
 
 mod behavior;
 pub use behavior::*;
 pub mod input;
+pub mod package;
+
 use serde::{Deserialize, Serialize};
 
 pub mod assets;
@@ -322,6 +326,13 @@ fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scene3dSpec {
+    /// Absent in legacy revisions. The selected atlas is a local catalog ID.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub fx3d: Option<Box<SpatialEffects>>,
     pub version: u8,
     pub mode: SpatialMode,
     pub theme: Theme,
@@ -352,6 +363,40 @@ pub struct Scene3dSpec {
         deserialize_with = "present"
     )]
     pub behaviors: Option<BehaviorSpec>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpatialStyle {
+    Nova,
+    Helix,
+    Fountain,
+    Orbit,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialEffect {
+    pub style: SpatialStyle,
+    pub asset: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialEffects {
+    pub version: u8,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub interact: Option<SpatialEffect>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub unlock: Option<SpatialEffect>,
 }
 
 impl Scene3dSpec {

@@ -16,6 +16,9 @@ mod collisions;
 mod orbit;
 pub use orbit::CameraAction;
 use orbit::Orbit;
+#[path = "spatial_fx.rs"]
+mod spatial_fx;
+pub use spatial_fx::{Cue, MAX_ATLAS_BYTES};
 const SPAWN: [f32; 2] = [-4., 2.5];
 const CHECKPOINT: [f32; 2] = [-3., 0.];
 const STAGE_HALF: [f32; 2] = [6., 4.];
@@ -121,6 +124,7 @@ pub fn upgrade(cfg: &Scene3dSpec) -> Result<Scene3dSpec, String> {
 }
 
 fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
+    spatial_fx::validate(cfg)?;
     let world = collisions::world(&cfg.entities)?;
     let wall = Wall::compile(cfg)?;
     for key in cfg.resources() {
@@ -132,24 +136,12 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
     if cfg.actor.id != "actor" || cfg.marker.id != "marker" {
         return Err("场地、角色或检查点资源类型不正确。".into());
     }
-    let objects = cfg
-        .entities
-        .iter()
-        .map(|e| RuleObject {
-            id: &e.id,
-            visible: e.visible,
-            enabled: e.enabled,
-        })
-        .collect::<Vec<_>>();
-    let state = RuleState::compile(
-        &objects,
-        &cfg.rules,
-        cfg.time,
-        cfg.secondary.as_ref(),
-        cfg.behaviors.as_ref(),
-    )?;
+    let state = compile_rules(cfg)?;
     for (i, e) in world.iter().enumerate() {
-        if !matches!(e.model.id.as_str(), "door" | "boat" | "key" | "beacon") {
+        if !matches!(
+            e.model.id.as_str(),
+            "door" | "boat" | "key" | "beacon" | "starlight"
+        ) {
             return Err(format!("资源 {} 不能用于互动对象。", e.model.id));
         }
         let p = point(e);
@@ -170,6 +162,26 @@ fn compile(cfg: &Scene3dSpec) -> Result<(RuleState, Wall), String> {
     }
     Ok((state, wall))
 }
+
+fn compile_rules(cfg: &Scene3dSpec) -> Result<RuleState, String> {
+    let objects = cfg
+        .entities
+        .iter()
+        .map(|e| RuleObject {
+            id: &e.id,
+            visible: e.visible,
+            enabled: e.enabled,
+        })
+        .collect::<Vec<_>>();
+    RuleState::compile(
+        &objects,
+        &cfg.rules,
+        cfg.time,
+        cfg.secondary.as_ref(),
+        cfg.behaviors.as_ref(),
+    )
+}
+
 pub fn validate(cfg: &Scene3dSpec) -> Result<(), String> {
     compile(cfg).map(drop)
 }
@@ -195,6 +207,7 @@ pub struct SpatialSnapshot<'a> {
 }
 
 pub struct SpatialGame {
+    fx: spatial_fx::Playback,
     cfg: Scene3dSpec,
     state: RuleState,
     wall: Wall,
@@ -220,6 +233,7 @@ impl SpatialGame {
             state,
             wall,
             contacts,
+            fx: spatial_fx::Playback::new(&cfg),
             cfg,
             models: BTreeMap::new(),
             player: SPAWN,
@@ -373,6 +387,8 @@ impl SpatialGame {
     }
 
     pub(crate) fn fixed_step(&mut self, dx: f32, dz: f32, uses: u32, ids: &mut Vec<String>) {
+        let first_id = ids.len();
+        let locked = self.fx.locked(&self.state);
         self.tick += 1;
         if self.falling > 0 {
             self.falling -= 1;
@@ -413,6 +429,8 @@ impl SpatialGame {
             }
         }
         self.state.finish_tick();
+        self.fx
+            .record(&self.cfg, &self.state, self.tick, locked, &ids[first_id..]);
     }
 
     /// Presentation only. Camera commands never enter the input or replay stream.
@@ -421,6 +439,13 @@ impl SpatialGame {
     }
 
     pub fn draw(&self, frame: &mut Frame) -> Result<(), String> {
+        self.draw_scene(frame, &self.state)?;
+        self.fx
+            .draw(&self.cfg, frame, self.orbit.camera(self.player), self.tick);
+        Ok(())
+    }
+
+    fn draw_scene(&self, frame: &mut Frame, state: &RuleState) -> Result<(), String> {
         let camera = self.orbit.camera(self.player);
         // Reuse colour AND depth only for an identical projection and viewport.
         let mut cache = self.stage_cache.borrow_mut();
@@ -478,12 +503,12 @@ impl SpatialGame {
         )?;
         let time = self.tick as f32 / 60.;
         for (index, e) in self.cfg.entities.iter().enumerate() {
-            let s = self.state.entity(&e.id);
+            let s = state.entity(&e.id);
             if !s.visible {
                 continue;
             }
             let [x, z] = point(e);
-            let floating = e.model.id == "key";
+            let floating = matches!(e.model.id.as_str(), "key" | "starlight");
             let y = if floating {
                 0.76 + 0.07 * (time * 3.).sin()
             } else {

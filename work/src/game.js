@@ -110,6 +110,8 @@ function drawEffects(x,feedback){
      x.fill(starPath??=new Path2D('M0 -10 L2.8 -3.5 L10 -3 L4.5 2 L6 9 L0 5 L-6 9 L-4.5 2 L-10 -3 L-2.8 -3.5 Z'));x.restore()
     }else x.fillRect(p.x,p.y,6,6)
    }
+  }else if(layer.kind==='sprite'){
+   if(layer.alpha)drawSprite(x,layer)
   }else if(layer.kind==='motif'){
    if(layer.alpha)drawMotif(x,layer)
   }else if(layer.alpha){
@@ -213,6 +215,7 @@ function gamePainter(x,c,reduce){
  return {draw,reef,tap}
 }
 function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
+ try{mediaSelection(effects).forEach(mediaImage)}catch(err){toast(err.message)}
  const hasEffects=supportsEffects(c)
  if(c.mode==='bubble'){
   const match=mountBubble(c,onStart,onInput,test,screen==='studio'?updateControls:null)
@@ -252,6 +255,7 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
   session.camera(action)
   paint()
  }):null
+ let spatialSheets=[]
  let particles=[],shake=0,nextDraw=0,drawn=0,measureFrom=0
  const fps=$('#fps'),score=$('#score'),life=$('#life'),time=$('#time')
  const focus=()=>canvas.focus({preventScroll:true})
@@ -309,16 +313,19 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
     scene.onerror=()=>resolve(false)
    }
   })
-  Promise.all([animation,decoded]).then(([,ok])=>{
+  const sheets=spatial&&c.fx3d?decodeSpatialEffects(c).catch(()=>null):[]
+  Promise.all([animation,decoded,sheets]).then(([,ok,loaded])=>{
    if(status!=='loading'||loadingId!==id)return
    clearTimeout(decodeTimer);release()
+   if(!loaded)ok=false
    if(test?.locked()&&(!ok||!startWhenReady||playSuspended()||$('#dialog').open))test.finish()
    if(!ok){
     setStatus('new')
     curtain.className='curtain dark'
-    curtain.innerHTML=`<div class="result" role="alert">场景加载失败，请重试。</div>${btn('run','重新加载','btn playPrimary')}`
+    curtain.innerHTML=`<div class="result" role="alert">${loaded?'场景':'三维特效图集'}加载失败，请重试。</div>${btn('run','重新加载','btn playPrimary')}`
     return
    }
+   spatialSheets=loaded
    texture=scene
    paint()
    ready()
@@ -605,13 +612,19 @@ function mountGame(c,title,ui,onStart,onInput,test=null,effects,rehearsal){
      session=open({reducedMotion:reduce})
      toast('本版特效不可用，本局使用默认反馈。原设置已保留。')
     }
+    if(spatial&&c.fx3d)installSpatialEffects(session,spatialSheets)
     test?.begin()
    }
    catch(err){
-    test?.finish()
+    // Atlas installation can fail after opening a live test. Discard the
+    // incomplete run without sealing it over the last usable recording.
+    if(test){test.abort();session=null}
+    release()
+    texture=null
+    spatialSheets=[]
     setStatus('new')
     curtain.className='curtain dark'
-    curtain.innerHTML='<div class="result" role="alert">'+esc(err.message)+'</div>'
+    curtain.innerHTML='<div class="result" role="alert">'+esc(err.message)+'</div>'+btn('run','重新加载','btn playPrimary')
     return
    }
    present(session.snapshot())
