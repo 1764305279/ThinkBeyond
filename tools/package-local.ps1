@@ -8,8 +8,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-if ($env:GITHUB_ACTIONS -or !$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
-    throw 'Build locally on Windows x64, outside GitHub Actions.'
+$ciEnabled = ([string]$env:CI).Trim() -notin @('', '0', 'false', 'no', 'off')
+if ($env:GITHUB_ACTIONS -or $ciEnabled -or !$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+    throw 'Build locally on Windows x64, outside GitHub Actions and other CI environments.'
 }
 if ([bool]$LinuxRules -ne [bool]$LinuxRulesSha256) {
     throw 'Supply the tested Linux binary and its independent SHA-256 together.'

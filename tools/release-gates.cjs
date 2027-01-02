@@ -41,8 +41,7 @@ function releaseInputs(root, {GITHUB_SHA: commit, GITHUB_RUN_NUMBER: run} = {}) 
     throw Error('SHA256SUMS.txt does not match the canonical release manifest')
   }
 
-  // Local digest-only transfers have no workflow run. In CI both jobs know the
-  // target and the build number, even after the installer loses its versioned name.
+  // Digest-only tests may omit the revision. Local releases always supply it.
   if (run === undefined) return {assets, sums}
   if (!/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*$/.test(run)) {
     throw Error('Invalid release build identity')
@@ -66,8 +65,21 @@ function releaseDigest(root, env) {
   return digestOf(releaseInputs(root, env))
 }
 
+// Check the very buffers passed to the uploader, even if a file changed after
+// the wrapper's last verification. Never fall back to a digest-only transfer.
+function verifiedUpload(root, env) {
+  if (!env.GITHUB_RUN_NUMBER || !env.GITHUB_SHA || env.THINKBEYOND_RELEASE_SHA !== env.GITHUB_SHA ||
+      !existsSync(join(root, 'outputs/SHA256SUMS.txt'))) throw Error('Missing local release identity or manifest')
+  const inputs = releaseInputs(root, env)
+  if (inputs.installerVersion && inputs.installerVersion !== env.INSTALLER_VERSION) {
+    throw Error('Windows installer version mismatch')
+  }
+  checkDigest(digestOf(inputs), env.RELEASE_SHA256)
+  return {files: inputs.assets, installerVersion: inputs.installerVersion}
+}
+
 async function checkAdmin(bytes, commit, binaries) {
-  // Only the build job installs JSZip. Never load it in the privileged job.
+  // Only the local inspection step needs JSZip.
   const zip = await require('jszip').loadAsync(bytes, {checkCRC32: true})
   const manifest = JSON.parse(await zip.file('app/manifest.json').async('string'))
   if (manifest.format !== 1 || !commit || manifest.sha !== commit) throw Error('Admin package commit mismatch')
@@ -153,4 +165,4 @@ if (require.main === module) main(process.argv[2], process.argv[3]).catch(error 
   console.error(error.message)
   process.exitCode = 1
 })
-module.exports = {checkRules, checkDigest, checkAdmin, buildDigest, releaseDigest, sha256}
+module.exports = {checkRules, checkDigest, checkAdmin, buildDigest, releaseDigest, verifiedUpload, sha256}

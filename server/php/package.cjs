@@ -3,6 +3,8 @@ const {execFileSync} = require('node:child_process')
 const {createHash} = require('node:crypto')
 const {readFileSync,writeFileSync,existsSync} = require('node:fs')
 const {resolve} = require('node:path')
+if (require.main===module) require('../../work/local-only.cjs')(process.env)
+const {checkDownload,checkEntry} = require('./package-limits.cjs')
 const Zip = require('jszip')
 const root = resolve(__dirname,'../..')
 const file = name => readFileSync(resolve(root,name))
@@ -75,10 +77,15 @@ async function bundle({sha,revision}, universal=false, read=file) {
   add('install.php',"<?php\nrequire __DIR__.'/bootstrap.php';\nrequire TB_APP.'/server/php/install.php';\n")
   add('public/index.php',"<?php\nrequire dirname(__DIR__).'/bootstrap.php';\nrequire TB_APP.'/server/php/public/index.php';\n")
   const files = {}
-  for (const name of sources) {
-    const content = read(name)
-    add('app/'+name,content)
+  let total = 0
+  function addApp(name,content,mode) {
+    total += content.length
+    checkEntry(name,content.length,total)
+    add('app/'+name,content,mode)
     files[name] = hash(content)
+  }
+  for (const name of sources) {
+    addApp(name,read(name))
   }
   for (const platform of universal ? ['linux','win32'] : [process.platform]) {
     const name = 'thinkbeyond-rules'+(platform==='win32'?'.exe':'')
@@ -89,11 +96,12 @@ async function bundle({sha,revision}, universal=false, read=file) {
     if (!universal && (platform==='win32' ? content.toString('ascii',0,2)!=='MZ' : content.readUInt32BE(0)!==0x7f454c46)) {
       throw Error('规则程序平台不匹配')
     }
-    add('app/target/release/'+name,content,0o755)
-    files['target/release/'+name]=hash(content)
+    addApp('target/release/'+name,content,0o755)
   }
   add('app/manifest.json',JSON.stringify({format:1,sha,revision,files}))
-  return zip.generateAsync({type:'nodebuffer',platform:'UNIX',compression:'DEFLATE'})
+  const bytes = await zip.generateAsync({type:'nodebuffer',platform:'UNIX',compression:'DEFLATE'})
+  checkDownload(bytes.length)
+  return bytes
 }
 if (require.main===module) bundle(version(),process.argv.includes('--universal')).then(bytes=>{
   writeFileSync(resolve(root,'outputs/ThinkBeyond-Admin.zip'),bytes)

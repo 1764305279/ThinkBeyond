@@ -149,6 +149,12 @@ function updateEntryTotal(int $size, int $total): int
     return $total+$size;
 }
 
+function validUpdateEntrySize(string $name, int $size, int $total): bool
+{
+    $page = in_array($name, ['outputs/ThinkBeyond.html', 'outputs/ThinkBeyond-Service.html'], true);
+    return $size > 0 && $size <= ($page ? 64 : 16) * 1024 * 1024 && $total <= 160 * 1024 * 1024;
+}
+
 function stageVersion(string $dir, string $path, array $release, ?\Closure $progress=null): void
 {
     $zip = new ZipArchive();
@@ -185,7 +191,8 @@ function stageVersion(string $dir, string $path, array $release, ?\Closure $prog
                 && (in_array($name,$required,true) || preg_match('~^server/php/[a-z0-9_-]+\.php$~D',$name)
                     || in_array($name,['target/release/thinkbeyond-rules','target/release/thinkbeyond-rules.exe'],true)),
                 '升级包文件范围异常',502);
-            $total = updateEntryTotal($entry['size'],$total);
+            $total += $entry['size'];
+            check(validUpdateEntrySize($name, $entry['size'], $total),'解压文件过大',502);
             $bytes = $zip->getFromIndex($i,$entry['size']);
             check(is_string($bytes) && strlen($bytes)===$entry['size'] && hash('sha256',$bytes)===$files[$name],
                 '升级包内文件损坏',502);

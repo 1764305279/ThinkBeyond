@@ -1,6 +1,7 @@
 'use strict'
 const {createHash} = require('node:crypto')
-const {readFileSync, existsSync} = require('node:fs')
+const {readFileSync} = require('node:fs')
+const {checkDownload} = require('../server/php/package-limits.cjs')
 const {join} = require('node:path')
 
 const manifest = 'SHA256SUMS.txt'
@@ -17,6 +18,7 @@ function collect(directory, desktop, android = false, multiplayer = false) {
   for (const name of names) {
     const data = readFileSync(join(directory, name))
     if (!data.length) throw Error('Empty release asset: ' + name)
+    if (name === 'ThinkBeyond-Admin.zip') checkDownload(data.length)
     files.set(name, data)
   }
   files.set(manifest, sums([...files].map(([name, data]) => [name, sha256(data)])))
@@ -71,7 +73,8 @@ function checkAssets(release, files) {
 }
 
 async function publish({api, repo, sha, run, files, installerVersion}) {
-  if (files.has('ThinkBeyond.exe') && !/^\d+\.\d+\.[1-9]\d*$/.test(installerVersion)) {
+  if (files.has('ThinkBeyond.exe') && (typeof installerVersion !== 'string' ||
+      !/^\d+\.\d+\.[1-9]\d*$/.test(installerVersion) || installerVersion.split('.')[2] !== run)) {
     throw Error('Invalid installer version')
   }
   if (!/^[a-f0-9]{40}$/.test(sha)) throw Error('Invalid commit SHA')
@@ -90,7 +93,7 @@ async function publish({api, repo, sha, run, files, installerVersion}) {
       files.has(player) && '安卓玩家 `' + player + '` 为 Android 8.0 及以上测试版。每次构建使用一次性签名，不能覆盖安装其他构建。卸载会清除本机数据，请先保留作品文件。',
       '管理后台下载 `ThinkBeyond-Admin.zip`，支持 Windows 和 Linux x64。请按包内 README 使用 PHP 8.6 和 MySQL 安装。',
       '源码包 `ThinkBeyond-Source.zip` 已通过解压重建检查。文件校验值见 `SHA256SUMS.txt`。',
-      '[主线提交 ' + sha + '](' + url + '/commit/' + sha + ') · [构建记录](' + url + '/actions/runs/' + run + ')'
+      '[主线提交 ' + sha + '](' + url + '/commit/' + sha + ') · 本机构建 r' + run
     ].filter(Boolean).join('\n\n')
     release = await api('/releases', 'POST', {
       tag_name: tag, name: title, target_commitish: sha, draft: true, body
@@ -120,13 +123,14 @@ async function publish({api, repo, sha, run, files, installerVersion}) {
   return release.html_url
 }
 
+module.exports = {collect, publish}
+
 if (require.main === module) {
-  const {GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_RUN_ID: run, GITHUB_REF, GH_TOKEN} = process.env
-  if (!GH_TOKEN || !repo || !run || GITHUB_REF !== 'refs/heads/main') throw Error('Expected a main release run')
-  const files = collect('outputs', existsSync('desktop/src-tauri/tauri.conf.json'), existsSync('android/AndroidManifest.xml'), true)
-  publish({installerVersion: process.env.THINKBEYOND_INSTALLER_VERSION, api: github(repo, GH_TOKEN), repo, sha, run, files})
+  require('../work/local-only.cjs')(process.env)
+  const {GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_RUN_NUMBER: run, GH_TOKEN} = process.env
+  if (!GH_TOKEN || !repo || !run || repo !== '1764305279/ThinkBeyond' || process.env.THINKBEYOND_RELEASE_SHA !== sha) throw Error('Expected a verified local main release')
+  const {files, installerVersion} = require('./release-gates.cjs').verifiedUpload(process.cwd(), process.env)
+  publish({installerVersion, api: github(repo, GH_TOKEN), repo, sha, run, files})
     .then(url => console.log('Verified release', url))
     .catch(error => { console.error(error.message); process.exitCode = 1 })
 }
-
-module.exports = {collect, publish}
