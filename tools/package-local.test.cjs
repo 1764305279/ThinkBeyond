@@ -90,3 +90,65 @@ test('slow mobile startup has its own 30s budget and keeps 5s controls', async (
   })
   await open({after(){}})
 })
+
+function sourceFixture(store) {
+  const source = readFileSync(join(__dirname,'../work/package.cjs'), 'utf8')
+  const events = [], errors = []
+  const deps = {
+    'node:path':require('node:path').win32,
+    'node:os':{tmpdir:()=> 'C:\\temp'},
+    'node:fs':{
+      readFileSync(){throw Object.assign(Error('fixture details'), {code:'ENOENT'})},
+      mkdtempSync:()=> 'C:\\temp\\extract', rmSync(){},
+      writeFileSync(){events.push('unexpected write')}
+    },
+    jszip:class { static async loadAsync() {return {files:{}}} },
+    '../server/php/package.cjs':{sources:[]},
+    'node:child_process':{
+      execSync(cmd, options) {
+        events.push({cmd,options})
+        if (cmd === 'pnpm store path') return store
+        throw Object.assign(Error('fixture details'), {status:1, stdout:'ERR_PNPM_NO_OFFLINE_TARBALL fixture details'})
+      }
+    }
+  }
+  const context = require('node:vm').createContext({
+    __dirname:'D:\\project\\work', process:{env:{}}, require:id=>deps[id],
+    console:{error:(...args)=>errors.push(args.join(' '))}
+  })
+  const run = script => require('node:vm').runInContext(script, context)
+  return {events, errors, context, run, source}
+}
+
+test('source collection failures report the stage and category without raw details', async () => {
+  const f = sourceFixture()
+  await f.run(f.source)
+  assert.equal(f.context.process.exitCode, 1)
+  assert.deepEqual(f.events, [])
+  assert.deepEqual(f.errors, ['Packaging failed: collect sources (ENOENT)'])
+})
+
+test('offline rebuild keeps the checkout store across drives and fails closed', async () => {
+  for (const store of ['D:\\pnpm store\\v11', 'relative\\v11', 'D:\\pnpm store']) {
+    const f = sourceFixture(store)
+    const start = f.source.indexOf(';(async () => {')
+    assert.ok(start > 0)
+    f.run(f.source.slice(0, start))
+    const reason = await f.run('verify(null).catch(e => phase + " (" + failureCategory(e) + ")")')
+    assert.equal(f.events[0].options.cwd, 'D:\\project')
+    if (store !== 'D:\\pnpm store\\v11') {
+      assert.equal(f.events.length, 1)
+      assert.equal(reason, 'locate project dependency store (validation failed)')
+      continue
+    }
+    assert.equal(reason, 'install locked dependencies offline (ERR_PNPM_NO_OFFLINE_TARBALL)')
+    assert.equal(f.run("failureCategory({status:1, stderr:'ERR_PNPM_UNKNOWN fixture details'})"), 'command failed')
+    assert.equal(f.events.length, 2)
+    const {cmd,options} = f.events[1]
+    assert.equal(cmd, 'pnpm install --offline --frozen-lockfile --ignore-scripts')
+    assert.equal(options.cwd, 'C:\\temp\\extract')
+    assert.equal(options.env.PNPM_CONFIG_STORE_DIR, 'D:\\pnpm store')
+    assert.equal(options.env.npm_config_store_dir, 'D:\\pnpm store')
+    assert.equal(options.stdio, 'pipe')
+  }
+})

@@ -6,6 +6,14 @@
 node --test tools/local-policy.test.cjs tools/release.test.cjs tools/release-gates.test.cjs server/php/package-rules.test.cjs
 ```
 
+## 本机失败排查
+
+在 Windows x64 本机运行打包脚本。GitHub Actions 和已启用的 CI 会在构建前被拒绝。通用 CI 标志为空、0、false、no 或 off 时视为关闭。安装器产品版本和文件版本都必须与修订匹配，缺失或空白会中止校验。
+
+运行 `node --test tools/local-policy.test.cjs tools/package-local.test.cjs` 可单独检查本机入口、版本、移动预览等待和离线重建保护。移动预览只给首次导航 30 秒，操作仍限 5 秒。
+
+源码包失败时按 `Packaging failed` 后的阶段和错误类别定位。依赖仓定位失败时检查原工作区的 pnpm 仓路径。离线安装失败时核对锁文件和已有依赖。跨盘重建沿用工作区依赖仓，不联网重试。子进程原始输出不会写入失败摘要。重建及页面比对均通过后才写源码包。
+
 ## 两端检查的文件
 
 打包和上传共用发布器的 `collect`，根据当前源码确定所需文件。固定文件均须存在且非空。

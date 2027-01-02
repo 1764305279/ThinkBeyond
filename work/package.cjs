@@ -9,6 +9,20 @@ const {sources: serviceSources} = require('../server/php/package.cjs')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file))
 const zip = new Zip()
+let phase = 'collect sources'
+
+// Child messages can include local paths. Report only known error categories.
+function failureCategory(error) {
+  if (['ENOENT','EACCES','EPERM','ENOSPC','EIO','ENOBUFS','ETIMEDOUT'].includes(error?.code)) return error.code
+  if (phase === 'install locked dependencies offline') {
+    const output = String(error?.stdout) + '\n' + String(error?.stderr)
+    const code = /\bERR_PNPM_(?:NO_OFFLINE_TARBALL|NO_OFFLINE_META|OUTDATED_LOCKFILE|FROZEN_LOCKFILE_WITH_OUTDATED_LOCKFILE|TARBALL_INTEGRITY|LOCKFILE_MISSING_DEPENDENCY)\b/.exec(output)
+    if (code) return code[0]
+  }
+  if (Number.isInteger(error?.status)) return 'command failed'
+  if (phase === 'compare rebuilt pages') return 'output mismatch'
+  return 'validation failed'
+}
 
 // Package source inputs, never local databases, browser state or exported gifts.
 function add(file) {
@@ -146,10 +160,12 @@ async function buildArchive() {
       if (file.endsWith('.jpg') && shots.test(path.basename(file, '.jpg'))) add('work/print-images/' + file)
     }
   }
+  phase = 'compress sources'
   return zip.generateAsync({type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: {level: 6}})
 }
 
 async function verify(data) {
+  phase = 'verify CRC and extract'
   const files = await Zip.loadAsync(data, {checkCRC32: true})
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'thinkbeyond-rebuild-'))
   try {
@@ -163,21 +179,26 @@ async function verify(data) {
     // Windows runners can put the checkout and the temp directory on different
     // drives. pnpm defaults to a separate store per drive. Its CLI reports the
     // versioned directory, while store-dir expects the parent.
-    const store = execSync('pnpm store path', {cwd: root, encoding: 'utf8'}).trim()
+    phase = 'locate project dependency store'
+    const store = execSync('pnpm store path', {cwd: root, encoding: 'utf8', stdio: 'pipe'}).trim()
     if (!path.isAbsolute(store) || !/^v\d+$/.test(path.basename(store))) {
       throw new Error('Cannot determine the versioned pnpm store for the offline rebuild')
     }
     const storeDir = path.dirname(store)
+    phase = 'install locked dependencies offline'
     execSync('pnpm install --offline --frozen-lockfile --ignore-scripts',
-      {cwd: temp, stdio: 'inherit', env: {...process.env,
+      {cwd: temp, stdio: 'pipe', env: {...process.env,
         PNPM_CONFIG_STORE_DIR: storeDir, npm_config_store_dir: storeDir}})
-    execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'inherit'})
+    phase = 'rebuild HTML'
+    execFileSync(process.execPath, ['work/build.cjs', 'outputs/ThinkBeyond.html'], {cwd: temp, stdio: 'ignore'})
     // Validate the PHP site's build inputs without starting a server or requiring a local database.
-    execFileSync(process.execPath, ['server/php/build.cjs'], {cwd: temp, stdio: 'inherit'})
+    phase = 'build PHP service and check admin inputs'
+    execFileSync(process.execPath, ['server/php/build.cjs'], {cwd: temp, stdio: 'ignore'})
     for (const file of serviceSources) {
       const source = fs.statSync(path.join(temp, file))
       if (!source.isFile() || !source.size) throw new Error('Missing admin package input ' + file)
     }
+    phase = 'compare rebuilt pages'
     const rebuilt = fs.readFileSync(path.join(temp, 'outputs', 'ThinkBeyond.html'))
     if (!read('outputs/ThinkBeyond.html').equals(rebuilt)) throw new Error('HTML rebuild mismatch')
     for (const name of ['android/dist/index.html','desktop/src-tauri/dist/mobile.html','outputs/ThinkBeyond-Gallery.html']) {
@@ -199,8 +220,9 @@ async function verify(data) {
 ;(async () => {
   const data = await buildArchive()
   await verify(data)
+  phase = 'write verified archive'
   fs.writeFileSync(path.join(root, 'outputs', 'ThinkBeyond-Source.zip'), data)
 })().catch(error => {
-  console.error('Packaging failed:', error.message.slice(0, 180))
+  console.error('Packaging failed: ' + phase + ' (' + failureCategory(error) + ')')
   process.exitCode = 1
 })
