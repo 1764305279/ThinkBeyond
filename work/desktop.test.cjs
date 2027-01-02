@@ -538,6 +538,48 @@ test('desktop 3D remix changes the imported goal and time while preserving model
   assert.equal(line[0].author,original.author)
 })
 
+test('browser creation and its standalone export never subscribe to desktop updates',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true,reducedMotion:'reduce'})
+  page.setDefaultTimeout(15000)
+  const faults=[],requests=[]
+  page.on('pageerror',e=>faults.push(e.message))
+  page.on('request',r=>{if(r.url().includes('/download/'))requests.push(r.url())})
+  const click=action=>page.locator(pick(action)).first().click()
+  const web=pathToFileURL(path.resolve(__dirname,'../outputs/ThinkBeyond.html')).href
+  await page.goto(web,{timeout:30000})
+  assert.equal(await page.locator(pick('updates')).count(),0)
+  await page.fill('#idea','森林寻宝，30 秒内点击 12 只萤火虫')
+  await click('create')
+  await click('testPlay')
+  await page.waitForSelector('#board[data-state=run]')
+  const surface=await page.locator('#surface').boundingBox()
+  await page.mouse.click(surface.x+290*surface.width/960,surface.y+280*surface.height/540)
+  await page.waitForFunction(()=>playtested.has(project().versions[0]))
+  await click('stop')
+  await click('publish')
+  await page.check('#publishForm [name=confirm]')
+  await page.click('#publishForm [type=submit]')
+  const [download]=await Promise.all([page.waitForEvent('download'),click('export')])
+  // Even when opened inside a host exposing native commands, a gift is never an editor.
+  await page.addInitScript(()=>{
+    window.updateCalls=[]
+    window.__TAURI__={
+      core:{async invoke(name){window.updateCalls.push(name)}},
+      event:{async listen(name){window.updateCalls.push(name)}}
+    }
+  })
+  const file=await download.path()
+  await page.route('https://fixture.invalid/game.html',route=>route.fulfill({path:file,contentType:'text/html'}))
+  await page.goto('https://fixture.invalid/game.html',{timeout:30000})
+  assert.equal(await page.evaluate(()=>gift.cfg.target),12)
+  assert.equal(await page.locator(pick('updates')).count(),0)
+  assert.deepEqual(await page.evaluate(()=>window.updateCalls),[])
+  assert.deepEqual(requests,[])
+  assert.deepEqual(faults,[])
+})
+
 test('only desktop subscribes, shows update details and preserves edits across background checks',async t=>{
   assert.doesNotMatch(fs.readFileSync(index,'utf8'),/api\.github\.com|github\.com\/[^/\s]+\/ThinkBeyond\/releases/i)
   const browser=await launch()
@@ -551,7 +593,7 @@ test('only desktop subscribes, shows update details and preserves edits across b
   await page.addInitScript(()=>{
     window.calls=[]
     window.subscriptions=0
-    window.initial={phase:'current',version:'0.2.1',current:'main-111111111111',latest:'main-111111111111'}
+    window.initial={phase:'current',version:'0.5.9',current:'main-111111111111',latest:'main-111111111111'}
     window.__TAURI__={
       event:{async listen(event,cb){
         if(event!=='update-status')throw Error('wrong event')
@@ -573,10 +615,20 @@ test('only desktop subscribes, shows update details and preserves edits across b
   await page.reload()
   await page.click('.workspaceSwitch [data-a=home]')
   const press=action=>page.locator(pick(action)).first().click()
-  const available={phase:'available',latest_version:'0.2.10',latest:'main-222222222222'}
+  const available={phase:'available',latest_version:'0.5.11',latest:'main-222222222222'}
   await page.fill('#idea','森林里找到 12 只萤火虫')
-  await page.evaluate(change=>window.notify(change),available)
   await page.click('.creationTools summary')
+  for(const change of [
+    {phase:'unreachable'},{phase:'pending'},{latest:'main-111111111111'},
+    {latest_version:'0.5.9'},{latest_version:'0.5.8'},{latest_version:'0.05.11'},
+    {latest_version:'0.5.011'},{current:null}
+  ]){
+    await page.evaluate(value=>window.notify(value),{...available,...change})
+    assert.equal(await page.locator(pick('updates')).innerText(),'检查更新')
+    assert.doesNotMatch(await page.locator('#notice').textContent(),/有新版本/)
+  }
+  await page.evaluate(change=>window.notify(change),available)
+  assert.match(await page.locator('#notice').textContent(),/有新版本/)
   assert.equal(await page.locator(pick('updates')).innerText(),'有新版本')
   assert.equal(await page.locator('#idea').inputValue(),'森林里找到 12 只萤火虫')
   assert.equal(await page.locator('dialog[open]').count(),0)
@@ -584,7 +636,7 @@ test('only desktop subscribes, shows update details and preserves edits across b
   const info=page.locator('#updateInfo')
   assert.match(await info.innerText(),/每 10 分钟/)
   assert.match(await info.innerText(),/main-222222222222/)
-  assert.match(await info.innerText(),/v0\.2\.10/)
+  assert.match(await info.innerText(),/v0\.5\.11/)
   assert.match(await info.innerText(),/tb\.jihutuku\.cn/)
   const download=info.locator(pick('downloadInstaller'))
   assert.match(await info.innerText(),/请先保存工程.*自动重启/)
@@ -596,6 +648,8 @@ test('only desktop subscribes, shows update details and preserves edits across b
   assert.equal(await page.evaluate(()=>window.calls.filter(([name])=>name==='download_installer').length),1)
   await page.evaluate(()=>window.completeDownload(false))
   await info.getByText(/已取消/).waitFor()
+  assert.ok(await download.isEnabled())
+  assert.equal(await page.locator('#idea').inputValue(),'森林里找到 12 只萤火虫')
   await page.evaluate(()=>{window.failDownload=true})
   await download.click()
   await info.getByText(/校验失败/).waitFor()
@@ -608,7 +662,20 @@ test('only desktop subscribes, shows update details and preserves edits across b
     assert.equal(await download.count(),0)
   }
   await press('releasePage')
+  await press('cancel')
+  await page.evaluate(()=>window.notify({phase:'unreachable'}))
+  await press('create')
+  await press('guideSkip')
+  await press('guideConfirm')
+  await page.waitForSelector('#board[data-state=run]')
+  await page.evaluate(()=>window.notify({phase:'pending'}))
+  assert.equal(await page.locator('#board').getAttribute('data-state'),'run')
+  await press('exitGame')
+  await page.locator(pick('history')).waitFor()
+  await page.fill('#say','保留未提交的编辑')
   await page.evaluate(change=>{window.failDownload=false;window.notify(change)},available)
+  assert.equal(await page.locator('#say').inputValue(),'保留未提交的编辑')
+  await press('updates')
   await download.click()
   await page.evaluate(()=>window.completeDownload(true))
   await info.getByText(/正在启动安装/).waitFor()
@@ -622,15 +689,6 @@ test('only desktop subscribes, shows update details and preserves edits across b
     ['update_status',{refresh:true}],['open_release_page',undefined],
     ['download_installer',{tag:available.latest}]
   ])
-  await press('cancel')
-  await press('create')
-  await press('guideSkip')
-  await press('guideConfirm')
-  await press('exitGame')
-  await page.locator(pick('history')).waitFor()
-  await page.fill('#say','保留未提交的编辑')
-  await page.evaluate(change=>window.notify(change),available)
-  assert.equal(await page.locator('#say').inputValue(),'保留未提交的编辑')
   assert.equal(await page.evaluate(()=>window.subscriptions),1)
   assert.ok(await page.evaluate(()=>document.querySelector('.studio header .bar').scrollWidth<=innerWidth))
   assert.deepEqual(errors,[])

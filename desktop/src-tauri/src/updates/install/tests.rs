@@ -98,6 +98,9 @@ async fn simulate(cache: &Path, scenario: &str, next: &Release) -> Result<(), &'
     if scenario == "changed" {
         fs::write(dir.path().join("ThinkBeyond.exe"), b"fake bytes....").unwrap();
     }
+    if scenario == "truncated" {
+        fs::write(dir.path().join("ThinkBeyond.exe"), &DATA[..3]).unwrap();
+    }
     let script = format!("$scenario = '{scenario}'\n{MOCK}\n{HELPER}");
     let mut child = launch(&dir, next, &script).unwrap();
     let result = agree(&mut child).await;
@@ -106,6 +109,81 @@ async fn simulate(cache: &Path, scenario: &str, next: &Release) -> Result<(), &'
         assert!(!dir.path().exists());
     }
     result.and(if exit.success() { Ok(()) } else { Err(FAILED) })
+}
+
+#[test]
+fn cancelling_confirmation_drops_staged_exe_and_keeps_the_release_available() {
+    use crate::updates::{Updates, finish_install};
+    tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap()
+        .block_on(async {
+            let cache = tempfile::tempdir().unwrap();
+            let next = release("0.5.11");
+            let updates = Updates {
+                status: std::sync::Mutex::new(Status {
+                    phase: Phase::Available,
+                    current: Some("main-000000000000".into()),
+                    version: "0.5.9".into(),
+                    release: Some(next.clone()),
+                }),
+                manual: Default::default(),
+                download: Default::default(),
+                cache: Some(cache.path().to_owned()),
+            };
+            let dir = stage(
+                cache.path().to_owned(),
+                next.files.exe.clone(),
+                DATA.to_vec(),
+            )
+            .await
+            .unwrap();
+            assert!(dir.path().join("ThinkBeyond.exe").is_file());
+            let result =
+                finish_install(&updates, &next, dir, rfd::MessageDialogResult::Cancel).await;
+            assert_eq!(result, Ok(false));
+            assert_eq!(cache.path().read_dir().unwrap().count(), 0);
+            assert_eq!(
+                updates.status.lock().unwrap().available(&next.tag),
+                Ok(next)
+            );
+        });
+}
+
+#[test]
+fn staging_rejects_bad_bytes_without_leaving_a_setup_directory() {
+    tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap()
+        .block_on(async {
+            let cache = tempfile::tempdir().unwrap();
+            let file = release("0.5.11").files.exe;
+            for data in [&DATA[..3], b"fake bytes....", b"not executable!"] {
+                let result = stage(cache.path().to_owned(), file.clone(), data.to_vec()).await;
+                assert!(result.is_err());
+                assert_eq!(cache.path().read_dir().unwrap().count(), 0);
+            }
+        });
+}
+
+#[test]
+fn helper_and_rust_ignore_noncanonical_install_receipts() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            let cache = tempfile::tempdir().unwrap();
+            let path = cache.path();
+            let next = release("0.5.11");
+            fs::write(path.join("installed.version"), "0.05.011").unwrap();
+            assert!(check_receipt(Some(path), &next).is_ok());
+            simulate(path, "success", &next).await.unwrap();
+            assert_eq!(
+                fs::read_to_string(path.join("installed.version")).unwrap(),
+                "0.5.11"
+            );
+        });
 }
 
 #[test]
@@ -119,14 +197,23 @@ fn helper_requires_clean_exit_retries_failure_and_hands_off_once() {
             let path = cache.path();
             let next = release("0.4.10");
             let launched = || fs::read_to_string(path.join("launches")).unwrap_or_default();
-            for scenario in ["changed", "timeout", "cancel"] {
+            let clean = || {
+                assert!(
+                    path.read_dir()
+                        .unwrap()
+                        .all(|entry| !entry.unwrap().path().is_dir())
+                );
+            };
+            for scenario in ["changed", "truncated", "timeout", "cancel"] {
                 assert_eq!(simulate(path, scenario, &next).await, Err(FAILED));
+                clean();
                 assert!(check_receipt(Some(path), &next).is_ok());
                 assert_eq!(launched(), if scenario == "cancel" { "1" } else { "" });
             }
             simulate(path, "success", &next).await.unwrap();
             assert_eq!(check_receipt(Some(path), &next), Err(Phase::Installed));
             assert_eq!(simulate(path, "success", &next).await, Err(BUSY));
+            clean();
             assert_eq!(launched(), "11");
         });
 }

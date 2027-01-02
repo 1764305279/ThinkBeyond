@@ -36,7 +36,7 @@ pub(super) fn ensure_current(
     pinned: &Release,
     fresh: &Release,
 ) -> Result<(), &'static str> {
-    if pinned != fresh || !status.newer(pinned) || status.available(&pinned.tag)? != *pinned {
+    if pinned != fresh || status.available(&pinned.tag)? != *pinned {
         return Err("平台版本已变化，请重新检查更新。");
     }
     Ok(())

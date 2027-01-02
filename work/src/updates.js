@@ -2,9 +2,20 @@
 // only read its latest state, and exported games never subscribe.
 const desktopUpdates=(()=>{
  const api=window.__TAURI__
- if(!projectFiles.enabled||!api.event?.listen)return teamBuild
+ if(gift!==null||!projectFiles.enabled||!api?.event?.listen)return teamBuild
  let status={phase:'checking'},announced='',revision=0,downloading=false,feedback=''
- const available=()=>status.phase==='available'&&status.latest&&status.current&&status.latest!==status.current
+ // A stale or incomplete event must not turn on any of the upgrade controls.
+ function checkedPhase({phase,current,latest,version,latest_version}){
+  if(phase!=='available')return phase
+  if(!current)return 'local'
+  const valid=v=>typeof v==='string'&&/^(?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d{0,4})\.[1-9]\d{0,4}$/.test(v)
+  if(!latest||!valid(version)||!valid(latest_version))return 'pending'
+  if(current===latest)return 'current'
+  const from=version.split('.').map(Number),to=latest_version.split('.').map(Number)
+  const i=from.findIndex((part,i)=>part!==to[i])
+  return i!==-1&&to[i]>from[i]?'available':'current'
+ }
+ const available=()=>status.phase==='available'
  const label=()=>status.phase==='installing'?'正在重启':available()?'有新版本':'检查更新'
  function button(){
   return btn('updates',icon('download',16)+'<span>'+label()+'</span>','history updates'+(available()?' available':''),'',label())
@@ -40,7 +51,7 @@ const desktopUpdates=(()=>{
    for(const b of installers.children)b.disabled=downloading
    panel.querySelector('.downloadResult').textContent=feedback
   }
-  if(status.phase==='available'&&status.latest!==announced){
+  if(available()&&status.latest!==announced){
    announced=status.latest
    if(!game&&!$('dialog[open]'))toast('思无界有新版本，在「游戏」页顶部点「有新版本」查看。')
   }
@@ -49,7 +60,7 @@ const desktopUpdates=(()=>{
   if(status.phase==='installing')return
   revision++
   if(!downloading&&(value.latest!==status.latest||value.phase==='checking'))feedback=''
-  status=value
+  status={...value,phase:checkedPhase(value)}
   paint()
  }
  async function read(refresh){
