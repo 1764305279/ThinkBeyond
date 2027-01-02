@@ -20,6 +20,7 @@ ready();
 $case=$argv[1];
 $version=match ($case) {
     'old'=>'0.3.41','old-major'=>'0.2.43','old-android'=>'0.4.41','same-android'=>'0.4.42',
+    'version'=>$argv[2],
     default=>'0.3.42',
 };
 $sha=str_repeat('a',40);
@@ -53,22 +54,74 @@ try {echo syncDownloads(1,$sha,$send)['tag'];}
 catch(Problem $e){echo $e->status;}
 `
 
-test('publish a complete verified installer set atomically and serve only those downloads in PHP on desktop and touch screens',async t=>{
+async function downloadSite(t) {
   const {dir,php,serve}=await lab(t)
   const site=join(dir,'site'),root=join(site,'downloads')
   await unpack(await Zip.loadAsync(await bundle({sha,revision:100})),site)
   php(['install.php'],{},0,site)
   const {api,origin}=await serve({},site,'public')
+  const sync=(...args)=>php(['-r',fixture,...args],{},0,site)
+  const index=async()=>(await fetch(origin+'/download/index.json')).json()
   await api('admin/sync-downloads',{sha},401)
   await api('setup',{name:'虚构管理员',password:'test-only-password'})
+  return {api,origin,serve,site,root,sync,index}
+}
+
+const invalidVersions=['00.4.10','0.04.10','0.4.010','0.4.0','0.4','0.4.10.1','0.4.10-rc1',
+  '100000.0.10','0.100000.10','0.4.100000','0.-4.10','0.4.10\n']
+
+test('keep the last usable client version and recover from a malformed index',async t=>{
+  const {origin,root,sync,index}=await downloadSite(t)
+  const publish=version=>sync('version',version)
+  const path=join(root,'current.json')
+  assert.equal(publish('0.4.9'),tag)
+  const before=readFileSync(path,'utf8')
+  const initial=await index()
+  assert.equal(initial.version,'0.4.9')
+  for(const version of invalidVersions){
+    assert.equal(publish(version),'502',version)
+    assert.equal(readFileSync(path,'utf8'),before)
+    assert.deepEqual(await index(),initial)
+  }
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  async function checkVersion(version) {
+    await page.goto(origin+'/download')
+    await page.locator('#status.ready').waitFor({timeout:8000})
+    assert.equal(await page.locator('#windows').textContent(),' · v'+version)
+    assert.equal(await page.locator('a[download][href]').count(),3)
+  }
+  await checkVersion('0.4.9')
+  assert.equal(publish('0.4.10'),tag)
+  assert.equal(publish('0.4.9'),'409')
+  assert.equal(publish('0.5.10'),'409')
+  assert.equal(publish('0.3.11'),'409')
+  assert.equal((await index()).version,'0.4.10')
+  await checkVersion('0.4.10')
+  const record=JSON.parse(readFileSync(path,'utf8'))
+  for(const version of [...invalidVersions,null,10]){
+    writeFileSync(path,JSON.stringify({...record,version}))
+    assert.deepEqual(await index(),{tag:null})
+  }
+  assert.equal((await fetch(origin+'/download/'+tag+'/'+names[0])).status,404)
+  assert.equal(publish('0.4.10'),tag)
+  assert.deepEqual(await index(),{...initial,version:'0.4.10'})
+  for(const version of ['0.4.11','1.0.12','99999.99999.99999']){
+    assert.equal(publish(version),tag)
+    assert.deepEqual(await index(),{...initial,version})
+    await checkVersion(version)
+  }
+})
+
+test('publish a complete verified installer set atomically and serve only those downloads in PHP on desktop and touch screens',async t=>{
+  const {api,origin,serve,site,root,sync,index}=await downloadSite(t)
   await api('admin/sync-downloads',{sha:'b'.repeat(40)},409)
   const visitor=await serve({},site,'public')
   const visitorAccount={name:'测试游玩者',password:'test-player-only'}
   await api('admin/create-user',{...visitorAccount,gift:0})
   await visitor.api('login',visitorAccount)
   await visitor.api('admin/sync-downloads',{sha},403)
-  const sync=kind=>php(['-r',fixture,kind],{},0,site)
-  const index=async()=>(await fetch(origin+'/download/index.json')).json()
   async function checkRoute(path,type) {
     const get=await fetch(origin+path)
     assert.equal(get.status,200,'GET '+path)
@@ -140,6 +193,7 @@ test('publish a complete verified installer set atomically and serve only those 
     for(const name of names)assert.equal(await page.locator('a[download="'+name+'"]').getAttribute('href'),'/download/'+tag+'/'+name)
     if(width===360){
       for(const [path,reply] of [
+        ...invalidVersions.map(version=>['**/download/index.json',{json:{...data,version}}]),
         ['**/download/index.json',{json:{...data,files:{...data.files,'ThinkBeyond.exe':null}}}],
         ['**/download/index.json',{json:{...data,files:{...data.files,[names[1]]:{...data.files[names[1]],sha256:'bad'}}}}],
         ['**/ThinkBeyond.exe',{status:404}],
