@@ -1,4 +1,6 @@
-//! Checks and user-requested downloads use the public ThinkBeyond platform only.
+//! The webview can request a confirmed release, never a path, URL or command.
+mod install;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -31,6 +33,8 @@ enum Phase {
     Local,
     Pending,
     Unreachable,
+    Installed,
+    Installing,
 }
 
 #[derive(Clone, Serialize)]
@@ -43,16 +47,18 @@ pub struct Status {
 }
 
 impl Status {
+    fn newer(&self, release: &Release) -> bool {
+        self.current.as_ref().is_some_and(|tag| *tag != release.tag)
+            && matches!((version(&self.version), version(&release.version)),
+                (Some(current), Some(candidate)) if candidate > current && current[2] > 0)
+    }
+
     fn finish(&mut self, result: Result<Release, Phase>) {
         self.phase = match result {
             Ok(release) => {
-                let newer = match (version(&self.version), version(&release.version)) {
-                    (Some(current), Some(candidate)) => candidate > current,
-                    _ => false,
-                };
                 let phase = match &self.current {
                     None => Phase::Local,
-                    Some(current) if current != &release.tag && newer => Phase::Available,
+                    Some(_) if self.newer(&release) => Phase::Available,
                     Some(_) => Phase::Current,
                 };
                 self.release = Some(release);
@@ -76,6 +82,7 @@ pub struct Updates {
     status: Mutex<Status>,
     manual: Notify,
     download: tokio::sync::Mutex<()>,
+    cache: Option<PathBuf>,
 }
 
 fn tag(sha: &str) -> Option<String> {
@@ -145,6 +152,7 @@ fn windows_dir() -> Option<PathBuf> {
 // manifest(), never from the webview. Ignore any URLs supplied by the server.
 enum Resource<'a> {
     Index,
+    Probe(&'a Release),
     Installer(&'a Release),
 }
 
@@ -152,7 +160,7 @@ impl Resource<'_> {
     fn url(&self) -> String {
         match self {
             Self::Index => format!("{LATEST}/index.json"),
-            Self::Installer(r) => format!("{LATEST}/{}/ThinkBeyond.exe", r.tag),
+            Self::Probe(r) | Self::Installer(r) => format!("{LATEST}/{}/ThinkBeyond.exe", r.tag),
         }
     }
 }
@@ -171,29 +179,32 @@ fn response(mut bytes: Vec<u8>, success: bool, limit: usize) -> Result<Vec<u8>, 
 
 async fn fetch(resource: Resource<'_>) -> Result<Vec<u8>, Phase> {
     let (limit, seconds) = match resource {
-        Resource::Index => (16384, 15),
+        Resource::Index | Resource::Probe(_) => (16384, 15),
         Resource::Installer(r) => (r.files.exe.size, 300),
     };
     let system = windows_dir().ok_or(Phase::Unreachable)?.join("System32");
     let mut cmd = Command::new(system.join("curl.exe"));
-    cmd.current_dir(system)
-        .args([
-            "--disable",
-            "--silent",
-            "--fail",
-            "--no-location",
-            "--header",
-            "Cache-Control: no-cache",
-            "--max-time",
-            &seconds.to_string(),
-            "--max-filesize",
-            &limit.to_string(),
-            "--proto",
-            "=https",
-            "--write-out",
-            "%{http_code}",
-            &resource.url(),
-        ])
+    cmd.current_dir(system).args([
+        "--disable",
+        "--silent",
+        "--fail",
+        "--no-location",
+        "--header",
+        "Cache-Control: no-cache",
+        "--max-time",
+        &seconds.to_string(),
+        "--proto",
+        "=https",
+        "--write-out",
+        "%{http_code}",
+    ]);
+    if matches!(resource, Resource::Probe(_)) {
+        // The HEAD response describes the EXE, not the size of the headers.
+        cmd.arg("--head");
+    } else {
+        cmd.arg("--max-filesize").arg(limit.to_string());
+    }
+    cmd.arg(resource.url())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -224,6 +235,30 @@ async fn fetch(resource: Resource<'_>) -> Result<Vec<u8>, Phase> {
 
 async fn latest() -> Result<Release, Phase> {
     manifest(&fetch(Resource::Index).await?).ok_or(Phase::Pending)
+}
+
+fn probe_matches(headers: &[u8], expected: usize) -> bool {
+    // curl can include an earlier CONNECT response. Only trust the final set.
+    let headers = String::from_utf8_lossy(headers);
+    let final_headers = headers.rsplit("HTTP/").next().unwrap_or_default();
+    let mut lengths = final_headers.lines().filter_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.eq_ignore_ascii_case("content-length")
+            .then(|| value.trim().parse::<usize>().ok())
+    });
+    lengths.next() == Some(Some(expected)) && lengths.next().is_none()
+}
+
+async fn check(updates: &Updates) -> Result<Release, Phase> {
+    let release = latest().await?;
+    if updates.status.lock().unwrap().newer(&release) {
+        install::check_receipt(updates.cache.as_deref(), &release)?;
+        let headers = fetch(Resource::Probe(&release)).await?;
+        if !probe_matches(&headers, release.files.exe.size) {
+            return Err(Phase::Pending);
+        }
+    }
+    Ok(release)
 }
 
 fn sha256_hex(data: &[u8]) -> String {
@@ -268,42 +303,45 @@ pub async fn download_installer(
         .try_lock()
         .map_err(|_| "已有安装包正在下载。")?;
     let release = updates.status.lock().unwrap().available(&tag)?;
-    let ext = "exe";
-    let Some(target) = rfd::AsyncFileDialog::new()
-        .set_parent(&window)
-        .set_title("保存思无界安装包")
-        .add_filter("Windows 安装包", &[ext])
-        .set_file_name(format!("ThinkBeyond-{}.{}", release.version, ext))
-        .save_file()
-        .await
-    else {
-        return Ok(false);
-    };
-    let path = target.path().to_owned();
-    if !path
-        .extension()
-        .is_some_and(|value| value.eq_ignore_ascii_case(ext))
-    {
-        return Err("请保留安装包的 .exe 扩展名。");
-    }
-    // The platform serves only its active tag. Pin the bytes to the release
-    // displayed at the click, even if the user left the file picker open.
-    if updates.status.lock().unwrap().available(&tag)? != release {
-        return Err("平台版本已变化，请重新检查更新。");
-    }
+    let cache = updates
+        .cache
+        .as_deref()
+        .ok_or("无法访问更新目录，请前往平台下载页。")?;
+    install::check_receipt(Some(cache), &release).map_err(|_| install::BUSY)?;
     let data = fetch(Resource::Installer(&release))
         .await
         .map_err(|_| "平台安装包暂不可用，请检查网络并重新检查更新。")?;
-    tokio::task::spawn_blocking(move || save_verified(&path, &data, &release.files.exe))
+    let dir = install::stage(cache.to_owned(), release.files.exe.clone(), data).await?;
+    // The user may have continued editing or closed the panel during the GET.
+    if rfd::AsyncMessageDialog::new()
+        .set_parent(&window)
+        .set_title("安装更新并重启思无界")
+        .set_description(format!(
+            "v{} 安装包已校验。请确认工程已保存。点击确定将退出思无界并安装，成功后自动重启。",
+            release.version
+        ))
+        .set_buttons(rfd::MessageButtons::OkCancel)
+        .show()
         .await
-        .map_err(|_| "无法保存安装包，请重试。")??;
+        != rfd::MessageDialogResult::Ok
+    {
+        return Ok(false);
+    }
+    // Recheck after both the transfer and the confirmation, before committing to exit.
+    let fresh = latest()
+        .await
+        .map_err(|_| "无法再次确认平台版本，请检查网络后重试。")?;
+    install::ensure_current(&updates.status.lock().unwrap(), &release, &fresh)?;
+    install::handoff(dir, &release).await?;
+    updates.status.lock().unwrap().phase = Phase::Installing;
+    window.app_handle().exit(0);
     Ok(true)
 }
 
 #[tauri::command]
 pub fn update_status(updates: State<'_, Updates>, refresh: bool) -> Status {
     let mut status = updates.status.lock().unwrap();
-    if refresh && status.phase != Phase::Checking {
+    if refresh && !matches!(status.phase, Phase::Checking | Phase::Installing) {
         status.phase = Phase::Checking;
         updates.manual.notify_one();
     }
@@ -331,13 +369,20 @@ async fn wait_for_check(manual: &Notify, next: &mut Instant) {
 pub fn start(app: &AppHandle) {
     app.manage(Updates {
         status: Mutex::new(Status {
-            current: option_env!("THINKBEYOND_RELEASE_SHA").and_then(tag),
+            current: option_env!("THINKBEYOND_RELEASE_SHA")
+                .and_then(tag)
+                .filter(|_| app.package_info().version.patch > 0),
             version: app.package_info().version.to_string(),
             release: None,
             phase: Phase::Checking,
         }),
         manual: Notify::new(),
         download: tokio::sync::Mutex::new(()),
+        cache: app
+            .path()
+            .app_local_data_dir()
+            .ok()
+            .map(|p| p.join("updates")),
     });
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -347,12 +392,17 @@ pub fn start(app: &AppHandle) {
             // A single worker serializes startup, manual and periodic checks.
             // Manual checks do not postpone the next scheduled one.
             wait_for_check(&updates.manual, &mut next).await;
+            // Never replace a pinned release during an install or queue a second install.
+            let _guard = updates.download.lock().await;
             {
                 let mut status = updates.status.lock().unwrap();
+                if status.phase == Phase::Installing {
+                    break;
+                }
                 status.phase = Phase::Checking;
                 let _ = handle.emit("update-status", status.clone());
             }
-            let result = latest().await;
+            let result = check(&updates).await;
             let mut status = updates.status.lock().unwrap();
             status.finish(result);
             let _ = handle.emit("update-status", status.clone());

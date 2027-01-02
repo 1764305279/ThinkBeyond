@@ -585,13 +585,13 @@ test('only desktop subscribes, shows update details and preserves edits across b
   assert.match(await info.innerText(),/v0\.2\.10/)
   assert.match(await info.innerText(),/tb\.jihutuku\.cn/)
   const download=info.locator(pick('downloadInstaller'))
-  assert.deepEqual(await download.allInnerTexts(),['下载 EXE'])
+  assert.match(await info.innerText(),/请先保存工程.*自动重启/)
+  assert.deepEqual(await download.allInnerTexts(),['更新并重启'])
   await download.click()
   assert.ok(await download.isDisabled())
   assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
-  await page.evaluate(()=>window.completeDownload(true))
-  await info.getByText(/已校验并保存/).waitFor()
-  await download.click()
+  await page.evaluate(()=>document.querySelector('[data-a="downloadInstaller"]').click())
+  assert.equal(await page.evaluate(()=>window.calls.filter(([name])=>name==='download_installer').length),1)
   await page.evaluate(()=>window.completeDownload(false))
   await info.getByText(/已取消/).waitFor()
   await page.evaluate(()=>{window.failDownload=true})
@@ -600,18 +600,25 @@ test('only desktop subscribes, shows update details and preserves edits across b
   await press('refreshUpdate')
   assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
   assert.equal(await download.count(),0)
-  for(const [phase,pattern] of [['pending',/尚未就绪/],['unreachable',/网络/],['current',/已是最新/],['local',/本地构建/]]){
+  for(const [phase,pattern] of [['pending',/尚未就绪/],['unreachable',/网络/],['current',/已是最新/],['local',/本地构建/],['installed',/已安装此版本/]]){
     await page.evaluate(({phase,available})=>window.notify({...available,phase}),{phase,available})
     assert.match(await info.innerText(),pattern)
     assert.equal(await download.count(),0)
   }
   await press('releasePage')
+  await page.evaluate(change=>{window.failDownload=false;window.notify(change)},available)
+  await download.click()
+  await page.evaluate(()=>window.completeDownload(true))
+  await info.getByText(/正在启动安装/).waitFor()
+  await page.evaluate(change=>window.notify(change),available)
+  assert.equal(await download.count(),0)
+  assert.ok(await page.locator(pick('refreshUpdate')).isDisabled())
   assert.deepEqual(await page.evaluate(()=>window.calls),[
     ['update_status',{refresh:false}],
     ['download_installer',{tag:available.latest}],
     ['download_installer',{tag:available.latest}],
-    ['download_installer',{tag:available.latest}],
-    ['update_status',{refresh:true}],['open_release_page',undefined]
+    ['update_status',{refresh:true}],['open_release_page',undefined],
+    ['download_installer',{tag:available.latest}]
   ])
   await press('cancel')
   await press('create')

@@ -5,14 +5,16 @@ const desktopUpdates=(()=>{
  if(!projectFiles.enabled||!api.event?.listen)return teamBuild
  let status={phase:'checking'},announced='',revision=0,downloading=false,feedback=''
  const available=()=>status.phase==='available'&&status.latest&&status.current&&status.latest!==status.current
- const label=()=>available()?'有新版本':'检查更新'
+ const label=()=>status.phase==='installing'?'正在重启':available()?'有新版本':'检查更新'
  function button(){
   return btn('updates',icon('download',16)+'<span>'+label()+'</span>','history updates'+(available()?' available':''),'',label())
  }
  const messages={
   checking:'正在从思无界平台检查更新…',
   current:'已是最新正式版。',
-  available:'发现新版本。请先保存工程，再下载 Windows EXE 安装包。',
+  available:'请先保存工程。点击「更新并重启」后将下载并校验 EXE，确认后退出思无界，安装成功后自动重启。',
+  installing:'正在退出思无界，请按 Windows 提示完成安装。安装成功后会自动重启。',
+  installed:'已安装此版本或更高版本。请从开始菜单打开新版思无界。',
   local:'这是本地构建，可在思无界平台查看最新正式版。',
   pending:'平台安装包或版本清单尚未就绪，稍后会自动重试。',
   unreachable:'暂时无法连接思无界平台。请检查网络连接，稍后会自动重试。'
@@ -34,7 +36,7 @@ const desktopUpdates=(()=>{
    ].filter(Boolean).join('\n')
    panel.querySelector('[data-a="refreshUpdate"]').disabled=downloading||status.phase==='checking'
    const installers=panel.querySelector('.installers')
-   installers.innerHTML=available()?btn('downloadInstaller','下载 EXE','btn primary') : ''
+   installers.innerHTML=available()?btn('downloadInstaller',downloading?'正在更新…':'更新并重启','btn primary') : ''
    for(const b of installers.children)b.disabled=downloading
    panel.querySelector('.downloadResult').textContent=feedback
   }
@@ -44,6 +46,7 @@ const desktopUpdates=(()=>{
   }
  }
  function receive(value){
+  if(status.phase==='installing')return
   revision++
   if(!downloading&&(value.latest!==status.latest||value.phase==='checking'))feedback=''
   status=value
@@ -63,7 +66,7 @@ const desktopUpdates=(()=>{
   modal('版本与开发进度','<div id="updateInfo" class="details"><strong role="status"></strong><p></p>'+
    '<div class="row installers"></div><p class="downloadResult" role="status"></p>'+
    '<div class="row">'+btn('refreshUpdate','立即检查','btn')+btn('releasePage','平台下载页','btn')+'</div>'+
-   '<p class="disclaimer">启动时和运行期间每 10 分钟向 tb.jihutuku.cn 检查更新。下载后自动校验 SHA-256。请保存工程并退出思无界，再运行安装包。</p></div>'+teamBuild.panel())
+   '<p class="disclaimer">启动时和运行期间每 10 分钟向 tb.jihutuku.cn 检查更新。仅在点击更新后下载安装包并校验大小和 SHA-256。请留意思无界和 Windows 的确认提示。</p></div>'+teamBuild.panel())
   paint()
  }
  function refreshUpdate(){
@@ -75,15 +78,16 @@ const desktopUpdates=(()=>{
   if(downloading||!available())return
   const tag=status.latest,name='v'+status.latest_version+' EXE'
   downloading=true
-  feedback='请选择保存位置，随后将从平台下载并校验 '+name+'。'
+  feedback='正在从平台下载并校验 '+name+'，完成后请确认是否安装。'
   paint()
   try{
-   const saved=await api.core.invoke('download_installer',{tag})
-   feedback=saved?name+' 已校验并保存。请保存工程并退出思无界，再运行安装包。':'已取消下载。'
+   const accepted=await api.core.invoke('download_installer',{tag})
+   if(accepted)status={...status,phase:'installing'}
+   feedback=accepted?name+' 已校验，正在启动安装。':'已取消更新，工程仍处于打开状态。'
   }catch(err){
    feedback=typeof err==='string'?err:'未能下载安装包，请重新检查更新。'
   }finally{
-   downloading=false
+   downloading=status.phase==='installing'
    paint()
    if(!$('dialog[open] #updateInfo'))toast(feedback)
   }
