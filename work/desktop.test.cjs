@@ -11,6 +11,8 @@ const url = pathToFileURL(index).href
 // Loading the embedded WASM and models has a separate budget from UI actions.
 const openEditor = async page => {
   await page.goto(url, {timeout: 30000})
+  // The native title bar starts in Games and owns its own navigation.
+  if(await page.locator('#pcTitlebar').count())return
   if(await page.locator('.gameCatalog').count())await page.click('.workspaceSwitch [data-a=home]')
 }
 const pick = action => '[data-a="' + action + '"]'
@@ -681,6 +683,146 @@ test('PC workspaces separate the prompt from games and keep unfinished input', a
     assert.deepEqual(errors,[])
     await page.close()
   }
+})
+
+test('PC title bar switches games and creation without replacing the current editor',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true,viewport:{width:1024,height:700},reducedMotion:'reduce'})
+  page.setDefaultTimeout(5000)
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  await page.addInitScript(()=>{
+    const calls=window.windowActions=[]
+    const frame={
+      setDecorations:on=>calls.push(['frame',on]),isMaximized:async()=>false,
+      minimize:()=>calls.push('minimize'),toggleMaximize:()=>calls.push('toggle'),close:()=>calls.push('close')
+    }
+    window.__TAURI__={core:{invoke:async()=>null},window:{getCurrentWindow:()=>frame}}
+  })
+  await openEditor(page)
+  const bar=page.locator('#pcTitlebar'),modes=page.getByRole('combobox',{name:'创作模式'})
+  const games=bar.getByRole('button',{name:'游戏',exact:true})
+  const create=bar.getByRole('button',{name:'创作',exact:true})
+  const visible=selector=>page.locator(selector).filter({visible:true}).count()
+  const click=a=>page.locator(pick(a)).filter({visible:true}).first().click()
+  assert.deepEqual(await bar.locator('[aria-pressed]').allTextContents(),['游戏','创作'])
+  assert.equal(await games.getAttribute('aria-pressed'),'true')
+  assert.equal(await visible('.gameCatalog'),1)
+  assert.equal(await page.locator('#app .workspaceSwitch').count(),0)
+  await page.setViewportSize({width:840,height:700})
+  assert.equal(await visible('.gameCatalog'),1)
+  assert.equal(await games.getAttribute('aria-pressed'),'true')
+  await page.setViewportSize({width:1024,height:700})
+  assert.ok(await bar.locator('[data-tauri-drag-region]').count())
+  const box=await games.boundingBox()
+  assert.ok(box.x<20&&box.y<12)
+  await games.focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await modes.inputValue(),'ai')
+  assert.deepEqual(await modes.locator('option').allTextContents(),['AI创作','工作台'])
+  assert.equal(await visible('.composer'),1)
+  assert.equal(await visible('.workspaceSwitch,.friendShelf,.featured,.hero,.samples,.motifShelf,.preview,.suggest'),0)
+  const idea='森林里，30 秒点亮 12 只萤火虫'
+  await page.fill('#idea',idea)
+  await games.click()
+  await create.click()
+  assert.equal(await page.inputValue('#idea'),idea)
+  await page.press('#idea','Enter')
+  await page.waitForSelector('#say')
+  assert.equal(await visible('.pcProjects button[aria-current=true]'),1)
+  assert.equal(await visible('.pcSessions button'),1)
+  assert.equal(await visible('.chatlog'),1)
+  assert.equal(await visible('.preview,.studio header,.suggest,.tabs'),0)
+  const chat=await page.locator('.assistant').boundingBox()
+  const rail=await page.locator('.pcLibrary').boundingBox()
+  assert.ok(chat.width>600&&chat.x>=rail.width&&chat.y<60,JSON.stringify(chat))
+  const id=await page.evaluate(()=>project().id)
+  await page.fill('#say','下次再改目标')
+  await modes.focus()
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await modes.inputValue(),'studio')
+  assert.equal(await visible('.preview'),1)
+  await click('params')
+  const target=page.locator('#params [name=target]')
+  await target.fill('9')
+  await modes.selectOption('ai')
+  assert.equal(await page.inputValue('#say'),'下次再改目标')
+  await games.click()
+  await create.click()
+  assert.equal(await page.inputValue('#say'),'下次再改目标')
+  await modes.selectOption('studio')
+  assert.equal(await target.inputValue(),'9')
+  assert.ok(await target.isVisible())
+  assert.deepEqual(await page.evaluate(()=>[project().id,newest(project()).target]),[id,12])
+  await click('design')
+  const blue=page.locator('#design input[name=tone][value=blue]')
+  await blue.evaluate(input=>input.click())
+  await modes.selectOption('ai')
+  await modes.selectOption('studio')
+  assert.ok(await blue.isChecked())
+  assert.equal(await page.locator('#app .workspaceSwitch').count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  for(const name of ['最小化','最大化','关闭'])await bar.getByRole('button',{name,exact:true}).click()
+  assert.deepEqual(await page.evaluate(()=>window.windowActions),[['frame',false],'minimize','toggle','close'])
+  assert.deepEqual(errors,[])
+})
+
+test('empty PC workbench keeps the unsent idea and reopens a real project and conversation',async t=>{
+  const browser=await launch()
+  t.after(()=>browser.close())
+  const page=await browser.newPage({offline:true,viewport:{width:1440,height:920}})
+  page.setDefaultTimeout(8000)
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.name))
+  await page.addInitScript(()=>{
+    window.__TAURI__={core:{invoke:async()=>null},window:{getCurrentWindow:()=>({
+      setDecorations:async()=>{},isMaximized:async()=>false
+    })}}
+  })
+  await openEditor(page)
+  await page.getByRole('button',{name:'创作',exact:true}).first().click()
+  const mode=page.getByRole('combobox',{name:'创作模式'})
+  const idea='森林里，30 秒点亮 12 只萤火虫'
+  await page.fill('#idea',idea)
+  await mode.selectOption('studio')
+  await page.waitForSelector('.preview .stage')
+  const first=await page.evaluate(()=>project().id)
+  await page.fill('#say','稍后修改跳跃')
+  await mode.selectOption('ai')
+  assert.equal(await page.inputValue('#idea'),idea)
+  await page.press('#idea','Enter')
+  await page.waitForSelector('#say')
+  const second=await page.evaluate(()=>project().id)
+  assert.notEqual(first,second)
+  await page.fill('#say','保留第二条输入')
+  const projects=page.locator('.pcProjects button')
+  assert.equal(await projects.count(),2)
+  await projects.last().click()
+  assert.equal(await page.inputValue('#say'),'稍后修改跳跃')
+  await projects.first().click()
+  assert.equal(await page.inputValue('#say'),'保留第二条输入')
+  await page.locator('.pcSessions button').first().click()
+  assert.equal(await page.evaluate(()=>project().id),second)
+  assert.equal(await page.locator('.chatlog .ask').first().innerText(),idea)
+  const edit=async prompt=>{
+    await page.fill('#say',prompt)
+    await page.locator(pick('send')).click()
+    await page.locator(pick('confirmAssistant')).click()
+  }
+  await edit('把数量改成 8 只萤火虫。')
+  const sessions=page.locator('.pcSessions button')
+  assert.equal(await sessions.count(),2)
+  await sessions.last().click()
+  await mode.selectOption('studio')
+  await mode.selectOption('ai')
+  assert.equal(await sessions.last().getAttribute('aria-current'),'true')
+  assert.equal(await page.evaluate(()=>newest(project()).target),8)
+  await edit('把数量改成 6 只萤火虫。')
+  assert.equal(await sessions.count(),3)
+  assert.equal(await sessions.first().getAttribute('aria-current'),'true')
+  assert.equal(await page.evaluate(()=>newest(project()).target),6)
+  assert.deepEqual(errors,[])
 })
 
 test('native play opens the selected desktop revision and retains the embedded fallback',async t=>{

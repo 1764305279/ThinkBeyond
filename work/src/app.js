@@ -382,6 +382,7 @@ function classicShelf(){
 }
 function home(){
  if(webUI)return webUI.home()
+ if(pcFrame)return pcFrame.composer()
  if(pcHome())return creationHome()+fxShelf()
  return `<section class="sky"><div class="skyArt" style="background-image:url(${art.hero})"></div>${nav()}${continueShelf()}
  <main class="wrap hero"><div class="composeArea">
@@ -598,6 +599,7 @@ function render(top=true){
  if(screen!=='studio')discardPlaytest()
  if($('#dialog').open)$('#dialog').close()
  $('#app').innerHTML=editorPages[screen]()
+ pcFrame?.mount()
  if(screen==='modeling')desktopCreation.openModeler()
  if(screen==='home')restoreIdea()
  if(screen==='creation')desktopCreation.setupCreation(selection)
